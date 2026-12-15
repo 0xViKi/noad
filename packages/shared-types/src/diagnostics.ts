@@ -29,6 +29,30 @@ export const DIAGNOSTICS = {
     title:
       'Stored configuration is from a newer version of NoAd; it was left untouched and defaults are used.',
   },
+  'NOAD-P001': { severity: 'warning', title: 'Unknown filter option; the rule was dropped.' },
+  'NOAD-P002': {
+    severity: 'warning',
+    title: 'Filter option is not supported by NoAd yet; the rule was dropped.',
+  },
+  'NOAD-P003': { severity: 'warning', title: 'Invalid option value; the rule was dropped.' },
+  'NOAD-P004': { severity: 'warning', title: 'Invalid regular expression; the rule was dropped.' },
+  'NOAD-P005': { severity: 'warning', title: 'Rule would match every request; it was dropped.' },
+  'NOAD-P006': {
+    severity: 'warning',
+    title: 'Contradictory options (no resource type left); the rule was dropped.',
+  },
+  'NOAD-P007': {
+    severity: 'warning',
+    title: '!#include ignored: only relative paths in the same directory as the list are allowed.',
+  },
+  'NOAD-P008': { severity: 'warning', title: 'Malformed preprocessor directive.' },
+  'NOAD-P009': { severity: 'warning', title: 'Malformed cosmetic rule; it was dropped.' },
+  'NOAD-P010': {
+    severity: 'info',
+    title: 'Option partially supported; the rule was kept with reduced precision.',
+  },
+  'NOAD-P011': { severity: 'warning', title: 'Invalid hostname; the entry was dropped.' },
+  'NOAD-P012': { severity: 'warning', title: 'Line too long; it was dropped.' },
   'NOAD-R001': { severity: 'error', title: 'Unknown RPC method.' },
   'NOAD-R002': { severity: 'error', title: 'RPC request failed validation.' },
   'NOAD-R003': { severity: 'error', title: 'RPC method is not allowed from this sender.' },

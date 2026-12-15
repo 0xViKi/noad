@@ -142,7 +142,11 @@ importers:
 
   packages/rule-compiler: {}
 
-  packages/rule-parser: {}
+  packages/rule-parser:
+    dependencies:
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
   packages/scriptlets: {}
 
