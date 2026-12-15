@@ -156,7 +156,7 @@ export class Firefox {
   }
 
   /** Finds an element, waiting for it to appear (pages render after load). */
-  async #find(css: string, timeoutMs = 15_000): Promise<string> {
+  async #find(css: string, timeoutMs = 60_000): Promise<string> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       try {

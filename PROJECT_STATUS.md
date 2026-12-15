@@ -37,7 +37,7 @@ _Last updated: 2026-12-15. Current phase: **3, Filtering engine: complete (P3.1�
 | Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
 | Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
 | Dashboard | Overview only; the other sections arrive with their features. |
-| Engine memory and startup | The full engine (Firefox, Chromium Full) holds about 57 MiB in Medium and 98 MiB in Aggressive, roughly 10× Ghostery, and takes 0.8–1.3 s to build at start (`docs/BENCHMARKS.md`). A compact rule store and cached engine snapshot are Phase 4 work. |
+| Engine memory and startup | The full engine (Firefox, Chromium Full) holds about 57 MiB in Medium and 98 MiB in Aggressive, roughly 10× Ghostery, and takes 0.8–1.3 s to build at start (`docs/BENCHMARKS.md`). On Firefox the build runs in the extension process, so it also delays the extension's own pages: on a GitHub runner the setup page took about 15 s to appear after install. A compact rule store and cached engine snapshot are Phase 4 work. |
 | Chromium Full startup window | ADR-0012's DNR backstop isn't built: requests made while the engine builds after a browser start pass unfiltered. Firefox holds them until the engine is ready. |
 | Page counter reset | Resets when the tab starts loading a page; single-page apps that report a load on in-page navigation may reset it early. |
 
