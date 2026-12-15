@@ -1,0 +1,8 @@
+{
+  "name": "@noad/filter-list-manager",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Subscriptions, safe update pipeline, version retention, rollback, list intelligence."
+}

@@ -1,0 +1,45 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  apps/cli: {}
+
+  apps/dashboard: {}
+
+  apps/extension: {}
+
+  packages/browser-adapters: {}
+
+  packages/catalog: {}
+
+  packages/core: {}
+
+  packages/cosmetic-engine: {}
+
+  packages/dns-filtering: {}
+
+  packages/filter-engine: {}
+
+  packages/filter-list-manager: {}
+
+  packages/reader-mode: {}
+
+  packages/rule-compiler: {}
+
+  packages/rule-parser: {}
+
+  packages/scriptlets: {}
+
+  packages/security-engine: {}
+
+  packages/shared-types: {}
+
+  packages/storage: {}
+
+  packages/ui-components: {}

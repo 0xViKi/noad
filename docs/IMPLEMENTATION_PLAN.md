@@ -1,0 +1,86 @@
+# Implementation Plan
+
+Each phase ends with **exit criteria** that are verified by tests or measurement,
+not by compilation alone. A phase doesn't start until the previous phase's exit
+criteria pass, except for the documentation work noted below.
+
+## Phase 1: Research and Architecture ✅ (this delivery)
+
+Deliverables: `ARCHITECTURE.md` (component and data-flow diagrams), `BROWSER_COMPATIBILITY.md`, `FEATURE_MATRIX.md`, `RISK_REGISTER.md`, `RESEARCH.md`, ADRs 0001–0009, this plan, `PROJECT_STATUS.md`, and the repository skeleton (workspace and package manifests, no application code).
+
+Exit: product-owner review of the architecture.
+
+## Phase 2: Project foundation
+
+1. pnpm workspace, `tsconfig` strict base (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), ESLint flat config, Prettier.
+2. `shared-types`: config schema v1, RPC message schemas (valibot), diagnostic code registry.
+3. `browser-adapters`: capability probe (DNR constants, `userScripts` availability, `world:'MAIN'`, `dns`, `filterResponseData`, `contentSettings`, permission state), typed messaging with sender-context checks, storage drivers.
+4. `storage`: repositories, migration runner, quota accounting.
+5. `apps/extension`: manifest generator for the `chromium` and `firefox` targets, a background lifecycle skeleton, the onboarding permission flow, and a minimal popup that shows the capability report (real data only).
+6. Build scripts: `pnpm build:chromium`, `pnpm build:firefox`, zip packaging.
+7. CI (GitHub Actions): install, lint, format check, typecheck, unit tests, both builds, `pnpm audit`, `web-ext lint`.
+8. Browser smoke test: the extension loads in Chromium (Playwright) and Firefox (web-ext), and the capability report renders.
+
+Exit: CI green. The extension installs and runs in Chrome and Firefox. The capability report matches the matrix, and any discrepancies are filed.
+
+## Phase 3: Filtering engine (gate for UI work)
+
+1. `rule-parser`: ABP/uBO/AdGuard network and cosmetic syntax, hosts, DNS lists. Format detection. Diagnostics with codes. `FILTER_SYNTAX.md`.
+2. IR plus normalisation, dedupe, `$badfilter`.
+3. `filter-engine`: token index, hostname tables, domain conditions, party via `tldts`, the precedence tiers, explanation traces, snapshot serialise and restore.
+4. `rule-compiler`: DNR compiler (priority bands, `requestDomains` packing, regex rewriting, budget allocator with exact drop reports), static ruleset generation for bundled lists, dynamic delta computation.
+5. Enforcement: Chromium DNR backend, Firefox webRequest backend.
+6. Tests: unit tests per syntax feature, a precedence corpus run against the engine **and** the DNR output (executed in Chromium), differential tests against Ghostery and AGTree over EasyList and EasyPrivacy, fuzzing of the parser, and ReDoS guards.
+7. Benchmarks in `tests/performance` against the ARCHITECTURE §10 budgets.
+
+Exit:
+- ≥ 99.5% of EasyList and EasyPrivacy lines are parsed without an error diagnostic.
+- The precedence corpus passes on the engine and on Chromium DNR.
+- Browser tests block ad and tracker fixtures in Chrome and Firefox.
+- Budgets are met, or revised with justification.
+
+## Phase 4: Filter-list management
+
+Catalogue manifest and schema (with a licence field). Subscriptions. The safe update pipeline (size caps, sniffing, sanity gates, atomic swap, retention, rollback). Local file import. uBO and AdGuard backup import with a compatibility report. List intelligence. Licence verification of default lists, and `THIRD_PARTY_NOTICES`.
+
+Exit: integration tests for subscribe, update, failed update and rollback. A malicious-input test suite. Budget-meter accuracy on Chromium.
+
+## Phase 5: Advanced blocking
+
+Cosmetic engine (insertCSS, surveyor, procedural evaluator). Scriptlets library and injection backends. Redirect resources. HTML filtering (Firefox). Element picker. DNS filtering views and CNAME uncloaking (Firefox). Per-site policies. Profiles. Request logger (memory ring buffer, observed versus inferred attribution, export to JSON and CSV, rule creation).
+
+Exit: browser fixtures for banners, modals, sticky overlays, SPA navigation and false positives all pass on Chrome and Firefox. Content-script performance is within budget.
+
+## Phase 6: Privacy and security
+
+URL cleaning. Privacy API controls. Permission audit. Threat feeds (URLhaus etc.) through the safe pipeline. Lookalike, IDN and login heuristics with confidence. Redirect-chain analysis. Download checks. TLS info (Firefox). Privacy-score methodology document plus implementation.
+
+Exit: unit tests for heuristics, including a false-positive corpus. The score methodology is documented and every score shows its breakdown.
+
+## Phase 7: Reader Mode
+
+Readability integration with pre-pruning, the metadata layer, the shadow-DOM overlay, themes and typography, progress, the keyboard shortcut, per-site preferences and auto-activation.
+
+Exit: an extraction corpus of 30 or more article fixtures meets agreed quality thresholds. Activation stays within budget. Toggling restores the DOM with no reload (verified by a DOM snapshot diff).
+
+## Phase 8: Dashboard and UX
+
+Design tokens and components (with a contrast test suite), popup, dashboard (15 sections, lazy), analytics, tracker graph, notifications, command palette, search, Simple/Advanced mode, onboarding polish.
+
+Exit: Playwright UI tests. Accessibility checks (axe) with zero serious violations. Popup and dashboard budgets met.
+
+## Phase 9: Developer tooling
+
+Rule editor (CodeMirror language mode, autocomplete, diagnostics, history), rule simulator (engine plus per-browser enforcement notes), CLI commands, developer diagnostics, backup and restore with preview and rollback.
+
+Exit: the CLI and the extension produce identical decisions on a shared corpus. Import and export round-trip tests.
+
+## Phase 10: Production hardening
+
+Full browser matrix (Chrome, Edge, Brave, Opera, Vivaldi, Firefox), security tests (message boundaries, malicious imports, DOM injection), performance report, regression suite, the complete documentation set, licence audit, release pipeline (Chromium zip, policy package, AMO unlisted signing), `CHANGELOG`.
+
+Exit: the Definition of Done in the product brief, and the final implementation report.
+
+## Post-v1
+
+Local API (native messaging companion), optional managed Chromium build with `webRequestBlocking`, side panel logger.

@@ -1,0 +1,8 @@
+{
+  "name": "@noad/ui-components",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Design tokens, themes (light, dark, system) and accessible UI primitives for the popup and dashboard."
+}

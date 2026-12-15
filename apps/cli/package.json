@@ -1,0 +1,8 @@
+{
+  "name": "@noad/cli",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Node CLI (validate, compile, test-url, import/export, inspect, diagnose) using the same core packages."
+}

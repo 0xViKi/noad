@@ -1,0 +1,73 @@
+# Feature Implementation Matrix
+
+> Planned support level for every requested feature, per browser family, and
+> the phase that delivers it. **Status** tracks what is actually implemented.
+> At Phase 1 every status is `planned`. Legend matches
+> [`BROWSER_COMPATIBILITY.md`](BROWSER_COMPATIBILITY.md): ✅ full · 🟡 partial ·
+> 🔌 optional permission or toggle · ❌ unsupported · 🧩 optional external integration.
+
+| # | Feature | Chromium | Firefox | Mechanism | Phase | Status |
+|---|---|---|---|---|---|---|
+| **Filtering** |
+| 1 | Network filtering (URL, domain, party, type) | ✅ | ✅ | DNR / webRequest + engine | 3 | planned |
+| 2 | Exceptions, `$important`, documented precedence | ✅ | ✅ | priority bands / engine tiers | 3 | planned |
+| 3 | Regex rules | 🟡 budget 1k, RE2 | ✅ | compiler rewrite where possible | 3 | planned |
+| 4 | Redirect rules (bundled resources) | 🟡 | ✅ | `scriptlets` package resources | 5 | planned |
+| 5 | WebSocket filtering | ✅ | ✅ | resource type | 3 | planned |
+| 6 | Syntax: ABP/EasyList, uBO, AdGuard subset, hosts, DNS lists | ✅ parse | ✅ parse | `rule-parser` | 3 | planned |
+| 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | planned |
+| 8 | Atomic ruleset activation | ✅ | ✅ | single DNR update / pointer flip | 3–4 | planned |
+| **Filter lists** |
+| 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | planned |
+| 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | planned |
+| 11 | uBO / AdGuard backup import, with compatibility report | 🟡 | 🟡 | importer + preview | 4 | planned |
+| 12 | Catalogue (search, categories, metadata, overlap) | ✅ | ✅ | `catalog` manifest | 4 | planned |
+| 13 | Scheduled, manual and startup updates; retry; pause | ✅ | ✅ | `alarms` | 4 | planned |
+| 14 | List intelligence (duplicates, overlap, invalid, stale, suspicious) | ✅ | ✅ | IR analysis | 4 | planned |
+| 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | planned |
+| **Advanced blocking** |
+| 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | planned |
+| 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | planned |
+| 18 | Scriptlet injection | 🔌 🟡 | 🔌 | MAIN world / userScripts | 5 | planned |
+| 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
+| 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | planned |
+| 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |
+| 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | planned |
+| 23 | CNAME uncloaking | ❌ | ✅ | `dns.resolve` | 5 | planned |
+| 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | planned |
+| 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | planned |
+| 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | rules + activity log | 5 | planned |
+| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | planned |
+| **Privacy and security** |
+| 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | planned |
+| 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | planned |
+| 30 | Third-party cookie and WebRTC policy controls | 🟡 browser-native | 🟡 browser-native | `privacy` API | 6 | planned |
+| 31 | Fingerprinting mitigation (opt-in) | 🟡 | 🟡 | scriptlets | 6 | planned |
+| 32 | Permission audit (camera, mic, location, notifications) | ✅ | 🟡 | `contentSettings` / Permissions API | 6 | planned |
+| 33 | Malware, phishing and cryptojacking domain blocking | ✅ | ✅ | open threat feeds | 6 | planned |
+| 34 | Lookalike / IDN / fake-login heuristics (with confidence) | ✅ | ✅ | `security-engine` | 6 | planned |
+| 35 | Suspicious redirect detection | 🔌 | ✅ | `onBeforeRedirect` | 6 | planned |
+| 36 | Dangerous download warnings | 🔌 | 🔌 | `downloads` | 6 | planned |
+| 37 | TLS/certificate assistance (no interference) | ❌ | ✅ | `getSecurityInfo` | 6 | planned |
+| 38 | Newly-registered-domain warnings | ❌ | ❌ | no reliable local data source; unsupported unless a feed is added | n/a | **unsupported (v1)** |
+| 39 | Site security dashboard + documented privacy score | ✅ | ✅ | `security-engine` | 6 | planned |
+| **Reader Mode** |
+| 40 | Extraction (title, author, date, body, tables, captions) | ✅ | ✅ | Readability + our layers | 7 | planned |
+| 41 | Reading UI (themes, fonts, width, spacing, progress, text-only) | ✅ | ✅ | shadow-DOM overlay | 7 | planned |
+| 42 | Reversible without reload; shortcut; per-site auto-activation | ✅ | ✅ | `commands`, site prefs | 7 | planned |
+| **UX** |
+| 43 | Popup (toggle, counts, profile, reader, temp disable, allowlist) | ✅ | ✅ | React | 8 | planned |
+| 44 | Dashboard, 15 sections, Simple/Advanced, light/dark/system | ✅ | ✅ | React | 8 | planned |
+| 45 | Analytics charts + tracker relationship graph | ✅ | ✅ | uPlot, d3-force | 8 | planned |
+| 46 | Notifications (security, update failures; throttled) | ✅ | ✅ | `notifications` | 8 | planned |
+| 47 | Command palette, advanced search | ✅ | ✅ | dashboard | 8 | planned |
+| 48 | Configurable keyboard shortcuts | 🟡 4 suggested | ✅ | `commands` | 8 | planned |
+| **Developer tooling** |
+| 49 | Rule editor (highlight, autocomplete, diagnostics, history) | ✅ | ✅ | CodeMirror 6 | 9 | planned |
+| 50 | Rule simulator, incl. per-browser enforcement notes | ✅ | ✅ | engine + compiler | 9 | planned |
+| 51 | CLI (validate, compile, test-url, import/export, inspect, diagnose) | n/a | n/a | Node | 9 | planned |
+| 52 | Developer mode diagnostics | ✅ | ✅ | dashboard | 9 | planned |
+| 53 | Backup, restore, rollback, import preview | ✅ | ✅ | `storage` | 9 | planned |
+| 54 | Local API (localhost, authenticated, native messaging) | 🧩 | 🧩 | companion host | post-v1 | **deferred** |
+| 55 | Filter-list recommendations from local browsing (opt-in) | ✅ | ✅ | local heuristics | 8 | planned |
+| 56 | Breakage detection, anti-adblock pattern detection | 🟡 | 🟡 | heuristics | 8 | planned |

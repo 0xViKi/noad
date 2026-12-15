@@ -1,0 +1,8 @@
+{
+  "name": "@noad/storage",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Typed repositories over storage.local, storage.session and IndexedDB; schema migrations; quotas."
+}

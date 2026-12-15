@@ -1,0 +1,8 @@
+{
+  "name": "@noad/shared-types",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "IR types, config and message schemas, diagnostic code registry. Types only."
+}

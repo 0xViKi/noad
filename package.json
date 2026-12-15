@@ -1,0 +1,12 @@
+{
+  "name": "noad",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Privacy-first content blocker, privacy and security platform for Chromium and Firefox.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {}
+}

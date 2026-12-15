@@ -1,0 +1,8 @@
+{
+  "name": "@noad/scriptlets",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Clean-room scriptlet library and redirect resources. Bundled; referenced by name only."
+}
