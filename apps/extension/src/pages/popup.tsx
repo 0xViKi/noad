@@ -1,6 +1,6 @@
 import type { CapabilityReport, SupportLevel } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
-import { Button, Panel, StatusDot, Wordmark, levelLabel } from '@noad/ui-components';
+import { Button, FullName, Panel, StatusDot, Wordmark, levelLabel } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
 import { api, useRpcQuery } from './shared/rpc.ts';
 
@@ -43,7 +43,10 @@ function Popup() {
   return (
     <main className="bg-bg flex w-[360px] flex-col gap-3 p-4">
       <header className="flex items-center justify-between">
-        <Wordmark subtitle={caps.status === 'ready' ? `v${caps.data.extensionVersion}` : undefined} />
+        <div className="flex flex-col gap-1">
+          <Wordmark subtitle={caps.status === 'ready' ? `v${caps.data.extensionVersion}` : undefined} />
+          <FullName />
+        </div>
         {caps.status === 'ready' && (
           <span className="text-muted font-mono text-[11px]">
             {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''}

@@ -1,4 +1,4 @@
-# ADR-0006: Reader Mode = Mozilla Readability + noad layers
+# ADR-0006: Reader Mode = Mozilla Readability + NoAd layers
 
 - Status: Accepted (product owner asked for the fastest and most memory-efficient option)
 - Effort comparison: a from-scratch extractor that matches Readability's quality would take an estimated 3–5 extra engineer-weeks, plus an ongoing corpus. Readability is battle-tested (Firefox Reader View) and Apache-2.0.

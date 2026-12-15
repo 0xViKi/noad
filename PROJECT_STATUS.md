@@ -28,7 +28,7 @@ _Last updated: 2026-12-15. Current phase: **2, Project foundation (complete for 
 
 ## Not started
 
-Everything in Phases 3–10. In particular, **noad does not block anything yet.**
+Everything in Phases 3–10. In particular, **NoAd does not block anything yet.**
 
 ## Unsupported / deferred (by decision or platform limit)
 
@@ -55,6 +55,11 @@ None known.
 ## Test coverage
 
 90 unit tests and 6 Chromium browser tests, all passing. See `docs/TESTING.md`.
+
+## Product-owner decisions after Phase 2 review (2026-12-15)
+
+- Renamed to **NoAd** (Not One Ad Displayed), with the new tagline and pillars. Done: manifest, popup, setup page and docs.
+- On/off switch (global + per-site pause), Light/Medium/Strong/Aggressive modes and popup analytics: scheduled **with Phase 3** so they work from day one (ADR-0010).
 
 ## Product-owner answers (2026-12-15)
 

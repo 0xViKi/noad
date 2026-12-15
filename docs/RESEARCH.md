@@ -44,11 +44,11 @@ uBO's public wiki and its filter-syntax documentation describe the capabilities 
 
 **uBO Lite** (the MV3 variant) illustrates the Chromium ceiling: static rulesets only, generated at build time, with filtering modes that trade capability for permissions. Our Chromium design extends this with dynamic-rule deltas, user rules and an optional managed full-engine build.
 
-No uBO source code or assets are used. noad is a clean-room implementation from public syntax documentation ([ADR-0001](adr/0001-licence-apache-2.md)).
+No uBO source code or assets are used. NoAd is a clean-room implementation from public syntax documentation ([ADR-0001](adr/0001-licence-apache-2.md)).
 
 ## 3. Open-source library evaluation
 
-| Library | Licence | Role in noad | Decision |
+| Library | Licence | Role in NoAd | Decision |
 |---|---|---|---|
 | `@ghostery/adblocker` 2.20 | MPL-2.0 | Mature TypeScript engine with a DNR converter | **Dev-only oracle** for differential tests and benchmarks. Not a runtime dependency ([ADR-0003](adr/0003-own-engine.md)). |
 | `@adguard/agtree` 5.0 | MIT | Adblock syntax AST (ABP, uBO, AdGuard) | **Dev-only oracle** for parser differential tests. Could be considered as a runtime parser if ours lags. |

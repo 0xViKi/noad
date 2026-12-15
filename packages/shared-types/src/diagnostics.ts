@@ -27,7 +27,7 @@ export const DIAGNOSTICS = {
   'NOAD-C003': {
     severity: 'warning',
     title:
-      'Stored configuration is from a newer version of noad; it was left untouched and defaults are used.',
+      'Stored configuration is from a newer version of NoAd; it was left untouched and defaults are used.',
   },
   'NOAD-R001': { severity: 'error', title: 'Unknown RPC method.' },
   'NOAD-R002': { severity: 'error', title: 'RPC request failed validation.' },

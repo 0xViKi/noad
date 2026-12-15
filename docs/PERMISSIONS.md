@@ -1,6 +1,6 @@
 # Permissions
 
-Every permission noad declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
+Every permission NoAd declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
 
 ## Current build (v0.1.0, Phase 2 foundation)
 

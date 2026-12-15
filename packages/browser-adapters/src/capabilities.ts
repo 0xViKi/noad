@@ -130,7 +130,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         'dnr',
         'Declarative network filtering',
         'partial',
-        'Available, but on Firefox noad enforces list rules with blocking webRequest (more expressive).',
+        'Available, but on Firefox NoAd enforces list rules with blocking webRequest (more expressive).',
       ),
     );
   } else {
@@ -306,7 +306,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         'contentSettings',
         'Site permission settings',
         'unsupported',
-        'Firefox has no contentSettings API; noad audits the current site via the Permissions API instead (Phase 6).',
+        'Firefox has no contentSettings API; NoAd audits the current site via the Permissions API instead (Phase 6).',
       ),
     );
   } else {

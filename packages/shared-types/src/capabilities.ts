@@ -4,7 +4,7 @@ export type BuildTarget = 'chromium' | 'firefox';
 /**
  * How well a capability works in the running browser.
  *
- * - `full`: the API is present and noad can rely on it.
+ * - `full`: the API is present and NoAd can rely on it.
  * - `partial`: present, with documented limits (see `detail`).
  * - `needs-permission`: present, but needs an optional permission the user hasn't granted.
  * - `not-requested`: this build doesn't declare the permission yet (feature not implemented yet).

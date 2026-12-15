@@ -1,4 +1,4 @@
-# noad: Architecture
+# NoAd: Architecture
 
 > **Status:** Phase 1 (Research and Architecture). This document describes the
 > *designed* architecture. Nothing described here is implemented yet unless
@@ -43,13 +43,13 @@ Related documents:
 flowchart LR
   user([User])
   subgraph Browser
-    ext[noad extension]
+    ext[NoAd extension]
     native[(Browser network stack<br/>DNR / webRequest)]
     pages[Web pages]
   end
   lists[(Filter-list hosts<br/>e.g. easylist.to, GitHub raw)]
   feeds[(Threat feeds<br/>e.g. URLhaus)]
-  cli[noad CLI<br/>Node.js]
+  cli[NoAd CLI<br/>Node.js]
   files[(Local files:<br/>lists, backups)]
 
   user --> ext
@@ -325,13 +325,13 @@ Functional preservation:
 
 ## 7. DNS-oriented filtering
 
-An extension cannot see or replace DNS resolution. noad's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
+An extension cannot see or replace DNS resolution. NoAd's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
 
 - hosts, DNS-blocklist and wildcard formats parsed into `HostRule`s, then compiled to DNR `requestDomains` blocks (Chromium) or engine hostname tables (Firefox);
 - `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button (which adds a session allow rule);
 - **CNAME uncloaking** (Firefox only, opt-in): `dns.resolve` on third-party hostnames, with the canonical name matched against the same tables.
 
-The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **noad never changes system or browser DNS settings.**
+The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **NoAd never changes system or browser DNS settings.**
 
 ---
 

@@ -32,6 +32,7 @@ Exit: CI green. The extension installs and runs in Chrome and Firefox. The capab
 5. Enforcement: Chromium DNR backend, Firefox webRequest backend.
 6. Tests: unit tests per syntax feature, a precedence corpus run against the engine **and** the DNR output (executed in Chromium), differential tests against Ghostery and AGTree over EasyList and EasyPrivacy, fuzzing of the parser, and ReDoS guards.
 7. Benchmarks in `tests/performance` against the ARCHITECTURE §10 budgets.
+8. **Controls and analytics (ADR-0010):** global on/off switch and per-site pause; Light/Medium/Strong/Aggressive modes mapped to list sets and policies; local stats recording (per tab, daily aggregates, top blocked domains) feeding the popup analytics; a dashboard page with an Overview section (switch, mode, stats) and the capability report.
 
 Exit:
 - ≥ 99.5% of EasyList and EasyPrivacy lines are parsed without an error diagnostic.

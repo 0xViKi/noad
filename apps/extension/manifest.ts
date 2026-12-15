@@ -1,8 +1,11 @@
 /**
  * Manifest generator. One manifest per build target; every permission is
  * listed with its justification in docs/PERMISSIONS.md. Keep this file free
- * of workspace imports: it is executed directly by Node during the build.
+ * of package imports (relative imports only): it is executed directly by Node
+ * during the build.
  */
+import { BRAND } from '../../packages/shared-types/src/brand.ts';
+
 export type Target = 'chromium' | 'firefox';
 
 export const MIN_CHROMIUM_VERSION = '128';
@@ -18,12 +21,12 @@ const ICONS = { '16': 'icons/16.png', '32': 'icons/32.png', '48': 'icons/48.png'
 export function buildManifest(target: Target, version: string): Record<string, unknown> {
   const common = {
     manifest_version: 3,
-    name: 'noad',
-    short_name: 'noad',
+    name: `${BRAND.name} · ${BRAND.fullName}`,
+    short_name: BRAND.name,
     version,
-    description: 'Privacy-first content blocker and privacy/security toolkit. Local-first, no telemetry.',
+    description: `${BRAND.tagline} Ad blocking, privacy, security and control. Local-first, no telemetry.`,
     icons: ICONS,
-    action: { default_popup: 'popup.html', default_title: 'noad', default_icon: ICONS },
+    action: { default_popup: 'popup.html', default_title: BRAND.name, default_icon: ICONS },
     permissions: [...PERMISSIONS],
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
@@ -42,7 +45,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       gecko: {
         id: GECKO_ID,
         strict_min_version: MIN_FIREFOX_VERSION,
-        // noad collects and transmits no user data (docs/PRIVACY.md).
+        // NoAd collects and transmits no user data (docs/PRIVACY.md).
         data_collection_permissions: { required: ['none'] },
       },
     },

@@ -90,7 +90,7 @@ export async function dispatchRpc(
     return { ok: true, result };
   } catch (error) {
     // Only the message is returned; stacks stay in the background console.
-    console.error(`noad: RPC handler "${method}" failed`, error);
+    console.error(`NoAd: RPC handler "${method}" failed`, error);
     return fail('NOAD-R004', error instanceof Error ? error.message : 'Handler failed.');
   }
 }

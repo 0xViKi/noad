@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { ThemePreference } from '@noad/shared-types';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
-import { Button, Panel, StatusDot, Wordmark } from '@noad/ui-components';
+import { BRAND } from '@noad/shared-types';
+import { Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
 import { mount, setTheme } from './shared/bootstrap.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
 
 const PRINCIPLES = [
   ['Local-first', 'All filtering and configuration happen on this device.'],
-  ['No telemetry', 'noad sends nothing about you or your browsing anywhere.'],
+  ['No telemetry', 'NoAd sends nothing about you or your browsing anywhere.'],
   ['Honest', 'Every feature states what your browser allows it to do.'],
 ] as const;
 
@@ -101,13 +102,19 @@ function Onboarding() {
   return (
     <div className="bg-bg grid-backdrop min-h-screen">
       <main className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-10">
-        <header className="flex flex-col gap-3">
-          <Wordmark
-            subtitle={
-              caps.status === 'ready' ? `v${caps.data.extensionVersion} · ${caps.data.target}` : undefined
-            }
-          />
-          <h1 className="font-display text-3xl font-bold tracking-wide">Setup &amp; capabilities</h1>
+        <header className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Wordmark
+              size="xl"
+              subtitle={caps.status === 'ready' ? `v${caps.data.extensionVersion} · ${caps.data.target}` : undefined}
+            />
+            <FullName className="text-xs" />
+          </div>
+          <p className="font-display text-text text-2xl font-semibold" data-testid="tagline">
+            {BRAND.tagline}
+          </p>
+          <Pillars className="text-muted" />
+          <h1 className="font-display mt-4 text-3xl font-bold tracking-wide">Setup &amp; capabilities</h1>
           <ul className="grid gap-3 sm:grid-cols-3">
             {PRINCIPLES.map(([title, text]) => (
               <li key={title} className="border-volt border-l-2 pl-3">

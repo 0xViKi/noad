@@ -21,7 +21,7 @@ assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 export interface LoadedConfig {
   config: Config;
   diagnostics: Diagnostic[];
-  /** True when stored data is from a newer noad version: we must not overwrite it. */
+  /** True when stored data is from a newer NoAd version: we must not overwrite it. */
   readOnly: boolean;
 }
 
@@ -128,7 +128,7 @@ export class ConfigRepository {
     const loaded = await this.load();
     return this.#serial(async () => {
       if (loaded.readOnly) {
-        throw new Error('Configuration is read-only: it was written by a newer version of noad.');
+        throw new Error('Configuration is read-only: it was written by a newer version of NoAd.');
       }
       const next = v.parse(this.#opts.schema, change(loaded.config));
       await this.#area.set(CONFIG_KEY, next);

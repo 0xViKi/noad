@@ -20,7 +20,7 @@
 
 - **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning). Enterprise-policy deployment is possible but out of scope for v1.
 - **Firefox release** requires every add-on to be signed by Mozilla. Until the project adopts AMO unlisted signing, use a temporary add-on or Developer Edition/Nightly/ESR.
-- **Manifest V2** is not a viable target. Chromium has removed it, so noad ships MV3 everywhere.
+- **Manifest V2** is not a viable target. Chromium has removed it, so NoAd ships MV3 everywhere.
 
 ## Capability matrix
 

@@ -1,5 +1,5 @@
 /**
- * The subset of the WebExtension API surface noad uses, typed minimally so
+ * The subset of the WebExtension API surface NoAd uses, typed minimally so
  * that tests can supply fakes. Both Chromium MV3 (`chrome.*`) and Firefox
  * (`browser.*`) return promises for every method used here.
  */
@@ -84,7 +84,7 @@ export function getExtensionApi(): ExtensionApi {
   const g = globalThis as { browser?: unknown; chrome?: unknown };
   const api = g.browser ?? g.chrome;
   if (api === undefined || api === null || typeof api !== 'object' || !('runtime' in api)) {
-    throw new Error('noad: WebExtension API is not available in this context.');
+    throw new Error('NoAd: WebExtension API is not available in this context.');
   }
   return api as ExtensionApi;
 }
