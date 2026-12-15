@@ -143,7 +143,7 @@ export class Firefox {
 
   /** Runs `body` as an async function in the page; `args` arrive as `arguments`. */
   async run<T>(body: string, ...args: unknown[]): Promise<T> {
-    return (await this.#cmd('POST', '/execute/async', {
+    return await this.#cmd('POST', '/execute/async', {
       script: `const done = arguments[arguments.length - 1];
         (async (...args) => { ${body} })(...Array.prototype.slice.call(arguments, 0, -1))
           .then((v) => done({ ok: true, v }), (e) => done({ ok: false, e: String(e && e.message || e) }));`,
@@ -152,7 +152,7 @@ export class Firefox {
       const res = r as { ok: boolean; v?: T; e?: string };
       if (!res.ok) throw new Error(res.e);
       return res.v as T;
-    }));
+    });
   }
 
   async click(css: string): Promise<void> {
