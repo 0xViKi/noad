@@ -155,20 +155,29 @@ export class Firefox {
     });
   }
 
+  /** Finds an element, waiting for it to appear (pages render after load). */
+  async #find(css: string, timeoutMs = 15_000): Promise<string> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        const el = (await this.#cmd('POST', '/element', { using: 'css selector', value: css })) as Record<
+          string,
+          string
+        >;
+        return el[ELEMENT]!;
+      } catch (err) {
+        if (Date.now() > deadline || !String(err).includes('no such element')) throw err;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+  }
+
   async click(css: string): Promise<void> {
-    const el = (await this.#cmd('POST', '/element', { using: 'css selector', value: css })) as Record<
-      string,
-      string
-    >;
-    await this.#cmd('POST', `/element/${el[ELEMENT]}/click`);
+    await this.#cmd('POST', `/element/${await this.#find(css)}/click`);
   }
 
   async text(css: string): Promise<string> {
-    const el = (await this.#cmd('POST', '/element', { using: 'css selector', value: css })) as Record<
-      string,
-      string
-    >;
-    return (await this.#cmd('GET', `/element/${el[ELEMENT]}/text`)) as string;
+    return (await this.#cmd('GET', `/element/${await this.#find(css)}/text`)) as string;
   }
 
   async quit(): Promise<void> {
