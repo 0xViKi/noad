@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- noad mark: chamfered tile, volt slash through a ring ("no"). Original artwork, Apache-2.0. -->
+  <!-- noad mark: chamfered tile, volt slash through a ring ("no"). Original artwork, GPL-3.0-or-later. -->
   <path d="M8 0H104L128 24V120L120 128H24L0 104V8Z" fill="#07080d"/>
   <path d="M8 0H104L128 24V120L120 128H24L0 104V8Z" fill="none" stroke="#f5e60a" stroke-width="6"/>
   <circle cx="64" cy="64" r="32" fill="none" stroke="#e8ecf4" stroke-width="12"/>

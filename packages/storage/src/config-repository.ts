@@ -1,11 +1,14 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV1Schema,
+  ConfigV2Schema,
+  DEFAULT_MODE,
+  MAX_PAUSED_SITES,
   defaultConfig,
   type Config,
   type ConfigPatch,
   type Diagnostic,
+  type ProtectionPatch,
 } from '@noad/shared-types';
 import type { KeyValueArea } from '@noad/browser-adapters';
 import { assertMigrationChain, migrate, type Migration } from './migrations.ts';
@@ -14,14 +17,25 @@ export const CONFIG_KEY = 'config';
 export const CONFIG_BACKUP_PREFIX = 'config.backup.';
 export const MAX_CONFIG_BACKUPS = 5;
 
-/** Migrations from v1 onward. Empty while v1 is the only released schema. */
-export const CONFIG_MIGRATIONS: readonly Migration[] = [];
+/** Migrations from v1 onward. Each released schema version keeps its migration forever. */
+export const CONFIG_MIGRATIONS: readonly Migration[] = [
+  {
+    from: 1,
+    describe:
+      'Add protection settings (on/off, mode, paused sites); protection starts on in the default mode.',
+    migrate: (input) => ({
+      ...input,
+      schemaVersion: 2,
+      protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [] },
+    }),
+  },
+];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
 export interface LoadedConfig {
   config: Config;
   diagnostics: Diagnostic[];
-  /** True when stored data is from a newer noad version: we must not overwrite it. */
+  /** True when stored data is from a newer NoAd version: we must not overwrite it. */
   readOnly: boolean;
 }
 
@@ -54,7 +68,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV1Schema,
+      schema: opts.schema ?? ConfigV2Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -120,6 +134,36 @@ export class ConfigRepository {
     }));
   }
 
+  /** Global switch and mode. */
+  updateProtection(patch: ProtectionPatch): Promise<Config> {
+    return this.#mutate((current) => ({
+      ...current,
+      protection: { ...current.protection, ...stripUndefined(patch) },
+    }));
+  }
+
+  /**
+   * Pauses or resumes a site (a lowercase hostname; it also covers subdomains).
+   * Resuming removes the hostname and any parent entry that covers it, so
+   * "resume" always takes effect on the site the user is looking at.
+   */
+  setSitePaused(hostname: string, paused: boolean): Promise<Config> {
+    return this.#mutate((current) => {
+      const covers = (entry: string): boolean => hostname === entry || hostname.endsWith(`.${entry}`);
+      let sites = current.protection.pausedSites;
+      if (paused) {
+        if (!sites.some(covers)) {
+          if (sites.length >= MAX_PAUSED_SITES)
+            throw new Error(`At most ${MAX_PAUSED_SITES} sites can be paused.`);
+          sites = [...sites, hostname].sort();
+        }
+      } else {
+        sites = sites.filter((entry) => !covers(entry));
+      }
+      return { ...current, protection: { ...current.protection, pausedSites: sites } };
+    });
+  }
+
   markOnboardingComplete(): Promise<Config> {
     return this.#mutate((current) => ({ ...current, onboarding: { completedAt: this.#now() } }));
   }
@@ -128,7 +172,7 @@ export class ConfigRepository {
     const loaded = await this.load();
     return this.#serial(async () => {
       if (loaded.readOnly) {
-        throw new Error('Configuration is read-only: it was written by a newer version of noad.');
+        throw new Error('Configuration is read-only: it was written by a newer version of NoAd.');
       }
       const next = v.parse(this.#opts.schema, change(loaded.config));
       await this.#area.set(CONFIG_KEY, next);

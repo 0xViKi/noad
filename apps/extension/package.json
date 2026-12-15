@@ -2,7 +2,7 @@
   "name": "@noad/extension",
   "version": "0.1.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Browser extension: manifests per target, background, content scripts, popup, picker UI, blocked page.",
   "dependencies": {
@@ -15,6 +15,8 @@
     "@noad/browser-adapters": "workspace:*",
     "@noad/storage": "workspace:*",
     "@noad/core": "workspace:*",
+    "@noad/catalog": "workspace:*",
+    "@noad/filter-engine": "workspace:*",
     "@noad/ui-components": "workspace:*"
   },
   "devDependencies": {

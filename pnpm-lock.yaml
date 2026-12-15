@@ -81,9 +81,15 @@ importers:
       '@noad/browser-adapters':
         specifier: workspace:*
         version: link:../../packages/browser-adapters
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@noad/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../../packages/filter-engine
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -109,6 +115,18 @@ importers:
 
   packages/browser-adapters:
     dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../rule-compiler
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -134,15 +152,39 @@ importers:
 
   packages/dns-filtering: {}
 
-  packages/filter-engine: {}
+  packages/filter-engine:
+    dependencies:
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      tldts:
+        specifier: ^7.6.8
+        version: 7.6.8
 
   packages/filter-list-manager: {}
 
   packages/reader-mode: {}
 
-  packages/rule-compiler: {}
+  packages/rule-compiler:
+    dependencies:
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
-  packages/rule-parser: {}
+  packages/rule-parser:
+    dependencies:
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
   packages/scriptlets: {}
 
@@ -1948,6 +1990,13 @@ packages:
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
+
+  tldts-core@7.6.8:
+    resolution: {integrity: sha512-CChhaCa8RBvOIB7nSEntIWHyh9OBUr0ZrrBEDRhBf8BqCeXqzZcDQMEArtwdMRPrgWNXNMburI7RbkPnrcaKQg==}
+
+  tldts@7.6.8:
+    resolution: {integrity: sha512-ThrKz/7EJkhuYCHG89H9uWdrC22NGdmCVe741AiKpOTqVak56tpcx5U6GZGVS91tpOeuyNkrmlbuV5PumPgNdg==}
+    hasBin: true
 
   tmp@0.2.7:
     resolution: {integrity: sha512-e0votIpp4Uo2AJYSzVHV6xCcawuiez3DzqDAbrTc3YxBkplN6e+dM13ZeIcZnDg/QpSuU2zfZ3rzwY8ukEnaXw==}
@@ -3914,6 +3963,12 @@ snapshots:
     dependencies:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
+
+  tldts-core@7.6.8: {}
+
+  tldts@7.6.8:
+    dependencies:
+      tldts-core: 7.6.8
 
   tmp@0.2.7: {}
 

@@ -20,7 +20,7 @@
 
 - **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning). Enterprise-policy deployment is possible but out of scope for v1.
 - **Firefox release** requires every add-on to be signed by Mozilla. Until the project adopts AMO unlisted signing, use a temporary add-on or Developer Edition/Nightly/ESR.
-- **Manifest V2** is not a viable target. Chromium has removed it, so noad ships MV3 everywhere.
+- **Manifest V2** is not a viable target. Chromium has removed it, so NoAd ships MV3 everywhere.
 
 ## Capability matrix
 
@@ -46,7 +46,7 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Rule attribution for each request | 🟡 `onRuleMatchedDebug` only for **unpacked** installs, otherwise `getMatchedRules` (quota: 20 calls per 10 min, exempt on user gesture) + inferred match | ✅ exact | The logger labels each attribution *observed* or *inferred* |
 | Runtime list updates | 🟡 delta into dynamic rules (30,000; 5,000 unsafe) + static rule disabling | ✅ unlimited | Budget meter in the UI |
 | Blocking before the background wakes | ✅ (declarative) | 🟡 event page wakes for listeners ⚑ | |
-| Full engine with blocking webRequest | 🏢 `webRequestBlocking` for force-installed extensions | ✅ | Optional managed build |
+| Full engine with blocking webRequest | 🏢 Full-engine flavour (`chromium-full`, policy-installed) | ✅ | ADR-0012. Linux, or managed Windows/macOS |
 
 ### Cosmetic, scriptlets, HTML
 
@@ -84,6 +84,11 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Toolbar badge with count | ✅ | ✅ | |
 | Notifications | ✅ | ✅ | |
 | Side panel for the logger | 🟡 `sidePanel` | 🟡 `sidebar_action` | Optional; a tab view is the baseline |
+
+## Chromium flavours (ADR-0012)
+
+- **Standard** (`chromium`, load unpacked): every "Chromium" cell above applies.
+- **Full-engine** (`chromium-full`, enterprise-policy install): network filtering matches the Firefox column. The exceptions are CNAME uncloaking, HTML filtering and TLS details, which Chromium never exposes. Available on Linux, and on Windows/macOS only when the machine is domain- or MDM-managed. Vivaldi policy support is ⚑ unverified.
 
 ## Known Chromium-family differences
 

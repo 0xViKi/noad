@@ -7,4 +7,4 @@
     1. *Temporary add-on* via `about:debugging`, in any Firefox. It is removed on restart.
     2. *Permanent install* on Firefox Developer Edition, Nightly or ESR with `xpinstall.signatures.required = false`. Release Firefox does not allow this.
   - If the project gains users later, AMO **unlisted** signing (free, no public listing) can be added to CI without code changes.
-- Consequences: no store-review constraints, but the code still avoids remote code entirely so a listing remains possible. The optional managed Chromium build (`webRequestBlocking` via enterprise policy) stays **post-v1**, because for personal use the unpacked build already gives exact attribution.
+- Consequences: no store-review constraints, but the code still avoids remote code entirely so a listing remains possible. The policy-installed Full-engine Chromium build was later moved into Phase 3 by [ADR-0012](0012-chromium-two-flavours.md).

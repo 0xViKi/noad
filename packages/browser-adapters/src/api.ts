@@ -1,5 +1,5 @@
 /**
- * The subset of the WebExtension API surface noad uses, typed minimally so
+ * The subset of the WebExtension API surface NoAd uses, typed minimally so
  * that tests can supply fakes. Both Chromium MV3 (`chrome.*`) and Firefox
  * (`browser.*`) return promises for every method used here.
  */
@@ -61,7 +61,19 @@ export interface ExtensionApi {
     onRemoved?: EventLike<(set: PermissionSet) => void>;
   };
   storage: { local: StorageAreaLike; session?: StorageAreaLike };
-  tabs: { create(props: { url: string }): Promise<unknown> };
+  tabs: {
+    create(props: { url: string }): Promise<unknown>;
+    query?(q: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    onUpdated?: EventLike<(tabId: number, change: { status?: string; url?: string }) => void>;
+    onRemoved?: EventLike<(tabId: number) => void>;
+    reload?(tabId: number): Promise<void>;
+  };
+  /** The toolbar button (MV3 `action`). */
+  action?: {
+    setBadgeText(details: { tabId?: number; text: string }): Promise<void>;
+    setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+    setBadgeTextColor?(details: { color: string }): Promise<void>;
+  };
   // Optional namespaces: present only when the browser supports them *and*
   // the corresponding permission is declared/granted.
   declarativeNetRequest?: Record<string, unknown>;
@@ -84,7 +96,7 @@ export function getExtensionApi(): ExtensionApi {
   const g = globalThis as { browser?: unknown; chrome?: unknown };
   const api = g.browser ?? g.chrome;
   if (api === undefined || api === null || typeof api !== 'object' || !('runtime' in api)) {
-    throw new Error('noad: WebExtension API is not available in this context.');
+    throw new Error('NoAd: WebExtension API is not available in this context.');
   }
   return api as ExtensionApi;
 }

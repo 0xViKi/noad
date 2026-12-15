@@ -13,6 +13,11 @@ describe.each(Object.entries(PALETTES))('%s palette', (_name, palette) => {
       expect(contrastRatio(palette[fg], palette[bg])).toBeGreaterThanOrEqual(4.5);
     },
   );
+  it('chart series stand out from the surface (3:1 for graphics)', () => {
+    for (const key of ['seriesAds', 'seriesTrackers'] as const) {
+      expect(contrastRatio(palette[key], palette.surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
   it('primary action text is legible on volt', () => {
     expect(contrastRatio(palette.onVolt, palette.volt)).toBeGreaterThanOrEqual(7);
   });

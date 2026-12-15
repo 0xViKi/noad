@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-15. Current phase: **2, Project foundation (complete for review)**. Next: Phase 3, Filtering engine._
+_Last updated: 2026-12-15. Current phase: **3, Filtering engine (P3.1–P3.6 done; P3.7 E2E breadth, differential test, benchmarks and docs remaining)**._
 
 ## What works today (verified)
 
@@ -13,7 +13,16 @@ _Last updated: 2026-12-15. Current phase: **2, Project foundation (complete for 
 | `core`: background wiring (RPC handlers, onboarding on first install) | unit tests + browser test |
 | `ui-components`: design tokens (dark and light, cyberpunk-inspired), theme application with OS-follow, Panel / Button / LevelBadge / StatusDot / Wordmark | WCAG AA contrast tests for every text/background pair |
 | Extension builds for `chromium` and `firefox` from one manifest generator | `pnpm build` |
-| Popup: honest status ("Filtering is not active yet"), live site-access state, capability summary | Chromium browser test |
+| `rule-parser`: uBO/ABP/AdGuard network and cosmetic syntax, hosts and domain lists, `!#if`/`!#include`, diagnostics; parses every bundled list (`docs/FILTER_SYNTAX.md`) | unit tests + real lists |
+| `filter-engine`: indexed matcher with precedence tiers, `$important`, `$badfilter`, `$document`, `$removeparam`, `$csp`, explanations; about 23 µs per request over 194k rules | unit tests |
+| `rule-compiler`: DNR static rulesets with hostname packing, budgets and regex acceptance checked against Chromium | unit tests + Chromium acceptance |
+| Bundled lists (11 open lists, snapshots + lock file) and four modes: Light, Medium (default), Strong, Aggressive | Chromium browser test |
+| Chromium Standard: blocking through static DNR rulesets; mode switch, global on/off, per-site pause | Chromium browser test (real lists, local server) |
+| Chromium Full: signed CRX3, policy installers for Linux/Windows/macOS, `docs/INSTALL_FULL.md` | Linux: installed by policy on Chrome for Testing 158 with `webRequestBlocking`, ads and trackers blocked, uninstall verified. Windows/macOS scripts unverified. |
+| Firefox / Chromium Full: blocking webRequest with the full engine (block, `$removeparam`, `$csp`, pause) | unit tests; Chromium Full verified as above |
+| Statistics: per-page counter + toolbar badge, daily aggregates (ads / trackers / other, top domains) kept 30 days with a size budget, clear on demand | unit tests + Chromium browser test (real DNR matches) |
+| Popup: global switch, pause/resume this site, mode selector, blocked on this page (ads/trackers/other), today, total, 7-day sparkline, top blocked domain | Chromium browser test |
+| Dashboard Overview: protection controls, totals, 30-day stacked chart with table view, top domains, paused sites, clear statistics | Chromium browser test |
 | Onboarding page: grant all-sites access, theme choice (persisted), finish setup (persisted), full capability report with live DNR budget | Chromium browser test (except the native permission prompt) |
 | Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
 | CI workflow: format, lint, typecheck, unit tests, prod dependency audit, build, package, web-ext lint, Chromium smoke tests, artifact upload | passing on GitHub Actions (run 49553700213), with a manual SHA-256 checkout step |
@@ -24,11 +33,15 @@ _Last updated: 2026-12-15. Current phase: **2, Project foundation (complete for 
 |---|---|
 | Firefox build | Builds and passes `web-ext lint` (0 errors). **Not yet loaded in a real Firefox by an automated test.** No Firefox binary in the build container. A web-ext + Marionette smoke test is planned. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
-| Storage drivers | `storage.local`/`session` key-value drivers only. The IndexedDB driver (lists, snapshots, stats) comes with Phase 3/4. |
+| Storage drivers | `storage.local`/`session` key-value drivers only. Lists are bundled files; an IndexedDB driver comes with runtime list updates (Phase 4). |
+| Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
+| Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
+| Dashboard | Overview only; the other sections arrive with their features. |
+| Page counter reset | Resets when the tab starts loading a page; single-page apps that report a load on in-page navigation may reset it early. |
 
 ## Not started
 
-Everything in Phases 3–10. In particular, **noad does not block anything yet.**
+Phases 4–10: runtime list updates and the list manager, cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 
@@ -39,11 +52,12 @@ Everything in Phases 3–10. In particular, **noad does not block anything yet.*
 | `$popup` on Chromium | Not expressible in DNR |
 | Changing system or browser DNS | Out of scope by principle |
 | Local API | Post-v1 (ADR-0008) |
-| Managed Chromium build (`webRequestBlocking`) | Post-v1 (ADR-0004) |
 | Signed Firefox builds / store listings | Personal use first (ADR-0004) |
 
 ## Known limitations
 
+- Lists are build-time snapshots (December 2026). URLhaus and phishing lists aren't bundled yet.
+- Chromium Standard enforces 24,837 DNR rules out of the bundled lists; the rest are listed per code in `docs/FILTER_SYNTAX.md`.
 - Chromium runtime list updates will be bound by the DNR dynamic budget (30,000; 5,000 unsafe; 1,000 regex). This was confirmed live in Chromium 158.
 - Release Firefox cannot permanently install the unsigned build. Use a temporary add-on, or Developer Edition, Nightly or ESR.
 - Bundle size is 688 KB per target, of which ~420 KB is fonts. Subsetting is a Phase 8 task.
@@ -54,10 +68,18 @@ None known.
 
 ## Test coverage
 
-90 unit tests and 6 Chromium browser tests, all passing. See `docs/TESTING.md`.
+Unit tests and 9 Chromium browser tests, all passing (`pnpm check`, `pnpm test:browser`). Firefox has not been run in a real browser yet. See `docs/TESTING.md`.
+
+## Product-owner decisions after Phase 2 review (2026-12-15)
+
+- Renamed to **NoAd** (Not One Ad Displayed), with the new tagline and pillars. Done: manifest, popup, setup page and docs.
+- Relicensed to **GPL-3.0-or-later** (ADR-0011) so uBlock Origin / AdGuard scriptlets and resources can be reused.
+- Two Chromium flavours in Phase 3: **Standard** (unpacked) and **Full-engine** (policy-installed, uBlock Origin level where the OS allows) (ADR-0012).
+- Daily use on Linux, Windows and macOS with Vivaldi, Chrome/Edge, Brave and Firefox.
+- On/off switch (global + per-site pause), Light/Medium/Strong/Aggressive modes and popup analytics: scheduled **with Phase 3** so they work from day one (ADR-0010).
 
 ## Product-owner answers (2026-12-15)
 
 1. Minimum versions: Chromium 128+, Firefox 128 ESR+.
 2. No AMO account: personal use first; Firefox runs unsigned.
-3. Managed Chromium build: post-v1.
+3. Managed Chromium build: originally post-v1; moved into Phase 3 as the Full-engine flavour (ADR-0012).

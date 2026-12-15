@@ -1,4 +1,4 @@
-# noad
+# NoAd
 
 A privacy-first content blocker, privacy and security platform for Chromium-based browsers and Firefox. It combines uBlock Origin-style filtering with filter-list management, DNS-style domain blocking, security protection, Reader Mode and developer tooling.
 
@@ -15,7 +15,8 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Components, data flows, engine design, precedence, storage, security boundaries |
 | [Browser compatibility](docs/BROWSER_COMPATIBILITY.md) | Capability matrix for Chrome, Edge, Brave, Opera, Vivaldi and Firefox |
-| [Feature matrix](docs/FEATURE_MATRIX.md) | Every planned feature with its support level and phase |
+| [Feature list](docs/FEATURES.md) | Every feature, small ones included: done, planned, limited or not included |
+| [Feature matrix](docs/FEATURE_MATRIX.md) | Per-browser support level and mechanism for each feature |
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Phases 1–10 with exit criteria |
 | [Risk register](docs/RISK_REGISTER.md) | |
 | [Research notes](docs/RESEARCH.md) | API research, library and licence evaluation |
@@ -23,6 +24,7 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 | [Development](docs/DEVELOPMENT.md) | Build, load and run the extension |
 | [Testing](docs/TESTING.md) | Suites and current results |
 | [Permissions](docs/PERMISSIONS.md) | Every permission and why |
+| [Installing NoAd Full](docs/INSTALL_FULL.md) | Policy install of the Chromium full-engine build |
 
 ## Quick start
 
@@ -31,7 +33,7 @@ pnpm install
 pnpm build
 ```
 
-Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on.
+Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on. For full uBlock Origin-level filtering on Chromium, install NoAd Full through browser policy instead: see [INSTALL_FULL.md](docs/INSTALL_FULL.md).
 
 ## Repository layout
 
@@ -39,4 +41,4 @@ Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a tempo
 
 ## Licence
 
-[Apache-2.0](LICENSE). This is a clean-room implementation. Third-party filter lists keep their own licences.
+[GPL-3.0-or-later](LICENSE) (ADR-0011). Copyright © 2026 the NoAd contributors. Third-party code reused in NoAd keeps its original notices; filter lists keep their own licences.

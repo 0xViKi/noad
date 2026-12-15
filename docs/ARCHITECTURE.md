@@ -1,4 +1,4 @@
-# noad: Architecture
+# NoAd: Architecture
 
 > **Status:** Phase 1 (Research and Architecture). This document describes the
 > *designed* architecture. Nothing described here is implemented yet unless
@@ -43,13 +43,13 @@ Related documents:
 flowchart LR
   user([User])
   subgraph Browser
-    ext[noad extension]
+    ext[NoAd extension]
     native[(Browser network stack<br/>DNR / webRequest)]
     pages[Web pages]
   end
   lists[(Filter-list hosts<br/>e.g. easylist.to, GitHub raw)]
   feeds[(Threat feeds<br/>e.g. URLhaus)]
-  cli[noad CLI<br/>Node.js]
+  cli[NoAd CLI<br/>Node.js]
   files[(Local files:<br/>lists, backups)]
 
   user --> ext
@@ -298,7 +298,7 @@ Because static rulesets can only change with a new release, list updates downloa
 
 **Firefox (webRequest).** The full engine runs in the background with blocking `webRequest`, giving exact attribution, CNAME uncloaking (`dns.resolve`), HTML filtering (`filterResponseData`) and TLS info (`getSecurityInfo`). DNR is also available in Firefox, but we don't use it for list rules there; we may use it later for startup-race coverage before the event page wakes.
 
-**Chromium, policy-installed (optional).** Chrome permits `webRequestBlocking` in MV3 for enterprise force-installed extensions. A future "managed" build can enable the Firefox-style engine path. This is marked *partial / optional* in the capability matrix.
+**Chromium Full-engine flavour (policy-installed).** Chrome permits `webRequestBlocking` in MV3 for extensions force-installed by enterprise policy. The `chromium-full` build uses the same engine path as Firefox, with DNR as an early backstop. It is available where policy install of self-hosted extensions is honoured (Linux; domain- or MDM-managed Windows and macOS). See [ADR-0012](adr/0012-chromium-two-flavours.md).
 
 ---
 
@@ -325,13 +325,13 @@ Functional preservation:
 
 ## 7. DNS-oriented filtering
 
-An extension cannot see or replace DNS resolution. noad's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
+An extension cannot see or replace DNS resolution. NoAd's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
 
 - hosts, DNS-blocklist and wildcard formats parsed into `HostRule`s, then compiled to DNR `requestDomains` blocks (Chromium) or engine hostname tables (Firefox);
 - `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button (which adds a session allow rule);
 - **CNAME uncloaking** (Firefox only, opt-in): `dns.resolve` on third-party hostnames, with the canonical name matched against the same tables.
 
-The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **noad never changes system or browser DNS settings.**
+The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **NoAd never changes system or browser DNS settings.**
 
 ---
 

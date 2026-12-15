@@ -81,13 +81,50 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 1, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 2, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 1, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 2, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
+  });
+
+  it('migrates a released v1 config to v2, keeping settings and a backup', async () => {
+    const v1 = {
+      schemaVersion: 1,
+      onboarding: { completedAt: 5 },
+      ui: { theme: 'dark', mode: 'advanced' },
+      stats: { retentionDays: 30, perSiteBreakdown: false },
+      storage: { budgetMB: 200 },
+    };
+    const area = memoryStorageArea({ [CONFIG_KEY]: v1 });
+    const loaded = await new ConfigRepository(area, { now: clock() }).load();
+    expect(loaded.diagnostics).toEqual([]);
+    expect(loaded.config).toEqual({
+      ...v1,
+      schemaVersion: 2,
+      protection: { enabled: true, mode: 'medium', pausedSites: [] },
+    });
+    expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
+  });
+
+  it('updates protection and paused sites', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    await repo.updateProtection({ mode: 'strong' });
+    expect((await repo.updateProtection({ enabled: false })).protection).toMatchObject({
+      enabled: false,
+      mode: 'strong',
+    });
+    await repo.setSitePaused('example.com', true);
+    // Already covered by example.com.
+    expect((await repo.setSitePaused('www.example.com', true)).protection.pausedSites).toEqual([
+      'example.com',
+    ]);
+    await repo.setSitePaused('a.test', true);
+    // Resuming a subdomain removes the covering entry.
+    expect((await repo.setSitePaused('www.example.com', false)).protection.pausedSites).toEqual(['a.test']);
+    await expect(repo.setSitePaused('Bad Host', true)).rejects.toThrow();
   });
 
   it('never overwrites data from a newer version', async () => {

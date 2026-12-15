@@ -2,10 +2,15 @@
   "name": "@noad/filter-engine",
   "version": "0.0.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "In-memory matcher: token index, hostname tables, precedence tiers, explanation traces, binary snapshots. Pure.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/rule-parser": "workspace:*",
+    "@noad/shared-types": "workspace:*",
+    "tldts": "^7.6.8"
   }
 }

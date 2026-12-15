@@ -130,7 +130,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         'dnr',
         'Declarative network filtering',
         'partial',
-        'Available, but on Firefox noad enforces list rules with blocking webRequest (more expressive).',
+        'Available, but on Firefox NoAd enforces list rules with blocking webRequest (more expressive).',
       ),
     );
   } else {
@@ -150,7 +150,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     const g = gated(
       await perm('declarativeNetRequestFeedback'),
       dnrLimits !== null,
-      'Requested with the request logger (Phase 3/5).',
+      'Declared by the Chromium Standard build (statistics, later the logger).',
     );
     entries.push(
       g
@@ -173,14 +173,33 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
 
   // Blocking webRequest
   if (!isFirefox) {
-    entries.push(
-      entry(
-        'webRequest.blocking',
-        'Blocking webRequest',
-        'unsupported',
-        'Chromium MV3 allows blocking webRequest only for policy-installed extensions.',
-      ),
-    );
+    if (target === 'chromium-full') {
+      const active = (await perm('webRequestBlocking')) === 'granted' && has(api, 'webRequest');
+      entries.push(
+        active
+          ? entry(
+              'webRequest.blocking',
+              'Blocking webRequest',
+              'full',
+              'Policy-installed: the full engine is active.',
+            )
+          : entry(
+              'webRequest.blocking',
+              'Blocking webRequest',
+              'unsupported',
+              'Not policy-installed, so Chromium ignores webRequestBlocking and nothing is blocked. Install with the policy script (docs/INSTALL_FULL.md).',
+            ),
+      );
+    } else {
+      entries.push(
+        entry(
+          'webRequest.blocking',
+          'Blocking webRequest',
+          'unsupported',
+          'Chromium MV3 allows blocking webRequest only for policy-installed extensions (NoAd Full).',
+        ),
+      );
+    }
     entries.push(
       entry(
         'webRequest.filterResponseData',
@@ -306,7 +325,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         'contentSettings',
         'Site permission settings',
         'unsupported',
-        'Firefox has no contentSettings API; noad audits the current site via the Permissions API instead (Phase 6).',
+        'Firefox has no contentSettings API; NoAd audits the current site via the Permissions API instead (Phase 6).',
       ),
     );
   } else {

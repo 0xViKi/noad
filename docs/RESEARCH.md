@@ -44,18 +44,18 @@ uBO's public wiki and its filter-syntax documentation describe the capabilities 
 
 **uBO Lite** (the MV3 variant) illustrates the Chromium ceiling: static rulesets only, generated at build time, with filtering modes that trade capability for permissions. Our Chromium design extends this with dynamic-rule deltas, user rules and an optional managed full-engine build.
 
-No uBO source code or assets are used. noad is a clean-room implementation from public syntax documentation ([ADR-0001](adr/0001-licence-apache-2.md)).
+Since the move to GPL-3.0 ([ADR-0011](adr/0011-relicense-gpl-3.md)), uBO's scriptlets and redirect resources may be reused with attribution. The engine remains NoAd's own.
 
 ## 3. Open-source library evaluation
 
-| Library | Licence | Role in noad | Decision |
+| Library | Licence | Role in NoAd | Decision |
 |---|---|---|---|
 | `@ghostery/adblocker` 2.20 | MPL-2.0 | Mature TypeScript engine with a DNR converter | **Dev-only oracle** for differential tests and benchmarks. Not a runtime dependency ([ADR-0003](adr/0003-own-engine.md)). |
 | `@adguard/agtree` 5.0 | MIT | Adblock syntax AST (ABP, uBO, AdGuard) | **Dev-only oracle** for parser differential tests. Could be considered as a runtime parser if ours lags. |
-| `@adguard/tsurlfilter`, `@adguard/scriptlets` | GPL-3.0 | Engine and scriptlets | **Rejected**: incompatible with Apache-2.0 distribution. |
-| uBlock Origin | GPL-3.0 | Reference behaviour | **Documentation only**, no code. |
+| `@adguard/tsurlfilter`, `@adguard/scriptlets` | GPL-3.0 | Engine and scriptlets | Scriptlets: **candidate for reuse** in Phase 5 (ADR-0011). Engine: reference only; we keep our own (ADR-0003). |
+| uBlock Origin | GPL-3.0 | Reference behaviour, scriptlets, redirect resources | Scriptlets and resources: **candidate for reuse** with attribution (Phase 5). Code may be consulted for semantics (ADR-0011). |
 | `adblock-rs` (Brave) | MPL-2.0 | Rust engine (WASM possible) | Not adopted. Rust/WASM only if profiling justifies it ([ADR-0002](adr/0002-typescript-engine-no-wasm.md)). |
-| `@eyeo/webext-ad-filtering-solution` | GPL-3.0 | ABP engine | Rejected (licence). |
+| `@eyeo/webext-ad-filtering-solution` | GPL-3.0 | ABP engine | Not needed (licence is no longer a barrier). |
 | `tldts` 7 | MIT (PSL data MPL-2.0) | Public Suffix List, eTLD+1 | **Adopt** (runtime). |
 | `@mozilla/readability` 0.6 | Apache-2.0 | Article extraction | **Adopt** ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)). |
 | `webextension-polyfill` 0.12 | MPL-2.0 | Promise-based `browser.*` | **Probably not**: MV3 Chromium APIs are promise-based already. Thin typed adapters instead. Revisit in Phase 2. |
@@ -68,7 +68,7 @@ No uBO source code or assets are used. noad is a clean-room implementation from 
 | `web-ext` 10 | MPL-2.0 (dev tool) | Firefox run, lint, sign | **Adopt** (dev only). |
 | WXT | MIT | Extension framework | **Not adopted**: plain Vite and our own manifest generator keep the build transparent. Re-evaluate if build complexity grows. |
 
-All adopted runtime licences (MIT, ISC, Apache-2.0, and MPL-2.0 for PSL data via `tldts`) are compatible with an Apache-2.0 project, with notices.
+All adopted runtime licences (MIT, ISC, Apache-2.0, and MPL-2.0 for PSL data via `tldts`) are compatible with NoAd's GPL-3.0-or-later licence (ADR-0011), with notices.
 
 ## 4. Filter-list licensing (to verify per entry in Phase 4)
 

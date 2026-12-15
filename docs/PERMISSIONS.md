@@ -1,26 +1,29 @@
 # Permissions
 
-Every permission noad declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
+Every permission NoAd declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
 
-## Current build (v0.1.0, Phase 2 foundation)
+## Current build (v0.1.0, Phase 3)
+
+Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** (`chromium-full`, installed by enterprise policy) and **Firefox** (`firefox`).
 
 | Permission | Type | Targets | Why it is needed | Install warning |
 |---|---|---|---|---|
-| `storage` | required | all | Persist configuration (theme, onboarding state) locally. Nothing leaves the device. | none |
-| `declarativeNetRequest` | required | all | Network blocking on Chromium (Phase 3). Also read today to report the browser's real rule-budget limits. | "Block content on any page" |
-| `<all_urls>` | **optional** host permission | all | Requested only when the user clicks "Grant access to all sites". Cosmetic filtering, the request logger, and on Firefox all network blocking, need it (ADR-0009). | shown at request time |
+| `storage` | required | all | Persist configuration (protection mode, paused sites, theme, onboarding state) locally. Nothing leaves the device. | none |
+| `activeTab` | required | all | The popup reads the current tab's address only while it is open, to show its hostname and pause or resume protection on that site. No standing access to tabs. | none |
+| `declarativeNetRequestFeedback` | required | Chromium Standard | Statistics: Chromium reports each matched DNR rule (`onRuleMatchedDebug`, unpacked installs only). NoAd keeps the count, the list's category and the blocked request's registrable domain; the URL itself is discarded. | "Read your browsing history" |
+| `declarativeNetRequest` | required | Chromium Standard | Network blocking with the bundled static rulesets; paused sites as one `allowAllRequests` rule. Also used to report the browser's real rule-budget limits. Blocking rules need no host access. | "Block content on any page" |
+| `webRequest`, `webRequestBlocking` | required | Firefox, Chromium Full | The in-memory filtering engine decides each request (block, strip tracking parameters, add `$csp` headers). Chromium honours `webRequestBlocking` only for policy-installed extensions; unpacked Chromium Full blocks nothing and says so in the capability report. | Firefox: none beyond host access |
+| `<all_urls>` | **optional** host permission | Chromium Standard, Firefox | Requested only when the user clicks "Grant access to all sites". On Firefox all network blocking needs it; on Chromium, cosmetic filtering and the logger (later phases) will (ADR-0009). | shown at request time |
+| `<all_urls>` | required host permission | Chromium Full | Policy installs grant it at install; blocking webRequest cannot work without it. | none (policy install) |
 
-Not declared: `tabs`, `webRequest`, `scripting`, `userScripts`, `dns`, `privacy`, `contentSettings`, `downloads`, `notifications`, `declarativeNetRequestFeedback`. Each will be added together with the feature that uses it. The capability report labels them **Not yet requested**.
+Not declared: `tabs`, `scripting`, `userScripts`, `dns`, `privacy`, `contentSettings`, `downloads`, `notifications`, `alarms`, `webNavigation`. Each will be added together with the feature that uses it. The capability report labels them **Not yet requested**.
 
 ## Planned additions
 
 | Permission | Phase | Purpose |
 |---|---|---|
-| `webRequest`, `webRequestBlocking` | 3 | Firefox enforcement backend (blocking listener) |
 | `webRequest` (observe) | 5 | Chromium request logger |
-| `declarativeNetRequestFeedback` | 3/5 | Rule attribution in the logger |
 | `scripting` | 5 | Cosmetic CSS, element picker, Reader Mode, MAIN-world scriptlets |
-| `activeTab` | 5 | Picker and Reader Mode on user gesture without broad access |
 | `webNavigation` | 5 | Inject cosmetic CSS at commit time |
 | `alarms` | 4 | Scheduled filter-list updates |
 | `userScripts` | 5 | Dynamic scriptlets (Chromium: the user must also enable "Allow User Scripts") |

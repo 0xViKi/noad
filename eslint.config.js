@@ -53,11 +53,16 @@ export default tseslint.config(
         { name: 'browser', message: 'Use @noad/browser-adapters.' },
       ],
       '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
+      ],
     },
   },
   {
-    files: ['packages/browser-adapters/src/**/*.ts'],
+    // The adapters own the browser globals; browser tests and the regex checker
+    // run code inside the browser through Playwright.
+    files: ['packages/browser-adapters/src/**/*.ts', 'tests/browser/**/*.ts', 'scripts/check-regexes.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {

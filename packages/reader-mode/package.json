@@ -2,7 +2,7 @@
   "name": "@noad/reader-mode",
   "version": "0.0.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Article extraction (Mozilla Readability + noad layers) and reversible shadow-DOM reader overlay.",
   "exports": {

@@ -1,0 +1,225 @@
+# NoAd: Complete Feature List
+
+Every feature, including the small ones, with its status. It is updated as each phase lands.
+
+**Legend**
+- ✅ Works now (v0.1.0)
+- 🔜 Planned, with the phase that delivers it
+- 🟡 Planned, but limited by the browser (the limit is stated)
+- ⏳ Later (after v1)
+- ❌ Not included (reason given)
+
+"Chromium" means Chrome, Edge, Brave, Opera and Vivaldi. Limits marked "Chromium" apply to the **Standard** flavour; the **Full-engine** flavour (ADR-0012) lifts the network-rule caps.
+
+---
+
+## 1. Already working (v0.1.0)
+
+| Feature | Status |
+|---|---|
+| Installs on Chromium browsers (load unpacked) | ✅ tested in Chromium; you confirmed Vivaldi |
+| Firefox build (temporary add-on or Developer Edition/Nightly/ESR) | ✅ builds and passes Mozilla's linter; not yet tested running in Firefox |
+| Setup page opens automatically on first install | ✅ |
+| "Grant access to all sites" button (optional permission) | ✅ |
+| Theme: System / Dark / Light, saved | ✅ |
+| "Finish setup", saved | ✅ |
+| Live browser capability report (what this browser can and can't do) | ✅ |
+| Live rule-budget table (Chromium's real blocking-rule limits) | ✅ |
+| Popup: wordmark, version, browser name, site-access status, capability summary | ✅ |
+| Popup states honestly that filtering is not active yet | ✅ |
+| NoAd branding (name, full name, tagline, pillars, NO\|AD wordmark, icon) | ✅ |
+| Settings survive corruption (backup + reset) and are never overwritten by an older version | ✅ |
+| Web pages cannot send messages to the extension | ✅ tested |
+| No telemetry, no account, no server | ✅ |
+| Release zips for Chromium and Firefox; CI on GitHub | ✅ |
+
+## 2. Core blocking: Phase 3 (next)
+
+| Feature | Status |
+|---|---|
+| Block ads and trackers by URL and domain | 🔜 P3 |
+| Filter syntax: EasyList / ABP, uBlock Origin extensions, AdGuard subset | 🔜 P3 |
+| Hosts files and plain domain lists | 🔜 P3 |
+| Options: `$script $image $media $font $xhr $subdocument $websocket $ping $other`, `$third-party`/`$first-party`, `$domain=`, `$to=`, `$denyallow`, `$method`, `$important`, `$match-case`, `$badfilter`, `$document` | 🔜 P3 |
+| Exception rules (`@@`) and a documented precedence order | 🔜 P3 |
+| Regex rules | 🟡 P3: Chromium allows at most 1,000 regex rules and only RE2 syntax; Firefox is unlimited |
+| Redirect rules (serve a harmless file instead of blocking) | 🟡 P3/P5: Chromium has a 5,000-rule limit |
+| `$removeparam` (strip tracking parameters) | 🟡 P3: Chromium supports exact parameter names only; Firefox supports regex too |
+| `$csp`, `$header=` | 🟡 P3: limited on Chromium |
+| `$popup` (block pop-up windows) | 🟡 Firefox only, best effort; ❌ Chromium |
+| A clear message for every rule NoAd can't support (never silently ignored) | 🔜 P3 |
+| Duplicate and redundant rule removal | 🔜 P3 |
+| Chromium **Standard** flavour: declarative rules, load unpacked (about uBlock Origin Lite level, extended) | 🔜 P3 |
+| Chromium **Full-engine** flavour: full engine via policy install (about classic uBlock Origin level) | 🟡 P3: Linux, or domain/MDM-managed Windows/macOS; Vivaldi to be verified |
+| Per-OS install scripts for the Full-engine flavour (Linux, Windows, macOS) | 🔜 P3 |
+| Firefox enforcement via the full in-memory engine (more powerful) | 🔜 P3 |
+| Rule-budget meter, with an exact list of rules that didn't fit | 🔜 P3 (Chromium) |
+| **On/off switch** (popup + dashboard) | 🔜 P3 |
+| **Pause on this site** (popup) | 🔜 P3 |
+| **Modes: Light / Medium / Strong / Aggressive** (popup + dashboard) | 🔜 P3 (parts of Strong and Aggressive arrive in P5 and P6; the UI shows which) |
+| **Popup stats**: blocked on this page (ads vs trackers) | 🔜 P3 |
+| **Popup stats**: blocked today and in total | 🔜 P3 |
+| **Popup stats**: 7-day sparkline | 🔜 P3 |
+| **Popup stats**: top blocked domain on this page | 🔜 P3 |
+| Toolbar badge with the blocked count | 🔜 P3 |
+| Dashboard page: Overview (switch, mode, stats) + capability report | 🔜 P3 |
+| Bundled default lists (EasyList, EasyPrivacy), with licence attribution | 🔜 P3 |
+| Statistics stored as daily totals only, kept 30 days, one-click clear, automatic trimming | 🔜 P3 |
+| Correctness tests against Ghostery's engine on full real lists | 🔜 P3 |
+| Speed and memory benchmarks | 🔜 P3 |
+
+## 3. Filter lists: Phase 4
+
+| Feature | Status |
+|---|---|
+| Built-in catalogue of lists (10 categories) | 🔜 P4 |
+| Per list: name, description, source, maintainer, licence, rule count, last update, recommendation | 🔜 P4 |
+| Catalogue search, category filter, sorting | 🔜 P4 |
+| Subscribe / unsubscribe / enable / disable / pause | 🔜 P4 |
+| Add a custom list by URL (incl. GitHub/GitLab raw files) | 🟡 P4: on Chromium, counts against the 30,000 dynamic-rule limit |
+| Import local files (.txt .list .hosts .dat, JSON) | 🔜 P4 |
+| Automatic updates (configurable interval), update on startup, manual update | 🔜 P4 |
+| Update status, last-updated time, failure reports, automatic retry | 🔜 P4 |
+| Safe updates: size limits, validation, previous versions kept, one-click rollback | 🔜 P4 |
+| A failed update never breaks the working setup | 🔜 P4 |
+| Warnings: duplicate lists, overlap, invalid rules, outdated, oversized, suspicious sources | 🔜 P4 |
+| "Which lists contribute the most rules" | 🔜 P4 |
+| Import uBlock Origin / AdGuard backups, with a compatibility report | 🟡 P4: unsupported parts are listed, not silently dropped |
+
+## 4. Advanced blocking: Phase 5
+
+| Feature | Status |
+|---|---|
+| Cosmetic filtering: hide leftover ad boxes and empty spaces | 🔜 P5 (needs site access) |
+| Site-specific and generic hiding rules, plus exceptions | 🔜 P5 |
+| Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | 🔜 P5 |
+| Works on dynamic pages and single-page apps | 🔜 P5 |
+| Cookie-banner, newsletter-popup and sticky-overlay removal (Strong mode) | 🔜 P5 |
+| Restores scrolling when an overlay locked the page | 🔜 P5 |
+| Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |
+| Explains when content is locked server-side (no paywall bypass) | 🔜 P5 |
+| Scriptlets (neutralise anti-adblock and ad scripts), reusing uBlock Origin / AdGuard scriptlets (ADR-0011) | 🟡 P5: full on Firefox; Chromium needs you to enable "Allow User Scripts" for list updates to apply |
+| Redirect resources (harmless stand-ins for blocked scripts), reused from uBlock Origin | 🔜 P5 |
+| HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
+| **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
+| Picker warns when a rule is too broad or would hide main content | 🔜 P5 |
+| **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | 🔜 P5 |
+| DNS page: blocked and allowed domains, source list, reason | 🔜 P5 |
+| CNAME uncloaking (catch trackers disguised as first-party) | 🟡 Firefox only; ❌ Chromium |
+| Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | 🔜 P5 |
+| Per-site allowlist and denylist | 🔜 P5 |
+| Temporary per-site exceptions with expiry | 🔜 P5 |
+| Reset a site to defaults | 🔜 P5 |
+| Custom and Allowlist-only modes | 🔜 P5 |
+| Multiple custom profiles: duplicate, rename, import/export, per-site assignment | 🔜 P5 |
+| Automatic profile choice by site rule (always visible, never silent) | 🔜 P5 |
+| **Network request logger**: live list, filter, search, sort | 🔜 P5 (needs site access) |
+| Logger: why blocked/allowed, which rule, which list | 🟡 exact on Firefox and unpacked Chromium; inferred and labelled otherwise |
+| Logger: create a block or allow rule from a request, temporary allow/block | 🔜 P5 |
+| Logger: export to JSON and CSV | 🔜 P5 |
+| Logger is memory-only (nothing saved to disk) | 🔜 P5 |
+
+## 5. Privacy & security: Phase 6
+
+| Feature | Status |
+|---|---|
+| URL cleaning (remove utm_, fbclid, gclid…) | 🔜 P6 |
+| WebRTC IP-leak setting | 🟡 P6: uses the browser's own setting; a mitigation, not a guarantee |
+| Third-party cookie setting | 🟡 P6: browser's own setting, shown as such |
+| Fingerprinting mitigation (Aggressive mode) | 🟡 P6: opt-in, partial, never claimed complete |
+| Camera / microphone / location / notification permission audit | 🟡 P6: full on Chromium; current site only on Firefox |
+| Block notification-permission spam | 🟡 P6 |
+| Malware, phishing and cryptomining domain blocking (open threat lists such as URLhaus) | 🔜 P6 |
+| Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | 🔜 P6, with confidence level shown |
+| Fake login page warning | 🟡 P6: heuristic, with confidence level |
+| Suspicious redirect-chain detection | 🔜 P6 |
+| Dangerous download warnings | 🔜 P6 (optional permission) |
+| HTTPS / certificate details | 🟡 Firefox only; NoAd never overrides the browser's own warnings |
+| Site security panel: third parties, trackers, warnings, permissions | 🔜 P6 |
+| Privacy score with a published formula and per-site breakdown | 🔜 P6 |
+| Third-party script and resource audit | 🔜 P6 |
+| Newly-registered-domain warnings | ❌ no reliable local data; NoAd won't judge a site by its age |
+
+## 6. Reader Mode: Phase 7
+
+| Feature | Status |
+|---|---|
+| One-click Reader Mode toggle (popup) and keyboard shortcut | 🔜 P7 |
+| Extracts title, author, date, text, headings, lists, images, captions, tables, quotes, links | 🔜 P7 |
+| Removes ads, nav bars, sidebars, popups, social widgets | 🔜 P7 |
+| Themes: light, dark, sepia | 🔜 P7 |
+| Font size, font family, line spacing, content width | 🔜 P7 |
+| Text-only mode, image controls, reading progress bar | 🔜 P7 |
+| Turns off instantly without reloading the page | 🔜 P7 |
+| Per-site preferences; auto-open on chosen sites | 🔜 P7 |
+| Clear message when a page can't be converted | 🔜 P7 |
+| No paywall or login bypass | 🔜 P7 (by design) |
+
+## 7. Dashboard & UX: Phase 8
+
+| Feature | Status |
+|---|---|
+| Full dashboard with sidebar: Overview, Statistics, Privacy, Logger, Lists, Rules, Sites, Security, DNS, Reader, Performance, Activity, Import/Export, Settings, Diagnostics | 🔜 P8 (Overview in P3; each section lands with its feature) |
+| Simple / Advanced mode | 🔜 P8 |
+| Charts: blocked over time, categories, top domains, top trackers, list contribution | 🔜 P8 |
+| Interactive tracker relationship graph (observed vs inferred clearly marked) | 🔜 P8 |
+| Performance panel (NoAd's own overhead) | 🔜 P8 |
+| Activity history | 🔜 P8 |
+| Notifications: security events, update failures (no spam for ordinary blocks) | 🔜 P8 |
+| Notification preferences | 🔜 P8 |
+| Command palette | 🔜 P8 |
+| Search across lists, rules, domains, sites, logs | 🔜 P8 |
+| Keyboard shortcuts: toggle protection, reader, dashboard, logger, picker, pause | 🟡 P8: Chromium pre-assigns at most 4; the rest you set in the browser's shortcuts page |
+| Local filter-list recommendations from your browsing (opt-in, explained) | 🔜 P8 |
+| "This site may be broken by filtering" detection | 🔜 P8 |
+| Anti-adblock wall detection | 🟡 P8: best effort |
+| Font subsetting to shrink the extension | 🔜 P8 |
+
+## 8. Developer tooling: Phase 9
+
+| Feature | Status |
+|---|---|
+| Rule editor: highlighting, autocomplete, error messages, rule explanations | 🔜 P9 |
+| Editor: search/replace, comments, grouping, undo/redo, version history | 🔜 P9 |
+| Rule simulator: enter a URL + type, see matching rules, exceptions, final decision, why | 🔜 P9 |
+| Simulator shows per-browser differences | 🔜 P9 |
+| Test rules without saving | 🔜 P9 |
+| CLI (`noad`): validate lists, compile, test URLs, import/export, inspect, diagnose | 🔜 P9 |
+| Developer diagnostics: engine status, compile info, debug log, config inspector | 🔜 P9 |
+| Full backup / restore, automatic backup before big changes, rollback | 🔜 P9 |
+| Export: everything, lists, rules, allowlist, denylist, profiles (JSON + text) | 🔜 P9 |
+| Import preview, conflict and duplicate report | 🔜 P9 |
+| Move settings between browsers (manual export/import) | 🔜 P9 |
+
+## 9. Hardening & release: Phase 10
+
+| Feature | Status |
+|---|---|
+| Automated tests on Chrome, Edge, Brave, Opera, Vivaldi and Firefox | 🔜 P10 |
+| Security tests (malicious lists/imports, message boundaries, injection) | 🔜 P10 |
+| Performance report | 🔜 P10 |
+| Complete documentation set (user guide, privacy, security, filter syntax, API, troubleshooting) | 🔜 P10 |
+| Licence audit and third-party notices | 🔜 P10 |
+| Versioned release packages per browser | 🔜 P10 |
+
+## 10. Later (after v1)
+
+| Feature | Status |
+|---|---|
+| Local API (a helper app so scripts on your computer can control NoAd) | ⏳ |
+| Signed Firefox build (permanent install on normal Firefox) | ⏳ when there are users |
+| Logger in a browser side panel | ⏳ |
+| Store listings (Chrome Web Store, Firefox Add-ons, Edge Add-ons) | ⏳ |
+
+## 11. Not included
+
+| Feature | Reason |
+|---|---|
+| Changing your system or browser DNS | Out of scope by principle; NoAd explains your DNS options instead |
+| Replacing DNS for the whole device | Browser extensions can't |
+| Paywall / login bypass | Not allowed by design |
+| Auto-accepting or auto-rejecting cookie consent | Hiding a banner is not consent; NoAd won't make legal choices for you |
+| Complete fingerprinting protection | No extension can guarantee it |
+| Telemetry, accounts, cloud sync | Against the product's principles |
+| Safari | Not targeted |
+| Manifest V2 builds | Removed from Chromium |

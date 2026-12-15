@@ -1,92 +1,289 @@
-import type { CapabilityReport, SupportLevel } from '@noad/shared-types';
-import { openExtensionPage } from '@noad/browser-adapters';
-import { Button, Panel, StatusDot, Wordmark, levelLabel } from '@noad/ui-components';
+import { useCallback, useEffect, useState } from 'react';
+import type { CapabilityReport, ProtectionMode, ProtectionState, StatsSummary } from '@noad/shared-types';
+import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
+import {
+  Button,
+  ModeSelector,
+  Panel,
+  PowerSwitch,
+  SERIES,
+  Sparkline,
+  StatusDot,
+  Wordmark,
+  formatCount,
+} from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
-import { api, useRpcQuery } from './shared/rpc.ts';
+import { api, rpc } from './shared/rpc.ts';
 
-function SiteAccess({ report }: { report: CapabilityReport }) {
-  const { allSites, origins } = report.hostAccess;
-  const tone = allSites ? 'lime' : origins.length > 0 ? 'amber' : 'cyan';
-  const text = allSites
-    ? 'All sites'
-    : origins.length > 0
-      ? `${origins.length} site pattern(s)`
-      : 'Not granted';
+interface ActiveTab {
+  id: number | null;
+  /** Hostname of an http(s) page, else null (NoAd does not filter it). */
+  hostname: string | null;
+}
+
+async function activeTab(): Promise<ActiveTab> {
+  const [tab] = (await api.tabs.query?.({ active: true, currentWindow: true })) ?? [];
+  let hostname: string | null = null;
+  try {
+    const url = new URL(tab?.url ?? '');
+    if (url.protocol === 'http:' || url.protocol === 'https:') hostname = url.hostname;
+  } catch {
+    // No URL: a browser page, or no access to this tab.
+  }
+  return { id: tab?.id ?? null, hostname };
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function StatusLine({ state, sitePaused }: { state: ProtectionState; sitePaused: boolean }) {
+  const { settings, backend } = state;
+  let tone: 'lime' | 'amber' | 'crimson' | 'muted' = 'lime';
+  let text = 'Protected';
+  if (!settings.enabled) [tone, text] = ['muted', 'Protection is off everywhere'];
+  else if (backend.error) [tone, text] = ['crimson', `Filtering failed: ${backend.error}`];
+  else if (!backend.ready) [tone, text] = ['amber', 'Loading filters…'];
+  else if (sitePaused) [tone, text] = ['amber', 'Paused on this site'];
   return (
-    <div className="flex items-center justify-between text-sm" data-testid="site-access">
-      <span className="text-muted">Site access</span>
-      <span className="text-text flex items-center gap-2">
-        <StatusDot tone={tone} />
-        {text}
-      </span>
+    <p className="flex items-center gap-2 text-sm" data-testid="protection-status" role="status">
+      <StatusDot tone={tone} />
+      <span className={tone === 'crimson' ? 'text-crimson' : 'text-text'}>{text}</span>
+    </p>
+  );
+}
+
+function SiteRow({
+  tab,
+  state,
+  onPause,
+  needsReload,
+}: {
+  tab: ActiveTab;
+  state: ProtectionState;
+  onPause: (paused: boolean) => void;
+  needsReload: boolean;
+}) {
+  if (!tab.hostname) {
+    return <p className="text-muted text-xs">NoAd does not filter this page.</p>;
+  }
+  const paused = isSitePaused(state.settings.pausedSites, tab.hostname);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-muted text-[11px] tracking-wider uppercase">This site</p>
+          <p
+            className="text-text truncate font-mono text-sm"
+            title={tab.hostname}
+            data-testid="site-hostname"
+          >
+            {tab.hostname}
+          </p>
+        </div>
+        <PowerSwitch
+          size="sm"
+          on={!paused}
+          disabled={!state.settings.enabled}
+          label={paused ? `Resume NoAd on ${tab.hostname}` : `Pause NoAd on ${tab.hostname}`}
+          onChange={(on) => onPause(!on)}
+        />
+      </div>
+      {needsReload && tab.id !== null && (
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline-offset-2 hover:underline"
+          onClick={() => void api.tabs.reload?.(tab.id!).then(() => window.close())}
+        >
+          Reload the page to apply
+        </button>
+      )}
     </div>
   );
 }
 
-function Summary({ report }: { report: CapabilityReport }) {
-  const counts = new Map<SupportLevel, number>();
-  for (const e of report.entries) counts.set(e.level, (counts.get(e.level) ?? 0) + 1);
+function Stats({ stats }: { stats: StatsSummary }) {
+  const page = stats.page ?? { ads: 0, trackers: 0, other: 0 };
+  const pageTotal = page.ads + page.trackers + page.other;
+  const sum = (c: StatsSummary['today']) => c.ads + c.trackers + c.other;
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs" data-testid="capability-summary">
-      {[...counts].map(([level, n]) => (
-        <li key={level} className="flex justify-between">
-          <span className="text-muted">{levelLabel(level)}</span>
-          <span className="text-text font-mono">{n}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3" data-testid="popup-stats">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-muted text-[11px] tracking-wider uppercase">Blocked on this page</p>
+          <p className="font-display text-text text-4xl leading-none font-bold" data-testid="page-blocked">
+            {formatCount(pageTotal)}
+          </p>
+        </div>
+        <ul className="flex flex-col gap-0.5 text-xs">
+          {(['ads', 'trackers', 'other'] as const).map((c) => (
+            <li key={c} className="flex items-center justify-end gap-1.5">
+              <span className="text-muted">{SERIES[c].label}</span>
+              <span className="text-text min-w-6 text-right font-mono" data-testid={`page-${c}`}>
+                {formatCount(page[c])}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="border-line grid grid-cols-2 gap-3 border-t pt-3">
+        <div>
+          <p className="text-muted text-[11px] tracking-wider uppercase">Today</p>
+          <p className="text-text font-mono text-lg" data-testid="today-blocked">
+            {formatCount(sum(stats.today))}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted text-[11px] tracking-wider uppercase">Total</p>
+          <p
+            className="text-text font-mono text-lg"
+            title={`Since ${new Date(stats.since).toLocaleDateString()}`}
+            data-testid="total-blocked"
+          >
+            {formatCount(sum(stats.total))}
+          </p>
+        </div>
+      </div>
+      <Sparkline points={stats.last7} />
+      <div className="border-line flex flex-col gap-0.5 border-t pt-3">
+        <span className="text-muted text-[11px] tracking-wider uppercase">Top blocked domain · 7 days</span>
+        <span className="flex justify-between gap-3 font-mono text-sm" data-testid="top-domain">
+          <span className="text-text truncate">{stats.topDomain?.domain ?? 'none yet'}</span>
+          {stats.topDomain && <span className="text-muted">{formatCount(stats.topDomain.count)}</span>}
+        </span>
+      </div>
+    </div>
   );
 }
 
 function Popup() {
-  const [caps] = useRpcQuery('capabilities.get');
+  const [tab, setTab] = useState<ActiveTab | null>(null);
+  const [state, setState] = useState<ProtectionState | null>(null);
+  const [stats, setStats] = useState<StatsSummary | null>(null);
+  const [caps, setCaps] = useState<CapabilityReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [needsReload, setNeedsReload] = useState(false);
+
+  useEffect(() => {
+    void activeTab().then(setTab, () => setTab({ id: null, hostname: null }));
+    rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
+    rpc.call('capabilities.get').then(setCaps, () => undefined);
+  }, []);
+
+  // Page counters move while the popup is open.
+  useEffect(() => {
+    if (!tab) return;
+    const load = () =>
+      rpc.call('stats.summary', tab.id === null ? {} : { tabId: tab.id }).then(setStats, () => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 1000);
+    return () => clearInterval(timer);
+  }, [tab]);
+
+  const mutate = useCallback(async (run: () => Promise<ProtectionState>, reload: boolean) => {
+    setBusy(true);
+    try {
+      setState(await run());
+      setError(null);
+      if (reload) setNeedsReload(true);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  // Only NoAd Full depends on blocking webRequest; Standard filters with DNR.
+  const blockingUnsupported =
+    caps?.target === 'chromium-full'
+      ? caps.entries.find((e) => e.id === 'webRequest.blocking' && e.level === 'unsupported')
+      : undefined;
+  const noHostAccess = caps !== null && caps.target === 'firefox' && !caps.hostAccess.allSites;
+
   return (
     <main className="bg-bg flex w-[360px] flex-col gap-3 p-4">
-      <header className="flex items-center justify-between">
-        <Wordmark subtitle={caps.status === 'ready' ? `v${caps.data.extensionVersion}` : undefined} />
-        {caps.status === 'ready' && (
-          <span className="text-muted font-mono text-[11px]">
-            {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''}
-          </span>
+      <header className="flex items-center justify-between gap-3">
+        <Wordmark subtitle={caps ? `v${caps.extensionVersion}` : undefined} />
+        {state && (
+          <PowerSwitch
+            on={state.settings.enabled}
+            disabled={busy}
+            label={state.settings.enabled ? 'Turn NoAd off everywhere' : 'Turn NoAd on'}
+            onChange={(enabled) => void mutate(() => rpc.call('protection.update', { enabled }), true)}
+          />
         )}
       </header>
 
-      <Panel title="Protection" accent="amber">
-        <div className="flex items-start gap-2" data-testid="protection-status">
-          <span className="mt-1.5">
-            <StatusDot tone="amber" />
-          </span>
-          <p className="text-sm">
-            <span className="text-amber font-semibold">Filtering is not active yet.</span>{' '}
-            <span className="text-muted">
-              This build is the foundation release. Network filtering arrives with the filtering engine (Phase
-              3).
-            </span>
+      {error && (
+        <Panel accent="crimson">
+          <p className="text-crimson text-sm" role="alert">
+            {error}
           </p>
-        </div>
-      </Panel>
-
-      {caps.status === 'error' && (
-        <Panel title="Error" accent="crimson">
-          <p className="text-crimson text-sm">{caps.message}</p>
         </Panel>
       )}
-      {caps.status === 'loading' && <p className="text-muted text-sm">Checking browser capabilities…</p>}
-      {caps.status === 'ready' && (
-        <Panel title="This browser">
-          <div className="flex flex-col gap-3">
-            <SiteAccess report={caps.data} />
-            <Summary report={caps.data} />
+      {blockingUnsupported && (
+        <Panel accent="crimson">
+          <p className="text-crimson text-sm">{blockingUnsupported.detail}</p>
+        </Panel>
+      )}
+      {noHostAccess && (
+        <Panel accent="amber">
+          <p className="text-sm">
+            <span className="text-amber font-semibold">Site access not granted.</span>{' '}
+            <span className="text-muted">Firefox shows NoAd no requests until you allow it.</span>
+          </p>
+        </Panel>
+      )}
+
+      {!state && !error && <p className="text-muted text-sm">Loading…</p>}
+      {state && tab && (
+        <Panel accent={state.settings.enabled ? 'volt' : 'line'}>
+          <div className="flex flex-col gap-4">
+            <StatusLine
+              state={state}
+              sitePaused={tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname)}
+            />
+            <SiteRow
+              tab={tab}
+              state={state}
+              needsReload={needsReload}
+              onPause={(paused) =>
+                tab.hostname &&
+                void mutate(() => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused }), true)
+              }
+            />
+            <ModeSelector
+              compact
+              value={state.settings.mode}
+              disabled={busy || !state.settings.enabled}
+              onChange={(mode: ProtectionMode) =>
+                void mutate(() => rpc.call('protection.update', { mode }), true)
+              }
+            />
           </div>
         </Panel>
       )}
 
-      <Button
-        variant="secondary"
-        onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
-      >
-        Setup &amp; capability report
-      </Button>
+      {stats && (
+        <Panel>
+          <Stats stats={stats} />
+        </Panel>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}>
+          Dashboard
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
+        >
+          Setup
+        </Button>
+      </div>
     </main>
   );
 }

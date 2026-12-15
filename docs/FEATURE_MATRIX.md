@@ -56,7 +56,8 @@
 | 41 | Reading UI (themes, fonts, width, spacing, progress, text-only) | ✅ | ✅ | shadow-DOM overlay | 7 | planned |
 | 42 | Reversible without reload; shortcut; per-site auto-activation | ✅ | ✅ | `commands`, site prefs | 7 | planned |
 | **UX** |
-| 43 | Popup (toggle, counts, profile, reader, temp disable, allowlist) | ✅ | ✅ | React | 8 | planned |
+| 43a | Popup on/off switch, per-site pause, mode selector, analytics (ADR-0010) | ✅ | ✅ | React + `core` | 3 | planned |
+| 43 | Popup (remaining: profile picker, reader, temp disable, allowlist) | ✅ | ✅ | React | 8 | planned |
 | 44 | Dashboard, 15 sections, Simple/Advanced, light/dark/system | ✅ | ✅ | React | 8 | planned |
 | 45 | Analytics charts + tracker relationship graph | ✅ | ✅ | uPlot, d3-force | 8 | planned |
 | 46 | Notifications (security, update failures; throttled) | ✅ | ✅ | `notifications` | 8 | planned |

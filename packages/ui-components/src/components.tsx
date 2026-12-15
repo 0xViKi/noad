@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import type { SupportLevel } from '@noad/shared-types';
+import { BRAND, type SupportLevel } from '@noad/shared-types';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -96,13 +96,42 @@ export function StatusDot({ tone }: { tone: 'lime' | 'amber' | 'crimson' | 'cyan
   return <span aria-hidden="true" className={cx('inline-block size-2 rotate-45', bg[tone])} />;
 }
 
-export function Wordmark({ subtitle }: { subtitle?: string | undefined }) {
+export function Wordmark({ subtitle, size = 'md' }: { subtitle?: string | undefined; size?: 'md' | 'xl' }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="font-display text-text text-xl font-bold tracking-[0.2em]">
+      <span
+        aria-label={BRAND.name}
+        className={cx(
+          'font-display text-text font-bold tracking-[0.2em]',
+          size === 'xl' ? 'text-5xl' : 'text-xl',
+        )}
+      >
         NO<span className="bg-volt text-on-volt chamfer-sm ml-0.5 px-1">AD</span>
       </span>
       {subtitle !== undefined && <span className="text-muted font-mono text-[11px]">{subtitle}</span>}
     </div>
+  );
+}
+
+/** "NOT ONE AD DISPLAYED" in the brand's mono caps. */
+export function FullName({ className }: { className?: string }) {
+  return (
+    <span className={cx('text-muted font-mono text-[10px] tracking-[0.32em] uppercase', className)}>
+      {BRAND.fullName}
+    </span>
+  );
+}
+
+/** "AD BLOCKING · PRIVACY · SECURITY · CONTROL" */
+export function Pillars({ className }: { className?: string }) {
+  return (
+    <p className={cx('font-display text-xs font-semibold tracking-[0.28em] uppercase', className)}>
+      {BRAND.pillars.map((p, i) => (
+        <span key={p}>
+          {i > 0 && <span className="text-volt px-2">·</span>}
+          {p}
+        </span>
+      ))}
+    </p>
   );
 }
