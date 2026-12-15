@@ -4,5 +4,8 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Article extraction (Mozilla Readability + noad layers) and reversible shadow-DOM reader overlay."
+  "description": "Article extraction (Mozilla Readability + noad layers) and reversible shadow-DOM reader overlay.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

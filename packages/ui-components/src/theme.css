@@ -1,0 +1,57 @@
+/*
+ * Tailwind v4 theme mapping. Colours come from CSS variables written by
+ * applyTheme() (src/theme.ts) from the TypeScript tokens.
+ */
+@theme inline {
+  --color-bg: var(--noad-bg);
+  --color-surface: var(--noad-surface);
+  --color-surface2: var(--noad-surface2);
+  --color-line: var(--noad-line);
+  --color-text: var(--noad-text);
+  --color-muted: var(--noad-muted);
+  --color-volt: var(--noad-volt);
+  --color-on-volt: var(--noad-onVolt);
+  --color-cyan: var(--noad-cyan);
+  --color-magenta: var(--noad-magenta);
+  --color-lime: var(--noad-lime);
+  --color-amber: var(--noad-amber);
+  --color-crimson: var(--noad-crimson);
+  --font-display: var(--noad-font-display);
+  --font-sans: var(--noad-font-body);
+  --font-mono: var(--noad-font-mono);
+}
+
+@layer base {
+  html {
+    background: var(--noad-bg);
+    color: var(--noad-text);
+    font-family: var(--noad-font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--noad-cyan);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}
+
+@utility chamfer {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+@utility chamfer-sm {
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+/* Subtle static grid for dashboard backdrops (no animation). */
+@utility grid-backdrop {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

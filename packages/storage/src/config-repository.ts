@@ -1,0 +1,166 @@
+import * as v from 'valibot';
+import {
+  CONFIG_SCHEMA_VERSION,
+  ConfigV1Schema,
+  defaultConfig,
+  type Config,
+  type ConfigPatch,
+  type Diagnostic,
+} from '@noad/shared-types';
+import type { KeyValueArea } from '@noad/browser-adapters';
+import { assertMigrationChain, migrate, type Migration } from './migrations.ts';
+
+export const CONFIG_KEY = 'config';
+export const CONFIG_BACKUP_PREFIX = 'config.backup.';
+export const MAX_CONFIG_BACKUPS = 5;
+
+/** Migrations from v1 onward. Empty while v1 is the only released schema. */
+export const CONFIG_MIGRATIONS: readonly Migration[] = [];
+assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
+
+export interface LoadedConfig {
+  config: Config;
+  diagnostics: Diagnostic[];
+  /** True when stored data is from a newer noad version: we must not overwrite it. */
+  readOnly: boolean;
+}
+
+export interface ConfigRepositoryOptions {
+  now?: () => number;
+  migrations?: readonly Migration[];
+  targetVersion?: number;
+  schema?: v.GenericSchema<unknown, Config>;
+  defaults?: () => Config;
+}
+
+/**
+ * Owns the persisted configuration. Only the background uses this.
+ *
+ * Guarantees:
+ *  - Unreadable or unmigratable data is backed up before defaults are written.
+ *  - Data from a newer schema version is never overwritten (read-only mode).
+ *  - Writes are serialised, so concurrent updates cannot interleave.
+ */
+export class ConfigRepository {
+  readonly #area: KeyValueArea;
+  readonly #now: () => number;
+  readonly #opts: Required<Omit<ConfigRepositoryOptions, 'now'>>;
+  #loaded: Promise<LoadedConfig> | null = null;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  constructor(area: KeyValueArea, opts: ConfigRepositoryOptions = {}) {
+    this.#area = area;
+    this.#now = opts.now ?? Date.now;
+    this.#opts = {
+      migrations: opts.migrations ?? CONFIG_MIGRATIONS,
+      targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
+      schema: opts.schema ?? ConfigV1Schema,
+      defaults: opts.defaults ?? defaultConfig,
+    };
+  }
+
+  load(): Promise<LoadedConfig> {
+    this.#loaded ??= this.#serial(() => this.#loadFromStorage());
+    return this.#loaded;
+  }
+
+  async #loadFromStorage(): Promise<LoadedConfig> {
+    const raw = await this.#area.get(CONFIG_KEY);
+    const outcome = migrate(raw, this.#opts);
+    switch (outcome.status) {
+      case 'missing': {
+        const config = this.#opts.defaults();
+        await this.#area.set(CONFIG_KEY, config);
+        return { config, diagnostics: [], readOnly: false };
+      }
+      case 'ok': {
+        if (outcome.applied.length > 0) {
+          await this.#backup(raw);
+          await this.#area.set(CONFIG_KEY, outcome.value);
+        }
+        return { config: outcome.value, diagnostics: [], readOnly: false };
+      }
+      case 'newer':
+        return {
+          config: this.#opts.defaults(),
+          diagnostics: [
+            {
+              code: 'NOAD-C003',
+              message: `Stored configuration is schema v${outcome.version}; this build understands v${this.#opts.targetVersion}.`,
+            },
+          ],
+          readOnly: true,
+        };
+      case 'invalid':
+      case 'migration-failed': {
+        const backupKey = await this.#backup(raw);
+        const config = this.#opts.defaults();
+        await this.#area.set(CONFIG_KEY, config);
+        return {
+          config,
+          diagnostics: [
+            {
+              code: outcome.status === 'invalid' ? 'NOAD-C001' : 'NOAD-C002',
+              message: `${outcome.reason} Previous data saved as "${backupKey}".`,
+            },
+          ],
+          readOnly: false,
+        };
+      }
+    }
+  }
+
+  /** Applies a validated UI patch. Rejects writes in read-only mode. */
+  update(patch: ConfigPatch): Promise<Config> {
+    return this.#mutate((current) => ({
+      ...current,
+      ui: { ...current.ui, ...stripUndefined(patch.ui) },
+      stats: { ...current.stats, ...stripUndefined(patch.stats) },
+      storage: { ...current.storage, ...stripUndefined(patch.storage) },
+    }));
+  }
+
+  markOnboardingComplete(): Promise<Config> {
+    return this.#mutate((current) => ({ ...current, onboarding: { completedAt: this.#now() } }));
+  }
+
+  async #mutate(change: (current: Config) => Config): Promise<Config> {
+    const loaded = await this.load();
+    return this.#serial(async () => {
+      if (loaded.readOnly) {
+        throw new Error('Configuration is read-only: it was written by a newer version of noad.');
+      }
+      const next = v.parse(this.#opts.schema, change(loaded.config));
+      await this.#area.set(CONFIG_KEY, next);
+      loaded.config = next;
+      return next;
+    });
+  }
+
+  async #backup(raw: unknown): Promise<string> {
+    const key = `${CONFIG_BACKUP_PREFIX}${this.#now()}`;
+    await this.#area.set(key, { savedAt: this.#now(), data: raw });
+    const backups = (await this.#area.keys())
+      .filter((k) => k.startsWith(CONFIG_BACKUP_PREFIX))
+      .sort(
+        (a, b) => Number(a.slice(CONFIG_BACKUP_PREFIX.length)) - Number(b.slice(CONFIG_BACKUP_PREFIX.length)),
+      );
+    for (const old of backups.slice(0, Math.max(0, backups.length - MAX_CONFIG_BACKUPS))) {
+      await this.#area.remove(old);
+    }
+    return key;
+  }
+
+  #serial<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(task, task);
+    this.#queue = run.catch(() => undefined);
+    return run;
+  }
+}
+
+type Defined<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
+
+function stripUndefined<T extends object>(obj: T | undefined): Defined<T> {
+  if (obj === undefined) return {};
+  return Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined)) as Defined<T>;
+}

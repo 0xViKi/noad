@@ -9,17 +9,17 @@
 
 | Target | Build | Manifest | Minimum version (proposed) | Distribution (self-hosted) | Automated tests |
 |---|---|---|---|---|---|
-| Google Chrome | `chromium` | MV3 | 128 | Unpacked (Developer Mode) or enterprise policy (`ExtensionInstallForcelist` + update XML) | Playwright |
+| Google Chrome | `chromium` | MV3 | 128 | Unpacked (Developer Mode) | Playwright |
 | Microsoft Edge | `chromium` | MV3 | 128 | Unpacked or policy | Playwright (`msedge` channel) |
 | Brave | `chromium` | MV3 | Chromium 128 base | Unpacked or policy | Playwright (`executablePath`) |
 | Opera | `chromium` | MV3 | Chromium 128 base | Unpacked | Playwright (`executablePath`) ⚑ |
 | Vivaldi | `chromium` | MV3 | Chromium 128 base | Unpacked | Playwright (`executablePath`) ⚑ |
-| Mozilla Firefox | `firefox` | MV3 | 128 ESR | AMO **unlisted** signing (required by release Firefox), self-hosted `.xpi` + `update_url` | web-ext + Selenium/Marionette |
+| Mozilla Firefox | `firefox` | MV3 | 128 ESR | Unsigned: temporary add-on (any Firefox) or permanent on Developer Edition/Nightly/ESR with `xpinstall.signatures.required=false`. AMO unlisted signing possible later. | web-ext + Selenium/Marionette |
 
 ### Distribution caveats
 
-- **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning) or deploying it by enterprise policy.
-- **Firefox release** requires every add-on to be signed by Mozilla. Unlisted signing through the AMO API gives you a signed `.xpi` without a public listing.
+- **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning). Enterprise-policy deployment is possible but out of scope for v1.
+- **Firefox release** requires every add-on to be signed by Mozilla. Until the project adopts AMO unlisted signing, use a temporary add-on or Developer Edition/Nightly/ESR.
 - **Manifest V2** is not a viable target. Chromium has removed it, so noad ships MV3 everywhere.
 
 ## Capability matrix

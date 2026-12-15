@@ -2,8 +2,8 @@
 
 A privacy-first content blocker, privacy and security platform for Chromium-based browsers and Firefox. It combines uBlock Origin-style filtering with filter-list management, DNS-style domain blocking, security protection, Reader Mode and developer tooling.
 
-> **Project status: Phase 1 (Research and Architecture) complete. No application code yet.**
-> Nothing is installable yet. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for what actually exists.
+> **Project status: Phase 2 (foundation) complete. The extension installs and reports browser capabilities, but does not block anything yet.**
+> Build and load instructions: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for what actually exists.
 
 ## Principles
 
@@ -20,6 +20,18 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 | [Risk register](docs/RISK_REGISTER.md) | |
 | [Research notes](docs/RESEARCH.md) | API research, library and licence evaluation |
 | [Decision records](docs/adr/README.md) | |
+| [Development](docs/DEVELOPMENT.md) | Build, load and run the extension |
+| [Testing](docs/TESTING.md) | Suites and current results |
+| [Permissions](docs/PERMISSIONS.md) | Every permission and why |
+
+## Quick start
+
+```bash
+pnpm install
+pnpm build
+```
+
+Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on.
 
 ## Repository layout
 

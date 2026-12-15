@@ -1,5 +1,3 @@
 # @noad/shared-types
 
-IR types, config and message schemas, diagnostic code registry. Types only.
-
-Status: not implemented (Phase 1 skeleton). See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) §3.1.
+IR types, configuration schema, the RPC contract and the diagnostic code registry. Runtime validation uses valibot schemas. No browser APIs.

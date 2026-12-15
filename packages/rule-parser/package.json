@@ -4,5 +4,8 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Parses filter text (ABP/uBO/AdGuard, hosts, DNS lists) into IR with per-line diagnostics. Pure; never throws on bad input."
+  "description": "Parses filter text (ABP/uBO/AdGuard, hosts, DNS lists) into IR with per-line diagnostics. Pure; never throws on bad input.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

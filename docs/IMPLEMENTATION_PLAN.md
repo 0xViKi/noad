@@ -4,13 +4,13 @@ Each phase ends with **exit criteria** that are verified by tests or measurement
 not by compilation alone. A phase doesn't start until the previous phase's exit
 criteria pass, except for the documentation work noted below.
 
-## Phase 1: Research and Architecture ✅ (this delivery)
+## Phase 1: Research and Architecture ✅
 
 Deliverables: `ARCHITECTURE.md` (component and data-flow diagrams), `BROWSER_COMPATIBILITY.md`, `FEATURE_MATRIX.md`, `RISK_REGISTER.md`, `RESEARCH.md`, ADRs 0001–0009, this plan, `PROJECT_STATUS.md`, and the repository skeleton (workspace and package manifests, no application code).
 
 Exit: product-owner review of the architecture.
 
-## Phase 2: Project foundation
+## Phase 2: Project foundation ✅ (exit criteria met for Chromium; Firefox runtime test pending, see PROJECT_STATUS)
 
 1. pnpm workspace, `tsconfig` strict base (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), ESLint flat config, Prettier.
 2. `shared-types`: config schema v1, RPC message schemas (valibot), diagnostic code registry.

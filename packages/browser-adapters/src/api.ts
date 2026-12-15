@@ -1,0 +1,90 @@
+/**
+ * The subset of the WebExtension API surface noad uses, typed minimally so
+ * that tests can supply fakes. Both Chromium MV3 (`chrome.*`) and Firefox
+ * (`browser.*`) return promises for every method used here.
+ */
+
+export interface MessageSender {
+  id?: string;
+  url?: string;
+  tab?: { id?: number };
+  frameId?: number;
+}
+
+export interface EventLike<F extends (...args: never[]) => unknown> {
+  addListener(callback: F): void;
+  removeListener(callback: F): void;
+}
+
+export type OnMessageListener = (
+  message: unknown,
+  sender: MessageSender,
+  sendResponse: (response: unknown) => void,
+) => boolean | undefined;
+
+export interface StorageAreaLike {
+  get(keys: string | string[] | null): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+  getBytesInUse?(keys?: string | string[] | null): Promise<number>;
+}
+
+export interface PermissionSet {
+  origins?: string[];
+  permissions?: string[];
+}
+
+export interface ManifestLike {
+  version: string;
+  permissions?: string[];
+  optional_permissions?: string[];
+  host_permissions?: string[];
+  optional_host_permissions?: string[];
+}
+
+export interface ExtensionApi {
+  runtime: {
+    id: string;
+    getURL(path: string): string;
+    getManifest(): ManifestLike;
+    sendMessage(message: unknown): Promise<unknown>;
+    onMessage: EventLike<OnMessageListener>;
+    onInstalled: EventLike<(details: { reason: string }) => void>;
+    /** Firefox only. */
+    getBrowserInfo?: () => Promise<{ name: string; version: string }>;
+  };
+  permissions: {
+    contains(set: PermissionSet): Promise<boolean>;
+    getAll(): Promise<PermissionSet>;
+    request(set: PermissionSet): Promise<boolean>;
+    onAdded?: EventLike<(set: PermissionSet) => void>;
+    onRemoved?: EventLike<(set: PermissionSet) => void>;
+  };
+  storage: { local: StorageAreaLike; session?: StorageAreaLike };
+  tabs: { create(props: { url: string }): Promise<unknown> };
+  // Optional namespaces: present only when the browser supports them *and*
+  // the corresponding permission is declared/granted.
+  declarativeNetRequest?: Record<string, unknown>;
+  webRequest?: Record<string, unknown>;
+  dns?: Record<string, unknown>;
+  scripting?: Record<string, unknown>;
+  userScripts?: Record<string, unknown>;
+  contentSettings?: Record<string, unknown>;
+  privacy?: Record<string, unknown>;
+  downloads?: Record<string, unknown>;
+  notifications?: Record<string, unknown>;
+}
+
+/**
+ * Returns the extension API of the running browser. Prefers the promise-based
+ * `browser` namespace (Firefox), falling back to `chrome` (Chromium MV3 is
+ * promise-based for the methods above).
+ */
+export function getExtensionApi(): ExtensionApi {
+  const g = globalThis as { browser?: unknown; chrome?: unknown };
+  const api = g.browser ?? g.chrome;
+  if (api === undefined || api === null || typeof api !== 'object' || !('runtime' in api)) {
+    throw new Error('noad: WebExtension API is not available in this context.');
+  }
+  return api as ExtensionApi;
+}

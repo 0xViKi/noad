@@ -4,5 +4,8 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Subscriptions, safe update pipeline, version retention, rollback, list intelligence."
+  "description": "Subscriptions, safe update pipeline, version retention, rollback, list intelligence.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

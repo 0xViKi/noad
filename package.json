@@ -3,10 +3,46 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
+  "type": "module",
   "description": "Privacy-first content blocker, privacy and security platform for Chromium and Firefox.",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
   },
-  "scripts": {}
+  "scripts": {
+    "build": "node scripts/build-extension.ts all",
+    "build:chromium": "node scripts/build-extension.ts chromium",
+    "build:firefox": "node scripts/build-extension.ts firefox",
+    "build:dev": "node scripts/build-extension.ts all --dev",
+    "package": "pnpm build && node scripts/package-extension.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox --warnings-as-errors=false",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:browser": "playwright test --trace off",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/chrome": "^0.3.10",
+    "@types/firefox-webext-browser": "^143.0.1",
+    "@types/node": "^22.20.8",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "web-ext": "^10.10.0"
+  }
 }

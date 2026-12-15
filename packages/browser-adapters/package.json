@@ -4,5 +4,13 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "The only package that touches chrome.* / browser.*: capability detection, permissions, DNR and webRequest backends, messaging."
+  "description": "The only package that touches chrome.* / browser.*: capability detection, permissions, DNR and webRequest backends, messaging.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@noad/shared-types": "workspace:*",
+    "valibot": "^1.6.0"
+  }
 }

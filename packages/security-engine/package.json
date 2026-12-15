@@ -4,5 +4,8 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Threat feeds, phishing and lookalike heuristics, redirect analysis, download checks, privacy score."
+  "description": "Threat feeds, phishing and lookalike heuristics, redirect analysis, download checks, privacy score.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

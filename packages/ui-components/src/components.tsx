@@ -1,0 +1,108 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { SupportLevel } from '@noad/shared-types';
+
+const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
+
+/** Chamfered panel with a hairline border that follows the cut corners. */
+export function Panel({
+  title,
+  accent = 'line',
+  children,
+  className,
+}: {
+  title?: ReactNode;
+  accent?: 'line' | 'volt' | 'cyan' | 'magenta' | 'lime' | 'amber' | 'crimson';
+  children: ReactNode;
+  className?: string;
+}) {
+  const border: Record<string, string> = {
+    line: 'bg-line',
+    volt: 'bg-volt',
+    cyan: 'bg-cyan',
+    magenta: 'bg-magenta',
+    lime: 'bg-lime',
+    amber: 'bg-amber',
+    crimson: 'bg-crimson',
+  };
+  return (
+    <section className={cx('chamfer p-px', border[accent], className)}>
+      <div className="chamfer bg-surface h-full p-4">
+        {title !== undefined && (
+          <h2 className="font-display text-muted mb-3 text-xs font-semibold tracking-[0.18em] uppercase">
+            {title}
+          </h2>
+        )}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const LEVEL_STYLE: Record<SupportLevel, { label: string; className: string }> = {
+  full: { label: 'Full', className: 'text-lime border-lime' },
+  partial: { label: 'Partial', className: 'text-amber border-amber' },
+  'needs-permission': { label: 'Needs access', className: 'text-cyan border-cyan' },
+  'not-requested': { label: 'Not yet requested', className: 'text-muted border-line' },
+  unsupported: { label: 'Unsupported', className: 'text-crimson border-crimson' },
+  unknown: { label: 'Unknown', className: 'text-muted border-line' },
+};
+
+export function LevelBadge({ level }: { level: SupportLevel }) {
+  const style = LEVEL_STYLE[level];
+  return (
+    <span
+      className={cx(
+        'chamfer-sm inline-block border px-2 py-0.5 font-mono text-[11px] whitespace-nowrap uppercase',
+        style.className,
+      )}
+    >
+      {style.label}
+    </span>
+  );
+}
+
+export function levelLabel(level: SupportLevel): string {
+  return LEVEL_STYLE[level].label;
+}
+
+export function Button({
+  variant = 'primary',
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cx(
+        'chamfer-sm font-display px-4 py-2 text-sm font-semibold tracking-wider uppercase transition-[filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+        variant === 'primary'
+          ? 'bg-volt text-on-volt hover:brightness-110'
+          : 'bg-surface2 text-text hover:bg-line',
+        className,
+      )}
+    />
+  );
+}
+
+export function StatusDot({ tone }: { tone: 'lime' | 'amber' | 'crimson' | 'cyan' | 'muted' }) {
+  const bg: Record<string, string> = {
+    lime: 'bg-lime',
+    amber: 'bg-amber',
+    crimson: 'bg-crimson',
+    cyan: 'bg-cyan',
+    muted: 'bg-muted',
+  };
+  return <span aria-hidden="true" className={cx('inline-block size-2 rotate-45', bg[tone])} />;
+}
+
+export function Wordmark({ subtitle }: { subtitle?: string | undefined }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="font-display text-text text-xl font-bold tracking-[0.2em]">
+        NO<span className="bg-volt text-on-volt chamfer-sm ml-0.5 px-1">AD</span>
+      </span>
+      {subtitle !== undefined && <span className="text-muted font-mono text-[11px]">{subtitle}</span>}
+    </div>
+  );
+}

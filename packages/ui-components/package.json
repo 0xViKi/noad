@@ -4,5 +4,16 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Design tokens, themes (light, dark, system) and accessible UI primitives for the popup and dashboard."
+  "description": "Design tokens, themes (light, dark, system) and accessible UI primitives for the popup and dashboard.",
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "@noad/shared-types": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css"
+  }
 }
