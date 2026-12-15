@@ -19,6 +19,7 @@ import {
 } from '@noad/shared-types';
 import { normalizeDomainEntry, normalizeHostname } from './hostname.ts';
 import { type Note, note } from './notes.ts';
+import { redosRisk } from './regex-safety.ts';
 
 export type NetworkParseResult = { rule: NetworkRule; notes: Note[] } | { rule: null; notes: Note[] };
 
@@ -170,6 +171,8 @@ function buildPattern(input: string, matchCase: boolean): NetworkPattern | Note 
     } catch (err) {
       return note('NOAD-P004', err instanceof Error ? err.message : 'invalid regex');
     }
+    const risk = redosRisk(source);
+    if (risk) return note('NOAD-P004', `${risk}: catastrophic backtracking risk`);
     return { kind: 'regex', source };
   }
 
@@ -399,6 +402,8 @@ function applyOptions(optionText: string, exception: boolean, draft: Draft, note
             } catch {
               return note('NOAD-P004', `$removeparam=${value}`);
             }
+            const risk = redosRisk(re[1] ?? '');
+            if (risk) return note('NOAD-P004', `$removeparam=${value}: ${risk}`);
             draft.removeparam = { regex: re[1] ?? '' };
           } else {
             draft.removeparam = value;

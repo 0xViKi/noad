@@ -59,7 +59,7 @@ export interface ParseListOptions {
   maxDiagnostics?: number;
 }
 
-export const MAX_LINE_LENGTH = 8192;
+export const MAX_LINE_LENGTH = 64 * 1024;
 
 const HOSTS_LINE = /^(?:0\.0\.0\.0|127\.0\.0\.1|0|::|::1|255\.255\.255\.255|fe80::1%lo0)\s+(.+)$/;
 const IGNORED_HOSTS = new Set([

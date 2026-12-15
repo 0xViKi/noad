@@ -18,7 +18,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Feature | Status |
 |---|---|
 | Installs on Chromium browsers (load unpacked) | ✅ tested in Chromium; you confirmed Vivaldi |
-| Firefox build (temporary add-on or Developer Edition/Nightly/ESR) | ✅ builds and passes Mozilla's linter; not yet tested running in Firefox |
+| Firefox build (temporary add-on or Developer Edition/Nightly/ESR) | ✅ passes Mozilla's linter; blocking, modes, pause and statistics tested in Firefox 162 |
 | Setup page opens automatically on first install | ✅ |
 | "Grant access to all sites" button (optional permission) | ✅ |
 | Theme: System / Dark / Light, saved | ✅ |

@@ -201,6 +201,23 @@ describe('network options', () => {
 
 describe('cosmetic filters', () => {
   const cos = (line: string) => parseCosmeticFilter(line, origin);
+  it('recognises `host>>` domains as unsupported cosmetic rules, never as network rules', () => {
+    const r = cos('voe.sx>>,~cloudflare.com##+js(nowoif)');
+    expect(r?.rule).toBeNull();
+    expect(r?.notes[0]?.code).toBe('NOAD-P002');
+    const list = parseList('lk21official.*>>,noxx.to>>##+js(acs, x)\n', {
+      listId: 'x',
+      layer: 'subscription',
+      env: defaultPreprocessorEnv('chromium', 'dnr'),
+    });
+    expect(list.network).toHaveLength(0);
+    expect(list.cosmetic).toHaveLength(0);
+  });
+  it('drops `##` lines with an invalid domain list instead of reading them as network rules', () => {
+    const r = cos('nijie.info/ad_log.php#@#._banner_view');
+    expect(r?.rule).toBeNull();
+    expect(r?.notes[0]?.code).toBe('NOAD-P009');
+  });
   it('classifies uBO and ABP syntax', () => {
     expect(cos('##.ad')?.rule).toMatchObject({
       kind: 'hide',
@@ -321,7 +338,7 @@ describe('lists', () => {
       '##.banner',
       '@@||ads.com/ok.js$script',
       '/bad$frobnicate',
-      'x'.repeat(9000),
+      'x'.repeat(70_000),
       '',
     ].join('\r\n');
     const r = parseList(text, { listId: 'e', layer: 'user', env });

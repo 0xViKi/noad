@@ -28,3 +28,4 @@ export {
   type EngineFlavour,
   type PreprocessorEnv,
 } from './preprocessor.ts';
+export { redosRisk } from './regex-safety.ts';

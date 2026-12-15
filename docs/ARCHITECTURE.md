@@ -390,16 +390,18 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 
 ## 10. Performance budgets (to be enforced in CI from Phase 3)
 
-| Metric | Budget | Measured by |
-|---|---|---|
-| Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `tests/performance` |
-| Snapshot restore (background cold start) | < 50 ms | browser perf test |
-| Engine match, p99 per request | < 0.05 ms | benchmark over recorded request corpus |
-| Engine memory, default lists | < 40 MB heap | benchmark |
-| Popup first render | < 150 ms | Playwright trace |
-| Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test |
-| Reader Mode activation (typical article) | < 250 ms | fixture corpus |
+| Metric | Budget | Measured by | Phase 3 measurement (`docs/BENCHMARKS.md`) |
+|---|---|---|---|
+| Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `scripts/bench.ts` | 0.59 s ✅ |
+| Snapshot restore (background cold start) | < 50 ms | browser perf test | not built; full rebuild takes 0.8 s in Medium ❌ |
+| Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | 0.07 ms (EasyList + EasyPrivacy), 0.13 ms (Medium) ❌ |
+| Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 57 MiB (Medium) ❌ |
+| Popup first render | < 150 ms | Playwright trace | not measured |
+| Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test | n/a (Phase 5) |
+| Reader Mode activation (typical article) | < 250 ms | fixture corpus | n/a |
+
+The three missed engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. They are Phase 4 work: a compact rule store, the snapshot, and the match hot path. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
 
 The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. We never claim zero overhead.
 
