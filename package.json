@@ -25,6 +25,7 @@
     "test:browser": "playwright test --trace off",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "build:chromium-full": "node scripts/build-extension.ts chromium-full",
+    "package:full": "pnpm build:chromium-full && node scripts/package-full.ts",
     "lists:update": "node scripts/update-lists.ts && node scripts/check-regexes.ts"
   },
   "devDependencies": {

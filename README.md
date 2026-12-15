@@ -24,6 +24,7 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 | [Development](docs/DEVELOPMENT.md) | Build, load and run the extension |
 | [Testing](docs/TESTING.md) | Suites and current results |
 | [Permissions](docs/PERMISSIONS.md) | Every permission and why |
+| [Installing NoAd Full](docs/INSTALL_FULL.md) | Policy install of the Chromium full-engine build |
 
 ## Quick start
 
@@ -32,7 +33,7 @@ pnpm install
 pnpm build
 ```
 
-Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on.
+Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on. For full uBlock Origin-level filtering on Chromium, install NoAd Full through browser policy instead: see [INSTALL_FULL.md](docs/INSTALL_FULL.md).
 
 ## Repository layout
 
