@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses Git's SHA-256 object format, which actions/checkout
+      # does not support. Initialise a SHA-256 repo and fetch the ref directly.
+      - name: Checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch --quiet --depth=1 origin "+${GITHUB_REF}:refs/remotes/origin/ci"
+          git checkout --quiet --detach refs/remotes/origin/ci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || echo "::notice::Checked out $(git rev-parse HEAD) for ${GITHUB_REF} (event SHA ${GITHUB_SHA})"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Dependency audit (production dependencies)
+        run: pnpm audit --prod --audit-level high
+
+  build:
+    name: Build, package, browser smoke tests
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      # This repository uses Git's SHA-256 object format, which actions/checkout
+      # does not support. Initialise a SHA-256 repo and fetch the ref directly.
+      - name: Checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch --quiet --depth=1 origin "+${GITHUB_REF}:refs/remotes/origin/ci"
+          git checkout --quiet --detach refs/remotes/origin/ci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || echo "::notice::Checked out $(git rev-parse HEAD) for ${GITHUB_REF} (event SHA ${GITHUB_SHA})"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package
+      - name: Firefox manifest and bundle lint (web-ext)
+        run: pnpm lint:firefox
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Chromium smoke tests
+        run: pnpm test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noad-packages
+          path: artifacts/*.zip
+          if-no-files-found: error

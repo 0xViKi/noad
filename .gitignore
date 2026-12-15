@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.web-ext-artifacts/
+test-results/
+playwright-report/
+.DS_Store
+*.pem
+*.crx
+.env
+.env.*
+artifacts/

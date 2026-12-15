@@ -1,0 +1,8 @@
+{
+  "name": "@noad/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Full dashboard (React), built into the extension as an extension page."
+}

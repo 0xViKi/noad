@@ -1,0 +1,369 @@
+import type {
+  BrowserInfo,
+  BuildTarget,
+  CapabilityEntry,
+  CapabilityId,
+  CapabilityReport,
+  DnrLimits,
+  SupportLevel,
+} from '@noad/shared-types';
+import type { ExtensionApi, ManifestLike } from './api.ts';
+import { getHostAccess, getPermissionState, type PermissionState } from './permissions.ts';
+
+export interface UserAgentEnv {
+  userAgent?: string;
+  /** `navigator.userAgentData.brands` where available (Chromium). */
+  brands?: ReadonlyArray<{ brand: string; version: string }>;
+}
+
+export interface ProbeOptions {
+  api: ExtensionApi;
+  target: BuildTarget;
+  env: UserAgentEnv;
+  now?: () => number;
+}
+
+/** Chromium brands in preference order; generic "Chromium" and GREASE brands are fallbacks. */
+const KNOWN_BRANDS = ['Microsoft Edge', 'Brave', 'Opera', 'Vivaldi', 'Google Chrome', 'Chromium'];
+
+export async function detectBrowser(api: ExtensionApi, env: UserAgentEnv): Promise<BrowserInfo> {
+  if (api.runtime.getBrowserInfo) {
+    try {
+      const info = await api.runtime.getBrowserInfo();
+      return { name: info.name, majorVersion: parseMajor(info.version) };
+    } catch {
+      // fall through to UA-based detection
+    }
+  }
+  const brands = env.brands ?? [];
+  for (const known of KNOWN_BRANDS) {
+    const hit = brands.find((b) => b.brand === known);
+    if (hit) return { name: known, majorVersion: parseMajor(hit.version) };
+  }
+  const ua = env.userAgent ?? '';
+  const edge = /Edg\/(\d+)/.exec(ua);
+  if (edge) return { name: 'Microsoft Edge', majorVersion: parseMajor(edge[1]) };
+  const opr = /OPR\/(\d+)/.exec(ua);
+  if (opr) return { name: 'Opera', majorVersion: parseMajor(opr[1]) };
+  const chrome = /Chrome\/(\d+)/.exec(ua);
+  if (chrome) return { name: 'Chromium-based', majorVersion: parseMajor(chrome[1]) };
+  const firefox = /Firefox\/(\d+)/.exec(ua);
+  if (firefox) return { name: 'Firefox', majorVersion: parseMajor(firefox[1]) };
+  return { name: 'Unknown', majorVersion: null };
+}
+
+function parseMajor(version: string | undefined): number | null {
+  if (version === undefined) return null;
+  const n = Number.parseInt(version, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+function readNumber(ns: Record<string, unknown> | undefined, key: string): number | null {
+  const value = ns?.[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function readDnrLimits(api: ExtensionApi): DnrLimits | null {
+  const dnr = api.declarativeNetRequest;
+  if (dnr === undefined) return null;
+  return {
+    maxStaticRulesets: readNumber(dnr, 'MAX_NUMBER_OF_STATIC_RULESETS'),
+    maxEnabledStaticRulesets: readNumber(dnr, 'MAX_NUMBER_OF_ENABLED_STATIC_RULESETS'),
+    guaranteedMinimumStaticRules: readNumber(dnr, 'GUARANTEED_MINIMUM_STATIC_RULES'),
+    maxDynamicRules:
+      readNumber(dnr, 'MAX_NUMBER_OF_DYNAMIC_RULES') ??
+      readNumber(dnr, 'MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES'),
+    maxUnsafeDynamicRules: readNumber(dnr, 'MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES'),
+    maxSessionRules: readNumber(dnr, 'MAX_NUMBER_OF_SESSION_RULES'),
+    maxRegexRules: readNumber(dnr, 'MAX_NUMBER_OF_REGEX_RULES'),
+  };
+}
+
+const has = (ns: object | undefined, key: string): boolean =>
+  ns !== undefined && (ns as Record<string, unknown>)[key] !== undefined;
+
+const fmt = (n: number | null): string => (n === null ? '?' : n.toLocaleString('en-US'));
+
+function entry(id: CapabilityId, label: string, level: SupportLevel, detail: string): CapabilityEntry {
+  return { id, label, level, detail };
+}
+
+/** Maps a permission state to a level when the API itself is available. */
+function gated(
+  state: PermissionState,
+  apiPresent: boolean,
+  notRequestedDetail: string,
+): { level: SupportLevel; detail: string } | null {
+  if (state === 'not-declared') return { level: 'not-requested', detail: notRequestedDetail };
+  if (state === 'optional-not-granted')
+    return { level: 'needs-permission', detail: 'Optional permission not granted.' };
+  if (!apiPresent)
+    return { level: 'unsupported', detail: 'Permission declared, but the browser does not expose the API.' };
+  return null;
+}
+
+/**
+ * Builds the capability report from live browser state.
+ *
+ * Every value is derived from the running browser (API presence, manifest,
+ * permissions, DNR constants). The report distinguishes "the browser can't do
+ * this" from "this build hasn't requested it yet".
+ */
+export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityReport> {
+  const { api, target, env } = opts;
+  const manifest: ManifestLike = api.runtime.getManifest();
+  const [browser, hostAccess] = await Promise.all([detectBrowser(api, env), getHostAccess(api)]);
+  const perm = (p: string): Promise<PermissionState> => getPermissionState(api, manifest, p);
+  const isFirefox = target === 'firefox';
+  const v = browser.majorVersion;
+  const entries: CapabilityEntry[] = [];
+
+  // Declarative Net Request
+  const dnrLimits = readDnrLimits(api);
+  if (dnrLimits === null) {
+    entries.push(
+      entry('dnr', 'Declarative network filtering', 'unsupported', 'declarativeNetRequest is not available.'),
+    );
+  } else if (isFirefox) {
+    entries.push(
+      entry(
+        'dnr',
+        'Declarative network filtering',
+        'partial',
+        'Available, but on Firefox noad enforces list rules with blocking webRequest (more expressive).',
+      ),
+    );
+  } else {
+    entries.push(
+      entry(
+        'dnr',
+        'Declarative network filtering',
+        'full',
+        `Rule budget: ${fmt(dnrLimits.maxDynamicRules)} dynamic (${fmt(dnrLimits.maxUnsafeDynamicRules)} unsafe), ` +
+          `${fmt(dnrLimits.maxRegexRules)} regex, ${fmt(dnrLimits.guaranteedMinimumStaticRules)} guaranteed static.`,
+      ),
+    );
+  }
+
+  // Rule-match attribution (logger)
+  {
+    const g = gated(
+      await perm('declarativeNetRequestFeedback'),
+      dnrLimits !== null,
+      'Requested with the request logger (Phase 3/5).',
+    );
+    entries.push(
+      g
+        ? entry('dnr.ruleMatchedDebug', 'Exact rule attribution (DNR)', g.level, g.detail)
+        : has(api.declarativeNetRequest, 'onRuleMatchedDebug')
+          ? entry(
+              'dnr.ruleMatchedDebug',
+              'Exact rule attribution (DNR)',
+              'full',
+              'Unpacked install: every match is observable.',
+            )
+          : entry(
+              'dnr.ruleMatchedDebug',
+              'Exact rule attribution (DNR)',
+              'partial',
+              'Packed install: attribution is inferred, getMatchedRules is rate-limited.',
+            ),
+    );
+  }
+
+  // Blocking webRequest
+  if (!isFirefox) {
+    entries.push(
+      entry(
+        'webRequest.blocking',
+        'Blocking webRequest',
+        'unsupported',
+        'Chromium MV3 allows blocking webRequest only for policy-installed extensions.',
+      ),
+    );
+    entries.push(
+      entry(
+        'webRequest.filterResponseData',
+        'HTML filtering (response bodies)',
+        'unsupported',
+        'Chromium has no response-body filtering API.',
+      ),
+    );
+    entries.push(
+      entry(
+        'webRequest.securityInfo',
+        'TLS certificate details',
+        'unsupported',
+        'Chromium does not expose TLS details to extensions.',
+      ),
+    );
+  } else {
+    const blocking = await perm('webRequestBlocking');
+    const g = gated(
+      blocking,
+      has(api, 'webRequest'),
+      'Requested with the Firefox filtering backend (Phase 3).',
+    );
+    entries.push(
+      g
+        ? entry('webRequest.blocking', 'Blocking webRequest', g.level, g.detail)
+        : entry('webRequest.blocking', 'Blocking webRequest', 'full', 'Full in-memory engine possible.'),
+    );
+    const fr = gated(
+      blocking,
+      has(api.webRequest, 'filterResponseData'),
+      'Requested with HTML filtering (Phase 5).',
+    );
+    entries.push(
+      fr
+        ? entry('webRequest.filterResponseData', 'HTML filtering (response bodies)', fr.level, fr.detail)
+        : entry(
+            'webRequest.filterResponseData',
+            'HTML filtering (response bodies)',
+            'full',
+            'filterResponseData available.',
+          ),
+    );
+    const si = gated(
+      blocking,
+      has(api.webRequest, 'getSecurityInfo'),
+      'Requested with TLS assistance (Phase 6).',
+    );
+    entries.push(
+      si
+        ? entry('webRequest.securityInfo', 'TLS certificate details', si.level, si.detail)
+        : entry('webRequest.securityInfo', 'TLS certificate details', 'full', 'getSecurityInfo available.'),
+    );
+  }
+
+  // DNS
+  if (!isFirefox) {
+    entries.push(
+      entry(
+        'dns.resolve',
+        'DNS resolution (CNAME uncloaking)',
+        'unsupported',
+        'Chromium has no extension DNS API.',
+      ),
+    );
+  } else {
+    const g = gated(await perm('dns'), has(api.dns, 'resolve'), 'Requested with CNAME uncloaking (Phase 5).');
+    entries.push(
+      g
+        ? entry('dns.resolve', 'DNS resolution (CNAME uncloaking)', g.level, g.detail)
+        : entry('dns.resolve', 'DNS resolution (CNAME uncloaking)', 'full', 'dns.resolve available.'),
+    );
+  }
+
+  // MAIN-world scripting (scriptlets)
+  {
+    const minVersion = isFirefox ? 128 : 111;
+    const versionOk = v !== null && v >= minVersion;
+    const g = gated(
+      await perm('scripting'),
+      has(api, 'scripting'),
+      `Requested with scriptlets (Phase 5). ${versionOk ? 'This browser version supports it.' : ''}`.trim(),
+    );
+    entries.push(
+      g
+        ? entry('scripting.mainWorld', 'Page-context scripts (scriptlets)', g.level, g.detail)
+        : versionOk
+          ? entry(
+              'scripting.mainWorld',
+              'Page-context scripts (scriptlets)',
+              'full',
+              `world: 'MAIN' supported (v${minVersion}+).`,
+            )
+          : entry(
+              'scripting.mainWorld',
+              'Page-context scripts (scriptlets)',
+              'unknown',
+              'Browser version could not be confirmed.',
+            ),
+    );
+  }
+
+  // userScripts
+  {
+    const g = gated(
+      await perm('userScripts'),
+      has(api, 'userScripts'),
+      isFirefox
+        ? 'Requested with dynamic scriptlets (Phase 5).'
+        : 'Requested with dynamic scriptlets (Phase 5). Chromium also requires the user\'s "Allow User Scripts" toggle.',
+    );
+    entries.push(
+      g
+        ? entry('userScripts', 'Dynamic scriptlets (userScripts)', g.level, g.detail)
+        : entry('userScripts', 'Dynamic scriptlets (userScripts)', 'full', 'userScripts available.'),
+    );
+  }
+
+  // Site permission audit
+  if (isFirefox) {
+    entries.push(
+      entry(
+        'contentSettings',
+        'Site permission settings',
+        'unsupported',
+        'Firefox has no contentSettings API; noad audits the current site via the Permissions API instead (Phase 6).',
+      ),
+    );
+  } else {
+    const g = gated(
+      await perm('contentSettings'),
+      has(api, 'contentSettings'),
+      'Requested with permission auditing (Phase 6).',
+    );
+    entries.push(
+      g
+        ? entry('contentSettings', 'Site permission settings', g.level, g.detail)
+        : entry(
+            'contentSettings',
+            'Site permission settings',
+            'full',
+            'Per-site camera/mic/location/notification settings readable.',
+          ),
+    );
+  }
+
+  for (const [id, label, phase] of [
+    ['privacy', 'Browser privacy settings (WebRTC, cookies)', 'Phase 6'],
+    ['downloads', 'Download checks', 'Phase 6'],
+    ['notifications', 'Notifications', 'Phase 8'],
+  ] as const) {
+    const g = gated(await perm(id), has(api, id), `Requested with this feature (${phase}).`);
+    entries.push(g ? entry(id, label, g.level, g.detail) : entry(id, label, 'full', 'Available.'));
+  }
+
+  // Host access
+  entries.push(
+    hostAccess.allSites
+      ? entry('hostAccess', 'Site access', 'full', 'Granted for all sites.')
+      : hostAccess.origins.length > 0
+        ? entry(
+            'hostAccess',
+            'Site access',
+            'partial',
+            `Granted for ${hostAccess.origins.length} site pattern(s).`,
+          )
+        : entry(
+            'hostAccess',
+            'Site access',
+            'needs-permission',
+            isFirefox
+              ? 'Not granted. On Firefox, network blocking needs site access.'
+              : 'Not granted. Network blocking works without it; cosmetic filtering and the logger need it.',
+          ),
+  );
+
+  return {
+    generatedAt: (opts.now ?? Date.now)(),
+    target,
+    extensionVersion: manifest.version,
+    browser,
+    dnrLimits,
+    hostAccess,
+    entries,
+  };
+}

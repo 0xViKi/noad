@@ -1,0 +1,453 @@
+# noad: Architecture
+
+> **Status:** Phase 1 (Research and Architecture). This document describes the
+> *designed* architecture. Nothing described here is implemented yet unless
+> [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) says so.
+
+Related documents:
+
+| Document | Purpose |
+|---|---|
+| [`RESEARCH.md`](RESEARCH.md) | Browser API research, uBO capability analysis, library and licence evaluation |
+| [`BROWSER_COMPATIBILITY.md`](BROWSER_COMPATIBILITY.md) | Capability matrix per browser |
+| [`FEATURE_MATRIX.md`](FEATURE_MATRIX.md) | Every requested feature: support level, mechanism, phase |
+| [`RISK_REGISTER.md`](RISK_REGISTER.md) | Risks, likelihood, impact, mitigations |
+| [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) | Phased plan with exit criteria |
+| [`adr/`](adr/) | Architecture decision records |
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+
+1. A correct, explainable, deterministic filtering engine that is independent of browser APIs and shared by the extension, the CLI and the tests.
+2. Enforcement through the strongest mechanism each browser allows: `declarativeNetRequest` (DNR) on Chromium and blocking `webRequest` on Firefox. Each mechanism's limits are surfaced honestly.
+3. Local-first: no telemetry, no account, no backend. Network egress happens only for user-enabled list and feed downloads.
+4. A filter-list manager that treats every list as untrusted input, with atomic activation and rollback.
+5. A polished popup and dashboard that only display real, collected data.
+
+**Non-goals (v1)**
+
+- Store listing (Chrome Web Store, AMO public listing). Distribution is self-hosted. See [ADR-0004](adr/0004-self-distribution.md).
+- Manifest V2 builds. Chromium has removed MV2.
+- Replacing the OS or browser DNS resolver.
+- A localhost control API. It is deferred to a post-v1 phase; the CLI ships in v1.
+- Safari.
+
+---
+
+## 2. System context
+
+```mermaid
+flowchart LR
+  user([User])
+  subgraph Browser
+    ext[noad extension]
+    native[(Browser network stack<br/>DNR / webRequest)]
+    pages[Web pages]
+  end
+  lists[(Filter-list hosts<br/>e.g. easylist.to, GitHub raw)]
+  feeds[(Threat feeds<br/>e.g. URLhaus)]
+  cli[noad CLI<br/>Node.js]
+  files[(Local files:<br/>lists, backups)]
+
+  user --> ext
+  ext -- "compiles rules into" --> native
+  native -- "filters requests of" --> pages
+  ext -- "content scripts (cosmetic, picker, reader)" --> pages
+  ext -- "HTTPS GET, only for enabled lists" --> lists
+  ext -- "HTTPS GET, only for enabled feeds" --> feeds
+  cli -- "reads/writes" --> files
+  user -- "import/export" --> files
+```
+
+The only outbound connections the extension makes are downloads of enabled filter lists and threat feeds, and of the catalogue manifest if the user enables catalogue refresh. Each one is logged in *Activity History* with its URL and the reason.
+
+---
+
+## 3. Component architecture
+
+```mermaid
+flowchart TB
+  subgraph apps
+    direction TB
+    subgraph EXT["apps/extension"]
+      BG["background<br/>(Chromium: service worker,<br/>Firefox: event page)"]
+      CS["content scripts<br/>cosmetic · picker · reader · audit"]
+      POP["popup (React)"]
+      PICKUI["picker UI iframe<br/>(extension origin)"]
+      BLK["blocked-page"]
+    end
+    DASH["apps/dashboard<br/>(React, extension page)"]
+    CLI["apps/cli (Node)"]
+  end
+
+  subgraph packages
+    ST["shared-types"]
+    RP["rule-parser"]
+    FE["filter-engine"]
+    RC["rule-compiler"]
+    CE["cosmetic-engine"]
+    SC["scriptlets"]
+    DNS["dns-filtering"]
+    FLM["filter-list-manager"]
+    CAT["catalog"]
+    SEC["security-engine"]
+    RM["reader-mode"]
+    STO["storage"]
+    BA["browser-adapters"]
+    CORE["core"]
+    UI["ui-components"]
+  end
+
+  BG --> CORE
+  CORE --> FLM & FE & RC & CE & DNS & SEC & STO & BA
+  FLM --> RP & CAT & STO
+  RC --> RP & FE
+  FE --> RP
+  CE --> RP & SC
+  DNS --> RP & FE
+  CS --> CE & RM & BA
+  POP & DASH --> UI & BA
+  CLI --> RP & FE & RC & FLM & DNS
+  RP & FE & RC & CE & DNS & FLM & SEC & STO & BA & CORE --> ST
+```
+
+### 3.1 Package responsibilities
+
+| Package | Responsibility | Browser APIs? |
+|---|---|---|
+| `shared-types` | IR types, message schemas, config schema, diagnostic codes. No logic. | No |
+| `rule-parser` | Text to IR. Format detection (ABP/uBO/AdGuard, hosts, plain domains, JSON config). Per-line diagnostics. Never throws on bad input. | No |
+| `filter-engine` | In-memory matcher: token index, hostname tables, precedence resolution, explanation traces. Binary snapshot (de)serialisation. Used by Firefox enforcement, the Chromium logger and stats attribution, the simulator and the CLI. | No |
+| `rule-compiler` | IR to target artefacts: Chromium DNR rulesets (static and dynamic), engine snapshots, cosmetic bundles. Dedupe, `$badfilter`, optimisation, budget allocation, compile diagnostics. | No |
+| `cosmetic-engine` | Cosmetic IR to per-hostname stylesheets, the generic selector index, procedural operators (run in the content script) and scriptlet invocation plans. | DOM only |
+| `scriptlets` | Clean-room library of scriptlets and redirect resources, bundled. Lists can only reference them by name and pass JSON-safe arguments. | DOM only |
+| `dns-filtering` | Compact hostname sets (hosts files, DNS blocklists, wildcard domains), allowlists, CNAME uncloaking orchestration (Firefox), DNS view models. | No (adapter for `dns.resolve`) |
+| `filter-list-manager` | Subscriptions, the safe update pipeline, version retention, rollback, list intelligence (overlap, duplicates, staleness). | Via `storage` / `fetch` |
+| `catalog` | Auditable JSON catalogue of known lists, with its schema and validation. Data only. | No |
+| `security-engine` | Threat-feed sets, phishing and lookalike heuristics, redirect-chain analysis, download checks, privacy-score computation. | No |
+| `reader-mode` | Article extraction (Mozilla Readability + our layers) and the reversible overlay renderer. | DOM only |
+| `storage` | Typed repositories over `storage.local`, `storage.session` and IndexedDB. Schema versions, migrations, quotas, pruning. | Via adapters |
+| `browser-adapters` | The **only** package that touches `chrome.*` or `browser.*`. Capability detection, permission handling, DNR and webRequest enforcement backends, messaging transport. | Yes |
+| `core` | Background orchestration: settings, profiles, per-site policies, precedence configuration, stats aggregation, notifications policy, the RPC service layer. | Via adapters |
+| `ui-components` | Design tokens, the theme (light, dark, system) and accessible primitives shared by the popup and dashboard. | No |
+
+`apps/dashboard` is built into the extension bundle as an extension page. It is a separate app only for development ergonomics (its own dev server, with a mocked RPC).
+
+---
+
+## 4. Runtime contexts and trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph T1["Trusted: extension origin"]
+    BG[background]
+    POP[popup]
+    DASH[dashboard]
+    PICKUI[picker UI iframe]
+  end
+  subgraph T2["Semi-trusted: isolated world in web page"]
+    CS[content scripts]
+  end
+  subgraph T3["Untrusted"]
+    PAGE[page JS / DOM]
+    MAIN[scriptlets in MAIN world]
+    NET[downloaded lists, feeds, imported files]
+  end
+  POP & DASH & PICKUI -- "RPC: full method set" --> BG
+  CS -- "RPC: read-only + page-scoped methods" --> BG
+  PAGE -. "can observe/tamper DOM" .-> CS
+  NET -- "parsed as data only" --> BG
+  BG -- "named scriptlet + JSON args" --> MAIN
+```
+
+Rules:
+
+1. **Only the background mutates configuration.** Every RPC message is validated against a schema (`shared-types`), and the sender is checked (`sender.id === runtime.id`). The sender's context class decides which methods it may call.
+2. **Content scripts are treated as potentially compromised**, since a compromised renderer can forge their messages. They get a restricted method set: fetch cosmetic data for *their own* frame's hostname, report page-audit observations, and request picker or reader activation. They can never save rules or change settings.
+3. **The element picker's privileged UI runs in an extension-origin iframe**, so saving a rule is an extension-origin call. The page-side picker script only highlights and measures.
+4. **Lists, feeds, imports and page content are data.** No `eval`, `new Function`, or remote script. A scriptlet is referenced by name from the bundled library. Arguments are strings passed as JSON. `trusted-*` scriptlets are accepted only from user-authored rules.
+5. **CSP:** extension pages use `script-src 'self'; object-src 'self'`, with no `unsafe-eval`. `wasm-unsafe-eval` is not requested ([ADR-0002](adr/0002-typescript-engine-no-wasm.md)).
+
+---
+
+## 5. Filtering engine
+
+### 5.1 Pipeline
+
+```mermaid
+flowchart LR
+  SRC["raw text<br/>(list / user rules / import)"] --> DET[format detection]
+  DET --> PARSE[parse lines]
+  PARSE --> VAL[validate + diagnostics]
+  VAL --> NORM[normalise]
+  NORM --> IR[(IR: NetworkRule ·<br/>CosmeticRule · HostRule)]
+  IR --> DEDUP[dedupe + $badfilter]
+  DEDUP --> CLASS[classify + precedence tier]
+  CLASS --> OPT[optimise]
+  OPT --> T1[Chromium DNR compiler]
+  OPT --> T2[engine snapshot builder]
+  OPT --> T3[cosmetic bundle builder]
+  T1 & T2 & T3 --> VER[verify]
+  VER --> ACT[atomic activate]
+```
+
+Every stage is a pure function from `packages/rule-parser` or `packages/rule-compiler`, so the CLI and tests run exactly the code the extension runs.
+
+### 5.2 Intermediate representation (sketch)
+
+```ts
+type RuleOrigin = { listId: string; line: number; layer: 'user' | 'subscription' | 'builtin' };
+
+interface NetworkRule {
+  id: number;                       // stable within a compiled set
+  origin: RuleOrigin;
+  raw: string;                      // original text, for explanations
+  action: 'block' | 'allow' | 'allow-document' | 'redirect' | 'removeparam' | 'csp' | 'header';
+  important: boolean;
+  pattern:
+    | { kind: 'any' }
+    | { kind: 'hostname'; hostname: string }                    // ||example.com^
+    | { kind: 'hostname-path'; hostname: string; rest: string } // ||example.com/ads/*
+    | { kind: 'plain'; value: string; anchorStart: boolean; anchorEnd: boolean }
+    | { kind: 'regex'; source: string; flags: string };
+  matchCase: boolean;
+  party?: 'first' | 'third';
+  resourceTypes: number;            // bitmask; 0 = all (with the uBO default exclusions)
+  initiatorDomains?: DomainCondition;   // $domain= / $from=
+  requestDomains?: DomainCondition;     // $to= / $denyallow (as exclusion)
+  methods?: number;                 // bitmask
+  redirect?: { resource: string; priority: number };
+  removeparam?: string | { regex: string } | true;
+  csp?: string;
+  diagnostics: DiagnosticRef[];     // warnings attached to an accepted rule
+}
+
+interface DomainCondition { include: string[]; exclude: string[]; entities: string[] } // entities: example.*
+```
+
+`CosmeticRule` covers hide, exception, procedural (parsed operator chain), scriptlet (`name` + `args`), HTML filters (Firefox only) and `:style()`/`:remove()` actions. `HostRule` covers hosts-file and DNS-list entries (`block` or `allow`, exact or wildcard).
+
+Unsupported syntax never disappears silently. It produces a `Diagnostic { code, severity, line, message, hint }`, for example `NOAD-P012 unsupported option $popunder` (severity `warn`, rule dropped). Codes are catalogued in `FILTER_SYNTAX.md` (Phase 3).
+
+### 5.3 Matching data structures
+
+- **Token-indexed buckets** (the approach used by uBO and Ghostery, documented publicly). Each pattern rule is indexed under its *rarest* token, measured by token frequency across the compiled set. A request URL is tokenised once, and only the buckets for its tokens (plus a small "no good token" bucket) are scanned.
+- **Hostname tables** for `||host^` rules and host lists: a hash set of hostnames with a label-suffix walk (`a.b.example.com`, then `b.example.com`, then `example.com`). This makes host-list matching O(labels) regardless of list size.
+- **Domain conditions** use the same suffix walk over the initiator's hostname. Entity wildcards (`example.*`) use the registrable-domain-minus-suffix computed with `tldts`.
+- **Party** = comparing the registrable domains (eTLD+1) of request and initiator, using the Public Suffix List via `tldts`.
+- **Snapshot:** the compiled engine serialises to an `ArrayBuffer` (string table, typed-array buckets) stored in IndexedDB. A Chromium service worker or Firefox event page restores it lazily, measured against the startup budget in §10, with no reparsing.
+
+### 5.4 Precedence (deterministic, tested)
+
+Evaluated top-down; the first tier that produces a decision wins. The table is normative: the engine, the DNR compiler (via priority bands) and the simulator all implement it, and one shared test corpus checks them.
+
+| Tier | Source | Outcome | DNR priority band |
+|---|---|---|---|
+| 0 | Global protection off, or site *disabled* | allow everything | rulesets disabled / `allowAllRequests` 9000 |
+| 1 | Session overrides (temporary allow or block, from popup or logger) | at equal scope, allow beats block | 8000–8999 (session rules) |
+| 2 | Per-site policy (block 3P scripts / frames / images, allowlist-only, …) | more specific scope wins; at equal scope, allow wins | 7000–7999 |
+| 3 | User exception rules (`@@` in *My rules*) | allow | 6000 |
+| 4 | User block rules | block / redirect | 5000 / 5100 |
+| 5 | Subscription `@@…$important` (AdGuard) | allow | 4000 |
+| 6 | Subscription `$important` block | block / redirect | 3000 / 3100 |
+| 7 | Subscription exception `@@` (generic or domain-specific) | allow | 2000 |
+| 8 | Subscription block | block / redirect | 1000 / 1100 |
+| 9 | none matched | allow | none |
+
+Notes:
+
+- `$badfilter` and duplicates are resolved at compile time, before tiers apply.
+- `$redirect` is "block, but serve resource X". It sits in the redirect sub-band of its tier, so it beats a plain block in the same tier. This matches DNR's ordering at equal priority (allow > allowAllRequests > block > upgradeScheme > redirect).
+- `$removeparam` and `$csp` are *modifiers*. They apply only when the final decision is allow, and have their own exception semantics (`@@…$removeparam`).
+- **Browser limitation tier:** if the DNR compiler can't represent a rule (for example, regex budget exhausted), the rule is *not enforced on that browser*. The simulator says so explicitly instead of pretending.
+
+### 5.5 Enforcement backends (`browser-adapters`)
+
+```mermaid
+flowchart TB
+  IR[(optimised IR)] --> C1 & C2
+  subgraph Chromium
+    C1[DNR compiler] --> S1["static rulesets<br/>(bundled at build time)"]
+    C1 --> S2["dynamic rules<br/>(user rules, runtime list deltas)"]
+    C1 --> S3["session rules<br/>(temporary overrides)"]
+    S1 & S2 & S3 --> DNR[[declarativeNetRequest]]
+    OBS["webRequest (observe only)<br/>+ onRuleMatchedDebug (unpacked)"] --> LOG[logger / stats]
+  end
+  subgraph Firefox
+    C2[snapshot builder] --> ENG[filter-engine in event page]
+    ENG --> WR[[webRequest.onBeforeRequest<br/>blocking]]
+    WR --> LOG2[logger / stats<br/>exact attribution]
+  end
+```
+
+**Chromium (DNR).** Rule budget, verified against `@types/chrome`:
+
+| Pool | Limit | Our use |
+|---|---|---|
+| Static rulesets declared | 100 | one per bundled list, plus noad-builtin |
+| Static rulesets enabled | 50 | profile-dependent |
+| Guaranteed static rules | 30,000 (global pool beyond) | bundled default lists |
+| Dynamic rules | 30,000 (5,000 "unsafe": redirect / modifyHeaders) | user rules, custom lists, runtime list deltas |
+| Session rules | 5,000 | temporary overrides |
+| Regex rules | 1,000 per scope | regex filters, after rewriting to `urlFilter` where possible |
+
+Because static rulesets can only change with a new release, list updates downloaded at runtime are applied as a **delta**. Rules removed since the bundled snapshot are disabled with `updateStaticRules`. Added rules go into the dynamic pool. Host-only rules are packed many per DNR rule via `requestDomains` to save budget. The dashboard shows a live **rule-budget meter**. When a budget is exceeded, the compiler drops the lowest-value rules deterministically and reports exactly which ones.
+
+**Firefox (webRequest).** The full engine runs in the background with blocking `webRequest`, giving exact attribution, CNAME uncloaking (`dns.resolve`), HTML filtering (`filterResponseData`) and TLS info (`getSecurityInfo`). DNR is also available in Firefox, but we don't use it for list rules there; we may use it later for startup-race coverage before the event page wakes.
+
+**Chromium, policy-installed (optional).** Chrome permits `webRequestBlocking` in MV3 for enterprise force-installed extensions. A future "managed" build can enable the Firefox-style engine path. This is marked *partial / optional* in the capability matrix.
+
+---
+
+## 6. Cosmetic filtering
+
+| Rule class | Mechanism | Timing |
+|---|---|---|
+| Specific hide (`example.com##.ad`) | background builds a per-hostname stylesheet, injected via `scripting.insertCSS` (user origin) on `webNavigation.onCommitted` | before first paint in most cases |
+| Generic low-specificity (`##.ad`, `###banner`) | content-script *surveyor* collects the page's ids and classes (batched, idle-time) and asks for matching generic selectors | incremental |
+| Generic high-specificity (complex selectors) | one shared stylesheet, unless `#@#`, `$generichide` or `$elemhide` apply | at commit |
+| Procedural (`:has-text`, `:upward`, `:matches-css`, `:xpath`, `:min-text-length`, `:remove()`, `:style()`) | content-script evaluator with **one** throttled `MutationObserver` per frame (rAF-batched, budgeted per frame) | dynamic |
+| Scriptlets (`##+js(...)`) | bundled scriptlets run in the MAIN world (see the capability matrix for per-browser mechanisms) | `document_start` |
+| HTML filters (`##^`) | Firefox `filterResponseData` only | response stream |
+
+Functional preservation:
+
+1. **Hide, don't delete**: `display:none !important` via stylesheet, which is reversible. `:remove()` is honoured only where a list explicitly asks for it.
+2. **The overlay unlock** helper (cookie or newsletter modals) restores `overflow` on `html` and `body` only when a matched overlay was hidden, and is reverted on undo.
+3. **Content guard:** user and picker rules that would hide an element containing the page's main content (the largest text-density block, `<main>`, `<article>`) need an explicit confirmation.
+4. **Consent:** we don't auto-click consent buttons, and the default lists only hide banners. A note explains that hiding a banner is *not* a consent choice.
+5. When hiding a modal reveals content that is still gated server-side, the popup says so: "This site restricts content on the server; hiding the overlay cannot unlock it."
+
+---
+
+## 7. DNS-oriented filtering
+
+An extension cannot see or replace DNS resolution. noad's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
+
+- hosts, DNS-blocklist and wildcard formats parsed into `HostRule`s, then compiled to DNR `requestDomains` blocks (Chromium) or engine hostname tables (Firefox);
+- `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button (which adds a session allow rule);
+- **CNAME uncloaking** (Firefox only, opt-in): `dns.resolve` on third-party hostnames, with the canonical name matched against the same tables.
+
+The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **noad never changes system or browser DNS settings.**
+
+---
+
+## 8. Filter-list management: the safe update pipeline
+
+```mermaid
+sequenceDiagram
+  participant SCH as Scheduler (alarms)
+  participant FLM as filter-list-manager
+  participant NET as fetch (HTTPS)
+  participant P as parser + compiler
+  participant STO as storage (IndexedDB)
+  participant ENF as enforcement backend
+  SCH->>FLM: list X due
+  FLM->>NET: GET (If-None-Match / If-Modified-Since, timeout, size cap)
+  NET-->>FLM: body (streamed, aborted if > cap)
+  FLM->>FLM: content-type + format sniff, UTF-8 validation, sanity checks
+  FLM->>P: parse + compile (chunked, yields to event loop)
+  P-->>FLM: IR + diagnostics + stats
+  FLM->>FLM: verify: rule count within ±X% of previous, error ratio < threshold
+  alt verification passes
+    FLM->>STO: write version N+1 (keep N, N-1)
+    FLM->>ENF: atomic swap (single updateDynamicRules / snapshot pointer flip)
+    ENF-->>FLM: ok
+  else fails at any step
+    FLM->>FLM: keep version N active, record failure, backoff retry
+  end
+```
+
+- **Atomicity.** Chromium: one `updateDynamicRules({removeRuleIds, addRules})` call is atomic. If it rejects, the previous rules remain. Firefox: the new snapshot is built off to the side, and a single pointer is flipped.
+- **Retention.** Two prior versions per list. Rollback is a one-click action, and is automatic if activation fails.
+- **Sanity gates** (configurable): maximum download size (default 25 MB), a minimum valid-line ratio, and a maximum ±% change in rule count from the last version. Failing a gate keeps the old version and produces a warning the user can override.
+- **Intelligence** is computed from the IR: exact and normalised duplicates across lists, overlap (Jaccard on hostname sets and normalised rule text), invalid and unsupported counts, staleness (`! Expires:` plus last-modified), size outliers, and suspicious sources (plain HTTP, recently changed host, lists that only contain `@@` exceptions for broad domains). Warnings are explained and never acted on automatically.
+
+---
+
+## 9. Storage layout
+
+| Data | Store | Notes |
+|---|---|---|
+| Settings, profiles, per-site policies, my rules | `storage.local` (`config:v{n}`) | small, JSON, schema-versioned |
+| Raw list versions (N, N-1, N-2) | IndexedDB `lists` | text, compressed with `CompressionStream` where available |
+| Compiled snapshots, cosmetic bundles | IndexedDB `compiled` | binary |
+| Catalogue cache | IndexedDB `catalog` | |
+| Statistics | IndexedDB `stats` | **daily aggregates only**: counts by category, list and blocked third-party domain; 30-day default retention |
+| Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
+| Backups | IndexedDB `backups` | automatic before imports, profile deletion and major migrations; capped at 10 |
+| Temporary overrides, per-tab state | `storage.session` | cleared on browser restart |
+| Request logger | **memory only** (ring buffer, 5,000 entries) | streamed while the logger is open; nothing persisted |
+
+Migrations are pure `vN → vN+1` functions with fixture tests. **Storage budget:** when total usage exceeds a configurable threshold (default 200 MB), statistics and activity are pruned oldest-first and the user is notified. Lists and configuration are never pruned. "Clear statistics" is always one click away.
+
+No first-party page URLs or browsing history are persisted by default. A per-site (first-party hostname) breakdown is opt-in.
+
+---
+
+## 10. Performance budgets (to be enforced in CI from Phase 3)
+
+| Metric | Budget | Measured by |
+|---|---|---|
+| Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `tests/performance` |
+| Snapshot restore (background cold start) | < 50 ms | browser perf test |
+| Engine match, p99 per request | < 0.05 ms | benchmark over recorded request corpus |
+| Engine memory, default lists | < 40 MB heap | benchmark |
+| Popup first render | < 150 ms | Playwright trace |
+| Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test |
+| Reader Mode activation (typical article) | < 250 ms | fixture corpus |
+
+The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. We never claim zero overhead.
+
+---
+
+## 11. Reader Mode
+
+The decision ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)) is to use Mozilla Readability (Apache-2.0) as the extraction core, with our own layers, chosen for both quality and efficiency:
+
+- **On-demand only.** The reader code is injected with `scripting.executeScript` when the user activates it (`activeTab` covers this without broad host permissions). Nothing runs on pages where Reader Mode isn't used.
+- **Pre-pruned clone.** The document is cloned, nodes already hidden by cosmetic rules and obvious chrome (`nav`, `aside`, `[role=banner]`, hidden elements) are stripped from the clone, and then Readability runs. This reduces its work, and the clone is released afterwards.
+- **Our layers.** Metadata (JSON-LD, OpenGraph, `<time>`), table preservation, per-site extraction overrides, failure detection (too little text or link-dense output) with a clear message.
+- **Reversible presentation.** A full-viewport host element with a **closed shadow root** renders the article. The original page is made `inert` and hidden by one attribute on `<html>`. The DOM is not otherwise touched, so deactivation removes the host and the attribute and restores the scroll position with no reload.
+- No paywall or auth bypass: we extract only what is already in the DOM.
+
+---
+
+## 12. UI architecture and design direction
+
+- Popup and dashboard are React + TypeScript + Tailwind CSS v4, built with Vite. Dashboard sections are route-level lazy chunks. The rule editor uses CodeMirror 6 (with our own filter-syntax language mode), the time series use uPlot, and the tracker graph uses `d3-force` on canvas or SVG.
+- **Simple / Advanced mode.** Both views are backed by the same data, and Advanced reveals the dense panels: logger columns, raw rules, per-site matrix and developer diagnostics.
+- **Visual language: a "cyberpunk-inspired command centre"**, chosen by the product owner, with legibility rules so the style never obscures data:
+  - Dark: near-black blue-tinted base (`#07080D` / surfaces `#0F1219`, `#161A24`) with high-voltage accents: **volt yellow** (primary action), **cyan** (allowed / info), **magenta** (blocked), **lime** (protected / OK), **amber** (warning), **crimson** (threat).
+  - Light: an off-white base with the same hues darkened for text contrast. Yellow is used as a fill with dark ink, never as text.
+  - Angular motifs: chamfered panel corners (`clip-path`), hairline borders, corner-bracket focus rings, a condensed techno display face for headings (Chakra Petch, OFL), Inter for body text and JetBrains Mono for data. All fonts are bundled locally and never loaded from a CDN.
+  - Glow and motion only on interaction and state changes (120–200 ms). No glitch or scanline effects on data. `prefers-reduced-motion` and `prefers-contrast` are honoured. WCAG 2.2 AA contrast is enforced in token tests, and colour is never the only carrier of meaning.
+  - The look is original: it uses no CD PROJEKT assets, fonts or logos.
+
+---
+
+## 13. Repository layout
+
+```
+noad/
+├── apps/
+│   ├── extension/      # manifests per target, background, content scripts, popup, picker, blocked page
+│   ├── dashboard/      # React dashboard (built into the extension)
+│   └── cli/            # Node CLI using the same packages
+├── packages/           # see §3.1
+├── tests/
+│   ├── integration/    # multi-package flows (update → compile → activate → rollback)
+│   ├── browser/        # Playwright (Chromium, Edge, Brave/Opera/Vivaldi via executablePath) + Firefox via web-ext/Marionette
+│   ├── regression/     # one test per fixed bug
+│   ├── performance/    # benchmarks with realistic lists
+│   └── fixtures/       # test pages (ads, trackers, banners, modals, SPA, articles), list samples
+├── docs/
+├── scripts/            # build, package, release, list snapshot tooling
+└── .github/workflows/
+```
+
+Unit tests sit next to the code they test (`packages/*/src/**/*.test.ts`), so each package can be tested on its own. `tests/` holds the cross-cutting suites.

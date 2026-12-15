@@ -1,0 +1,126 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  classifySender,
+  createRpcClient,
+  dispatchRpc,
+  listenForRpc,
+  RpcError,
+  type RpcHandlers,
+} from './messaging.ts';
+import { createFakeApi } from './testing.ts';
+import { defaultConfig } from '@noad/shared-types';
+
+const api = createFakeApi({ id: 'abc' });
+const EXT_PAGE = { id: 'abc', url: 'chrome-extension://abc/popup.html' };
+const CONTENT = { id: 'abc', url: 'https://example.com/', tab: { id: 7 }, frameId: 0 };
+
+function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
+  return {
+    'system.ping': () => ({ pong: true, time: 1 }),
+    'capabilities.get': () => {
+      throw new Error('not in test');
+    },
+    'config.get': () => ({ config: defaultConfig(), diagnostics: [] }),
+    'config.update': () => defaultConfig(),
+    'onboarding.complete': () => defaultConfig(),
+    ...overrides,
+  };
+}
+
+describe('classifySender', () => {
+  it('recognises extension pages by browser-provided URL', () => {
+    expect(classifySender(api, EXT_PAGE)).toBe('extension-page');
+    expect(classifySender(api, { ...EXT_PAGE, tab: { id: 3 } })).toBe('extension-page'); // dashboard in a tab
+  });
+  it('treats tab-hosted senders on web origins as content scripts', () => {
+    expect(classifySender(api, CONTENT)).toBe('content-script');
+  });
+  it('rejects other extensions and unidentifiable senders', () => {
+    expect(classifySender(api, { ...EXT_PAGE, id: 'evil' })).toBeNull();
+    expect(classifySender(api, { id: 'abc' })).toBeNull();
+  });
+  it('is not fooled by look-alike URLs', () => {
+    expect(
+      classifySender(api, { id: 'abc', url: 'https://chrome-extension.abc.example/', tab: { id: 1 } }),
+    ).toBe('content-script');
+  });
+});
+
+describe('dispatchRpc', () => {
+  it('dispatches valid requests', async () => {
+    const r = await dispatchRpc(api, handlers(), { noad: 1, method: 'system.ping' }, EXT_PAGE);
+    expect(r).toEqual({ ok: true, result: { pong: true, time: 1 } });
+  });
+
+  it('rejects unknown and prototype-named methods', async () => {
+    for (const method of ['nope', 'toString', '__proto__', 'constructor']) {
+      const r = await dispatchRpc(api, handlers(), { noad: 1, method }, EXT_PAGE);
+      expect(r).toMatchObject({ ok: false, error: { code: 'NOAD-R001' } });
+    }
+  });
+
+  it('enforces sender context: content scripts cannot change config', async () => {
+    const update = vi.fn(() => defaultConfig());
+    const r = await dispatchRpc(
+      api,
+      handlers({ 'config.update': update }),
+      { noad: 1, method: 'config.update', params: { ui: { theme: 'dark' } } },
+      CONTENT,
+    );
+    expect(r).toMatchObject({ ok: false, error: { code: 'NOAD-R003' } });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('validates params strictly', async () => {
+    const update = vi.fn(() => defaultConfig());
+    const h = handlers({ 'config.update': update });
+    for (const params of [
+      { ui: { theme: 'neon' } },
+      { schemaVersion: 9 },
+      'x',
+      { stats: { retentionDays: 1e9 } },
+    ]) {
+      const r = await dispatchRpc(api, h, { noad: 1, method: 'config.update', params }, EXT_PAGE);
+      expect(r).toMatchObject({ ok: false, error: { code: 'NOAD-R002' } });
+    }
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed envelopes', async () => {
+    const r = await dispatchRpc(api, handlers(), { noad: 1, method: 'system.ping', extra: 1 }, EXT_PAGE);
+    expect(r).toMatchObject({ ok: false, error: { code: 'NOAD-R002' } });
+  });
+
+  it('reports handler failures without stack traces', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await dispatchRpc(api, handlers(), { noad: 1, method: 'capabilities.get' }, EXT_PAGE);
+    expect(r).toEqual({ ok: false, error: { code: 'NOAD-R004', message: 'not in test' } });
+  });
+});
+
+describe('listenForRpc + client', () => {
+  it('ignores messages that are not noad RPC so other listeners can answer', () => {
+    const fake = createFakeApi({ id: 'abc' });
+    listenForRpc(fake, handlers());
+    const listener = (fake.runtime.onMessage as unknown as { listeners: Array<(...a: unknown[]) => unknown> })
+      .listeners[0]!;
+    expect(listener({ hello: 1 }, EXT_PAGE, () => {})).toBe(false);
+    expect(listener({ noad: 1, method: 'system.ping' }, EXT_PAGE, () => {})).toBe(true);
+  });
+
+  it('client round-trips through the server', async () => {
+    const fake = createFakeApi({ id: 'abc' });
+    listenForRpc(fake, handlers());
+    const listener = (fake.runtime.onMessage as unknown as { listeners: Array<(...a: unknown[]) => unknown> })
+      .listeners[0]!;
+    fake.runtime.sendMessage = (msg) =>
+      new Promise((resolve) => {
+        listener(msg, EXT_PAGE, resolve);
+      });
+    const client = createRpcClient(fake);
+    await expect(client.call('system.ping')).resolves.toEqual({ pong: true, time: 1 });
+    await expect(client.call('config.update', { ui: { theme: 'bogus' as 'dark' } })).rejects.toBeInstanceOf(
+      RpcError,
+    );
+  });
+});

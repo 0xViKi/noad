@@ -1,0 +1,11 @@
+{
+  "name": "@noad/filter-engine",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "In-memory matcher: token index, hostname tables, precedence tiers, explanation traces, binary snapshots. Pure.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

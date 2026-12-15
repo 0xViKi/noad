@@ -1,0 +1,11 @@
+{
+  "name": "@noad/rule-compiler",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Compiles IR into Chromium DNR rulesets, engine snapshots and cosmetic bundles, with dedupe, budgets and diagnostics. Pure.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

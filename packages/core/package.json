@@ -1,0 +1,16 @@
+{
+  "name": "@noad/core",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Background orchestration: settings, profiles, per-site policies, stats aggregation, notifications policy, RPC services.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/shared-types": "workspace:*",
+    "@noad/browser-adapters": "workspace:*",
+    "@noad/storage": "workspace:*"
+  }
+}

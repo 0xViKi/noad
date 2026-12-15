@@ -1,0 +1,11 @@
+{
+  "name": "@noad/cosmetic-engine",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Cosmetic rule indexing, per-hostname stylesheets, generic surveyor, procedural operator evaluation.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

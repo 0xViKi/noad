@@ -1,0 +1,16 @@
+{
+  "name": "@noad/storage",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Typed repositories over storage.local, storage.session and IndexedDB; schema migrations; quotas.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/browser-adapters": "workspace:*",
+    "@noad/shared-types": "workspace:*",
+    "valibot": "^1.6.0"
+  }
+}

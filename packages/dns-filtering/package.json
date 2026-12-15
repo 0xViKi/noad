@@ -1,0 +1,11 @@
+{
+  "name": "@noad/dns-filtering",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Compact hostname sets for hosts/DNS lists, allowlists, wildcard rules, CNAME uncloaking orchestration.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
