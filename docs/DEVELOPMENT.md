@@ -41,3 +41,7 @@ pnpm install
   - `eval`, `new Function`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `dangerouslySetInnerHTML` are forbidden.
 - Colours live in `packages/ui-components/src/tokens.ts`. Contrast is enforced by tests, so add a colour there, never inline.
 - Extension icons are generated from `apps/extension/assets/icon.svg` with `node scripts/render-icons.mjs`.
+
+## Git object format
+
+This repository uses Git's **SHA-256** object format (commit IDs are 64 hex characters). `actions/checkout` does not support it, so CI uses a manual checkout step (`.github/workflows/ci.yml`). Local clones need Git 2.29 or newer.
