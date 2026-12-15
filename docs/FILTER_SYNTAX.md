@@ -69,8 +69,8 @@ Rules without a type option apply to every type except top-level documents, exce
 | `elemhide`, `generichide`, `specifichide` on `@@` | `ehide`, `ghide`, `shide` | cosmetic exemptions |
 | `redirect=`, `redirect-rule=` | `empty`, `mp4` | `name:priority` accepted, priority ignored. Valueless form allowed on exceptions (disables redirects) |
 | `rewrite=abp-resource:…` | | mapped to the equivalent redirect resource |
-| `removeparam` | `queryprune` | name, `/regex/flags`, or no value (all). Inverted `~name` is not supported |
-| `csp=` | | valueless on exceptions only |
+| `removeparam` | `queryprune` | name, `/regex/flags`, or no value (all). Without a type option: documents and frames only. Inverted `~name` is not supported |
+| `csp=` | | documents and frames unless typed; valueless on exceptions only |
 | `_`, `___`, `noop`, `reason=` | | no effect on matching |
 
 ### Recognised but not supported (rule dropped, NOAD-P002)

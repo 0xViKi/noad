@@ -7,5 +7,10 @@
   "description": "In-memory matcher: token index, hostname tables, precedence tiers, explanation traces, binary snapshots. Pure.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/rule-parser": "workspace:*",
+    "@noad/shared-types": "workspace:*",
+    "tldts": "^7.6.8"
   }
 }
