@@ -365,3 +365,41 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
     },
   };
 }
+
+/** True when the rule stops the request (block, or redirect to a neutered resource). */
+export function isBlockingAction(action: DnrAction): boolean {
+  return action.type === 'block' || (action.type === 'redirect' && 'extensionPath' in action.redirect);
+}
+
+/**
+ * Inclusive id ranges of the blocking rules, ascending. Chromium reports
+ * matched rules by id only; the background classifies matches with these
+ * ranges instead of shipping a per-rule table.
+ */
+export function blockingIdRanges(rules: readonly DnrRule[]): [number, number][] {
+  const ids = rules
+    .filter((r) => isBlockingAction(r.action))
+    .map((r) => r.id)
+    .sort((a, b) => a - b);
+  const out: [number, number][] = [];
+  for (const id of ids) {
+    const last = out.at(-1);
+    if (last && last[1] + 1 === id) last[1] = id;
+    else out.push([id, id]);
+  }
+  return out;
+}
+
+/** Binary search over `blockingIdRanges` output. */
+export function inIdRanges(ranges: readonly (readonly [number, number])[], id: number): boolean {
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const [start, end] = ranges[mid]!;
+    if (id < start) hi = mid - 1;
+    else if (id > end) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}

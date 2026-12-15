@@ -150,7 +150,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     const g = gated(
       await perm('declarativeNetRequestFeedback'),
       dnrLimits !== null,
-      'Requested with the request logger (Phase 3/5).',
+      'Declared by the Chromium Standard build (statistics, later the logger).',
     );
     entries.push(
       g

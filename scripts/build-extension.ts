@@ -4,7 +4,7 @@
  *   node scripts/build-extension.ts [chromium|firefox|all] [--dev]
  *
  * Output: dist/<target>/ (load unpacked / temporary add-on from here).
- * Pages (popup, onboarding) are ES-module bundles; the background is a single
+ * Pages (popup, onboarding, dashboard) are ES-module bundles; the background is a single
  * self-contained IIFE file so it runs as a Chromium service worker and a
  * Firefox event page without module-loading differences.
  */
@@ -59,6 +59,7 @@ for (const target of targets) {
         input: {
           popup: `${extDir}/src/pages/popup.html`,
           onboarding: `${extDir}/src/pages/onboarding.html`,
+          dashboard: `${extDir}/src/pages/dashboard.html`,
         },
       },
     },

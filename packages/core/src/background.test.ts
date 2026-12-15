@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type EnforcementBackend, memoryStorageArea } from '@noad/browser-adapters';
-import { createFakeApi } from '@noad/browser-adapters/testing';
+import { createFakeApi, fakeEvent } from '@noad/browser-adapters/testing';
 import type { BackendStatus, ProtectionSettings } from '@noad/shared-types';
 import { ConfigRepository } from '@noad/storage';
 import { ONBOARDING_PAGE, ProtectionController, createRpcHandlers, startBackground } from './background.ts';
+import { StatsRecorder } from './stats.ts';
+
+const newStats = () => new StatsRecorder({ local: memoryStorageArea(), flushDelayMs: 60_000 });
 
 const ctx = { sender: 'extension-page' as const, tabId: undefined, frameId: undefined, url: undefined };
 
@@ -32,7 +35,7 @@ describe('background', () => {
     const create = vi.spyOn(api.tabs, 'create');
     const config = new ConfigRepository(memoryStorageArea());
     const backend = fakeBackend();
-    startBackground({ api, target: 'chromium', config, env: {}, backend });
+    startBackground({ api, target: 'chromium', config, env: {}, backend, stats: newStats() });
     const fire = (reason: string) =>
       (api.runtime.onInstalled as unknown as { listeners: Array<(d: { reason: string }) => void> })
         .listeners[0]!({
@@ -54,7 +57,7 @@ describe('background', () => {
     const api = createFakeApi();
     const config = new ConfigRepository(memoryStorageArea());
     const backend = fakeBackend();
-    const deps = { api, target: 'firefox' as const, config, env: {}, backend };
+    const deps = { api, target: 'firefox' as const, config, env: {}, backend, stats: newStats() };
     const h = createRpcHandlers(deps, new ProtectionController(deps));
     expect((await h['config.get'](undefined, ctx)).diagnostics).toEqual([]);
     expect((await h['config.update']({ ui: { mode: 'advanced' } }, ctx)).ui.mode).toBe('advanced');
@@ -66,7 +69,7 @@ describe('background', () => {
     const api = createFakeApi();
     const config = new ConfigRepository(memoryStorageArea());
     const backend = fakeBackend();
-    const deps = { api, target: 'chromium' as const, config, env: {}, backend };
+    const deps = { api, target: 'chromium' as const, config, env: {}, backend, stats: newStats() };
     const h = createRpcHandlers(deps, new ProtectionController(deps));
 
     const strong = await h['protection.update']({ mode: 'strong' }, ctx);
@@ -89,10 +92,47 @@ describe('background', () => {
   it('keeps the setting and reports the error when enforcement fails', async () => {
     const api = createFakeApi();
     const config = new ConfigRepository(memoryStorageArea());
-    const deps = { api, target: 'chromium' as const, config, env: {}, backend: fakeBackend(true) };
+    const deps = {
+      api,
+      target: 'chromium' as const,
+      config,
+      env: {},
+      backend: fakeBackend(true),
+      stats: newStats(),
+    };
     const h = createRpcHandlers(deps, new ProtectionController(deps));
     const s = await h['protection.update']({ mode: 'light' }, ctx);
     expect(s.settings.mode).toBe('light');
     expect(s.backend).toMatchObject({ ready: false, error: 'boom' });
+  });
+});
+
+describe('stats wiring', () => {
+  it('serves summaries and resets page counters on page load', async () => {
+    const api = createFakeApi({
+      extra: { tabs: { create: () => Promise.resolve({}), onUpdated: fakeEvent(), onRemoved: fakeEvent() } },
+    });
+    const stats = newStats();
+    const deps = {
+      api,
+      target: 'chromium' as const,
+      config: new ConfigRepository(memoryStorageArea()),
+      env: {},
+      backend: fakeBackend(),
+      stats,
+    };
+    startBackground(deps);
+    const h = createRpcHandlers(deps, new ProtectionController(deps));
+    stats.record({ tabId: 9, category: 'ads', domain: 'ads.example' });
+    expect((await h['stats.summary']({ tabId: 9 }, ctx)).page?.ads).toBe(1);
+    const onUpdated = api.tabs.onUpdated as unknown as {
+      listeners: ((id: number, c: { status?: string }) => void)[];
+    };
+    onUpdated.listeners[0]!(9, { status: 'complete' });
+    expect(stats.page(9).ads).toBe(1);
+    onUpdated.listeners[0]!(9, { status: 'loading' });
+    expect(stats.page(9).ads).toBe(0);
+    expect((await h['stats.overview'](undefined, ctx)).total.ads).toBe(1);
+    expect((await h['stats.clear'](undefined, ctx)).total.ads).toBe(0);
   });
 });

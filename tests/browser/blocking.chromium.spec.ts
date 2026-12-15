@@ -113,4 +113,44 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     const adHits = hits.filter((h) => h.startsWith('adserver.test')).map((h) => h.split('?')[1]);
     expect(adHits).toEqual(['4', '6']);
   });
+
+  test('counts blocks per page, per day and per domain', async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('popup.html');
+    const page = await context.newPage();
+    await page.goto(`http://news.test:${port}/`);
+    expect(await loadScript(page, `${AD()}?s1`)).toBe('blocked');
+    expect(await loadScript(page, `${AD()}?s2`)).toBe('blocked');
+    expect(await loadScript(page, `${TRACKER()}?s3`)).toBe('blocked');
+    expect(await loadScript(page, `${THIRD_PARTY_LIB()}?s4`)).toBe('loaded');
+
+    // The news page is the active tab: find its id the way the popup does.
+    await page.bringToFront();
+    const tabId = await ui.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      return tab!.id!;
+    });
+    type Summary = { page: { ads: number; trackers: number }; today: { ads: number; trackers: number } };
+    await expect
+      .poll(async () => ((await rpc(ui, 'stats.summary', { tabId })) as Summary).page)
+      .toEqual({ ads: 2, trackers: 1, other: 0 });
+    const summary = (await rpc(ui, 'stats.summary', { tabId })) as Summary & {
+      topDomain: { domain: string; count: number };
+    };
+    expect(summary.today).toMatchObject({ ads: 2, trackers: 1 });
+    expect(summary.topDomain).toEqual({ domain: 'adserver.test', count: 2 });
+    await expect.poll(() => ui.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)).toBe('3');
+
+    // A new page load resets the page counter, not the daily one.
+    await page.reload();
+    await expect
+      .poll(async () => ((await rpc(ui, 'stats.summary', { tabId })) as Summary).page)
+      .toEqual({ ads: 0, trackers: 0, other: 0 });
+
+    const dash = await openExtensionPage('dashboard.html');
+    await expect(dash.getByTestId('dash-today')).toHaveText('3');
+    await expect(dash.getByTestId('top-domains')).toContainText('adserver.test');
+    await dash.getByRole('button', { name: 'Clear statistics' }).click();
+    await dash.getByTestId('confirm-clear').click();
+    await expect(dash.getByTestId('dash-total')).toHaveText('0');
+  });
 });

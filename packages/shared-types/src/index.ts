@@ -5,3 +5,4 @@ export * from './config.ts';
 export * from './diagnostics.ts';
 export * from './protection.ts';
 export * from './rpc.ts';
+export * from './stats.ts';

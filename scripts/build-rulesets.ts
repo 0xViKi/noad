@@ -5,7 +5,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { AGGRESSIVE_RULES, CATALOG } from '../packages/catalog/src/index.ts';
-import { compileDnr } from '../packages/rule-compiler/src/index.ts';
+import { blockingIdRanges, compileDnr } from '../packages/rule-compiler/src/index.ts';
 import { defaultPreprocessorEnv, parseList } from '../packages/rule-parser/src/index.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -50,6 +50,7 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
     { id: AGGRESSIVE_RULES.id, title: AGGRESSIVE_RULES.title, file: null },
   ];
   const reports: RulesetReport[] = [];
+  const blockingIds: Record<string, [number, number][]> = {};
   for (const src of sources) {
     const text = src.file === null ? AGGRESSIVE_RULES.text : await readFile(src.file, 'utf8');
     const { network } = parseList(text, { listId: src.id, layer: 'subscription', env, maxDiagnostics: 0 });
@@ -59,6 +60,7 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
       regexVerdict: verdict,
     });
     await writeFile(`${outDir}/rulesets/${src.id}.json`, JSON.stringify(out.rules));
+    blockingIds[src.id] = blockingIdRanges(out.rules);
     const diagnostics: Record<string, number> = {};
     for (const d of out.diagnostics) diagnostics[d.code] = (diagnostics[d.code] ?? 0) + 1;
     reports.push({
@@ -71,6 +73,8 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
       diagnostics,
     });
   }
+  // Read by the background to count DNR matches as blocks (statistics).
+  await writeFile(`${outDir}/rulesets/blocking-ids.json`, JSON.stringify(blockingIds));
   await writeFile(`${outDir}/rulesets/report.json`, `${JSON.stringify(reports, null, 2)}\n`);
   return reports;
 }

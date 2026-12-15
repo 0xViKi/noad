@@ -6,6 +6,7 @@
  * scripts execute it directly with Node.
  */
 import { MODES, type ProtectionMode } from '../../shared-types/src/config.ts';
+import type { BlockCategory } from '../../shared-types/src/stats.ts';
 
 export type ListCategory = 'ads' | 'privacy' | 'annoyances' | 'security' | 'hosts' | 'unbreak';
 
@@ -149,4 +150,14 @@ export function rulesetIdsForMode(mode: ProtectionMode): string[] {
   const ids = listsForMode(mode).map((e) => e.id);
   if (mode === 'aggressive') ids.push(AGGRESSIVE_RULES.id);
   return ids;
+}
+
+const CATEGORY_BY_LIST = new Map(CATALOG.map((e) => [e.id, e.category]));
+
+/** Which statistics bucket a block decided by a rule from `listId` counts in. */
+export function blockCategory(listId: string): BlockCategory {
+  const category = CATEGORY_BY_LIST.get(listId);
+  if (category === 'ads') return 'ads';
+  if (category === 'privacy') return 'trackers';
+  return 'other';
 }

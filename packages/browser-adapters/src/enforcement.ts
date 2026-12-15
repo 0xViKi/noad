@@ -9,7 +9,7 @@
  */
 import { AGGRESSIVE_RULES, listsForMode, rulesetIdsForMode } from '@noad/catalog';
 import { type Decision, FilterEngine, type FilterRequest } from '@noad/filter-engine';
-import { type DnrRule, PAUSE_PRIORITY } from '@noad/rule-compiler';
+import { type DnrRule, PAUSE_PRIORITY, inIdRanges } from '@noad/rule-compiler';
 import { type EngineFlavour, defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import type {
   BackendStatus,
@@ -374,4 +374,63 @@ export class WebRequestBackend implements EnforcementBackend {
     for (const value of directives) headers.push({ name: 'Content-Security-Policy', value });
     return { responseHeaders: headers };
   }
+}
+
+// ------------------------------------------------------ DNR match feed ----
+
+/** A request that a NoAd rule blocked. */
+export interface BlockedRequest {
+  tabId: number;
+  url: string;
+  /** The list (= DNR ruleset) whose rule decided. */
+  listId: string;
+}
+
+/** Per ruleset, the inclusive id ranges of its blocking rules (`rulesets/blocking-ids.json`). */
+export type BlockingIdIndex = Record<string, [number, number][]>;
+
+interface RuleMatchedInfo {
+  request: { tabId: number; url: string };
+  rule: { ruleId: number; rulesetId: string };
+}
+
+/**
+ * Reports DNR blocks through `onRuleMatchedDebug`, which Chromium offers to
+ * unpacked extensions holding `declarativeNetRequestFeedback`. Allow, header
+ * and query-stripping matches are filtered out with the build's id ranges.
+ * Registers synchronously; returns false if the event is unavailable.
+ */
+export function watchDnrBlocks(
+  api: ExtensionApi,
+  loadIndex: () => Promise<BlockingIdIndex>,
+  onBlocked: (req: BlockedRequest) => void,
+): boolean {
+  const event = (
+    api.declarativeNetRequest as
+      { onRuleMatchedDebug?: { addListener(cb: (info: RuleMatchedInfo) => void): void } } | undefined
+  )?.onRuleMatchedDebug;
+  if (!event) return false;
+  let index: BlockingIdIndex | null = null;
+  const pending: RuleMatchedInfo[] = [];
+  const handle = (info: RuleMatchedInfo) => {
+    const ranges = Object.hasOwn(index!, info.rule.rulesetId) ? index![info.rule.rulesetId] : undefined;
+    if (ranges && inIdRanges(ranges, info.rule.ruleId)) {
+      onBlocked({ tabId: info.request.tabId, url: info.request.url, listId: info.rule.rulesetId });
+    }
+  };
+  event.addListener((info) => {
+    if (index) handle(info);
+    else if (pending.length < 10_000) pending.push(info);
+  });
+  void loadIndex().then(
+    (loaded) => {
+      index = loaded;
+      for (const info of pending.splice(0)) handle(info);
+    },
+    () => {
+      index = {};
+      pending.length = 0;
+    },
+  );
+  return true;
 }

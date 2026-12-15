@@ -1,7 +1,14 @@
 import { defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import type { RuleLayer } from '@noad/shared-types';
 import { describe, expect, it } from 'vitest';
-import { type CompileOptions, ENTITY_SUFFIXES, compileDnr, regexesToCheck } from './index.ts';
+import {
+  type CompileOptions,
+  ENTITY_SUFFIXES,
+  blockingIdRanges,
+  compileDnr,
+  inIdRanges,
+  regexesToCheck,
+} from './index.ts';
 
 const env = defaultPreprocessorEnv('chromium', 'dnr');
 const opts: CompileOptions = { maxRules: 30_000, maxRegexRules: 1000 };
@@ -162,5 +169,26 @@ describe('compileDnr', () => {
     const r = compile('/x\n/y\n/x$badfilter', { firstId: 100 });
     expect(r.rules.map((x) => [x.id, x.condition.urlFilter])).toEqual([[100, '/y']]);
     expect(r.stats.cancelledByBadfilter).toBe(1);
+  });
+});
+
+describe('blockingIdRanges', () => {
+  it('covers block rules only, as merged ranges', () => {
+    const r = compile(
+      [
+        '/ad1.',
+        '/ad2.',
+        '@@/ad1.$domain=ok.example',
+        '||x.example^$removeparam=utm_source',
+        '/ad3.$important',
+      ].join('\n'),
+    );
+    const ranges = blockingIdRanges(r.rules);
+    for (const rule of r.rules) {
+      expect(inIdRanges(ranges, rule.id)).toBe(rule.action.type === 'block');
+    }
+    expect(ranges.length).toBeLessThanOrEqual(2);
+    expect(inIdRanges(ranges, 0)).toBe(false);
+    expect(inIdRanges(ranges, 999)).toBe(false);
   });
 });

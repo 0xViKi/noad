@@ -61,7 +61,19 @@ export interface ExtensionApi {
     onRemoved?: EventLike<(set: PermissionSet) => void>;
   };
   storage: { local: StorageAreaLike; session?: StorageAreaLike };
-  tabs: { create(props: { url: string }): Promise<unknown> };
+  tabs: {
+    create(props: { url: string }): Promise<unknown>;
+    query?(q: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    onUpdated?: EventLike<(tabId: number, change: { status?: string; url?: string }) => void>;
+    onRemoved?: EventLike<(tabId: number) => void>;
+    reload?(tabId: number): Promise<void>;
+  };
+  /** The toolbar button (MV3 `action`). */
+  action?: {
+    setBadgeText(details: { tabId?: number; text: string }): Promise<void>;
+    setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+    setBadgeTextColor?(details: { color: string }): Promise<void>;
+  };
   // Optional namespaces: present only when the browser supports them *and*
   // the corresponding permission is declared/granted.
   declarativeNetRequest?: Record<string, unknown>;

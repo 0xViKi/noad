@@ -8,6 +8,7 @@ import {
   isSitePaused,
   mapResourceType,
   stripParams,
+  watchDnrBlocks,
 } from './enforcement.ts';
 import { createFakeApi, fakeEvent } from './testing.ts';
 
@@ -212,5 +213,44 @@ describe('WebRequestBackend', () => {
     });
     await expect(b.apply({ enabled: true, mode: 'light', pausedSites: [] })).rejects.toThrow('missing list');
     expect(b.status()).toMatchObject({ ready: false, error: 'missing list' });
+  });
+});
+
+describe('watchDnrBlocks', () => {
+  it('reports only blocking rules, including matches seen before the index loads', async () => {
+    const onRuleMatchedDebug = fakeEvent<(info: unknown) => void>();
+    const api = createFakeApi({ extra: { declarativeNetRequest: { onRuleMatchedDebug } } });
+    const blocked: string[] = [];
+    let resolve!: (i: Record<string, [number, number][]>) => void;
+    const loading = new Promise<Record<string, [number, number][]>>((r) => (resolve = r));
+    expect(
+      watchDnrBlocks(
+        api,
+        () => loading,
+        (r) => blocked.push(`${r.listId}:${r.url}`),
+      ),
+    ).toBe(true);
+    const fire = (rulesetId: string, ruleId: number, url: string) => {
+      for (const l of onRuleMatchedDebug.listeners)
+        l({ request: { tabId: 1, url }, rule: { rulesetId, ruleId } });
+    };
+    fire('easylist', 5, 'https://early.test/');
+    resolve({ easylist: [[3, 6]] });
+    await loading;
+    await Promise.resolve();
+    fire('easylist', 2, 'https://allow.test/');
+    fire('easylist', 6, 'https://late.test/');
+    fire('_dynamic', 1, 'https://paused.test/');
+    expect(blocked).toEqual(['easylist:https://early.test/', 'easylist:https://late.test/']);
+  });
+
+  it('says so when the browser has no match feed', () => {
+    expect(
+      watchDnrBlocks(
+        createFakeApi({ extra: { declarativeNetRequest: {} } }),
+        () => Promise.resolve({}),
+        () => {},
+      ),
+    ).toBe(false);
   });
 });

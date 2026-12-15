@@ -9,12 +9,33 @@ test.describe('Chromium build: foundation smoke test', () => {
     await expect(onboarding.getByRole('heading', { name: /setup & capabilities/i })).toBeVisible();
   });
 
-  test('popup shows honest status and live capability data', async ({ openExtensionPage }) => {
+  test('popup controls protection', async ({ openExtensionPage }) => {
     const popup = await openExtensionPage('popup.html');
-    await expect(popup.getByTestId('protection-status')).toContainText('Filtering is not active yet');
-    await expect(popup.getByTestId('site-access')).toContainText('Not granted');
-    await expect(popup.getByTestId('capability-summary')).toBeVisible();
+    await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
+    // Opened as a tab, the popup's "active tab" is itself: an extension page NoAd does not filter.
+    await expect(popup.getByText('NoAd does not filter this page.')).toBeVisible();
+    await expect(popup.getByRole('radio', { name: 'Medium' })).toHaveAttribute('aria-checked', 'true');
+    await popup.getByRole('radio', { name: 'Strong' }).click();
+    await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
+    const power = popup.getByRole('switch', { name: 'Turn NoAd off everywhere' });
+    await power.click();
+    await expect(popup.getByTestId('protection-status')).toHaveText('Protection is off everywhere');
+    await popup.getByRole('switch', { name: 'Turn NoAd on' }).click();
+    await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
+    await popup.reload();
+    await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
+    await expect(popup.getByTestId('page-blocked')).toHaveText('0');
     expect(pageErrors(popup)).toEqual([]);
+  });
+
+  test('dashboard overview renders from live data', async ({ openExtensionPage }) => {
+    const dash = await openExtensionPage('dashboard.html');
+    await expect(dash.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(dash.getByTestId('dashboard-status')).toContainText('Active');
+    await expect(dash.getByTestId('dash-total')).toHaveText('0');
+    await dash.getByRole('button', { name: 'Show table' }).click();
+    await expect(dash.getByRole('table')).toBeVisible();
+    expect(pageErrors(dash)).toEqual([]);
   });
 
   test('capability report reflects the real browser', async ({ openExtensionPage }) => {

@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
 import { ConfigPatchSchema, HostnameSchema, ProtectionPatchSchema, type Config } from './config.ts';
 import type { ProtectionState } from './protection.ts';
+import type { StatsOverview, StatsSummary } from './stats.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 
 /**
@@ -32,6 +33,12 @@ export const RPC_METHODS = {
     params: v.strictObject({ hostname: HostnameSchema, paused: v.boolean() }),
     allowedFrom: ['extension-page'],
   },
+  'stats.summary': {
+    params: v.optional(v.strictObject({ tabId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) })),
+    allowedFrom: ['extension-page'],
+  },
+  'stats.overview': { params: NoParams, allowedFrom: ['extension-page'] },
+  'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
 } as const satisfies Record<string, { params: v.GenericSchema; allowedFrom: readonly SenderContext[] }>;
 
 export type RpcMethod = keyof typeof RPC_METHODS;
@@ -53,6 +60,9 @@ export interface RpcResults {
   'protection.get': ProtectionState;
   'protection.update': ProtectionState;
   'protection.pauseSite': ProtectionState;
+  'stats.summary': StatsSummary;
+  'stats.overview': StatsOverview;
+  'stats.clear': StatsOverview;
 }
 
 export type RpcResult<M extends RpcMethod> = RpcResults[M];

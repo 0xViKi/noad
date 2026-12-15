@@ -81,9 +81,15 @@ importers:
       '@noad/browser-adapters':
         specifier: workspace:*
         version: link:../../packages/browser-adapters
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@noad/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../../packages/filter-engine
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types

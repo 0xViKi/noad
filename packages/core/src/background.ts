@@ -8,6 +8,7 @@ import {
   type UserAgentEnv,
 } from '@noad/browser-adapters';
 import type { ConfigRepository } from '@noad/storage';
+import type { StatsRecorder } from './stats.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
 
@@ -18,6 +19,7 @@ export interface BackgroundDeps {
   env: UserAgentEnv;
   /** Created synchronously by the caller (webRequest listeners must exist before any await). */
   backend: EnforcementBackend;
+  stats: StatsRecorder;
 }
 
 /** Applies stored protection settings to the backend; serialised so the last change wins. */
@@ -52,7 +54,7 @@ export class ProtectionController {
 }
 
 export function createRpcHandlers(deps: BackgroundDeps, protection: ProtectionController): RpcHandlers {
-  const { api, target, config, env } = deps;
+  const { api, target, config, env, stats } = deps;
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     // Probed on every call: permissions can change at any time from browser UI.
@@ -67,6 +69,9 @@ export function createRpcHandlers(deps: BackgroundDeps, protection: ProtectionCo
     'protection.update': (patch) => protection.change(() => config.updateProtection(patch)),
     'protection.pauseSite': ({ hostname, paused }) =>
       protection.change(() => config.setSitePaused(hostname, paused)),
+    'stats.summary': (params) => stats.summary(params?.tabId),
+    'stats.overview': () => stats.overview(),
+    'stats.clear': () => stats.clear(),
   };
 }
 
@@ -87,6 +92,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       return undefined;
     });
   });
+  // Page counters follow page loads; closed tabs are forgotten.
+  deps.api.tabs.onUpdated?.addListener((tabId, change) => {
+    if (change.status === 'loading') deps.stats.resetTab(tabId);
+  });
+  deps.api.tabs.onRemoved?.addListener((tabId) => deps.stats.removeTab(tabId));
   // Enforce stored settings now (also migrates and warms the config).
   void protection.sync().catch(() => undefined);
   return protection;

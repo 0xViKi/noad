@@ -31,6 +31,15 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'protection.get': () => state(),
     'protection.update': () => state(),
     'protection.pauseSite': () => state(),
+    'stats.summary': () => {
+      throw new Error('not in test');
+    },
+    'stats.overview': () => {
+      throw new Error('not in test');
+    },
+    'stats.clear': () => {
+      throw new Error('not in test');
+    },
     ...overrides,
   };
 }

@@ -18,7 +18,7 @@ export const GECKO_ID = 'noad@noad-extension';
 
 /** Permissions per target. Each must be justified in docs/PERMISSIONS.md. */
 export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
-  chromium: ['storage', 'activeTab', 'declarativeNetRequest'],
+  chromium: ['storage', 'activeTab', 'declarativeNetRequest', 'declarativeNetRequestFeedback'],
   'chromium-full': ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
   firefox: ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
 };
@@ -48,9 +48,14 @@ export function buildManifest(target: Target, version: string): Record<string, u
     permissions: [...PERMISSIONS[target]],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
+  const options =
+    target === 'firefox'
+      ? { options_ui: { page: 'dashboard.html', open_in_tab: true } }
+      : { options_page: 'dashboard.html' };
   if (target === 'chromium') {
     return {
       ...common,
+      ...options,
       optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
@@ -61,6 +66,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
     // Installed by enterprise policy (ADR-0012), which grants host access up front.
     return {
       ...common,
+      ...options,
       name: `${BRAND.name} Full · ${BRAND.fullName}`,
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
@@ -69,6 +75,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
   }
   return {
     ...common,
+    ...options,
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {

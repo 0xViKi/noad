@@ -16,10 +16,16 @@
   --color-lime: var(--noad-lime);
   --color-amber: var(--noad-amber);
   --color-crimson: var(--noad-crimson);
+  --color-series-ads: var(--noad-seriesAds);
+  --color-series-trackers: var(--noad-seriesTrackers);
+  --color-series-other: var(--noad-seriesOther);
   --font-display: var(--noad-font-display);
   --font-sans: var(--noad-font-body);
   --font-mono: var(--noad-font-mono);
 }
+
+/* `light:` applies only in the light theme (data-theme is set by applyTheme). */
+@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
 @layer base {
   html {
