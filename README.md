@@ -15,7 +15,8 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Components, data flows, engine design, precedence, storage, security boundaries |
 | [Browser compatibility](docs/BROWSER_COMPATIBILITY.md) | Capability matrix for Chrome, Edge, Brave, Opera, Vivaldi and Firefox |
-| [Feature matrix](docs/FEATURE_MATRIX.md) | Every planned feature with its support level and phase |
+| [Feature list](docs/FEATURES.md) | Every feature, small ones included: done, planned, limited or not included |
+| [Feature matrix](docs/FEATURE_MATRIX.md) | Per-browser support level and mechanism for each feature |
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Phases 1–10 with exit criteria |
 | [Risk register](docs/RISK_REGISTER.md) | |
 | [Research notes](docs/RESEARCH.md) | API research, library and licence evaluation |
