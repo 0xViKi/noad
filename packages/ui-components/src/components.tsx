@@ -96,13 +96,7 @@ export function StatusDot({ tone }: { tone: 'lime' | 'amber' | 'crimson' | 'cyan
   return <span aria-hidden="true" className={cx('inline-block size-2 rotate-45', bg[tone])} />;
 }
 
-export function Wordmark({
-  subtitle,
-  size = 'md',
-}: {
-  subtitle?: string | undefined;
-  size?: 'md' | 'xl';
-}) {
+export function Wordmark({ subtitle, size = 'md' }: { subtitle?: string | undefined; size?: 'md' | 'xl' }) {
   return (
     <div className="flex items-baseline gap-2">
       <span

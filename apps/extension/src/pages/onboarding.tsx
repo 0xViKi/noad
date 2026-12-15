@@ -106,7 +106,9 @@ function Onboarding() {
           <div className="flex flex-col gap-2">
             <Wordmark
               size="xl"
-              subtitle={caps.status === 'ready' ? `v${caps.data.extensionVersion} · ${caps.data.target}` : undefined}
+              subtitle={
+                caps.status === 'ready' ? `v${caps.data.extensionVersion} · ${caps.data.target}` : undefined
+              }
             />
             <FullName className="text-xs" />
           </div>
