@@ -52,7 +52,7 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
   - modes;
   - global switch and site pause;
   - statistics, counted from real DNR matches.
-- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 5 tests, all passing, on both the production and the dev build. They cover:
+- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 5 tests, all passing, on both the production and the dev build. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
   - onboarding grants all-sites access;
   - Medium blocks ads and trackers with the full engine and strips `gclid`, so the server sees the cleaned URL;
   - Light and Aggressive mode, including a blocked top-level navigation that never reaches the server;
