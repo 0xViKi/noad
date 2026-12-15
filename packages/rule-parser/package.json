@@ -2,7 +2,7 @@
   "name": "@noad/rule-parser",
   "version": "0.0.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Parses filter text (ABP/uBO/AdGuard, hosts, DNS lists) into IR with per-line diagnostics. Pure; never throws on bad input.",
   "exports": {

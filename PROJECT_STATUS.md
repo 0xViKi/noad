@@ -39,7 +39,6 @@ Everything in Phases 3–10. In particular, **NoAd does not block anything yet.*
 | `$popup` on Chromium | Not expressible in DNR |
 | Changing system or browser DNS | Out of scope by principle |
 | Local API | Post-v1 (ADR-0008) |
-| Managed Chromium build (`webRequestBlocking`) | Post-v1 (ADR-0004) |
 | Signed Firefox builds / store listings | Personal use first (ADR-0004) |
 
 ## Known limitations
@@ -59,10 +58,13 @@ None known.
 ## Product-owner decisions after Phase 2 review (2026-12-15)
 
 - Renamed to **NoAd** (Not One Ad Displayed), with the new tagline and pillars. Done: manifest, popup, setup page and docs.
+- Relicensed to **GPL-3.0-or-later** (ADR-0011) so uBlock Origin / AdGuard scriptlets and resources can be reused.
+- Two Chromium flavours in Phase 3: **Standard** (unpacked) and **Full-engine** (policy-installed, uBlock Origin level where the OS allows) (ADR-0012).
+- Daily use on Linux, Windows and macOS with Vivaldi, Chrome/Edge, Brave and Firefox.
 - On/off switch (global + per-site pause), Light/Medium/Strong/Aggressive modes and popup analytics: scheduled **with Phase 3** so they work from day one (ADR-0010).
 
 ## Product-owner answers (2026-12-15)
 
 1. Minimum versions: Chromium 128+, Firefox 128 ESR+.
 2. No AMO account: personal use first; Firefox runs unsigned.
-3. Managed Chromium build: post-v1.
+3. Managed Chromium build: originally post-v1; moved into Phase 3 as the Full-engine flavour (ADR-0012).

@@ -9,7 +9,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 - ⏳ Later (after v1)
 - ❌ Not included (reason given)
 
-"Chromium" means Chrome, Edge, Brave, Opera and Vivaldi.
+"Chromium" means Chrome, Edge, Brave, Opera and Vivaldi. Limits marked "Chromium" apply to the **Standard** flavour; the **Full-engine** flavour (ADR-0012) lifts the network-rule caps.
 
 ---
 
@@ -49,7 +49,9 @@ Every feature, including the small ones, with its status. It is updated as each 
 | `$popup` (block pop-up windows) | 🟡 Firefox only, best effort; ❌ Chromium |
 | A clear message for every rule NoAd can't support (never silently ignored) | 🔜 P3 |
 | Duplicate and redundant rule removal | 🔜 P3 |
-| Chromium enforcement via declarative rules (fast, works while the extension sleeps) | 🔜 P3 |
+| Chromium **Standard** flavour: declarative rules, load unpacked (about uBlock Origin Lite level, extended) | 🔜 P3 |
+| Chromium **Full-engine** flavour: full engine via policy install (about classic uBlock Origin level) | 🟡 P3: Linux, or domain/MDM-managed Windows/macOS; Vivaldi to be verified |
+| Per-OS install scripts for the Full-engine flavour (Linux, Windows, macOS) | 🔜 P3 |
 | Firefox enforcement via the full in-memory engine (more powerful) | 🔜 P3 |
 | Rule-budget meter, with an exact list of rules that didn't fit | 🔜 P3 (Chromium) |
 | **On/off switch** (popup + dashboard) | 🔜 P3 |
@@ -96,7 +98,8 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Restores scrolling when an overlay locked the page | 🔜 P5 |
 | Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |
 | Explains when content is locked server-side (no paywall bypass) | 🔜 P5 |
-| Scriptlets (neutralise anti-adblock and ad scripts) | 🟡 P5: full on Firefox; Chromium needs you to enable "Allow User Scripts" for list updates to apply |
+| Scriptlets (neutralise anti-adblock and ad scripts), reusing uBlock Origin / AdGuard scriptlets (ADR-0011) | 🟡 P5: full on Firefox; Chromium needs you to enable "Allow User Scripts" for list updates to apply |
+| Redirect resources (harmless stand-ins for blocked scripts), reused from uBlock Origin | 🔜 P5 |
 | HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
 | **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
 | Picker warns when a rule is too broad or would hide main content | 🔜 P5 |
@@ -205,7 +208,6 @@ Every feature, including the small ones, with its status. It is updated as each 
 |---|---|
 | Local API (a helper app so scripts on your computer can control NoAd) | ⏳ |
 | Signed Firefox build (permanent install on normal Firefox) | ⏳ when there are users |
-| Enterprise-policy Chromium build with the full engine | ⏳ |
 | Logger in a browser side panel | ⏳ |
 | Store listings (Chrome Web Store, Firefox Add-ons, Edge Add-ons) | ⏳ |
 
@@ -221,4 +223,3 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Telemetry, accounts, cloud sync | Against the product's principles |
 | Safari | Not targeted |
 | Manifest V2 builds | Removed from Chromium |
-| Using uBlock Origin / AdGuard code | Licence incompatibility; NoAd is written from scratch |

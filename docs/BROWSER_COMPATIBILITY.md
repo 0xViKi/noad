@@ -46,7 +46,7 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Rule attribution for each request | 🟡 `onRuleMatchedDebug` only for **unpacked** installs, otherwise `getMatchedRules` (quota: 20 calls per 10 min, exempt on user gesture) + inferred match | ✅ exact | The logger labels each attribution *observed* or *inferred* |
 | Runtime list updates | 🟡 delta into dynamic rules (30,000; 5,000 unsafe) + static rule disabling | ✅ unlimited | Budget meter in the UI |
 | Blocking before the background wakes | ✅ (declarative) | 🟡 event page wakes for listeners ⚑ | |
-| Full engine with blocking webRequest | 🏢 `webRequestBlocking` for force-installed extensions | ✅ | Optional managed build |
+| Full engine with blocking webRequest | 🏢 Full-engine flavour (`chromium-full`, policy-installed) | ✅ | ADR-0012. Linux, or managed Windows/macOS |
 
 ### Cosmetic, scriptlets, HTML
 
@@ -84,6 +84,11 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Toolbar badge with count | ✅ | ✅ | |
 | Notifications | ✅ | ✅ | |
 | Side panel for the logger | 🟡 `sidePanel` | 🟡 `sidebar_action` | Optional; a tab view is the baseline |
+
+## Chromium flavours (ADR-0012)
+
+- **Standard** (`chromium`, load unpacked): every "Chromium" cell above applies.
+- **Full-engine** (`chromium-full`, enterprise-policy install): network filtering matches the Firefox column. The exceptions are CNAME uncloaking, HTML filtering and TLS details, which Chromium never exposes. Available on Linux, and on Windows/macOS only when the machine is domain- or MDM-managed. Vivaldi policy support is ⚑ unverified.
 
 ## Known Chromium-family differences
 

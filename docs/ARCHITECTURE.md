@@ -298,7 +298,7 @@ Because static rulesets can only change with a new release, list updates downloa
 
 **Firefox (webRequest).** The full engine runs in the background with blocking `webRequest`, giving exact attribution, CNAME uncloaking (`dns.resolve`), HTML filtering (`filterResponseData`) and TLS info (`getSecurityInfo`). DNR is also available in Firefox, but we don't use it for list rules there; we may use it later for startup-race coverage before the event page wakes.
 
-**Chromium, policy-installed (optional).** Chrome permits `webRequestBlocking` in MV3 for enterprise force-installed extensions. A future "managed" build can enable the Firefox-style engine path. This is marked *partial / optional* in the capability matrix.
+**Chromium Full-engine flavour (policy-installed).** Chrome permits `webRequestBlocking` in MV3 for extensions force-installed by enterprise policy. The `chromium-full` build uses the same engine path as Firefox, with DNR as an early backstop. It is available where policy install of self-hosted extensions is honoured (Linux; domain- or MDM-managed Windows and macOS). See [ADR-0012](adr/0012-chromium-two-flavours.md).
 
 ---
 

@@ -40,4 +40,4 @@ Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a tempo
 
 ## Licence
 
-[Apache-2.0](LICENSE). This is a clean-room implementation. Third-party filter lists keep their own licences.
+[GPL-3.0-or-later](LICENSE) (ADR-0011). Copyright © 2026 the NoAd contributors. Third-party code reused in NoAd keeps its original notices; filter lists keep their own licences.

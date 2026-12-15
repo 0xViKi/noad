@@ -2,7 +2,7 @@
   "name": "@noad/filter-list-manager",
   "version": "0.0.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Subscriptions, safe update pipeline, version retention, rollback, list intelligence.",
   "exports": {

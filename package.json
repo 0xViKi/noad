@@ -2,7 +2,7 @@
   "name": "noad",
   "version": "0.0.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Privacy-first content blocker, privacy and security platform for Chromium and Firefox.",
   "packageManager": "pnpm@10.28.0",
