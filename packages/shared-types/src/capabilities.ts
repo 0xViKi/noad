@@ -1,5 +1,10 @@
 /** Build target. One extension package is produced per target. */
-export type BuildTarget = 'chromium' | 'firefox';
+/**
+ * `chromium`: Chromium Standard (declarativeNetRequest, loads unpacked).
+ * `chromium-full`: Chromium Full engine (blocking webRequest; needs policy install, ADR-0012).
+ * `firefox`: Firefox (blocking webRequest).
+ */
+export type BuildTarget = 'chromium' | 'chromium-full' | 'firefox';
 
 /**
  * How well a capability works in the running browser.

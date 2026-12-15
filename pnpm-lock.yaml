@@ -109,6 +109,18 @@ importers:
 
   packages/browser-adapters:
     dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../rule-compiler
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types

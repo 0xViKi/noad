@@ -8,12 +8,14 @@
  * self-contained IIFE file so it runs as a Chromium service worker and a
  * Firefox event page without module-loading differences.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
-import { buildManifest, type Target } from '../apps/extension/manifest.ts';
+import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.ts';
+import { CATALOG } from '../packages/catalog/src/index.ts';
+import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const extDir = `${root}apps/extension`;
@@ -21,9 +23,9 @@ const extDir = `${root}apps/extension`;
 const args = process.argv.slice(2);
 const dev = args.includes('--dev');
 const which = args.find((a) => !a.startsWith('--')) ?? 'all';
-const targets: Target[] = which === 'all' ? ['chromium', 'firefox'] : [which as Target];
+const targets: Target[] = which === 'all' ? [...TARGETS] : [which as Target];
 for (const t of targets) {
-  if (t !== 'chromium' && t !== 'firefox') throw new Error(`Unknown target "${String(t)}".`);
+  if (!TARGETS.includes(t)) throw new Error(`Unknown target "${String(t)}".`);
 }
 
 const { version } = JSON.parse(await readFile(`${extDir}/package.json`, 'utf8')) as { version: string };
@@ -36,7 +38,7 @@ for (const target of targets) {
     define: { __NOAD_TARGET__: JSON.stringify(target) },
     mode: dev ? 'development' : 'production',
   };
-  const esTarget = target === 'chromium' ? 'chrome128' : 'firefox128';
+  const esTarget = target === 'firefox' ? 'firefox128' : 'chrome128';
 
   // 1. Extension pages.
   await build({
@@ -82,7 +84,19 @@ for (const target of targets) {
     },
   });
 
-  // 3. Manifest.
+  // 3. Filtering data: static DNR rulesets (Chromium Standard) or list
+  // snapshots for the in-memory engine (webRequest targets).
+  if (target === 'chromium') {
+    const reports = await buildRulesets(outDir);
+    const total = reports.reduce((n, r) => n + r.rules, 0);
+    console.log(`  ${reports.length} rulesets, ${total} DNR rules`);
+  } else {
+    await mkdir(`${outDir}/lists`, { recursive: true });
+    for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
+  }
+  await copyFile(`${LISTS_DIR}/lists.lock.json`, `${outDir}/lists.lock.json`);
+
+  // 4. Manifest.
   await writeFile(`${outDir}/manifest.json`, `${JSON.stringify(buildManifest(target, version), null, 2)}\n`);
   console.log(`built ${target} ${version}${dev ? ' (dev)' : ''} -> dist/${target}`);
 }

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "ubo-unbreak",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt",
+    "includes": [],
+    "sha256": "2d63bbfc481a195c2254059a92a0ae1733a2996e329d8f5254e8a6de319f697a",
+    "bytes": 282275,
+    "lines": 6102,
+    "fetchedAt": "2026-12-15T15:12:50.742Z"
+  },
+  {
+    "id": "ubo-quick-fixes",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt",
+    "includes": [],
+    "sha256": "df5d2bf1aadb9249e34eace5c7ee86902965b0333c3ca07b2d6bc8387de5e3ac",
+    "bytes": 91474,
+    "lines": 683,
+    "fetchedAt": "2026-12-15T15:12:50.767Z"
+  },
+  {
+    "id": "easylist",
+    "url": "https://raw.githubusercontent.com/easylist/easylist/gh-pages/easylist.txt",
+    "includes": [],
+    "sha256": "def65c3dbca7ac4988bbf2eb324b9da05e1a0c6960ebf017b5ee7e343ae6df65",
+    "bytes": 2142123,
+    "lines": 81942,
+    "fetchedAt": "2026-12-15T15:12:51.052Z"
+  },
+  {
+    "id": "ubo-filters",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt",
+    "includes": [
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-general.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2020.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2021.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2022.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2023.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2024.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2025.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-2026.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/ubo-link-shorteners.txt",
+      "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters-mobile.txt"
+    ],
+    "sha256": "1707270737262cb0eed1a55ab386ffc0e2fc16d6b23321716ab71997cdb3044f",
+    "bytes": 2496461,
+    "lines": 43108,
+    "fetchedAt": "2026-12-15T15:12:51.354Z"
+  },
+  {
+    "id": "easyprivacy",
+    "url": "https://raw.githubusercontent.com/easylist/easylist/gh-pages/easyprivacy.txt",
+    "includes": [],
+    "sha256": "fc751de186293565f0f00b54389e258b21305bc7c761789cf24285b242f78da4",
+    "bytes": 1529858,
+    "lines": 57850,
+    "fetchedAt": "2026-12-15T15:12:51.603Z"
+  },
+  {
+    "id": "ubo-privacy",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt",
+    "includes": ["https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/resource-abuse.txt"],
+    "sha256": "075baf4c00da655b1c3ba85452e21e3d1b9b91e1ec2409f83ff37e5bfcd7e0d6",
+    "bytes": 195383,
+    "lines": 3676,
+    "fetchedAt": "2026-12-15T15:12:51.649Z"
+  },
+  {
+    "id": "ubo-badware",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt",
+    "includes": [],
+    "sha256": "bf7a304504f497840938aae8fbc9708687a15ff23cfd986a7ac30eb6d5b28fae",
+    "bytes": 267521,
+    "lines": 6885,
+    "fetchedAt": "2026-12-15T15:12:51.680Z"
+  },
+  {
+    "id": "ubo-cookies",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt",
+    "includes": [],
+    "sha256": "e97528338106b28ebd302333f9a32f9e437bd4dff984dde3b2a3870e8e764342",
+    "bytes": 379708,
+    "lines": 5827,
+    "fetchedAt": "2026-12-15T15:12:51.711Z"
+  },
+  {
+    "id": "ubo-annoyances",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-others.txt",
+    "includes": [],
+    "sha256": "7a931bc49b19f761ee86adb34442d00f7737c272e2fa7911621a8574e6651791",
+    "bytes": 408168,
+    "lines": 8085,
+    "fetchedAt": "2026-12-15T15:12:51.740Z"
+  },
+  {
+    "id": "fanboy-annoyance",
+    "url": "https://raw.githubusercontent.com/easylist/easylist/gh-pages/fanboy-annoyance.txt",
+    "includes": [],
+    "sha256": "5e7debd6d832756128db7e392ca899a91695d93f27a4b26ddb841d9f3bde842d",
+    "bytes": 1742276,
+    "lines": 51029,
+    "fetchedAt": "2026-12-15T15:12:52.021Z"
+  },
+  {
+    "id": "stevenblack-hosts",
+    "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+    "includes": [],
+    "sha256": "72e830823b948cc113c1d76fbc88f20c64319e9c0573cd0d9267f38aa365fa27",
+    "bytes": 2739162,
+    "lines": 97588,
+    "fetchedAt": "2026-12-15T15:12:52.109Z"
+  }
+]

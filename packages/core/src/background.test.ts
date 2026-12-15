@@ -1,17 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
-import { memoryStorageArea } from '@noad/browser-adapters';
+import { type EnforcementBackend, memoryStorageArea } from '@noad/browser-adapters';
 import { createFakeApi } from '@noad/browser-adapters/testing';
+import type { BackendStatus, ProtectionSettings } from '@noad/shared-types';
 import { ConfigRepository } from '@noad/storage';
-import { createRpcHandlers, ONBOARDING_PAGE, startBackground } from './background.ts';
+import { ONBOARDING_PAGE, ProtectionController, createRpcHandlers, startBackground } from './background.ts';
 
 const ctx = { sender: 'extension-page' as const, tabId: undefined, frameId: undefined, url: undefined };
 
+function fakeBackend(fail = false): EnforcementBackend & { applied: ProtectionSettings[] } {
+  const applied: ProtectionSettings[] = [];
+  let status: BackendStatus = { kind: 'dnr', ready: false, active: [], rules: null, error: null };
+  return {
+    kind: 'dnr',
+    applied,
+    apply(settings) {
+      applied.push(settings);
+      if (fail) {
+        status = { ...status, ready: false, error: 'boom' };
+        return Promise.reject(new Error('boom'));
+      }
+      status = { ...status, ready: true, active: settings.enabled ? [settings.mode] : [] };
+      return Promise.resolve();
+    },
+    status: () => status,
+  };
+}
+
 describe('background', () => {
-  it('opens onboarding on first install only', async () => {
+  it('opens onboarding on first install only, and applies stored protection', async () => {
     const api = createFakeApi({ id: 'x' });
     const create = vi.spyOn(api.tabs, 'create');
     const config = new ConfigRepository(memoryStorageArea());
-    startBackground({ api, target: 'chromium', config, env: {} });
+    const backend = fakeBackend();
+    startBackground({ api, target: 'chromium', config, env: {}, backend });
     const fire = (reason: string) =>
       (api.runtime.onInstalled as unknown as { listeners: Array<(d: { reason: string }) => void> })
         .listeners[0]!({
@@ -21,6 +42,7 @@ describe('background', () => {
     fire('install');
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create).toHaveBeenCalledWith({ url: `chrome-extension://x/${ONBOARDING_PAGE}` });
+    expect(backend.applied[0]).toEqual({ enabled: true, mode: 'medium', pausedSites: [] });
 
     await config.markOnboardingComplete();
     fire('install');
@@ -30,15 +52,47 @@ describe('background', () => {
 
   it('handlers read and update config', async () => {
     const api = createFakeApi();
-    const h = createRpcHandlers({
-      api,
-      target: 'firefox',
-      config: new ConfigRepository(memoryStorageArea()),
-      env: {},
-    });
+    const config = new ConfigRepository(memoryStorageArea());
+    const backend = fakeBackend();
+    const deps = { api, target: 'firefox' as const, config, env: {}, backend };
+    const h = createRpcHandlers(deps, new ProtectionController(deps));
     expect((await h['config.get'](undefined, ctx)).diagnostics).toEqual([]);
     expect((await h['config.update']({ ui: { mode: 'advanced' } }, ctx)).ui.mode).toBe('advanced');
     const report = await h['capabilities.get'](undefined, ctx);
     expect(report.target).toBe('firefox');
+  });
+
+  it('persists and enforces protection changes', async () => {
+    const api = createFakeApi();
+    const config = new ConfigRepository(memoryStorageArea());
+    const backend = fakeBackend();
+    const deps = { api, target: 'chromium' as const, config, env: {}, backend };
+    const h = createRpcHandlers(deps, new ProtectionController(deps));
+
+    const strong = await h['protection.update']({ mode: 'strong' }, ctx);
+    expect(strong.settings.mode).toBe('strong');
+    expect(strong.backend.active).toEqual(['strong']);
+
+    const off = await h['protection.update']({ enabled: false }, ctx);
+    expect(off.backend.active).toEqual([]);
+
+    const paused = await h['protection.pauseSite']({ hostname: 'news.example', paused: true }, ctx);
+    expect(paused.settings.pausedSites).toEqual(['news.example']);
+    expect(backend.applied.at(-1)?.pausedSites).toEqual(['news.example']);
+    expect((await config.load()).config.protection).toEqual({
+      enabled: false,
+      mode: 'strong',
+      pausedSites: ['news.example'],
+    });
+  });
+
+  it('keeps the setting and reports the error when enforcement fails', async () => {
+    const api = createFakeApi();
+    const config = new ConfigRepository(memoryStorageArea());
+    const deps = { api, target: 'chromium' as const, config, env: {}, backend: fakeBackend(true) };
+    const h = createRpcHandlers(deps, new ProtectionController(deps));
+    const s = await h['protection.update']({ mode: 'light' }, ctx);
+    expect(s.settings.mode).toBe('light');
+    expect(s.backend).toMatchObject({ ready: false, error: 'boom' });
   });
 });

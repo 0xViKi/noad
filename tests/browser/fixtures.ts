@@ -23,7 +23,13 @@ export const test = base.extend<ExtensionFixtures>({
     const executablePath = process.env['NOAD_BROWSER_PATH'];
     const context = await chromium.launchPersistentContext('', {
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-      args: [`--disable-extensions-except=${CHROMIUM_DIST}`, `--load-extension=${CHROMIUM_DIST}`],
+      args: [
+        `--disable-extensions-except=${CHROMIUM_DIST}`,
+        `--load-extension=${CHROMIUM_DIST}`,
+        // Every hostname resolves to the local test server: tests use real
+        // filter-list hostnames without touching the network.
+        '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',
+      ],
     });
     await use(context);
     await context.close();

@@ -173,14 +173,33 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
 
   // Blocking webRequest
   if (!isFirefox) {
-    entries.push(
-      entry(
-        'webRequest.blocking',
-        'Blocking webRequest',
-        'unsupported',
-        'Chromium MV3 allows blocking webRequest only for policy-installed extensions.',
-      ),
-    );
+    if (target === 'chromium-full') {
+      const active = (await perm('webRequestBlocking')) === 'granted' && has(api, 'webRequest');
+      entries.push(
+        active
+          ? entry(
+              'webRequest.blocking',
+              'Blocking webRequest',
+              'full',
+              'Policy-installed: the full engine is active.',
+            )
+          : entry(
+              'webRequest.blocking',
+              'Blocking webRequest',
+              'unsupported',
+              'Not policy-installed, so Chromium ignores webRequestBlocking and nothing is blocked. Install with the policy script (docs/INSTALL_FULL.md).',
+            ),
+      );
+    } else {
+      entries.push(
+        entry(
+          'webRequest.blocking',
+          'Blocking webRequest',
+          'unsupported',
+          'Chromium MV3 allows blocking webRequest only for policy-installed extensions (NoAd Full).',
+        ),
+      );
+    }
     entries.push(
       entry(
         'webRequest.filterResponseData',

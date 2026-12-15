@@ -14,6 +14,11 @@ const api = createFakeApi({ id: 'abc' });
 const EXT_PAGE = { id: 'abc', url: 'chrome-extension://abc/popup.html' };
 const CONTENT = { id: 'abc', url: 'https://example.com/', tab: { id: 7 }, frameId: 0 };
 
+const state = () => ({
+  settings: defaultConfig().protection,
+  backend: { kind: 'dnr' as const, ready: true, active: [], rules: null, error: null },
+});
+
 function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
   return {
     'system.ping': () => ({ pong: true, time: 1 }),
@@ -23,6 +28,9 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'config.get': () => ({ config: defaultConfig(), diagnostics: [] }),
     'config.update': () => defaultConfig(),
     'onboarding.complete': () => defaultConfig(),
+    'protection.get': () => state(),
+    'protection.update': () => state(),
+    'protection.pauseSite': () => state(),
     ...overrides,
   };
 }

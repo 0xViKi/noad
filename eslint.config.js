@@ -60,7 +60,9 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/browser-adapters/src/**/*.ts'],
+    // The adapters own the browser globals; browser tests and the regex checker
+    // run code inside the browser through Playwright.
+    files: ['packages/browser-adapters/src/**/*.ts', 'tests/browser/**/*.ts', 'scripts/check-regexes.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {

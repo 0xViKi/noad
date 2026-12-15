@@ -7,10 +7,23 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 1;
+export const CONFIG_SCHEMA_VERSION = 2;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
+
+/** Protection strength (ADR-0010). Each mode adds lists to the one before. */
+export const MODES = ['light', 'medium', 'strong', 'aggressive'] as const;
+export const ProtectionMode = v.picklist(MODES);
+export const DEFAULT_MODE = 'medium';
+export const MAX_PAUSED_SITES = 1000;
+
+/** Lowercase ASCII hostname (punycode), as the URL parser produces it. */
+export const HostnameSchema = v.pipe(
+  v.string(),
+  v.maxLength(253),
+  v.regex(/^(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])$/),
+);
 
 export const ConfigV1Schema = v.strictObject({
   schemaVersion: v.literal(1),
@@ -32,17 +45,36 @@ export const ConfigV1Schema = v.strictObject({
   }),
 });
 
-export type Config = v.InferOutput<typeof ConfigV1Schema>;
+export type ConfigV1 = v.InferOutput<typeof ConfigV1Schema>;
+
+const ProtectionSchema = v.strictObject({
+  /** Global switch (tier 0). */
+  enabled: v.boolean(),
+  mode: ProtectionMode,
+  /** Sites where protection is paused (tier 0). A paused site also covers its subdomains. */
+  pausedSites: v.pipe(v.array(HostnameSchema), v.maxLength(MAX_PAUSED_SITES)),
+});
+
+export const ConfigV2Schema = v.strictObject({
+  ...ConfigV1Schema.entries,
+  schemaVersion: v.literal(2),
+  protection: ProtectionSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV2Schema>;
+export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
+export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;
 export type ThemePreference = v.InferOutput<typeof ThemePreference>;
 export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
+    protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [] },
   };
 }
 
@@ -64,3 +96,9 @@ export const ConfigPatchSchema = v.strictObject({
   ),
 });
 export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
+
+/** Changes to protection settings; paused sites change through `protection.pauseSite`. */
+export const ProtectionPatchSchema = v.partial(
+  v.strictObject({ enabled: v.boolean(), mode: ProtectionMode }),
+);
+export type ProtectionPatch = v.InferOutput<typeof ProtectionPatchSchema>;

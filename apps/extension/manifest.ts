@@ -4,17 +4,35 @@
  * of package imports (relative imports only): it is executed directly by Node
  * during the build.
  */
+import { CATALOG, AGGRESSIVE_RULES, rulesetIdsForMode } from '../../packages/catalog/src/index.ts';
 import { BRAND } from '../../packages/shared-types/src/brand.ts';
+import { DEFAULT_MODE } from '../../packages/shared-types/src/config.ts';
+import type { BuildTarget } from '../../packages/shared-types/src/capabilities.ts';
 
-export type Target = 'chromium' | 'firefox';
+export type Target = BuildTarget;
+export const TARGETS: readonly Target[] = ['chromium', 'chromium-full', 'firefox'];
 
 export const MIN_CHROMIUM_VERSION = '128';
 export const MIN_FIREFOX_VERSION = '128.0';
 export const GECKO_ID = 'noad@noad-extension';
 
-/** Permissions requested by this build. Each must be justified in docs/PERMISSIONS.md. */
-export const PERMISSIONS = ['storage', 'declarativeNetRequest'] as const;
+/** Permissions per target. Each must be justified in docs/PERMISSIONS.md. */
+export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
+  chromium: ['storage', 'activeTab', 'declarativeNetRequest'],
+  'chromium-full': ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
+  firefox: ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
+};
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
+
+/** Static rulesets declared by the Chromium Standard build; the default mode's are enabled at install. */
+export function ruleResources(): { id: string; enabled: boolean; path: string }[] {
+  const enabled = new Set(rulesetIdsForMode(DEFAULT_MODE));
+  return [...CATALOG.map((e) => e.id), AGGRESSIVE_RULES.id].map((id) => ({
+    id,
+    enabled: enabled.has(id),
+    path: `rulesets/${id}.json`,
+  }));
+}
 
 const ICONS = { '16': 'icons/16.png', '32': 'icons/32.png', '48': 'icons/48.png', '128': 'icons/128.png' };
 
@@ -27,19 +45,31 @@ export function buildManifest(target: Target, version: string): Record<string, u
     description: `${BRAND.tagline} Ad blocking, privacy, security and control. Local-first, no telemetry.`,
     icons: ICONS,
     action: { default_popup: 'popup.html', default_title: BRAND.name, default_icon: ICONS },
-    permissions: [...PERMISSIONS],
-    optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
+    permissions: [...PERMISSIONS[target]],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
   if (target === 'chromium') {
     return {
       ...common,
+      optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
+      minimum_chrome_version: MIN_CHROMIUM_VERSION,
+      background: { service_worker: 'background.js' },
+      declarative_net_request: { rule_resources: ruleResources() },
+    };
+  }
+  if (target === 'chromium-full') {
+    // Installed by enterprise policy (ADR-0012), which grants host access up front.
+    return {
+      ...common,
+      name: `${BRAND.name} Full · ${BRAND.fullName}`,
+      host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
     };
   }
   return {
     ...common,
+    optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
       gecko: {
