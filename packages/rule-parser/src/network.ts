@@ -445,13 +445,13 @@ export function parseNetworkFilter(line: string, origin: RuleOrigin): NetworkPar
   const pattern = buildPattern(patternText, draft.matchCase);
   if ('code' in pattern) return { rule: null, notes: [...notes, pattern] };
 
-  // Pure hostname rules without type options block every type, documents
-  // included ("strict blocking", as in uBO and in hosts files).
+  // Pure hostname rules without type or $domain options block every type,
+  // documents included ("strict blocking", as in uBO and in hosts files).
   // `$removeparam` and `$csp` without a type option act on documents and frames (as in uBO).
   const base =
     draft.removeparam !== undefined || draft.csp !== undefined
       ? typeBit('document') | typeBit('subdocument')
-      : pattern.kind === 'hostname'
+      : pattern.kind === 'hostname' && draft.initiatorDomains === undefined
         ? ALL_TYPES_MASK
         : DEFAULT_TYPES_MASK;
   const types = (draft.includeTypes !== 0 ? draft.includeTypes : base) & ~draft.excludeTypes;

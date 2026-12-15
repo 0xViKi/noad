@@ -53,6 +53,25 @@ export const DIAGNOSTICS = {
   },
   'NOAD-P011': { severity: 'warning', title: 'Invalid hostname; the entry was dropped.' },
   'NOAD-P012': { severity: 'warning', title: 'Line too long; it was dropped.' },
+  'NOAD-K001': {
+    severity: 'warning',
+    title: 'Rule cannot be expressed in declarativeNetRequest; not enforced on this browser.',
+  },
+  'NOAD-K002': {
+    severity: 'warning',
+    title: 'Regex uses features declarativeNetRequest (RE2) does not support; not enforced.',
+  },
+  'NOAD-K003': { severity: 'warning', title: 'URL filter contains non-ASCII characters; not enforced.' },
+  'NOAD-K004': { severity: 'warning', title: 'Rule budget exhausted; rule not enforced.' },
+  'NOAD-K005': { severity: 'warning', title: 'Regex rule budget exhausted; rule not enforced.' },
+  'NOAD-K006': {
+    severity: 'info',
+    title: 'Entity domain (example.*) expanded to a fixed list of common suffixes.',
+  },
+  'NOAD-K007': {
+    severity: 'info',
+    title: 'Redirect resource not available; the request is blocked instead.',
+  },
   'NOAD-R001': { severity: 'error', title: 'Unknown RPC method.' },
   'NOAD-R002': { severity: 'error', title: 'RPC request failed validation.' },
   'NOAD-R003': { severity: 'error', title: 'RPC method is not allowed from this sender.' },

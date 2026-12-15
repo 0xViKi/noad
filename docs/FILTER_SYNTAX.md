@@ -39,7 +39,7 @@ Metadata read from comments in the first 100 lines: `Title`, `Homepage`, `Licens
 
 | Form | Meaning |
 |---|---|
-| `\|\|example.com^` | hostname and subdomains; **strict blocking**: also blocks navigation to the site (as uBO and hosts files do) |
+| `\|\|example.com^` | hostname and subdomains; **strict blocking**: without type or `$domain` options it also blocks navigation to the site (as uBO and hosts files do) |
 | `\|\|example.com/path` | hostname-anchored wildcard |
 | `\|https://x` / `x\|` | start / end anchor |
 | `*` and `^` | any sequence / separator |
@@ -128,3 +128,39 @@ Parsed in Node 22 on the CI-class container, December 2026 snapshots:
 | NOAD-P010 | partially supported option, rule kept |
 | NOAD-P011 | invalid hostname |
 | NOAD-P012 | line too long |
+
+## Chromium Standard: what reaches declarativeNetRequest
+
+`@noad/rule-compiler` turns IR into DNR rules. Priority bands follow [ARCHITECTURE §5.4](ARCHITECTURE.md): user exception 6000, user block 5000, important exception 4000, important block 3000, exception 2000, block 1000. `$redirect` sits at band + 100, so it beats a plain block in the same tier. Modifiers (`$removeparam`, `$csp`) sit at band − 100.
+
+| IR | DNR |
+|---|---|
+| `\|\|host^` rules with identical options | packed into one rule with `requestDomains` (up to 10,000 hosts per rule) |
+| wildcard pattern | `urlFilter` (same syntax); `isUrlFilterCaseSensitive` only with `$match-case` |
+| `/regex/` | `regexFilter`, counted against the 1,000-regex budget |
+| `$domain=` | `initiatorDomains` / `excludedInitiatorDomains`; on document requests, `requestDomains` (ABP meaning) |
+| `$to=`, `$denyallow=` | `requestDomains` / `excludedRequestDomains` |
+| `$3p` / `$1p` | `domainType` |
+| `$method=` | `requestMethods` / `excludedRequestMethods` |
+| `@@…$document` | `allowAllRequests` on frames |
+| `$redirect=` | `redirect.extensionPath` when the resource is bundled; otherwise block (NOAD-K007) |
+| `$removeparam=name` / bare | `queryTransform.removeParams` / empty query |
+| `$csp=` | `modifyHeaders` append `Content-Security-Policy` |
+| `example.*` entities | expanded to 75 common suffixes (NOAD-K006) |
+
+Not expressible, so not enforced on Chromium Standard (reported, never weakened): `$redirect-rule`, `$removeparam=/regex/`, modifier exceptions (`@@…$removeparam`, `@@…$csp`, `@@…$redirect`), `$to=` on a `||host^` rule, regexes with lookaround or backreferences (NOAD-K002), and non-ASCII URL filters (NOAD-K003). Known difference: a plain `@@` exception at a higher priority also switches off modifiers in DNR, where the engine keeps them.
+
+Chromium also rejects some valid RE2 regexes for exceeding a 2 KB compiled-memory limit (typically large counted repetitions such as `.{100,}`), and one such rule makes a whole `updateDynamicRules` call fail. The compiler therefore takes browser verdicts from `isRegexSupported` (`regexVerdict` option, `regexesToCheck()` helper).
+
+Measured in Chromium 158 (Chrome for Testing, Linux), December 2026 list snapshots, each list loaded alone as dynamic rules after the regex check:
+
+| List | DNR rules | Hostnames packed | Regexes rejected by Chromium | Not enforced (other) | Accepted |
+|---|---:|---:|---:|---:|---|
+| EasyList | 3,818 | 50,143 | 14 | 1 | yes |
+| EasyPrivacy | 9,383 | 47,828 | 1 | 1 | yes |
+| uBlock filters | 1,032 | 244 | 0 | 77 | yes |
+| uBlock Privacy | 1,084 | 155 | 7 | 13 | yes |
+| AdGuard Base | 14,141 | 65,012 | 53 | 98 | yes |
+| StevenBlack hosts | 10 | 90,754 | 0 | 0 | yes |
+
+Redirect resources are not bundled yet, so redirect rules currently block (NOAD-K007).

@@ -1,5 +1,7 @@
 # @noad/rule-compiler
 
-Compiles IR into Chromium DNR rulesets, engine snapshots and cosmetic bundles, with dedupe, budgets and diagnostics. Pure.
+Compiles IR into Chromium declarativeNetRequest rules: priority bands per precedence tier, hostname packing, entity expansion, budgets (highest priority kept first), dedupe and NOAD-K diagnostics. Pure.
 
-Status: not implemented (Phase 1 skeleton). See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) §3.1.
+See "Chromium Standard" in [`docs/FILTER_SYNTAX.md`](../../docs/FILTER_SYNTAX.md).
+
+Not implemented yet: cosmetic bundles and engine snapshots.

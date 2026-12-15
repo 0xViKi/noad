@@ -150,7 +150,17 @@ importers:
 
   packages/reader-mode: {}
 
-  packages/rule-compiler: {}
+  packages/rule-compiler:
+    dependencies:
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
   packages/rule-parser:
     dependencies:

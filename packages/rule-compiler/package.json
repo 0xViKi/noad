@@ -7,5 +7,10 @@
   "description": "Compiles IR into Chromium DNR rulesets, engine snapshots and cosmetic bundles, with dedupe, budgets and diagnostics. Pure.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/filter-engine": "workspace:*",
+    "@noad/rule-parser": "workspace:*",
+    "@noad/shared-types": "workspace:*"
   }
 }
