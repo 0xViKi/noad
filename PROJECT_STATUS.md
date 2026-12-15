@@ -16,7 +16,7 @@ _Last updated: 2026-12-15. Current phase: **2, Project foundation (complete for 
 | Popup: honest status ("Filtering is not active yet"), live site-access state, capability summary | Chromium browser test |
 | Onboarding page: grant all-sites access, theme choice (persisted), finish setup (persisted), full capability report with live DNR budget | Chromium browser test (except the native permission prompt) |
 | Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
-| CI workflow: format, lint, typecheck, unit tests, prod dependency audit, build, package, web-ext lint, Chromium smoke tests, artifact upload | defined in `.github/workflows/ci.yml`. **Not yet observed running on GitHub.** |
+| CI workflow: format, lint, typecheck, unit tests, prod dependency audit, build, package, web-ext lint, Chromium smoke tests, artifact upload | passing on GitHub Actions (run 49553700213), with a manual SHA-256 checkout step |
 
 ## Partially done
 
