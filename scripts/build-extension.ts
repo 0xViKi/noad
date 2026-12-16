@@ -119,6 +119,7 @@ for (const target of targets) {
           popup: `${extDir}/src/pages/popup.html`,
           onboarding: `${extDir}/src/pages/onboarding.html`,
           dashboard: `${extDir}/src/pages/dashboard.html`,
+          picker: `${extDir}/src/pages/picker.html`,
         },
       },
     },
@@ -160,6 +161,26 @@ for (const target of targets) {
         formats: ['iife'],
         name: 'noadContent',
         fileName: () => 'content.js',
+      },
+    },
+  });
+
+  // 2c. Element picker page script (injected on demand, isolated world).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/picker/index.ts`,
+        formats: ['iife'],
+        name: 'noadPicker',
+        fileName: () => 'picker.js',
       },
     },
   });

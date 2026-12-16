@@ -13,6 +13,7 @@ import type { Config } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
+import { PickerService } from './picker.ts';
 import type { StatsRecorder } from './stats.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
@@ -72,11 +73,16 @@ export function createRpcHandlers(
   deps: BackgroundDeps,
   protection: ProtectionController,
   lists: ListService | null = null,
+  picker: PickerService | null = null,
 ): RpcHandlers {
   const { api, target, config, env, stats } = deps;
   const L = (): ListService => {
     if (!lists) throw new Error('List management is not available.');
     return lists;
+  };
+  const P = (): PickerService => {
+    if (!picker) throw new Error('The element picker is not available.');
+    return picker;
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
@@ -113,6 +119,11 @@ export function createRpcHandlers(
     'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
     'config.backups': () => config.backups(),
     'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
+    'picker.start': ({ tabId }) => P().start(tabId),
+    'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
+    'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
+    'myFilters.get': async () => ({ filters: await L().myFilters() }),
+    'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
   };
 }
 
@@ -134,7 +145,9 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       })
     : null;
   if (lists) protection.selection = (config) => lists.selection(config);
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists));
+  const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
+  if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;

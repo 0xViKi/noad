@@ -30,7 +30,7 @@ Not declared: `tabs`, `dns`, `privacy`, `contentSettings`, `downloads`, `notific
 | Permission | Phase | Purpose |
 |---|---|---|
 | `webRequest` (observe) | 5 | Chromium request logger |
-| `scripting` (more uses) | 5, 7 | Element picker, Reader Mode |
+| `scripting` (more uses) | 5, 7 | Element picker (P5.3: `picker.js` into the top frame of the tab the popup was opened on, with `activeTab`; its stylesheet as a user style), Reader Mode |
 | `dns` (Firefox) | 5 | CNAME uncloaking (opt-in) |
 | `privacy` | 6 | WebRTC / third-party-cookie controls |
 | `contentSettings` (Chromium) | 6 | Site permission audit |

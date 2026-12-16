@@ -67,7 +67,8 @@ Progress:
 
 - P5.1: done. Cosmetic engine (bundles, per-page lookup, cross-list exceptions, `$generichide` & co.), stylesheet safety checks, procedural filters, the surveyor, `scripting.insertCSS` from the background, content script; Chromium and Firefox browser tests.
 - P5.2: done (ADR-0013). uBlock Origin 1.77.4's scriptlets and redirect resources, vendored with a hash lock; user scripts at document start when allowed, commit-time injection otherwise; `$redirect` on both engines, with per-list redirect rulesets on Chromium Standard; onboarding step for user scripts.
-- Next: P5.3 element picker; P5.4 request logger; P5.5 per-site controls and profiles, DNS view, CNAME uncloaking and HTML filtering (Firefox), banner and overlay fixtures, content-script performance budget.
+- P5.3: done. Element picker: page script in a closed shadow root, extension-origin UI frame with a session token, `embedded-page` sender class, filters checked again in the background and saved to "My filters"; popup button and dashboard panel; Chromium and Firefox browser tests.
+- Next: P5.4 request logger; P5.5 per-site controls and profiles, DNS view, CNAME uncloaking and HTML filtering (Firefox), banner and overlay fixtures, content-script performance budget.
 
 ## Phase 6: Privacy and security
 

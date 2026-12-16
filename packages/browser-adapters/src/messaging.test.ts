@@ -26,6 +26,11 @@ const notInTest = (): never => {
 function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
   return {
     'system.ping': () => ({ pong: true, time: 1 }),
+    'picker.start': notInTest,
+    'picker.save': notInTest,
+    'picker.undo': notInTest,
+    'myFilters.get': notInTest,
+    'myFilters.remove': notInTest,
     'cosmetic.page': () => null,
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
@@ -70,6 +75,13 @@ describe('classifySender', () => {
   it('recognises extension pages by browser-provided URL', () => {
     expect(classifySender(api, EXT_PAGE)).toBe('extension-page');
     expect(classifySender(api, { ...EXT_PAGE, tab: { id: 3 } })).toBe('extension-page'); // dashboard in a tab
+  });
+  it('treats an extension page framed by a web page as embedded', () => {
+    const framed = { ...EXT_PAGE, frameId: 2, tab: { id: 3, url: 'https://news.example/' } };
+    expect(classifySender(api, framed)).toBe('embedded-page');
+    // Framed by one of NoAd's own pages, or the top frame: an extension page.
+    expect(classifySender(api, { ...framed, tab: { id: 3, url: EXT_PAGE.url } })).toBe('extension-page');
+    expect(classifySender(api, { ...framed, frameId: 0 })).toBe('extension-page');
   });
   it('treats tab-hosted senders on web origins as content scripts', () => {
     expect(classifySender(api, CONTENT)).toBe('content-script');

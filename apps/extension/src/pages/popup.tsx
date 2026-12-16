@@ -283,6 +283,23 @@ function Popup() {
         </Panel>
       )}
 
+      {tab?.hostname && tab.id !== null && (
+        <Button
+          variant="secondary"
+          disabled={busy}
+          data-testid="start-picker"
+          title="Click an element on this page to hide it from now on"
+          onClick={() =>
+            void rpc.call('picker.start', { tabId: tab.id! }).then(
+              () => window.close(),
+              (e: unknown) => setError(errorText(e)),
+            )
+          }
+        >
+          Hide an element
+        </Button>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <Button onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}>
           Dashboard

@@ -384,3 +384,63 @@ void test('scriptlets and redirect resources (uBlock Origin 1.77.4)', async () =
   const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
   await rpc('lists.removeCustom', { id: custom.id });
 });
+
+void test('element picker: pick, save to My filters, hide', async () => {
+  await site('/cosmetic');
+  await ff.switchTo(extTab);
+  const tabId = await ff.run<number>(
+    'return (await browser.tabs.query({})).find((t) => t.url.startsWith(args[0])).id;',
+    `http://news.test:${port}/cosmetic`,
+  );
+  await rpc('picker.start', { tabId });
+  // The panel is the page's only frame (inside a closed shadow root, still in window.frames).
+  const inPanel = async <T>(body: string): Promise<T> => {
+    await ff.switchTo(webTab);
+    await ff.frame(0);
+    try {
+      return await ff.run<T>(body);
+    } finally {
+      await ff.frame(null);
+    }
+  };
+  const until = async (body: string, what: string) => {
+    for (let i = 0; i < 50; i++) {
+      if (await inPanel<boolean>(body).catch(() => false)) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.fail(what);
+  };
+  await until(`return !!document.querySelector('[data-testid="picker-hint"]');`, 'panel connected');
+  assert.equal(await inPanel<string>('return location.href;'), `${EXT}/picker.html`);
+  // Hover #normal, then Enter (the keyboard path the page script offers).
+  await ff.switchTo(webTab);
+  await ff.run(`
+    const el = document.getElementById('normal');
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, composed: true, clientX: r.left + 2, clientY: r.top + 2 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));`);
+  await until(
+    `return document.querySelector('[data-testid="picker-filter"]')?.value === 'news.test###normal';`,
+    'proposed news.test###normal',
+  );
+  await until(
+    `const b = document.querySelector('[data-testid="picker-save"]');
+     if (b && !b.disabled) b.click();
+     return !!document.querySelector('[data-testid="picker-saved"]');`,
+    'saved',
+  );
+  await ff.switchTo(webTab);
+  assert.equal(
+    await ff.run<string>("return getComputedStyle(document.getElementById('normal')).display;"),
+    'none',
+  );
+  assert.deepEqual(await rpc('myFilters.get'), { filters: ['news.test###normal'] });
+  await site('/cosmetic');
+  let display = '';
+  for (let i = 0; i < 50 && display !== 'none'; i++) {
+    display = await ff.run<string>("return getComputedStyle(document.getElementById('normal')).display;");
+    if (display !== 'none') await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(display, 'none');
+  await rpc('myFilters.remove', { filter: 'news.test###normal' });
+});

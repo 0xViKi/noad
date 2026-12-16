@@ -26,11 +26,14 @@ import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
  * Where an RPC request comes from. Determined by the *browser-provided*
  * `sender.url`, never by anything in the message body (ARCHITECTURE §4).
  *
- * - `extension-page`: popup, dashboard, onboarding, picker UI iframe (extension origin).
+ * - `extension-page`: popup, dashboard, onboarding (extension origin, not framed by a web page).
  * - `content-script`: a script running in a web page's isolated world. Treated as
  *   potentially compromised: it only gets read-only, page-scoped methods.
+ * - `embedded-page`: an extension page in a frame of a web page (the element
+ *   picker's UI). Any web page can frame a web-accessible extension page, so
+ *   it only gets the picker's methods, which need the session's secret token.
  */
-export type SenderContext = 'extension-page' | 'content-script';
+export type SenderContext = 'extension-page' | 'content-script' | 'embedded-page';
 
 const NoParams = v.optional(v.strictObject({}));
 
@@ -41,6 +44,8 @@ const NoParams = v.optional(v.strictObject({}));
 /** Largest list text accepted from a file import (characters). */
 export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
 const ListIdParams = v.strictObject({ id: ListIdSchema });
+const PickerToken = v.pipe(v.string(), v.regex(/^[a-z0-9]{32}$/));
+const PickerFilter = v.pipe(v.string(), v.minLength(1), v.maxLength(2048));
 /** Classes and ids one `cosmetic.generic` call may report. */
 export const MAX_GENERIC_KEYS = 1000;
 
@@ -120,6 +125,22 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['extension-page'],
   },
+  // Element picker: started from the popup for the active tab; its UI frame
+  // (embedded in the page) saves with the session token.
+  'picker.start': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'picker.save': {
+    params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
+    allowedFrom: ['embedded-page'],
+  },
+  'picker.undo': {
+    params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
+    allowedFrom: ['embedded-page'],
+  },
+  'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.restore': {
     params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
@@ -162,6 +183,11 @@ export interface RpcResults {
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
   'lists.intelligence': ListIntelligence;
+  'picker.start': { started: true };
+  'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
+  'picker.undo': { removed: boolean };
+  'myFilters.get': { filters: string[] };
+  'myFilters.remove': { filters: string[] };
   'cosmetic.page': FrameCosmetics | null;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;

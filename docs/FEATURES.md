@@ -103,8 +103,8 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Scriptlets (neutralise anti-adblock and ad scripts): uBlock Origin 1.77.4's, all 99 (ADR-0013) | ✅ P5.2, on sites NoAd has access to. Before the page's own scripts once you allow user scripts (Chromium: "Allow User Scripts" switch on NoAd's details page; Firefox: a permission, offered at onboarding). Without that they still run, but can be too late for a page's first scripts; onboarding and the capability report say so. Rules for entity domains (`example.*`) always use the later path. `trusted-*` scriptlets only from uBO's own lists |
 | Redirect resources (harmless stand-ins for blocked scripts): uBlock Origin's 48 | ✅ P5.2. Chromium Standard redirects only with all-sites access; without it those requests are blocked. Firefox and Chromium Full: always |
 | HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
-| **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
-| Picker warns when a rule is too broad or would hide main content | 🔜 P5 |
+| **Element picker**: hover, highlight, ↑/↓ to parent or child, selector candidates with match counts, block-the-request suggestions, edit, preview, save to "My filters", undo; "My filters" panel in Filter lists | ✅ Started from the popup ("Hide an element"); top frame only |
+| Picker warns when a rule is too broad or would hide main content | ✅ Shows the match count; refuses rules that hide the whole page; asks for confirmation before hiding the main content (`main`, `article`, `[role=main]` or the largest text block) |
 | **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | 🔜 P5 |
 | DNS page: blocked and allowed domains, source list, reason | 🔜 P5 |
 | CNAME uncloaking (catch trackers disguised as first-party) | 🟡 Firefox only; ❌ Chromium |

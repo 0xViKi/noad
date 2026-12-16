@@ -40,7 +40,16 @@ export type RpcHandlers = {
 export function classifySender(api: ExtensionApi, sender: MessageSender): SenderContext | null {
   if (sender.id !== api.runtime.id) return null;
   const extensionOrigin = api.runtime.getURL('');
-  if (typeof sender.url === 'string' && sender.url.startsWith(extensionOrigin)) return 'extension-page';
+  if (typeof sender.url === 'string' && sender.url.startsWith(extensionOrigin)) {
+    // Framed by a web page (the picker UI): any page can frame a web-accessible
+    // extension page, so it gets only the picker's token-checked methods.
+    const framed =
+      sender.tab !== undefined &&
+      sender.frameId !== undefined &&
+      sender.frameId !== 0 &&
+      !(sender.tab.url ?? '').startsWith(extensionOrigin);
+    return framed ? 'embedded-page' : 'extension-page';
+  }
   if (sender.tab !== undefined) return 'content-script';
   return null;
 }

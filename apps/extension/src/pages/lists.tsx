@@ -319,6 +319,66 @@ function ListRowView({
 }
 
 /** Subscribing by address: the page asks for the host first (only a page may show that prompt). */
+/** Filters saved with the element picker (the "My filters" list). */
+function MyFilters({ onChange }: { onChange: () => void }) {
+  const [filters, setFilters] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    rpc.call('myFilters.get').then(
+      (r) => setFilters(r.filters),
+      (e: unknown) => setError(errorText(e)),
+    );
+  }, []);
+  const remove = (filter: string) => {
+    setBusy(true);
+    setError(null);
+    rpc
+      .call('myFilters.remove', { filter })
+      .then(
+        (r) => {
+          setFilters(r.filters);
+          onChange();
+        },
+        (e: unknown) => setError(errorText(e)),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Panel title={`My filters${filters ? ` · ${filters.length}` : ''}`}>
+      <div className="flex flex-col gap-2">
+        {error && (
+          <p className="text-crimson text-sm" role="alert">
+            {error}
+          </p>
+        )}
+        {filters?.length === 0 && (
+          <p className="text-muted text-sm">
+            None yet. Open the NoAd button on a page and click Hide an element to make one.
+          </p>
+        )}
+        {filters && filters.length > 0 && (
+          <ul className="flex flex-col" data-testid="my-filters">
+            {filters.map((f) => (
+              <li key={f} className="border-line flex items-center justify-between gap-3 border-b py-1.5">
+                <code className="text-text min-w-0 font-mono text-xs break-all">{f}</code>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => remove(f)}
+                  aria-label={`Remove ${f}`}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function AddCustomList({
   act,
   busy,
@@ -673,6 +733,7 @@ export function ListsPage() {
           </ul>
         </Panel>
       ))}
+      {(category === 'all' || category === 'custom') && <MyFilters onChange={reload} />}
       {(category === 'all' || category === 'custom') && (
         <Panel title={`Your lists · ${rows.filter((r) => r.kind === 'custom').length} of 20`}>
           <div className="flex flex-col gap-4">

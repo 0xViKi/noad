@@ -113,6 +113,12 @@ export function buildManifest(target: Target, version: string): Record<string, u
         // Chromium: a per-session address, so pages cannot probe for NoAd.
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
+      {
+        // The element picker's panel, framed by its page script.
+        resources: ['picker.html'],
+        matches: ['<all_urls>'],
+        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
+      },
     ],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
