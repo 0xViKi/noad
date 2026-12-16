@@ -1,6 +1,7 @@
 import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
   getHostAccess,
+  isSitePaused,
   listenForRpc,
   probeCapabilities,
   type EnforcementBackend,
@@ -10,7 +11,8 @@ import {
 } from '@noad/browser-adapters';
 import type { ListSelection } from '@noad/catalog';
 import type { ListManager } from '@noad/filter-list-manager';
-import type { Config } from '@noad/shared-types';
+import type { Config, DnsCheck } from '@noad/shared-types';
+import type { BlockedPageService } from './blocked.ts';
 import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
@@ -38,6 +40,10 @@ export interface BackgroundDeps {
   logger?: RequestLogger;
   /** Clock (tests). */
   now?: () => number;
+  /** NoAd's blocked page; without it, blocked pages show the browser's error. */
+  blocked?: BlockedPageService;
+  /** What NoAd would do with a domain (Dashboard → DNS), per backend. */
+  dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -153,6 +159,17 @@ export function createRpcHandlers(
           Object.fromEntries(Object.entries(patch).filter(([, x]) => x !== undefined)),
         ),
       ),
+    'blocked.info': (_p, ctx) => deps.blocked?.info(ctx) ?? null,
+    'blocked.proceed': (_p, ctx) => {
+      if (!deps.blocked) throw new Error('The blocked page is not available.');
+      return deps.blocked.proceed(ctx);
+    },
+    'dns.check': async ({ host }) => {
+      if (!deps.dnsCheck) throw new Error('The domain check is not available.');
+      const { config: current } = await config.load();
+      const paused = isSitePaused(current.protection.pausedSites, host);
+      return { host, paused, ...(await deps.dnsCheck(host, current)) };
+    },
     'profiles.get': () => profiles.view(),
     'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
     'profiles.applyProtection': ({ id }) => profiles.applyProtection(id),
@@ -283,6 +300,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     deps.api.permissions.onAdded?.addListener(() => observeRequests(deps.api, logger));
     deps.api.tabs.onRemoved?.addListener((tabId) => logger.forgetTab(tabId));
   }
+  // Blocked page records and "proceed once" exceptions end with their tab.
+  deps.api.tabs.onRemoved?.addListener((tabId) => {
+    deps.blocked?.forgetTab(tabId);
+    deps.backend.forgetTab?.(tabId);
+  });
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
     if (change.status === 'loading') deps.stats.resetTab(tabId);

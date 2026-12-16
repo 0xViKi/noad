@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV5Schema,
+  ConfigV6Schema,
   defaultProfiles,
   MAX_PAUSE_MS,
   MAX_SITE_POLICIES,
@@ -62,6 +62,15 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       profiles: defaultProfiles(),
     }),
   },
+  {
+    from: 5,
+    describe: 'Add CNAME uncloaking (Firefox only): off.',
+    migrate: (input) => ({
+      ...input,
+      schemaVersion: 6,
+      protection: { ...(input['protection'] as object), cnameUncloak: false },
+    }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -101,7 +110,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV5Schema,
+      schema: opts.schema ?? ConfigV6Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }

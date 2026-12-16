@@ -760,3 +760,132 @@ describe('site settings in the backends', () => {
     expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toBeUndefined();
   });
 });
+
+describe('blocked page and proceed once', () => {
+  it('DNR: allows one host as a page in one tab, then forgets it', async () => {
+    const f = fakeDnr([]);
+    const session: DnrRule[] = [];
+    const dnr = f.api.declarativeNetRequest as unknown as Record<string, unknown>;
+    dnr.updateSessionRules = (o: { addRules?: DnrRule[]; removeRuleIds?: number[] }) => {
+      for (const id of o.removeRuleIds ?? []) {
+        const i = session.findIndex((r) => r.id === id);
+        if (i >= 0) session.splice(i, 1);
+      }
+      session.push(...(o.addRules ?? []));
+      return Promise.resolve();
+    };
+    const b = new DnrBackend(f.api);
+    await b.allowDocument(7, 'ads.example');
+    expect(session).toHaveLength(1);
+    expect(session[0]).toMatchObject({
+      priority: 8000,
+      action: { type: 'allow' },
+      condition: { requestDomains: ['ads.example'], resourceTypes: ['main_frame'], tabIds: [7] },
+    });
+    // A second proceed in the same tab replaces the rule.
+    await b.allowDocument(7, 'other.example');
+    expect(session.map((r) => r.condition.requestDomains)).toEqual([['other.example']]);
+    b.forgetTab(7);
+    await vi.waitFor(() => expect(session).toHaveLength(0));
+  });
+
+  it('engine: sends a blocked page to NoAd and lets it through once', async () => {
+    const f = fakeWebRequest({ easylist: '||ads.example^\n' });
+    const reasons: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onDocumentBlocked: (_d, reason) => (reasons.push(reason.text), 'moz-extension://x/blocked.html'),
+    });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    const page = { url: 'https://ads.example/', type: 'main_frame', tabId: 3 };
+    expect(f.before(page)).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+    expect(reasons).toEqual(['||ads.example^']);
+    await b.allowDocument(3, 'ads.example');
+    expect(f.before(page)).toBeUndefined();
+    // Only that tab, and the page's own requests are still filtered.
+    expect(f.before({ ...page, tabId: 4 })).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+    expect(
+      f.before({ url: 'https://ads.example/a.js', tabId: 3, documentUrl: 'https://ads.example/' }),
+    ).toEqual({ cancel: true });
+    b.forgetTab(3);
+    expect(f.before(page)).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+  });
+
+  it('engine: cancels a blocked page when no blocked page is set', async () => {
+    const f = fakeWebRequest({ easylist: '||ads.example^\n' });
+    const b = new WebRequestBackend({ api: f.api, target: 'firefox', loadList: f.loadList });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(f.before({ url: 'https://ads.example/', type: 'main_frame' })).toEqual({ cancel: true });
+  });
+
+  it('engine: a denylisted site gets the blocked page with the site reason', async () => {
+    const f = fakeWebRequest({});
+    const kinds: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onDocumentBlocked: (_d, reason) => (kinds.push(reason.kind), 'moz-extension://x/blocked.html'),
+    });
+    await b.apply({
+      enabled: true,
+      mode: 'light',
+      pausedSites: [],
+      sites: [{ ...defaultSitePolicy('bad.example'), deny: true }],
+    });
+    expect(f.before({ url: 'https://bad.example/', type: 'main_frame' })).toEqual({
+      redirectUrl: 'moz-extension://x/blocked.html',
+    });
+    expect(kinds).toEqual(['site']);
+  });
+});
+
+describe('CNAME uncloaking', () => {
+  const lists = { easylist: '||tracker.example^\n' };
+  const make = (cname: (host: string) => Promise<string | null>) => {
+    const f = fakeWebRequest(lists);
+    const resolve = vi.fn(cname);
+    const blocks: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      resolveCname: resolve,
+      onCnameBlock: (d, _decision, c) => blocks.push(`${d.url} → ${c}`),
+    });
+    return { f, b, resolve, blocks };
+  };
+  const req = { url: 'https://metrics.news.test/p.js', documentUrl: 'https://news.test/' };
+
+  it('blocks a request whose canonical name matches a rule, and caches the answer', async () => {
+    const { f, b, resolve, blocks } = make(() => Promise.resolve('edge.tracker.example'));
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(await f.before(req)).toEqual({ cancel: true });
+    expect(blocks).toEqual(['https://metrics.news.test/p.js → edge.tracker.example']);
+    // Cached: the second answer is synchronous and no new lookup is made.
+    expect(f.before(req)).toEqual({ cancel: true });
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing while off, for pages, IPs, and same-site names', async () => {
+    const off = make(() => Promise.resolve('edge.tracker.example'));
+    await off.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(off.f.before(req)).toBeUndefined();
+    expect(off.resolve).not.toHaveBeenCalled();
+
+    const on = make(() => Promise.resolve('cdn.news.test'));
+    await on.b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(on.f.before({ url: 'https://metrics.news.test/', type: 'main_frame' })).toBeUndefined();
+    expect(on.f.before({ url: 'https://192.0.2.1/x.js', documentUrl: 'https://news.test/' })).toBeUndefined();
+    expect(await on.f.before(req)).toEqual({});
+    expect(on.blocks).toEqual([]);
+  });
+
+  it('lets the request through when the lookup fails', async () => {
+    const { f, b } = make(() => Promise.reject(new Error('NXDOMAIN')));
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(await f.before(req)).toEqual({});
+  });
+});

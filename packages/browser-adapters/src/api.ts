@@ -76,10 +76,14 @@ export interface ExtensionApi {
     onRemoved?: EventLike<(tabId: number) => void>;
     reload?(tabId: number): Promise<void>;
     get?(tabId: number): Promise<{ id?: number; url?: string }>;
+    update?(tabId: number, props: { url: string }): Promise<unknown>;
   };
   /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
   webNavigation?: {
     onCommitted: EventLike<(details: NavigationCommit) => void>;
+    onErrorOccurred?: EventLike<
+      (details: { tabId: number; frameId: number; url: string; error: string }) => void
+    >;
   };
   /** The toolbar button (MV3 `action`). */
   action?: {

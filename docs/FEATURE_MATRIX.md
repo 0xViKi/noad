@@ -32,8 +32,8 @@
 | 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
 | 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | done |
 | 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |
-| 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | planned |
-| 23 | CNAME uncloaking | ❌ | ✅ | `dns.resolve` | 5 | planned |
+| 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | done (P5.5c: domain rules, blocked page, DNS section) |
+| 23 | CNAME uncloaking | ❌ | ✅ | `dns.resolve` | 5 | done (P5.5c, opt-in) |
 | 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | done (P5.5a) |
 | 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | done (P5.5b: protection and site profiles, Allowlist-only) |
 | 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | site profile per site (subdomains included), shown in the popup | 5 | done (P5.5b); activity log in P8 |

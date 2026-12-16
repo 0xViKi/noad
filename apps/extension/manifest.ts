@@ -55,6 +55,7 @@ export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
     'webNavigation',
     'webRequest',
     'webRequestBlocking',
+    'dns',
   ],
 };
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
@@ -111,6 +112,12 @@ export function buildManifest(target: Target, version: string): Record<string, u
         resources: ['war/*'],
         matches: ['<all_urls>'],
         // Chromium: a per-session address, so pages cannot probe for NoAd.
+        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
+      },
+      {
+        // NoAd's blocked page: webRequest may redirect a blocked page only to a web-accessible one.
+        resources: ['blocked.html'],
+        matches: ['<all_urls>'],
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
       {

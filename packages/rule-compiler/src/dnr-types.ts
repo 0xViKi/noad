@@ -38,6 +38,8 @@ export interface DnrCondition {
   /** Top-level site of the request (newer Chromium only; feature-detected). */
   topDomains?: string[];
   excludedTopDomains?: string[];
+  /** Session rules only. */
+  tabIds?: number[];
 }
 
 export interface DnrHeaderInfo {

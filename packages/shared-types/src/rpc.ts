@@ -29,6 +29,8 @@ import type {
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 import type { LoggerRead } from './logger.ts';
 import type { ProfilesView } from './profiles.ts';
+import type { BlockedInfo } from './blocked.ts';
+import type { DnsCheck } from './dns.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -97,6 +99,11 @@ export const RPC_METHODS = {
     params: v.partial(AllowlistOnlySchema),
     allowedFrom: ['extension-page'],
   },
+  // The blocked page reads and acts on its own tab's record only.
+  'blocked.info': { params: NoParams, allowedFrom: ['extension-page'] },
+  'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
+  // DNS view: what NoAd would do with a domain.
+  'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
   // Profiles (P5.5b).
   'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'profiles.saveProtection': {
@@ -238,6 +245,9 @@ export interface RpcResults {
   'sites.set': ProtectionState;
   'sites.reset': ProtectionState;
   'protection.allowlistOnly': ProtectionState;
+  'blocked.info': BlockedInfo | null;
+  'blocked.proceed': { url: string };
+  'dns.check': DnsCheck;
   'profiles.get': ProfilesView;
   'profiles.saveProtection': ProfilesView;
   'profiles.applyProtection': ProfilesView;

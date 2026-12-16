@@ -365,8 +365,8 @@ Functional preservation:
 An extension cannot see or replace DNS resolution. NoAd's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
 
 - hosts, DNS-blocklist and wildcard formats parsed into `HostRule`s, then compiled to DNR `requestDomains` blocks (Chromium) or engine hostname tables (Firefox);
-- `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button (which adds a session allow rule);
-- **CNAME uncloaking** (Firefox only, opt-in): `dns.resolve` on third-party hostnames, with the canonical name matched against the same tables.
+- `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button. The engine (Firefox, Chromium Full) redirects in `onBeforeRequest` and keeps a per-tab host it lets through. Chromium Standard cannot redirect a DNR block to an extension page without all-sites redirect rules, so the background swaps the page in on `webNavigation.onErrorOccurred` (`ERR_BLOCKED_BY_CLIENT`) when `onRuleMatchedDebug` reported NoAd's rule; proceed adds a session allow rule (priority 8000, `tabIds`, `requestDomains`, `main_frame`), removed when the tab closes. The page reads only its own tab's record (`blocked.info`), kept in `storage.session`;
+- **CNAME uncloaking** (Firefox only, opt-in, config v6 `cnameUncloak`): for a non-document request no rule decided, `dns.resolve(host, ['canonical_name'])` (cached 10 minutes, 5,000 hosts); when the canonical name is on another registrable domain, the URL is matched again with that host and blocked if a rule blocks it. IP hosts are skipped; a failed lookup lets the request through.
 
 The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **NoAd never changes system or browser DNS settings.**
 

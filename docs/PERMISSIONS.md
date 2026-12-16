@@ -31,7 +31,7 @@ Not declared: `tabs`, `dns`, `privacy`, `contentSettings`, `downloads`, `notific
 | Permission | Phase | Purpose |
 |---|---|---|
 | `scripting` (more uses) | 5, 7 | Element picker (P5.3: `picker.js` into the top frame of the tab the popup was opened on, with `activeTab`; its stylesheet as a user style), Reader Mode |
-| `dns` (Firefox) | 5 | CNAME uncloaking (opt-in) |
+| `dns` (Firefox) | 5 | CNAME uncloaking. Declared as required (Firefox shows no install warning for it); unused until you turn uncloaking on in Dashboard → DNS |
 | `privacy` | 6 | WebRTC / third-party-cookie controls |
 | `contentSettings` (Chromium) | 6 | Site permission audit |
 | `downloads` (optional) | 6 | Dangerous download warnings |

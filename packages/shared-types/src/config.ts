@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 5;
+export const CONFIG_SCHEMA_VERSION = 6;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -178,10 +178,19 @@ export const AllowlistOnlySchema = v.strictObject({
 });
 export type AllowlistOnly = v.InferOutput<typeof AllowlistOnlySchema>;
 
-const ProtectionSchema = v.strictObject({
+const ProtectionSchemaV5 = v.strictObject({
   ...ProtectionSchemaV4.entries,
   sites: v.optional(v.pipe(v.array(SitePolicySchema), v.maxLength(MAX_SITE_POLICIES))),
   allowlistOnly: v.optional(AllowlistOnlySchema),
+});
+
+const ProtectionSchema = v.strictObject({
+  ...ProtectionSchemaV5.entries,
+  /**
+   * CNAME uncloaking (Firefox only, opt-in): look up the canonical name of
+   * request hosts and match it against the lists too.
+   */
+  cnameUncloak: v.optional(v.boolean()),
 });
 
 /** The switches a site profile sets. */
@@ -233,11 +242,17 @@ export type ProfileSettings = v.InferOutput<typeof ProfilesSchema>;
 export const ConfigV5Schema = v.strictObject({
   ...ConfigV4Schema.entries,
   schemaVersion: v.literal(5),
-  protection: ProtectionSchema,
+  protection: ProtectionSchemaV5,
   profiles: ProfilesSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV5Schema>;
+export const ConfigV6Schema = v.strictObject({
+  ...ConfigV5Schema.entries,
+  schemaVersion: v.literal(6),
+  protection: ProtectionSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV6Schema>;
 
 export function defaultProfiles(): ProfileSettings {
   return { protection: [], active: null, site: [] };
@@ -255,7 +270,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -267,6 +282,7 @@ export function defaultConfig(): Config {
       pauseUntil: {},
       sites: [],
       allowlistOnly: { enabled: false, hosts: [] },
+      cnameUncloak: false,
     },
     lists: defaultListSettings(),
     profiles: defaultProfiles(),
@@ -294,7 +310,7 @@ export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
 
 /** Changes to protection settings; paused sites change through `protection.pauseSite`. */
 export const ProtectionPatchSchema = v.partial(
-  v.strictObject({ enabled: v.boolean(), mode: ProtectionMode }),
+  v.strictObject({ enabled: v.boolean(), mode: ProtectionMode, cnameUncloak: v.boolean() }),
 );
 export type ProtectionPatch = v.InferOutput<typeof ProtectionPatchSchema>;
 

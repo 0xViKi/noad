@@ -18,6 +18,7 @@ import {
   trustsScriptlets,
 } from '@noad/catalog';
 import {
+  registrableDomain,
   compileSegment,
   type Decision,
   deserializeSegment,
@@ -44,6 +45,7 @@ import {
 import { type EngineFlavour, defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import { WAR_DIR, resolveRedirect } from '@noad/scriptlets';
 import type {
+  BlockReason,
   BackendStatus,
   NetworkRule,
   ProtectionMode,
@@ -61,6 +63,7 @@ import {
   SCRIPTS_OFF_CSP,
   type SiteBlock,
   allowlistOnlyRule,
+  describeSiteBlock,
   scriptsOffFor,
   siteBlockFor,
   siteRuleInfo,
@@ -81,6 +84,10 @@ export interface EnforcementBackend {
   budget?(): Promise<RuleBudget>;
   /** DNR backends: how per-site rules find the page's site (see `siteRules`). */
   siteScope?(): Promise<'top' | 'initiator'>;
+  /** "Proceed once" from the blocked page: let this tab load the page on `host` (until the tab closes). */
+  allowDocument?(tabId: number, host: string): Promise<void>;
+  /** Drops what was kept for a closed tab. */
+  forgetTab?(tabId: number): void;
 }
 
 function selectionKey(mode: ProtectionMode, sel: ListSelection): string {
@@ -141,6 +148,10 @@ export function pauseRule(pausedSites: readonly string[]): DnrRule {
 
 /** The "list" that site-setting blocks count under (statistics, logger). */
 export const SITE_SETTINGS_LIST = 'site-settings';
+
+/** Session rules for "proceed once" (tier 1, session overrides). */
+const PROCEED_RULE_ID_BASE = 1000;
+const PROCEED_PRIORITY = 8000;
 
 /** Session rule id used once to probe for `topDomains` support. */
 const PROBE_RULE_ID = 999_999;
@@ -226,6 +237,36 @@ export class DnrBackend implements EnforcementBackend {
       return 'top' as const;
     })();
     return this.#siteScope;
+  }
+
+  /** Session rule per tab that may load a blocked page ("proceed once"). */
+  readonly #proceed = new Map<number, number>();
+  #nextProceedId = PROCEED_RULE_ID_BASE;
+
+  async allowDocument(tabId: number, host: string): Promise<void> {
+    const dnr = this.#dnr;
+    if (!dnr.updateSessionRules) throw new Error('Session rules are not available.');
+    const old = this.#proceed.get(tabId);
+    const id = this.#nextProceedId++;
+    await dnr.updateSessionRules({
+      ...(old === undefined ? {} : { removeRuleIds: [old] }),
+      addRules: [
+        {
+          id,
+          priority: PROCEED_PRIORITY,
+          action: { type: 'allow' },
+          condition: { requestDomains: [host], resourceTypes: ['main_frame'], tabIds: [tabId] },
+        },
+      ],
+    });
+    this.#proceed.set(tabId, id);
+  }
+
+  forgetTab(tabId: number): void {
+    const id = this.#proceed.get(tabId);
+    if (id === undefined) return;
+    this.#proceed.delete(tabId);
+    void this.#dnr.updateSessionRules?.({ removeRuleIds: [id] }).catch(() => undefined);
   }
 
   /** The site setting behind a matched dynamic rule id (the logger). */
@@ -513,7 +554,24 @@ export interface WebRequestBackendOptions {
   onDecision?(details: WebRequestDetails, decision: Decision, topHost: string | null): void;
   /** Called for every request a site setting blocked (tier 2, before the lists). */
   onSiteBlock?(details: WebRequestDetails, block: SiteBlock, topHost: string | null): void;
+  /**
+   * A blocked page (main_frame): called with the reason; returns the address
+   * of NoAd's blocked page to show instead, or null for the browser's error.
+   */
+  onDocumentBlocked?(details: WebRequestDetails, reason: BlockReason): string | null;
+  /**
+   * CNAME uncloaking (Firefox): the canonical name of a hostname, or null when
+   * it has none. Used only while the setting is on.
+   */
+  resolveCname?: (host: string) => Promise<string | null>;
+  /** A request blocked because its canonical name matched a rule. */
+  onCnameBlock?(details: WebRequestDetails, decision: Decision, cname: string, topHost: string | null): void;
 }
+
+/** How long a looked-up canonical name is kept, and how many. */
+export const CNAME_TTL_MS = 10 * 60_000;
+const CNAME_CACHE_MAX = 5000;
+const IP_HOST = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/i;
 
 export class WebRequestBackend implements EnforcementBackend {
   readonly kind = 'webrequest' as const;
@@ -532,6 +590,26 @@ export class WebRequestBackend implements EnforcementBackend {
   #status: BackendStatus = { kind: 'webrequest', ready: false, active: [], rules: null, error: null };
   /** Top-level hostname per tab, learnt from main_frame requests. */
   readonly #tabHosts = new Map<number, string>();
+  /** Canonical names looked up for CNAME uncloaking. */
+  readonly #cnames = new Map<string, { cname: string | null; until: number }>();
+  /** Hosts each tab may load as a page although they are blocked ("proceed once"). */
+  readonly #proceed = new Map<number, string>();
+
+  allowDocument(tabId: number, host: string): Promise<void> {
+    this.#proceed.set(tabId, host);
+    return Promise.resolve();
+  }
+
+  forgetTab(tabId: number): void {
+    this.#proceed.delete(tabId);
+    this.#tabHosts.delete(tabId);
+  }
+
+  /** A blocked page: NoAd's blocked page when the caller provides one, else a cancel. */
+  #blockDocument(d: WebRequestDetails, reason: BlockReason): BlockingResponse {
+    const url = this.#opts.onDocumentBlocked?.(d, reason) ?? null;
+    return url === null ? { cancel: true } : { redirectUrl: url };
+  }
 
   /** Registers listeners synchronously: call during background start-up, before any await. */
   constructor(opts: WebRequestBackendOptions) {
@@ -679,12 +757,57 @@ export class WebRequestBackend implements EnforcementBackend {
     return this.#tabHosts.get(d.tabId) ?? hostOf(d.documentUrl ?? d.initiator);
   }
 
-  #decide(engine: FilterEngine, d: WebRequestDetails, topHost: string | null): BlockingResponse | undefined {
+  /**
+   * CNAME uncloaking: a request no rule matched is matched again under its
+   * host's canonical name, when that is another site (a tracker disguised as
+   * a first-party subdomain). Same-site canonical names are ignored.
+   */
+  #uncloak(
+    engine: FilterEngine,
+    d: WebRequestDetails,
+    req: FilterRequest,
+    topHost: string | null,
+  ): BlockingResponse | Promise<BlockingResponse> | undefined {
+    const resolve = this.#opts.resolveCname;
+    const host = hostOf(d.url);
+    if (!resolve || host === null || IP_HOST.test(host)) return undefined;
+    const check = (cname: string | null): BlockingResponse | undefined => {
+      if (cname === null || cname === host) return undefined;
+      if (registrableDomain(cname) === registrableDomain(host)) return undefined;
+      const u = new URL(d.url);
+      u.hostname = cname;
+      const decision = engine.match({ ...req, url: u.href });
+      if (decision.action !== 'block' && decision.action !== 'redirect') return undefined;
+      this.#opts.onCnameBlock?.(d, decision, cname, topHost);
+      return { cancel: true };
+    };
+    const now = Date.now();
+    const hit = this.#cnames.get(host);
+    if (hit && hit.until > now) return check(hit.cname);
+    return resolve(host).then(
+      (cname) => {
+        if (this.#cnames.size >= CNAME_CACHE_MAX) this.#cnames.clear();
+        this.#cnames.set(host, { cname, until: Date.now() + CNAME_TTL_MS });
+        return check(cname) ?? {};
+      },
+      () => ({}),
+    );
+  }
+
+  #decide(
+    engine: FilterEngine,
+    d: WebRequestDetails,
+    topHost: string | null,
+  ): BlockingResponse | Promise<BlockingResponse> | undefined {
     const req: FilterRequest = { url: d.url, type: mapResourceType(d.type), method: d.method };
     const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
     if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
     const decision = engine.match(req);
     this.#opts.onDecision?.(d, decision, topHost);
+    if (decision.action === 'none' && d.type !== 'main_frame' && this.#settings?.cnameUncloak === true) {
+      const r = this.#uncloak(engine, d, req, topHost);
+      if (r !== undefined) return r;
+    }
     if (decision.action === 'redirect' && decision.redirect) {
       // A harmless stand-in (uBlock Origin's resources, bundled), so the page
       // does not break on a missing script. Unknown resource: block.
@@ -694,7 +817,19 @@ export class WebRequestBackend implements EnforcementBackend {
       }
       return { cancel: true };
     }
-    if (decision.action === 'block') return { cancel: true };
+    if (decision.action === 'block') {
+      if (d.type === 'main_frame' && decision.decidedBy) {
+        const r = decision.decidedBy.rule;
+        return this.#blockDocument(d, {
+          kind: 'rule',
+          text: r.raw,
+          listId: r.origin.listId,
+          line: r.origin.line > 0 ? r.origin.line : null,
+          inferred: false,
+        });
+      }
+      return { cancel: true };
+    }
     if (req.type === 'document' || req.type === 'subdocument') {
       const params = engine.removeParams(req);
       const stripped = params ? stripParams(d.url, params) : null;
@@ -728,6 +863,8 @@ export class WebRequestBackend implements EnforcementBackend {
     const topHost = this.#topHost(d);
     if (topHost !== null && isSitePaused(settings.pausedSites, topHost)) return undefined;
     if (d.url.startsWith(this.#opts.api.runtime.getURL(''))) return undefined;
+    // "Proceed once": the page itself loads; its requests are still filtered.
+    if (d.type === 'main_frame' && hostOf(d.url) === this.#proceed.get(d.tabId)) return undefined;
 
     // Tier 2: the site's own settings, before any list.
     const host = hostOf(d.url);
@@ -741,6 +878,15 @@ export class WebRequestBackend implements EnforcementBackend {
       );
       if (block) {
         this.#opts.onSiteBlock?.(d, block, topHost);
+        if (d.type === 'main_frame') {
+          return this.#blockDocument(d, {
+            kind: 'site',
+            text: describeSiteBlock(block),
+            listId: null,
+            line: null,
+            inferred: false,
+          });
+        }
         return { cancel: true };
       }
     }
@@ -750,7 +896,7 @@ export class WebRequestBackend implements EnforcementBackend {
     // Engine still loading. Firefox can wait (async blocking listeners);
     // Chromium needs an answer now, so the request passes.
     if (this.#opts.target === 'firefox' && this.#building) {
-      return this.#building.then((e) => this.#decide(e, d, topHost) ?? {}).catch(() => ({}));
+      return this.#building.then(async (e) => (await this.#decide(e, d, topHost)) ?? {}).catch(() => ({}));
     }
     return undefined;
   }
@@ -905,6 +1051,16 @@ export class LayeredBackend implements EnforcementBackend {
 
   budget(): Promise<RuleBudget> {
     return this.#dnr.budget();
+  }
+
+  async allowDocument(tabId: number, host: string): Promise<void> {
+    await this.#engine.allowDocument(tabId, host);
+    await this.#dnr.allowDocument(tabId, host);
+  }
+
+  forgetTab(tabId: number): void {
+    this.#engine.forgetTab(tabId);
+    this.#dnr.forgetTab(tabId);
   }
 
   /** The webRequest side (test hook and simulator access). */

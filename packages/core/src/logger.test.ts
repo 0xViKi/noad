@@ -35,6 +35,23 @@ function logger(opts: Partial<ConstructorParameters<typeof RequestLogger>[0]> = 
 afterEach(() => vi.useRealTimers());
 
 describe('RequestLogger', () => {
+  it('notes CNAME uncloaking blocks', () => {
+    const { l } = logger();
+    l.read(0);
+    l.decision(req('1', 'https://m.news.example/p.js'), decision('none'), 'news.example');
+    l.cnameBlock(
+      req('1', 'https://m.news.example/p.js'),
+      decision('block', '||tracker.example^'),
+      'edge.tracker.example',
+      'news.example',
+    );
+    expect(l.read(0).entries[0]).toMatchObject({
+      outcome: 'blocked',
+      note: 'CNAME: m.news.example → edge.tracker.example',
+      rule: { text: '||tracker.example^' },
+    });
+  });
+
   it('records nothing until a view reads, then the engine decisions with their rules', () => {
     const { l } = logger();
     l.decision(req('1', 'https://ads.example/a.js'), decision('block'), 'news.example');

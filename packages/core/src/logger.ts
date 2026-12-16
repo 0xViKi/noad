@@ -191,6 +191,17 @@ export class RequestLogger {
     this.#touch(e);
   }
 
+  /** CNAME uncloaking: a rule matched the host's canonical name, so the request was blocked. */
+  cnameBlock(d: LoggedRequest, decision: Decision, cname: string, page: string | null): void {
+    const e = this.#entry(d, page);
+    if (!e) return;
+    e.outcome = 'blocked';
+    if (decision.decidedBy) e.rule = ruleOf(decision.decidedBy);
+    e.attribution = 'observed';
+    e.note = `CNAME: ${hostOf(d.url) ?? d.url} → ${cname}`;
+    this.#touch(e);
+  }
+
   /** A site setting (tier 2) blocked the request, before any list. */
   siteBlock(d: LoggedRequest, text: string, page: string | null): void {
     const e = this.#entry(d, page);

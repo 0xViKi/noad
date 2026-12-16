@@ -324,12 +324,16 @@ export class WithCosmetics implements EnforcementBackend {
   readonly cosmetics: CosmeticService;
   readonly budget?: () => Promise<RuleBudget>;
   readonly siteScope?: () => Promise<'top' | 'initiator'>;
+  readonly allowDocument?: (tabId: number, host: string) => Promise<void>;
+  readonly forgetTab?: (tabId: number) => void;
 
   constructor(inner: EnforcementBackend, cosmetics: CosmeticService) {
     this.#inner = inner;
     this.cosmetics = cosmetics;
     if (inner.budget) this.budget = () => inner.budget!();
     if (inner.siteScope) this.siteScope = () => inner.siteScope!();
+    if (inner.allowDocument) this.allowDocument = (t, h) => inner.allowDocument!(t, h);
+    if (inner.forgetTab) this.forgetTab = (t) => inner.forgetTab!(t);
   }
 
   get kind(): BackendStatus['kind'] {

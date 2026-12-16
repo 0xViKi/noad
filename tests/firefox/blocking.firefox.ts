@@ -551,3 +551,52 @@ void test('profiles: Allowlist-only and a site profile in the engine', async () 
     ['p1', 'p3'],
   );
 });
+
+void test('blocked page: the reason, proceed once; domain check; CNAME setting', async () => {
+  await protect('sites.set', { host: 'customads.test', patch: { deny: true } });
+  await ff.switchTo(webTab);
+  await ff.goto(`http://customads.test:${port}/page?b1`).catch(() => undefined);
+  let url = '';
+  for (let i = 0; i < 50 && !url.includes('/blocked.html'); i++) {
+    url = await ff.url();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(url.startsWith(`${EXT}/blocked.html`), url);
+  const text = async (id: string) => {
+    for (let i = 0; i < 50; i++) {
+      const t = await ff.run<string | null>(
+        `return document.querySelector('[data-testid="${id}"]')?.textContent ?? null;`,
+      );
+      if (t !== null) return t;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`no ${id}`);
+  };
+  assert.equal(await text('blocked-host'), 'customads.test');
+  assert.match(await text('blocked-reason'), /Your site settings/);
+  await ff.click('[data-testid="blocked-proceed"]');
+  for (let i = 0; i < 50 && !(await ff.url()).startsWith('http://customads.test'); i++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await ff.url(), `http://customads.test:${port}/page?b1`);
+  assert.ok(hits.includes('customads.test/page?b1'));
+
+  const check = await rpc<{ method: string; page: { outcome: string; reason: { kind: string } | null } }>(
+    'dns.check',
+    { host: 'customads.test' },
+  );
+  assert.equal(check.method, 'engine');
+  assert.equal(check.page.outcome, 'blocked');
+  assert.equal(check.page.reason?.kind, 'site');
+  await protect('sites.reset', { host: 'customads.test' });
+
+  // CNAME uncloaking: the DNS API is there; turning it on keeps pages loading
+  // (local names have no canonical name to uncloak).
+  const caps = await rpc<{ entries: { id: string; level: string }[] }>('capabilities.get');
+  assert.equal(caps.entries.find((e) => e.id === 'dns.resolve')?.level, 'full');
+  const on = await protect('protection.update', { cnameUncloak: true });
+  assert.equal((on.settings as { cnameUncloak?: boolean }).cnameUncloak, true);
+  await site();
+  assert.equal(await loadScript(`${LIB()}?c1`), 'loaded');
+  assert.equal(await loadScript(`${AD()}?c2`), 'blocked');
+  await protect('protection.update', { cnameUncloak: false });
+});
