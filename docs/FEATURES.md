@@ -131,17 +131,17 @@ Every feature, including the small ones, with its status. It is updated as each 
 | WebRTC IP-leak setting | ✅ Dashboard → Privacy: the browser's own setting (optional `privacy` permission), "Public address only" recommended; a mitigation, not a guarantee |
 | Third-party cookie setting | ✅ The browser's own setting, shown as such (Chromium: third-party cookies; Firefox: cookie policy). Also link-click pings, preloading, Chrome's Topics / Protected Audience / ad measurement, Firefox tracking protection and resist-fingerprinting. A setting another extension or a policy controls is shown as locked |
 | Fingerprinting mitigation | 🟡 Opt-in fingerprint guard (any mode): canvas readouts get per-page-load noise; WebGL renderer, CPU cores and device memory read as common values. Partial, never claimed complete: fonts, screen, time zone, audio and Web Workers are not covered. Firefox's resist-fingerprinting is offered too |
-| Camera / microphone / location / notification permission audit | 🟡 P6: full on Chromium; current site only on Firefox |
+| Camera / microphone / location / notification permission audit | 🟡 Site report lists what the current site holds (geolocation, notifications, camera, microphone, clipboard reading, persistent storage, MIDI, storage access) and counts granted ones in the score. Read-only: you change them in the browser's own site settings. No list of every site's permissions (that needs Chromium's `contentSettings`, not requested) |
 | Block notification-permission spam | ✅ Opt-in: sites asking for notification permission get "denied" without a prompt (Notification, Push and Permissions APIs); sites already allowed keep working; paused sites are not affected |
 | Malware, phishing and cryptomining domain blocking (open threat lists such as URLhaus) | ✅ URLhaus and the phishing list (PhishTank, OpenPhish, IPThreat) in every mode, NoCoin from Medium; domain-level editions (single URLs on good hosts are not blocked); updated every 12 h; a blocked site shows a security warning; counted as "Threats" |
-| Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | 🔜 P6, with confidence level shown |
-| Fake login page warning | 🟡 P6: heuristic, with confidence level |
-| Suspicious redirect-chain detection | 🔜 P6 |
-| Dangerous download warnings | 🔜 P6 (optional permission) |
-| HTTPS / certificate details | 🟡 Firefox only; NoAd never overrides the browser's own warnings |
-| Site security panel: third parties, trackers, warnings, permissions | 🔜 P6 |
-| Privacy score with a published formula and per-site breakdown | 🔜 P6 |
-| Third-party script and resource audit | 🔜 P6 |
+| Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | ✅ Popup card and Dashboard → Security, with confidence: look-alike letters (Cyrillic, Greek, accents, `1`→`l`, `rn`→`m`), mixed alphabets, whole-script look-alikes, brand + phishing word, brand in front of another site, typos of long brand names. About 40 brands. Also "Check an address" for a link before you open it |
+| Fake login page warning | 🟡 Heuristic, with confidence: password form on HTTP, posting over HTTP, posting to another site, on a look-alike or bare-IP site. Measured 2 s after load (later forms in single-page apps are not seen) |
+| Suspicious redirect-chain detection | ✅ The page's redirect chain in the site report: hop count, sites crossed, link shorteners, HTTPS→HTTP downgrade, chain ending on a look-alike. Chromium Standard: needs the request-logger permission |
+| Dangerous download warnings | 🟡 Dashboard → Security, after you allow the optional `downloads` permission: programs, double extensions, hidden text-direction characters, padded names, type mismatches, macro documents, HTTP sources, hosts on threat lists. Names and sources only: file contents are not scanned. Shown in the dashboard, no pop-up notification yet (P8) |
+| HTTPS / certificate details | 🟡 Firefox only (site report: state, protocol, cipher, certificate subject and issuer, expiry, HSTS); Chromium gives extensions no TLS details. NoAd never overrides the browser's own warnings |
+| Site security panel: third parties, trackers, warnings, permissions | ✅ Popup card (score and medium/high warnings) and Dashboard → Security (full report). Page facts need NoAd's access to the site |
+| Privacy score with a published formula and per-site breakdown | ✅ [docs/PRIVACY_SCORE.md](PRIVACY_SCORE.md); every score shows each deduction and what was not measured |
+| Third-party script and resource audit | 🟡 The sites whose resources loaded on the page (Resource Timing), by registrable domain; not split by resource type |
 | Newly-registered-domain warnings | ❌ no reliable local data; NoAd won't judge a site by its age |
 
 ## 6. Reader Mode: Phase 7

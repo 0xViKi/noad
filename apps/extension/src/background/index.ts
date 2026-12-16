@@ -16,7 +16,14 @@ import {
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { generatedList, blockCategory, isCatalogList, listOfRuleset, trustsScriptlets } from '@noad/catalog';
+import {
+  generatedList,
+  blockCategory,
+  isCatalogList,
+  listCategory,
+  listOfRuleset,
+  trustsScriptlets,
+} from '@noad/catalog';
 import { filterHtml } from '@noad/cosmetic-engine/html';
 import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
@@ -514,10 +521,11 @@ if (target === 'chromium-full') {
   poller.request();
 }
 
+const configRepo = new ConfigRepository(browserStorageArea(api.storage.local));
 startBackground({
   api,
   target,
-  config: new ConfigRepository(browserStorageArea(api.storage.local)),
+  config: configRepo,
   env,
   backend,
   stats,
@@ -526,5 +534,12 @@ startBackground({
   logger,
   blocked,
   dnsCheck,
+  // Download checks: is the download host on an enabled threat list?
+  threatList: async (host) => {
+    const { config } = await configRepo.load();
+    const { page } = await dnsCheck(host, config);
+    const id = page.outcome === 'blocked' ? (page.reason?.listId ?? null) : null;
+    return id !== null && listCategory(id) === 'security' ? id : null;
+  },
   pages: new PageReports(),
 });

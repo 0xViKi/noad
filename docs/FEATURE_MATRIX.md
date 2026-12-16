@@ -39,18 +39,18 @@
 | 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | site profile per site (subdomains included), shown in the popup | 5 | done (P5.5b); activity log in P8 |
 | 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | done (temporary overrides: P8) |
 | **Privacy and security** |
-| 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | planned |
-| 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | planned |
-| 30 | Third-party cookie and WebRTC policy controls | 🟡 browser-native | 🟡 browser-native | `privacy` API | 6 | planned |
-| 31 | Fingerprinting mitigation (opt-in) | 🟡 | 🟡 | scriptlets | 6 | planned |
-| 32 | Permission audit (camera, mic, location, notifications) | ✅ | 🟡 | `contentSettings` / Permissions API | 6 | planned |
-| 33 | Malware, phishing and cryptojacking domain blocking | ✅ | ✅ | open threat feeds | 6 | planned |
-| 34 | Lookalike / IDN / fake-login heuristics (with confidence) | ✅ | ✅ | `security-engine` | 6 | planned |
-| 35 | Suspicious redirect detection | 🔌 | ✅ | `onBeforeRedirect` | 6 | planned |
-| 36 | Dangerous download warnings | 🔌 | 🔌 | `downloads` | 6 | planned |
-| 37 | TLS/certificate assistance (no interference) | ❌ | ✅ | `getSecurityInfo` | 6 | planned |
+| 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | done |
+| 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | done |
+| 30 | Third-party cookie and WebRTC policy controls | 🟡 browser-native | 🟡 browser-native | `privacy` API | 6 | done |
+| 31 | Fingerprinting mitigation (opt-in) | 🟡 | 🟡 | MAIN-world page guard | 6 | done |
+| 32 | Permission audit (camera, mic, location, notifications) | 🟡 current site | 🟡 current site | Permissions API (content script) | 6 | done (read-only) |
+| 33 | Malware, phishing and cryptojacking domain blocking | ✅ | ✅ | open threat feeds | 6 | done |
+| 34 | Lookalike / IDN / fake-login heuristics (with confidence) | ✅ | ✅ | `security-engine` | 6 | done |
+| 35 | Suspicious redirect detection | 🔌 | ✅ | `onBeforeRedirect` | 6 | done |
+| 36 | Dangerous download warnings | 🔌 | 🔌 | `downloads` | 6 | done (dashboard list) |
+| 37 | TLS/certificate assistance (no interference) | ❌ | ✅ | `getSecurityInfo` | 6 | done |
 | 38 | Newly-registered-domain warnings | ❌ | ❌ | no reliable local data source; unsupported unless a feed is added | n/a | **unsupported (v1)** |
-| 39 | Site security dashboard + documented privacy score | ✅ | ✅ | `security-engine` | 6 | planned |
+| 39 | Site security dashboard + documented privacy score | ✅ | ✅ | `security-engine` | 6 | done |
 | **Reader Mode** |
 | 40 | Extraction (title, author, date, body, tables, captions) | ✅ | ✅ | Readability + our layers | 7 | planned |
 | 41 | Reading UI (themes, fonts, width, spacing, progress, text-only) | ✅ | ✅ | shadow-DOM overlay | 7 | planned |

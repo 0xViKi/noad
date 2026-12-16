@@ -9,6 +9,7 @@ Every finding has a `code`, a `confidence` (`low`, `medium`, `high`), a plain-la
 | `login.ts` | Password over HTTP, form posting over HTTP, cross-site form action, password on a lookalike or IP host |
 | `redirects.ts` | Hop count, cross-site hops, link shorteners, HTTPS→HTTP downgrade, chain ending on a lookalike |
 | `downloads.ts` | Program types, double extensions, bidi characters, padded names, MIME mismatch, macro documents, HTTP source, threat-listed host |
+| `score.ts` | Privacy score: 100 minus listed deductions, grades A–F, unmeasured inputs named. Method: [`docs/PRIVACY_SCORE.md`](../../docs/PRIVACY_SCORE.md) |
 | `punycode.ts`, `scripts.ts`, `confusables.ts` | RFC 3492 decoding, Unicode scripts, a compact skeleton map |
 
 Confidence rules:

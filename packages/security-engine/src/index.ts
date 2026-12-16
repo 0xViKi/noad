@@ -6,3 +6,4 @@ export { analyzeLogin, type LoginFacts, type LoginForm } from './login.ts';
 export { decodePunycode, hostnameToUnicode } from './punycode.ts';
 export { analyzeRedirects, type RedirectAnalysis, SHORTENERS } from './redirects.ts';
 export { isSuspiciousMix, labelScripts, type Script } from './scripts.ts';
+export { GRADE_BOUNDS, privacyScore, SCORE_WEIGHTS, type ScoreInputs } from './score.ts';

@@ -6,6 +6,7 @@ import type {
   ProtectionState,
   SitePolicyPatch,
   SiteProfile,
+  SiteSecurity,
   StatsSummary,
 } from '@noad/shared-types';
 import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
@@ -22,6 +23,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
+import { FindingList, ScoreBadge } from './security.tsx';
 import {
   ProfilePicker,
   SiteSwitches,
@@ -286,6 +288,17 @@ function Popup() {
     );
   }, [tab]);
 
+  // Site security: the content script reports 2 s after load, so follow it while the popup is open.
+  const [security, setSecurity] = useState<SiteSecurity | null>(null);
+  useEffect(() => {
+    if (tab?.id === null || tab?.id === undefined) return;
+    const id = tab.id;
+    const load = () => rpc.call('security.site', { tabId: id }).then(setSecurity, () => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 2000);
+    return () => clearInterval(timer);
+  }, [tab]);
+
   // Page counters move while the popup is open.
   useEffect(() => {
     if (!tab) return;
@@ -417,6 +430,10 @@ function Popup() {
         </Panel>
       )}
 
+      {security && tab?.id !== null && tab?.id !== undefined && (
+        <SecurityCard site={security} tabId={tab.id} />
+      )}
+
       {tab?.hostname && tab.id !== null && (
         <Button
           variant="secondary"
@@ -446,6 +463,36 @@ function Popup() {
         </Button>
       </div>
     </main>
+  );
+}
+
+/** Score and the warnings that count (medium and high); details open in the dashboard. */
+function SecurityCard({ site, tabId }: { site: SiteSecurity; tabId: number }) {
+  const warnings = site.findings.filter((f) => f.confidence !== 'low');
+  return (
+    <Panel
+      accent={
+        warnings.some((f) => f.confidence === 'high') ? 'crimson' : warnings.length > 0 ? 'amber' : 'line'
+      }
+    >
+      <div className="flex flex-col gap-2" data-testid="popup-security">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-muted text-xs tracking-wide uppercase">Privacy &amp; security</p>
+          <ScoreBadge score={site.score} />
+        </div>
+        {warnings.length > 0 && <FindingList findings={warnings.slice(0, 3)} testId="popup-findings" />}
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline"
+          data-testid="popup-security-details"
+          onClick={() =>
+            void openExtensionPage(api, `dashboard.html?tab=${tabId}#security`).then(() => window.close())
+          }
+        >
+          Security details and score breakdown
+        </button>
+      </div>
+    </Panel>
   );
 }
 

@@ -8,3 +8,4 @@ export * from './logger.ts';
 export * from './profiles.ts';
 export * from './blocked.ts';
 export * from './page-reports.ts';
+export * from './security.ts';

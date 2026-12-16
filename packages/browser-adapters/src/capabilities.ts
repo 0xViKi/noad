@@ -428,7 +428,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
 
   for (const [id, label, phase] of [
     ['privacy', 'Browser privacy settings (WebRTC, cookies)', 'Dashboard → Privacy'],
-    ['downloads', 'Download checks', 'Phase 6'],
+    ['downloads', 'Download checks', 'Dashboard → Security'],
     ['notifications', 'Notifications', 'Phase 8'],
   ] as const) {
     const g = gated(await perm(id), has(api, id), `Requested with this feature (${phase}).`);

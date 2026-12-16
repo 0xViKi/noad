@@ -83,6 +83,13 @@ URL cleaning. Privacy API controls. Permission audit. Threat feeds (URLhaus etc.
 
 Exit: unit tests for heuristics, including a false-positive corpus. The score methodology is documented and every score shows its breakdown.
 
+- P6.1: done. Threat lists (URLhaus and phishing domain editions in every mode, NoCoin from Medium) through the safe update pipeline, a security warning on the blocked page, a "Threats" statistic; NoAd's built-in tracking-parameter list (generated lists), `$removeparam` merged per condition for DNR. Host permission `malware-filter.gitlab.io`.
+- P6.2: done. Config v7. Dashboard → Privacy: the browser's own privacy settings with the optional `privacy` permission (locked settings shown, "Browser default"); opt-in notification-prompt blocking and fingerprint guard as MAIN-world scripts registered at `document_start`, not on paused sites.
+- P6.3: done. `security-engine`: look-alike host names, login-page, redirect-chain and download heuristics, each finding with a confidence level; an attack corpus and a false-positive corpus of 664 legitimate host names.
+- P6.4: done. Site security report (popup card, Dashboard → Security), privacy score with breakdown (`docs/PRIVACY_SCORE.md`), current-site permission audit (Permissions API; `contentSettings` not needed), Firefox TLS details, redirect chains, "Check an address", download checks with the optional `downloads` permission.
+
+Phase 6 exit check (2026-12-16): unit tests for every heuristic, with a false-positive corpus (zero medium or high findings on 664 legitimate hosts) ✅. Score method documented in `docs/PRIVACY_SCORE.md`; every score in the popup and dashboard shows its deductions and the inputs it could not measure ✅. Browser tests on Chromium 158 and Firefox 162 ✅. Phase 6 is complete.
+
 ## Phase 7: Reader Mode
 
 Readability integration with pre-pruning, the metadata layer, the shadow-DOM overlay, themes and typography, progress, the keyboard shortcut, per-site preferences and auto-activation.

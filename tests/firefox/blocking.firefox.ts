@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -40,6 +41,11 @@ const HOSTS = [
   'cdn.thirdparty.test',
   'doubleclick.net',
   'customads.test',
+  'go.test',
+  'login.paypa1.test',
+  'collector.test',
+  'cdn.other.test',
+  'secure.test',
 ];
 
 const hits: string[] = [];
@@ -96,6 +102,17 @@ const server = createServer((req, res) => {
       );
     return;
   }
+  if (req.url === '/r') {
+    res.writeHead(302, { location: `http://login.paypa1.test:${port}/login` }).end();
+    return;
+  }
+  if (req.url === '/login') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(
+      `<!doctype html><title>Log in</title><script src="http://cdn.other.test:${port}/lib.js"></script>
+       <form action="http://collector.test:${port}/post"><input type="password"></form>`,
+    );
+    return;
+  }
   if (req.url === '/cosmetic') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
@@ -107,6 +124,37 @@ const server = createServer((req, res) => {
   }
 });
 let port = 0;
+/** HTTPS with a self-signed certificate for secure.test (Phase 6 TLS details). */
+let httpsPort = 0;
+const tlsServer = (() => {
+  const dir = mkdtempSync(`${tmpdir()}/noad-tls-`);
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '2',
+      '-subj',
+      '/CN=secure.test/O=NoAd Test',
+      '-addext',
+      'subjectAltName=DNS:secure.test',
+      '-keyout',
+      `${dir}/key.pem`,
+      '-out',
+      `${dir}/cert.pem`,
+    ],
+    { stdio: 'ignore' },
+  );
+  return createHttpsServer(
+    { key: readFileSync(`${dir}/key.pem`), cert: readFileSync(`${dir}/cert.pem`) },
+    (_req, res) =>
+      res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>secure</title>'),
+  );
+})();
 let ff: Firefox;
 /** Window handles: a web-page tab and an extension-page tab (for RPC). */
 let webTab = '';
@@ -174,6 +222,8 @@ async function site(path = '/'): Promise<void> {
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, resolve));
   port = (server.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => tlsServer.listen(0, resolve));
+  httpsPort = (tlsServer.address() as AddressInfo).port;
   const out = mkdtempSync(`${tmpdir()}/noad-ff-`);
   execFileSync(
     `${root}node_modules/.bin/web-ext`,
@@ -210,6 +260,7 @@ before(async () => {
 after(async () => {
   await ff?.quit();
   server.close();
+  tlsServer.close();
 });
 
 void test('onboarding grants site access', async () => {
@@ -818,4 +869,50 @@ void test('Phase 6: page guards and the browser privacy settings', async () => {
   );
   await rpc('privacy.setBrowser', { id: 'webrtc', value: null });
   await protect('privacy.update', { blockNotificationPrompts: false, fingerprintGuard: false });
+});
+
+void test('Phase 6: site security report, redirects and TLS details', async () => {
+  type Site = {
+    findings: { code: string; confidence: string }[];
+    page: { passwordForms: number; thirdPartySites: string[] } | null;
+    redirects: { chain: string[] } | null;
+    tls: { protocol: string | null; subject: string | null; state: string } | null;
+    tlsSupported: boolean;
+    score: { score: number; items: { id: string }[] };
+  };
+  const tabId = async (pattern: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<number>('return (await browser.tabs.query({ url: args[0] }))[0]?.id ?? -1;', pattern);
+  };
+  const report = async (pattern: string, ready: (s: Site) => boolean): Promise<Site> => {
+    const id = await tabId(pattern);
+    for (let i = 0; i < 60; i++) {
+      const s = await rpc<Site | null>('security.site', { tabId: id });
+      if (s && ready(s)) return s;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error(`no security report for ${pattern}`);
+  };
+
+  await ff.switchTo(webTab);
+  await ff.goto(`http://go.test:${port}/r`);
+  const s = await report(`http://login.paypa1.test/*`, (x) => x.page !== null);
+  const codes = s.findings.map((f) => `${f.code}:${f.confidence}`);
+  for (const c of ['homograph-brand:high', 'password-over-http:high', 'password-on-lookalike:high'])
+    assert.ok(codes.includes(c), codes.join(','));
+  assert.deepEqual(s.redirects?.chain, [
+    `http://go.test:${port}/r`,
+    `http://login.paypa1.test:${port}/login`,
+  ]);
+  assert.ok(s.page?.thirdPartySites.includes('other.test'), JSON.stringify(s.page));
+  assert.ok(s.tlsSupported);
+  assert.equal(s.tls, null);
+
+  // TLS details from webRequest.getSecurityInfo.
+  await ff.switchTo(webTab);
+  await ff.goto(`https://secure.test:${httpsPort}/`);
+  const t = await report(`https://secure.test/*`, (x) => x.tls !== null);
+  assert.match(t.tls?.protocol ?? '', /^TLSv1\.[23]$/);
+  assert.equal(t.tls?.subject, 'NoAd Test');
+  assert.ok(['secure', 'weak', 'broken', 'insecure'].includes(t.tls?.state ?? ''));
 });

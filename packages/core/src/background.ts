@@ -20,6 +20,7 @@ import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
 import { checkLoggerFilter, observeRequests } from './logger.ts';
 import { PrivacyService } from './privacy.ts';
+import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
@@ -48,6 +49,8 @@ export interface BackgroundDeps {
   /** Content-script reports (cost, paywall mark). */
   pages?: PageReports;
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
+  /** The security (threat) list that blocks this host as a page, if any (download checks). */
+  threatList?(host: string): Promise<string | null>;
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -119,6 +122,7 @@ export function createRpcHandlers(
   lists: ListService | null = null,
   picker: PickerService | null = null,
   privacy: PrivacyService | null = null,
+  security: SecurityService | null = null,
 ): RpcHandlers {
   const profiles = new ProfileService({
     config: deps.config,
@@ -138,6 +142,10 @@ export function createRpcHandlers(
   const V = (): PrivacyService => {
     if (!privacy) throw new Error('Privacy controls are not available.');
     return privacy;
+  };
+  const S = (): SecurityService => {
+    if (!security) throw new Error('The security report is not available.');
+    return security;
   };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
@@ -176,7 +184,13 @@ export function createRpcHandlers(
       if (!deps.blocked) throw new Error('The blocked page is not available.');
       return deps.blocked.proceed(ctx);
     },
-    'page.report': (p, ctx) => deps.pages?.report(ctx, p) ?? null,
+    'page.report': ({ security: facts, ...p }, ctx) => {
+      if (facts) security?.report(ctx, facts);
+      return deps.pages?.report(ctx, p) ?? null;
+    },
+    'security.site': ({ tabId }) => S().site(tabId),
+    'security.check': ({ url }) => S().checkAddress(url),
+    'security.downloads': () => S().downloads(),
     'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
@@ -283,7 +297,21 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   // All-sites access decides whether the guards can run.
   deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
   deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy));
+  const security = new SecurityService({
+    api: deps.api,
+    target: deps.target,
+    summary: (tabId) => deps.stats.summary(tabId),
+    ...(deps.threatList ? { threatList: (host: string) => deps.threatList!(host) } : {}),
+  });
+  // Observe-only listeners now, or once an optional permission (webRequest, downloads) is granted.
+  security.observe();
+  void security.downloads().catch(() => undefined);
+  deps.api.permissions.onAdded?.addListener(() => {
+    security.observe();
+    void security.downloads().catch(() => undefined);
+  });
+  deps.api.tabs.onRemoved?.addListener((tabId) => security.forgetTab(tabId));
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy, security));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;

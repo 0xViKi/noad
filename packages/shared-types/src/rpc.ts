@@ -16,6 +16,7 @@ import {
   type Config,
 } from './config.ts';
 import type { FrameCosmetics } from './cosmetic.ts';
+import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
 import type {
@@ -74,6 +75,8 @@ export const RPC_METHODS = {
       costMs: v.pipe(v.number(), v.minValue(0), v.maxValue(600_000)),
       passes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1_000_000)),
       paywall: v.optional(v.boolean()),
+      // Top frame only: facts for the site security report.
+      security: v.optional(SecurityFactsSchema),
     }),
     allowedFrom: ['content-script'],
   },
@@ -120,6 +123,15 @@ export const RPC_METHODS = {
   // DNS view: what NoAd would do with a domain.
   'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
   // Privacy (P6.2).
+  'security.site': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'security.check': {
+    params: v.strictObject({ url: v.pipe(v.string(), v.minLength(1), v.maxLength(2048)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'security.downloads': { params: NoParams, allowedFrom: ['extension-page'] },
   'privacy.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'privacy.update': {
     params: v.strictObject({
@@ -281,6 +293,9 @@ export interface RpcResults {
   'blocked.info': BlockedInfo | null;
   'blocked.proceed': { url: string };
   'dns.check': DnsCheck;
+  'security.site': SiteSecurity | null;
+  'security.check': AddressCheck;
+  'security.downloads': DownloadsView;
   'privacy.get': PrivacyView;
   'privacy.update': PrivacyView;
   'privacy.setBrowser': PrivacyView;

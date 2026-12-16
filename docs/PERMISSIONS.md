@@ -2,7 +2,7 @@
 
 Every permission NoAd declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
 
-## Current build (v0.1.0, Phase 5)
+## Current build (v0.1.0, Phase 6)
 
 Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** (`chromium-full`, installed by enterprise policy) and **Firefox** (`firefox`).
 
@@ -20,6 +20,9 @@ Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** 
 | `webRequest` (observe only) | **optional** | Chromium Standard | The request logger (P5.4): sees each request and its fate (blocked, redirected, passed) without changing it. Requested from the Logger section when the user first opens it; listeners do nothing unless a logger view is open. Firefox and Chromium Full already hold `webRequest` for blocking; their logger reads the engine's decisions. | none (Chrome shows no warning for `webRequest`) |
 | `privacy` | **optional** | all | Dashboard → Privacy shows the browser's own privacy settings (WebRTC IP handling, third-party cookies or Firefox's cookie policy, link-click pings, preloading, Chrome's ad-topic APIs, Firefox's tracking protection and resist-fingerprinting) and changes one only when the user does. Asked for with an "Allow" button in that section. "Browser default" gives a setting back to the browser. | Chromium: "Read and change your privacy-related settings"; Firefox: "Read and modify privacy settings" |
 | `scripting` (page guards) | required (already held) | all | P6.2: when the user turns on "Block notification prompts" or "Fingerprint guard", NoAd registers its own packaged script (`guards/*.js`) in the page's own world at `document_start` on every site except paused ones (`scripting.registerContentScripts`, `world: 'MAIN'`). Needs all-sites access; without it NoAd says so and registers nothing. | none |
+| `downloads` | **optional** | all | Dashboard → Security → Download checks: NoAd reads each new download's file name, address and type (`downloads.onChanged`, `downloads.search`) and checks them locally (programs, double extensions, hidden characters, type mismatches, HTTP sources, threat-list hosts). The list stays in memory only. NoAd never opens, changes, cancels or deletes a download. Asked for with an "Allow" button in that section. | Chromium: "Manage your downloads"; Firefox: "Download files and read and modify the browser's download history" |
+| content script (site report) | manifest entry (already held) | all | P6.4: in the top frame only, 2 s after load, the content script reads the page's password fields and their form targets, the host names of loaded resources (`performance.getEntriesByType('resource')`), HTTP references in the markup, and the site's permission states (`navigator.permissions.query`). It sends these facts to NoAd's background only (no page text, no field values); they stay in memory and are forgotten with the tab. | covered by host access |
+| `webRequest` (security report) | required (Firefox, Chromium Full), optional (Chromium Standard) | all | P6.4: observe-only listeners record each tab's main-frame redirect chain. On Firefox, one blocking `onHeadersReceived` listener for main-frame HTTPS requests reads `getSecurityInfo` (protocol, cipher, certificate names and expiry, HSTS); it never changes the response. In memory only. | as above |
 | `war/*` | web-accessible resources | all | uBlock Origin's redirect and scriptlet resources (harmless stand-ins such as `noop.js`), served in place of blocked requests. Chromium serves them at a per-session address (`use_dynamic_url`) so pages cannot probe for NoAd. | none |
 | `alarms` | required | all | One hourly alarm (`noad-list-updates`) that checks which filter lists are due for an update (each list's `! Expires:` interval, clamped to 12 h–14 d). The worker can sleep between checks. Updates can be turned off; the alarm then does nothing. A second, one-shot alarm (`noad.pause-expiry`) ends a temporary site pause on time; it exists only while a temporary pause does. | none |
 | `https://raw.githubusercontent.com/*` | required host permission | Chromium Standard, Firefox | Downloading updates of the bundled lists, all of which are published there. Derived from the catalogue URLs at build time (`listHostPermissions()` in the manifest), so a new list host cannot be added without showing up here. Requests send no cookies (`credentials: 'omit'`) and nothing about the user. Not used for page access: NoAd never injects into or reads pages on this host. | Chromium: "Read and change your data on raw.githubusercontent.com"; Firefox: "Access your data for raw.githubusercontent.com" |
@@ -27,7 +30,7 @@ Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** 
 | `<all_urls>` | **optional** host permission | Chromium Standard, Firefox | Requested only when the user clicks "Grant access to all sites". On Firefox all network blocking needs it; on both, cosmetic filtering needs it (content scripts and `insertCSS` run only where NoAd has access), and so do scriptlets and, on Chromium Standard, `$redirect` rules (without access they block; ADR-0013), and so does the logger: it sees requests only on sites NoAd has access to (ADR-0009). A custom list subscribed by URL on any other host needs access to that host: subscribing is refused until it is granted (all sites, or that origin). | shown at request time |
 | `<all_urls>` | required host permission | Chromium Full | Policy installs grant it at install; blocking webRequest cannot work without it. | none (policy install) |
 
-Not declared: `tabs`, `dns`, `privacy`, `contentSettings`, `downloads`, `notifications`. Each will be added together with the feature that uses it. The capability report labels them **Not yet requested**.
+Not declared: `tabs`, `contentSettings`, `notifications`. Each will be added together with the feature that uses it. The capability report labels them **Not yet requested**.
 
 ## Planned additions
 
@@ -36,8 +39,7 @@ Not declared: `tabs`, `dns`, `privacy`, `contentSettings`, `downloads`, `notific
 | `scripting` (more uses) | 5, 7 | Element picker (P5.3: `picker.js` into the top frame of the tab the popup was opened on, with `activeTab`; its stylesheet as a user style), Reader Mode |
 | `webRequestFilterResponse` (Firefox) | 5 | HTML filtering: `webRequest.filterResponseData` reads and rewrites HTML documents of sites that have `##^` rules (only those), in memory. Nothing is stored or sent. |
 | `dns` (Firefox) | 5 | CNAME uncloaking. Declared as required (Firefox shows no install warning for it); unused until you turn uncloaking on in Dashboard → DNS |
-| `contentSettings` (Chromium) | 6 | Site permission audit |
-| `downloads` (optional) | 6 | Dangerous download warnings |
+| `contentSettings` (Chromium) | later | A list of every site's permissions. Not needed for the current-site audit (P6.4 uses the Permissions API) |
 | `notifications` | 8 | Security and update-failure notifications |
 
 ## Content Security Policy

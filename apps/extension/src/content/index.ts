@@ -3,6 +3,7 @@
  * no RPC library, no schemas. It only asks the background about its own frame.
  */
 import { type CostMeter, type Send, marksPaywall, startCosmetics } from '@noad/cosmetic-engine/content';
+import { collectSecurityFacts } from './security.ts';
 
 const begin = performance.now();
 
@@ -31,12 +32,27 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
   void startCosmetics(document, send, meter);
   meter.ms += performance.now() - begin;
 
+  const web = location.protocol === 'https:' || location.protocol === 'http:';
   const report = () =>
     setTimeout(() => {
-      const t = performance.now();
-      const paywall = top && marksPaywall(document);
-      meter.ms += performance.now() - t;
-      void send('page.report', { costMs: meter.ms, passes: meter.passes, ...(paywall ? { paywall } : {}) });
+      void (async () => {
+        const t = performance.now();
+        const paywall = top && marksPaywall(document);
+        meter.ms += performance.now() - t;
+        // Top frame: facts for the site security report (popup, Dashboard → Security).
+        let security = null;
+        if (top && web) {
+          const c = collectSecurityFacts(document, window);
+          meter.ms += c.ms;
+          security = await c.facts.catch(() => null);
+        }
+        void send('page.report', {
+          costMs: meter.ms,
+          passes: meter.passes,
+          ...(paywall ? { paywall } : {}),
+          ...(security ? { security } : {}),
+        });
+      })();
     }, REPORT_DELAY_MS);
   if (document.readyState === 'complete') report();
   else window.addEventListener('load', report, { once: true });

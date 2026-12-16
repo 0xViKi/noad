@@ -143,7 +143,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
       // The request logger observes requests (never blocks them); asked for when the logger is first opened.
       // Privacy: the browser's own privacy settings, asked for in Dashboard → Privacy.
-      optional_permissions: ['webRequest', 'privacy'],
+      // Downloads: download checks, asked for in Dashboard → Security.
+      optional_permissions: ['webRequest', 'privacy', 'downloads'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },
@@ -156,7 +157,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       name: `${BRAND.name} Full · ${BRAND.fullName}`,
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-      optional_permissions: ['privacy'],
+      optional_permissions: ['privacy', 'downloads'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       // Always-on backstop next to the full engine (ADR-0012).
@@ -169,7 +170,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
     host_permissions: listHostPermissions(),
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     // Firefox offers userScripts only as an optional permission (scriptlets at document start).
-    optional_permissions: ['userScripts', 'privacy'],
+    optional_permissions: ['userScripts', 'privacy', 'downloads'],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
       gecko: {

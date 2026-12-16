@@ -127,12 +127,16 @@ flowchart TB
 | `dns-filtering` | Compact hostname sets (hosts files, DNS blocklists, wildcard domains), allowlists, CNAME uncloaking orchestration (Firefox), DNS view models. | No (adapter for `dns.resolve`) |
 | `filter-list-manager` | Subscriptions, the safe update pipeline, version retention, rollback, list intelligence (overlap, duplicates, staleness). | Via `storage` / `fetch` |
 | `catalog` | Auditable JSON catalogue of known lists, with its schema and validation. Data only. | No |
-| `security-engine` | Threat-feed sets, phishing and lookalike heuristics, redirect-chain analysis, download checks, privacy-score computation. | No |
+| `security-engine` | Look-alike host names (confusable skeleton, scripts, brands), login-page, redirect-chain and download heuristics with a confidence level on every finding, and the privacy score (`docs/PRIVACY_SCORE.md`). Pure: it judges facts other contexts collect. Threat feeds are ordinary lists in `catalog`. | No |
 | `reader-mode` | Article extraction (Mozilla Readability + our layers) and the reversible overlay renderer. | DOM only |
 | `storage` | Typed repositories over `storage.local`, `storage.session` and IndexedDB. Schema versions, migrations, quotas, pruning. | Via adapters |
 | `browser-adapters` | The **only** package that touches `chrome.*` or `browser.*`. Capability detection, permission handling, DNR and webRequest enforcement backends, messaging transport. | Yes |
 | `core` | Background orchestration: settings, profiles, per-site policies, precedence configuration, stats aggregation, notifications policy, the RPC service layer. | Via adapters |
 | `ui-components` | Design tokens, the theme (light, dark, system) and accessible primitives shared by the popup and dashboard. | No |
+
+### 3.2 Site security report (Phase 6)
+
+Facts are collected where they are visible and judged in one place. The top frame's content script reports password forms, loaded resource hosts, HTTP references and permission states with `page.report`, 2 s after load. Observe-only `webRequest` listeners in `core` record each tab's main-frame redirect chain; on Firefox one blocking `onHeadersReceived` listener reads `getSecurityInfo` and changes nothing. Each fact is stored per tab with the page URL it belongs to, so a late event from an earlier page is never mixed in. `security.site` combines them with the tab's blocking counters and asks `security-engine` for findings and the score. Everything stays in memory and is forgotten with the tab. Download checks (`downloads` optional permission) follow the same pattern: the background reads the item, `security-engine` judges it.
 
 `apps/dashboard` is built into the extension bundle as an extension page. It is a separate app only for development ergonomics (its own dev server, with a mocked RPC).
 
