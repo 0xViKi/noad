@@ -18,13 +18,13 @@
 | 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | planned |
 | 8 | Atomic ruleset activation | ✅ | ✅ | single DNR update / pointer flip | 3–4 | planned |
 | **Filter lists** |
-| 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | planned |
-| 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | planned |
+| 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | engine + RPC done; UI P4.4 |
+| 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | engine + RPC done; picker P4.4 |
 | 11 | uBO / AdGuard backup import, with compatibility report | 🟡 | 🟡 | importer + preview | 4 | planned |
 | 12 | Catalogue (search, categories, metadata, overlap) | ✅ | ✅ | `catalog` manifest | 4 | planned |
-| 13 | Scheduled, manual and startup updates; retry; pause | ✅ | ✅ | `alarms` | 4 | planned |
+| 13 | Scheduled, manual and startup updates; retry; pause | ✅ | ✅ | `alarms` | 4 | done (UI P4.4) |
 | 14 | List intelligence (duplicates, overlap, invalid, stale, suspicious) | ✅ | ✅ | IR analysis | 4 | planned |
-| 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | planned |
+| 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | done (UI P4.4) |
 | **Advanced blocking** |
 | 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | planned |
 | 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | planned |

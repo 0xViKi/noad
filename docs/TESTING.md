@@ -45,22 +45,26 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-15, Linux container)
+## Current results (2026-12-16, Linux container)
 
-- Unit and integration: 15 files, 204 tests, all passing. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
-- Chromium (bundled Chromium 158): 9 Playwright tests, all passing. They cover the foundation smoke tests, popup and dashboard against live data, and DNR blocking with the real lists:
+- Unit and integration: 22 files, 296 tests, all passing. New in P4.3: the list update pipeline (fetch limits, sniffing, includes, gates, versions, rollback, held versions, schedule), a hostile-input suite (`filter-list-manager/src/hostile.test.ts`: insecure redirects, include traversal and loops, lying length headers, pathological lines, junk padding, hostile ids and URLs, binary/HTML imports), config v3 migration, the `lists.*` RPC service, DNR delta computation and allocation, the delta provider (regex checks, caching) and the DNR backend's delta handling. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
+- Chromium (bundled Chromium 158): 11 Playwright tests, all passing. They cover the foundation smoke tests, popup and dashboard against live data, DNR blocking with the real lists, and list updates:
   - modes;
   - global switch and site pause;
-  - statistics, counted from real DNR matches.
-- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 5 tests, all passing, on both the production and the dev build. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
+  - statistics, counted from real DNR matches;
+  - an EasyList update served through Playwright's router (the service worker's request is intercepted; nothing leaves the machine): the removed rule stops blocking, the added one blocks, the budget report equals the browser's own counts, an HTML download is refused with the version kept, and rollback restores the bundled rules with no dynamic or disabled rules left;
+  - a custom list imported from text blocks, is counted in statistics and can be removed.
+- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 6 tests, all passing. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
   - onboarding grants all-sites access;
   - Medium blocks ads and trackers with the full engine and strips `gclid`, so the server sees the cleaned URL;
   - Light and Aggressive mode, including a blocked top-level navigation that never reaches the server;
   - site pause and the global switch;
-  - statistics.
+  - statistics;
+  - a custom list subscribed by URL from the local server (loopback HTTP), a refused bad update, and removal.
 - `web-ext lint` (Firefox build): 0 errors, 4 expected warnings:
   - 2× `data_collection_permissions`: unknown to Firefox 128–139, which ignore the key; it is required for current AMO policy.
   - 2× `UNSAFE_VAR_ASSIGNMENT` inside React DOM's internal code. Our code cannot use `innerHTML`; ESLint forbids it.
+- Chromium Full is checked by hand, not in CI: it needs a policy install, which writes to the system policy directory, and Chrome refuses DevTools access to force-installed extensions unless the `DeveloperToolsAvailability` policy allows it. The last result is in `PROJECT_STATUS.md`.
 - Not yet tested in automation: Edge, Brave, Opera, Vivaldi (run locally with `NOAD_BROWSER_PATH`), and Firefox 128 ESR (CI uses the runner's current Firefox).
 
 ## Known gaps in automated coverage

@@ -150,7 +150,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     const g = gated(
       await perm('declarativeNetRequestFeedback'),
       dnrLimits !== null,
-      'Declared by the Chromium Standard build (statistics, later the logger).',
+      'Declared by the Chromium builds (statistics, later the logger).',
     );
     entries.push(
       g
@@ -181,7 +181,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
               'webRequest.blocking',
               'Blocking webRequest',
               'full',
-              'Policy-installed: the full engine is active.',
+              'Policy-installed: the full engine is active, with the DNR rulesets as an always-on backstop.',
             )
           : entry(
               'webRequest.blocking',

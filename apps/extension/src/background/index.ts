@@ -1,17 +1,23 @@
 import {
   type BlockingIdIndex,
   DnrBackend,
+  DnrBlockPoller,
+  RecentEngineBlocks,
   type EnforcementBackend,
+  LayeredBackend,
   type UserAgentEnv,
   WebRequestBackend,
   browserStorageArea,
+  createDeltaProvider,
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { blockCategory } from '@noad/catalog';
+import { AGGRESSIVE_RULES, blockCategory, isCatalogList } from '@noad/catalog';
 import { StatsRecorder, startBackground } from '@noad/core';
 import { registrableDomain } from '@noad/filter-engine';
-import { ConfigRepository } from '@noad/storage';
+import { ListManager, ListStore } from '@noad/filter-list-manager';
+import type { DnrRule } from '@noad/rule-compiler';
+import { ConfigRepository, IdbBlobStore } from '@noad/storage';
 
 const api = getExtensionApi();
 const uaData = (navigator as Navigator & { userAgentData?: { brands?: UserAgentEnv['brands'] } })
@@ -20,11 +26,70 @@ const env: UserAgentEnv = uaData?.brands
   ? { userAgent: navigator.userAgent, brands: uaData.brands }
   : { userAgent: navigator.userAgent };
 
-async function loadList(id: string): Promise<string> {
+/** The snapshot of a catalogue list shipped with the extension (Firefox and Chromium Full). */
+async function loadBundled(id: string): Promise<string> {
   const res = await fetch(api.runtime.getURL(`lists/${id}.txt`));
   if (!res.ok) throw new Error(`Bundled list "${id}" is missing (HTTP ${res.status}).`);
   return res.text();
 }
+
+interface LockEntry {
+  id: string;
+  sha256: string;
+  fetchedAt: string;
+}
+/** lists.lock.json, read once. */
+let lock: Promise<Map<string, LockEntry>> | null = null;
+function bundledInfo(id: string): Promise<LockEntry | null> {
+  lock ??= fetch(api.runtime.getURL('lists.lock.json'))
+    .then((r) => r.json() as Promise<LockEntry[]>)
+    .then((entries) => new Map(entries.map((e) => [e.id, e])));
+  return lock.then((m) => m.get(id) ?? null);
+}
+
+// Downloaded list versions live in IndexedDB next to the compiled segments.
+const blobs = new IdbBlobStore();
+const listManager = new ListManager({
+  store: new ListStore(blobs),
+  fetch: (input, init) => fetch(input, init),
+  loadBundled,
+  bundledSha: async (id) => {
+    const e = await bundledInfo(id);
+    if (!e) throw new Error(`No bundled version of "${id}".`);
+    return e.sha256;
+  },
+  // Enforcement picks up the new version; rejects (and the manager rolls back) if it cannot.
+  activate: (ids) => backend.refresh(ids),
+});
+const listSource = (id: string) => ({ id, url: null, bundled: isCatalogList(id) });
+
+/** The version of a list enforcement should use: downloaded if any, else bundled. */
+function loadList(id: string): Promise<string> {
+  return listManager.activeText(listSource(id));
+}
+
+async function listVersion(id: string): Promise<string> {
+  // The engine build id makes a parser or engine change invalidate every cached segment.
+  if (id === AGGRESSIVE_RULES.id) return __NOAD_ENGINE_BUILD__;
+  return `${__NOAD_ENGINE_BUILD__}:${await listManager.activeSha(listSource(id))}`;
+}
+
+// Chromium: a downloaded list version is enforced as a delta against its static ruleset.
+const dnrDelta = createDeltaProvider({
+  api,
+  activeVersion: async (id) => {
+    const st = await listManager.state(id);
+    if (st.active === null) return null; // bundled (or, for a custom list, nothing yet)
+    return { version: await listVersion(id), text: () => loadList(id) };
+  },
+  loadStatic: async (id) => {
+    if (!isCatalogList(id)) return [];
+    const res = await fetch(api.runtime.getURL(`rulesets/${id}.json`));
+    if (!res.ok) throw new Error(`rulesets/${id}.json is missing (HTTP ${res.status}).`);
+    return (await res.json()) as DnrRule[];
+  },
+  cache: blobs,
+});
 
 async function loadBlockingIds(): Promise<BlockingIdIndex> {
   const res = await fetch(api.runtime.getURL('rulesets/blocking-ids.json'));
@@ -66,23 +131,103 @@ function recordBlock(tabId: number, url: string, listId: string): void {
   stats.record({ tabId, category: blockCategory(listId), domain });
 }
 
+// Chromium Full: engine blocks the DNR poller must not count a second time. Kept in
+// storage.session, because the worker often stops before the next poll.
+const engineBlocks = __NOAD_TARGET__ === 'chromium-full' ? new RecentEngineBlocks() : null;
+const ENGINE_BLOCKS_KEY = 'engineBlocks';
+let engineBlocksTimer: ReturnType<typeof setTimeout> | undefined;
+function saveEngineBlocks(): void {
+  engineBlocksTimer ??= setTimeout(() => {
+    engineBlocksTimer = undefined;
+    void api.storage.session?.set({ [ENGINE_BLOCKS_KEY]: engineBlocks?.snapshot() ?? [] });
+  }, 100);
+}
+function noteEngineBlock(tabId: number, timeStamp: number): void {
+  if (!engineBlocks) return;
+  engineBlocks.add(tabId, timeStamp);
+  saveEngineBlocks();
+}
+
 // Created synchronously: webRequest listeners must exist before the first await.
 const target = __NOAD_TARGET__;
+function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
+  return new WebRequestBackend({
+    api,
+    target: t,
+    loadList,
+    listVersion,
+    segmentCache: blobs,
+    onDecision: (details, decision) => {
+      if ((decision.action === 'block' || decision.action === 'redirect') && decision.decidedBy) {
+        recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
+        noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
+      }
+    },
+  });
+}
+const dnrBackend =
+  target === 'chromium'
+    ? new DnrBackend(api, { delta: dnrDelta, deltaMode: 'full' })
+    : target === 'chromium-full'
+      ? // The engine enforces updates in full; the backstop only drops what lists removed.
+        new DnrBackend(api, { delta: dnrDelta, deltaMode: 'disable-only' })
+      : null;
 const backend: EnforcementBackend =
   target === 'chromium'
-    ? new DnrBackend(api)
-    : new WebRequestBackend({
-        api,
-        target,
-        loadList,
-        onDecision: (details, decision) => {
-          if ((decision.action === 'block' || decision.action === 'redirect') && decision.decidedBy) {
-            recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
-          }
-        },
-      });
+    ? dnrBackend!
+    : target === 'chromium-full'
+      ? new LayeredBackend(dnrBackend!, engineBackend(target))
+      : engineBackend(target);
+
 if (target === 'chromium') {
-  watchDnrBlocks(api, loadBlockingIds, (r) => recordBlock(r.tabId, r.url, r.listId));
+  watchDnrBlocks(
+    api,
+    loadBlockingIds,
+    (r) => recordBlock(r.tabId, r.url, r.listId),
+    (ruleId) => dnrBackend!.dynamicRuleList(ruleId),
+  );
+}
+if (target === 'chromium-full') {
+  // Chromium reports DNR matches only through getMatchedRules here: poll for them.
+  // A match the engine also blocked (the worker was running) is skipped; the rest,
+  // blocked while the worker was asleep or the engine was loading, come without a
+  // URL, so they count for the page and the day but not per domain.
+  const pageStart = new Map<number, number>();
+  const CURSOR_KEY = 'dnrMatchCursor';
+  const engineBlocksRestored = (async () => {
+    const stored = (await api.storage.session?.get(ENGINE_BLOCKS_KEY))?.[ENGINE_BLOCKS_KEY];
+    engineBlocks?.restore(stored);
+  })().catch(() => undefined);
+  const poller = new DnrBlockPoller({
+    api,
+    loadIndex: loadBlockingIds,
+    onBlocked: (b) => {
+      if (engineBlocks?.consume(b.tabId, b.timeStamp)) {
+        saveEngineBlocks();
+        return;
+      }
+      // A late report for a page the tab has since left counts for the day only.
+      const tabId = b.tabId >= 0 && b.timeStamp >= (pageStart.get(b.tabId) ?? 0) ? b.tabId : -1;
+      stats.record({ tabId, category: blockCategory(b.listId), domain: null });
+    },
+    loadCursor: async () => {
+      await engineBlocksRestored; // before any match is checked against it
+      const v = (await api.storage.session?.get(CURSOR_KEY))?.[CURSOR_KEY];
+      return typeof v === 'number' ? v : Date.now() - 5 * 60_000;
+    },
+    saveCursor: (t) => api.storage.session?.set({ [CURSOR_KEY]: t }) ?? Promise.resolve(),
+  });
+  api.tabs.onUpdated?.addListener((tabId, info) => {
+    if (info.status === 'loading') pageStart.set(tabId, Date.now());
+    if (info.status === 'complete') poller.request();
+  });
+  // Matches for a closed tab may still be polled, so its engine blocks stay until pruned.
+  api.tabs.onRemoved?.addListener((tabId) => pageStart.delete(tabId));
+  setInterval(() => {
+    engineBlocks?.prune(Date.now());
+    saveEngineBlocks();
+  }, 60_000);
+  poller.request();
 }
 
 startBackground({
@@ -92,4 +237,5 @@ startBackground({
   env,
   backend,
   stats,
+  lists: { manager: listManager, bundledInfo },
 });

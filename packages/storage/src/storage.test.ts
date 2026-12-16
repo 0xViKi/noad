@@ -81,12 +81,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 2, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 3, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 2, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 3, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -103,8 +103,9 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 2,
+      schemaVersion: 3,
       protection: { enabled: true, mode: 'medium', pausedSites: [] },
+      lists: { autoUpdate: true, disabled: [], custom: [] },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
   });
@@ -125,6 +126,19 @@ describe('ConfigRepository', () => {
     // Resuming a subdomain removes the covering entry.
     expect((await repo.setSitePaused('www.example.com', false)).protection.pausedSites).toEqual(['a.test']);
     await expect(repo.setSitePaused('Bad Host', true)).rejects.toThrow();
+  });
+
+  it('updates list settings through the schema', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    const cfg = await repo.updateLists((l) => ({ ...l, disabled: ['ubo-annoyances'] }));
+    expect(cfg.lists.disabled).toEqual(['ubo-annoyances']);
+    await expect(
+      repo.updateLists((l) => ({
+        ...l,
+        custom: [{ id: 'custom-1', title: 'x', url: 'http://evil.example/', enabled: true, addedAt: 0 }],
+      })),
+    ).rejects.toThrow();
+    expect((await repo.load()).config.lists.custom).toEqual([]);
   });
 
   it('never overwrites data from a newer version', async () => {

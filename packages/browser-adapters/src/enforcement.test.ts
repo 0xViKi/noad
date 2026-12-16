@@ -1,8 +1,13 @@
 import { rulesetIdsForMode } from '@noad/catalog';
+import { DELTA_ID_BASE, type DnrDelta, type DnrRule, computeDnrDelta } from '@noad/rule-compiler';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DnrBackend,
+  DnrBlockPoller,
+  LayeredBackend,
   PAUSE_RULE_ID,
+  RecentEngineBlocks,
+  type PolledBlock,
   WebRequestBackend,
   type WebRequestDetails,
   isSitePaused,
@@ -33,9 +38,11 @@ describe('helpers', () => {
   });
 });
 
-function fakeDnr(rulesets: string[]) {
+function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
   let enabled: string[] = [];
-  let dynamic: { id: number }[] = [];
+  let dynamic: DnrRule[] = [];
+  const disabled = new Map<string, Set<number>>();
+  const calls = { dynamic: 0 };
   const api = createFakeApi({
     manifest: {
       version: '1',
@@ -51,19 +58,139 @@ function fakeDnr(rulesets: string[]) {
           ];
           return Promise.resolve();
         },
+        MAX_NUMBER_OF_DYNAMIC_RULES: 30_000,
+        MAX_NUMBER_OF_DISABLED_STATIC_RULES: 5000,
         getDynamicRules: () => Promise.resolve([...dynamic]),
-        updateDynamicRules: (o: { addRules?: { id: number }[]; removeRuleIds?: number[] }) => {
-          dynamic = [...dynamic.filter((r) => !o.removeRuleIds?.includes(r.id)), ...(o.addRules ?? [])];
+        updateDynamicRules: (o: { addRules?: DnrRule[]; removeRuleIds?: number[] }) => {
+          calls.dynamic++;
+          const next = [...dynamic.filter((r) => !o.removeRuleIds?.includes(r.id)), ...(o.addRules ?? [])];
+          // Chromium rejects the whole batch and keeps the previous rules.
+          if (opts.maxDynamic !== undefined && next.length > opts.maxDynamic) {
+            return Promise.reject(new Error('Dynamic rule count exceeded.'));
+          }
+          dynamic = next;
+          return Promise.resolve();
+        },
+        getDisabledRuleIds: (o: { rulesetId: string }) =>
+          Promise.resolve([...(disabled.get(o.rulesetId) ?? [])]),
+        updateStaticRules: (o: {
+          rulesetId: string;
+          disableRuleIds?: number[];
+          enableRuleIds?: number[];
+        }) => {
+          const set = disabled.get(o.rulesetId) ?? new Set<number>();
+          for (const id of o.enableRuleIds ?? []) set.delete(id);
+          for (const id of o.disableRuleIds ?? []) set.add(id);
+          disabled.set(o.rulesetId, set);
           return Promise.resolve();
         },
       },
     },
   });
-  return { api, enabled: () => enabled, dynamic: () => dynamic };
+  return {
+    api,
+    enabled: () => enabled,
+    dynamic: () => dynamic,
+    disabled: (id: string) => [...(disabled.get(id) ?? [])].sort((a, b) => a - b),
+    calls,
+  };
 }
 
 describe('DnrBackend', () => {
   const all = rulesetIdsForMode('aggressive');
+  const rule = (id: number, url: string): DnrRule => ({
+    id,
+    priority: 1000,
+    action: { type: 'block' },
+    condition: { urlFilter: url },
+  });
+  const on = { enabled: true, mode: 'medium' as const, pausedSites: [] };
+
+  it('installs list deltas: new rules as dynamic, dropped rules disabled', async () => {
+    const f = fakeDnr(all);
+    const deltas: Record<string, DnrDelta | null> = {
+      easylist: computeDnrDelta(
+        'easylist',
+        [rule(1, '||a^'), rule(2, '||b^')],
+        [rule(1, '||a^'), rule(9, '||new^')],
+      ),
+      'custom-1': computeDnrDelta('custom-1', [], [rule(1, '||mine^')]),
+    };
+    const b = new DnrBackend(f.api, { delta: (id) => Promise.resolve(deltas[id] ?? null) });
+    await b.apply({ ...on, pausedSites: ['p.test'] }, { disabled: [], custom: ['custom-1'] });
+    expect(f.dynamic().map((r) => r.condition.urlFilter ?? 'pause')).toEqual(['pause', '||new^', '||mine^']);
+    expect(f.disabled('easylist')).toEqual([2]);
+    expect(b.status().active).toContain('custom-1');
+    expect(b.dynamicRuleList(DELTA_ID_BASE)).toBe('easylist');
+    expect(b.dynamicRuleList(DELTA_ID_BASE + 1)).toBe('custom-1');
+    expect(b.dynamicRuleList(PAUSE_RULE_ID)).toBeNull();
+
+    // Unchanged: no dynamic-rule write.
+    const writes = f.calls.dynamic;
+    await b.apply({ ...on, pausedSites: ['p.test'] }, { disabled: [], custom: ['custom-1'] });
+    expect(f.calls.dynamic).toBe(writes);
+
+    // EasyList back to its bundled version: its delta goes, the static rule comes back.
+    deltas.easylist = null;
+    await b.refresh(['easylist']);
+    expect(f.dynamic().map((r) => r.condition.urlFilter ?? 'pause')).toEqual(['pause', '||mine^']);
+    expect(f.disabled('easylist')).toEqual([]);
+
+    // A list outside the mode carries no delta.
+    await b.apply({ ...on, mode: 'light' }, { disabled: ['easylist'], custom: [] });
+    expect(f.dynamic()).toEqual([]);
+  });
+
+  it('only disables dropped rules in disable-only mode (Chromium Full)', async () => {
+    const f = fakeDnr(all);
+    const delta = computeDnrDelta(
+      'easylist',
+      [rule(1, '||a^'), rule(2, '||b^')],
+      [rule(1, '||a^'), rule(9, '||new^')],
+    );
+    const b = new DnrBackend(f.api, {
+      delta: (id) => Promise.resolve(id === 'easylist' ? delta : null),
+      deltaMode: 'disable-only',
+    });
+    await b.apply(on, { disabled: [], custom: ['custom-1'] });
+    expect(f.dynamic()).toEqual([]);
+    expect(f.disabled('easylist')).toEqual([2]);
+  });
+
+  it('rejects a delta the browser refuses and keeps the previous rules', async () => {
+    const f = fakeDnr(all, { maxDynamic: 1 });
+    let delta: DnrDelta = computeDnrDelta('easylist', [], [rule(1, '||one^')]);
+    const b = new DnrBackend(f.api, { delta: (id) => Promise.resolve(id === 'easylist' ? delta : null) });
+    await b.apply(on);
+    expect(f.dynamic()).toHaveLength(1);
+    delta = computeDnrDelta('easylist', [], [rule(1, '||one^'), rule(2, '||two^')]);
+    await expect(b.refresh(['easylist'])).rejects.toThrow('exceeded');
+    expect(f.dynamic().map((r) => r.condition.urlFilter)).toEqual(['||one^']);
+  });
+
+  it('reports the rule budget from live counts', async () => {
+    const f = fakeDnr(all);
+    const delta = computeDnrDelta('easylist', [rule(1, '||a^')], [rule(1, '||b^'), rule(2, '||c^')]);
+    const b = new DnrBackend(f.api, {
+      delta: (id) => Promise.resolve(id === 'easylist' ? delta : null),
+      budget: { rules: 1, unsafe: 1, regex: 1, disabledStatic: 10 },
+    });
+    await b.apply(on);
+    expect(await b.budget()).toEqual({
+      limits: { dynamic: 30_000, unsafe: null, regex: null, disabledStatic: 5000 },
+      reserved: { dynamic: 1, unsafe: 1, regex: 1, disabledStatic: 10 },
+      used: { dynamic: 1, unsafe: 0, regex: 0, disabledStatic: 1 },
+      lists: [{ listId: 'easylist', added: 1, dropped: 1, disabled: 1, notDisabled: 0 }],
+    });
+  });
+
+  it('leaves out catalogue lists the user turned off', async () => {
+    const f = fakeDnr(all);
+    await new DnrBackend(f.api).apply(on, { disabled: ['easyprivacy'], custom: [] });
+    expect(f.enabled()).not.toContain('easyprivacy');
+    expect(f.enabled()).toContain('easylist');
+  });
+
   it('enables the rulesets of the mode and switches them off globally', async () => {
     const f = fakeDnr(all);
     const b = new DnrBackend(f.api);
@@ -172,6 +299,41 @@ describe('WebRequestBackend', () => {
     expect(decisions).toContain('block');
   });
 
+  it('applies the list selection and picks up new list versions on refresh', async () => {
+    const texts: Record<string, string> = { easylist: '||ads.example^\n', 'custom-a': '||mine.example^\n' };
+    const f = fakeWebRequest(texts);
+    const b = new WebRequestBackend({ api: f.api, target: 'chromium-full', loadList: f.loadList });
+    const req = (host: string) => f.before({ url: `https://${host}/x.js`, initiator: 'https://news.test' });
+    const on = { enabled: true, mode: 'light' as const, pausedSites: [] };
+
+    await b.apply(on, { disabled: ['easylist'], custom: ['custom-a'] });
+    expect(b.status().active).toEqual(['ubo-unbreak', 'ubo-quick-fixes', 'ubo-filters', 'custom-a']);
+    expect(req('ads.example')).toBeUndefined();
+    expect(req('mine.example')).toEqual({ cancel: true });
+
+    await b.apply(on);
+    expect(req('ads.example')).toEqual({ cancel: true });
+    expect(req('mine.example')).toBeUndefined();
+
+    // A list the engine does not use: nothing to rebuild.
+    const loads = f.loadList.mock.calls.length;
+    await b.refresh(['ubo-annoyances']);
+    expect(f.loadList.mock.calls.length).toBe(loads);
+
+    texts.easylist = '||ads2.example^\n';
+    await b.refresh(['easylist']);
+    expect(req('ads.example')).toBeUndefined();
+    expect(req('ads2.example')).toEqual({ cancel: true });
+
+    // A version that cannot be loaded: refresh rejects, the engine in use keeps working.
+    f.loadList.mockImplementation((id: string) =>
+      id === 'easylist' ? Promise.reject(new Error('gone')) : Promise.resolve(texts[id] ?? ''),
+    );
+    await expect(b.refresh(['easylist'])).rejects.toThrow('gone');
+    expect(req('ads2.example')).toEqual({ cancel: true });
+    expect(b.status()).toMatchObject({ ready: true, error: 'gone' });
+  });
+
   it('answers synchronously on Chromium Full and lets requests pass while loading', async () => {
     const f = fakeWebRequest(lists);
     const b = new WebRequestBackend({ api: f.api, target: 'chromium-full', loadList: f.loadList });
@@ -204,6 +366,55 @@ describe('WebRequestBackend', () => {
     });
   });
 
+  it('caches compiled lists and reuses them until the list version changes', async () => {
+    const store = new Map<string, ArrayBuffer>();
+    const cache = {
+      get: (k: string) => Promise.resolve(store.get(k)),
+      put: (k: string, v: ArrayBuffer) => (store.set(k, v), Promise.resolve()),
+      delete: (k: string) => (store.delete(k), Promise.resolve()),
+      keys: (prefix = '') => Promise.resolve([...store.keys()].filter((k) => k.startsWith(prefix))),
+    };
+    let version = 'v1';
+    const make = () => {
+      const f = fakeWebRequest(lists);
+      const b = new WebRequestBackend({
+        api: f.api,
+        target: 'firefox',
+        loadList: f.loadList,
+        listVersion: () => Promise.resolve(version),
+        segmentCache: cache,
+      });
+      return { f, b };
+    };
+    const first = make();
+    await first.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(first.f.loadList).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => expect(store.size).toBe(4));
+    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/1`);
+
+    // A new start (or browser restart) restores every list from the cache.
+    const second = make();
+    await second.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(second.f.loadList).not.toHaveBeenCalled();
+    expect(second.f.before({ url: 'https://ads.example/a.js', documentUrl: 'https://news.test/' })).toEqual({
+      cancel: true,
+    });
+
+    // New list versions are recompiled, and the old segments removed.
+    version = 'v2';
+    const third = make();
+    await third.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(third.f.loadList).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => expect([...store.keys()].every((k) => k.includes('/v2/'))).toBe(true));
+
+    // A corrupt entry is rebuilt instead of failing.
+    store.set('seg/easylist/v2/firefox-webrequest/1', new ArrayBuffer(8));
+    const fourth = make();
+    await fourth.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(fourth.f.loadList).toHaveBeenCalledWith('easylist');
+    expect(fourth.b.status().ready).toBe(true);
+  });
+
   it('reports list loading failures', async () => {
     const f = fakeWebRequest(lists);
     const b = new WebRequestBackend({
@@ -228,6 +439,7 @@ describe('watchDnrBlocks', () => {
         api,
         () => loading,
         (r) => blocked.push(`${r.listId}:${r.url}`),
+        (ruleId) => (ruleId === 1_000_001 ? 'custom-x' : null),
       ),
     ).toBe(true);
     const fire = (rulesetId: string, ruleId: number, url: string) => {
@@ -241,7 +453,12 @@ describe('watchDnrBlocks', () => {
     fire('easylist', 2, 'https://allow.test/');
     fire('easylist', 6, 'https://late.test/');
     fire('_dynamic', 1, 'https://paused.test/');
-    expect(blocked).toEqual(['easylist:https://early.test/', 'easylist:https://late.test/']);
+    fire('_dynamic', 1_000_001, 'https://update.test/');
+    expect(blocked).toEqual([
+      'easylist:https://early.test/',
+      'easylist:https://late.test/',
+      'custom-x:https://update.test/',
+    ]);
   });
 
   it('says so when the browser has no match feed', () => {
@@ -252,5 +469,160 @@ describe('watchDnrBlocks', () => {
         () => {},
       ),
     ).toBe(false);
+  });
+});
+
+describe('LayeredBackend', () => {
+  it('keeps the DNR rulesets on next to the engine and switches both', async () => {
+    const d = fakeDnr(rulesetIdsForMode('aggressive'));
+    const onBeforeRequest = fakeEvent<(d: WebRequestDetails) => unknown>();
+    const onHeadersReceived = fakeEvent<(d: WebRequestDetails) => unknown>();
+    Object.assign(d.api, { webRequest: { onBeforeRequest, onHeadersReceived } });
+    const engine = new WebRequestBackend({
+      api: d.api,
+      target: 'chromium-full',
+      loadList: (id) => Promise.resolve(id === 'easylist' ? '||ads.example^' : ''),
+    });
+    const b = new LayeredBackend(new DnrBackend(d.api), engine);
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: ['paused.test'] });
+    expect(d.enabled().sort()).toEqual(rulesetIdsForMode('medium').sort());
+    expect(d.dynamic().map((r) => r.id)).toEqual([PAUSE_RULE_ID]);
+    expect(b.status()).toMatchObject({ kind: 'webrequest', ready: true, error: null });
+    await b.apply({ enabled: false, mode: 'medium', pausedSites: [] });
+    expect(d.enabled()).toEqual([]);
+  });
+});
+
+describe('DnrBlockPoller', () => {
+  function setup(matches: { ruleId: number; rulesetId: string; tabId: number; timeStamp: number }[]) {
+    let now = 100_000;
+    let calls = 0;
+    let fail = false;
+    let cursor = 0;
+    const api = createFakeApi({
+      extra: {
+        declarativeNetRequest: {
+          getMatchedRules: ({ minTimeStamp = 0 }: { minTimeStamp?: number }) => {
+            calls++;
+            if (fail) return Promise.reject(new Error('quota'));
+            return Promise.resolve({
+              rulesMatchedInfo: matches
+                .filter((m) => m.timeStamp >= minTimeStamp)
+                .map((m) => ({
+                  rule: { ruleId: m.ruleId, rulesetId: m.rulesetId },
+                  tabId: m.tabId,
+                  timeStamp: m.timeStamp,
+                })),
+            });
+          },
+        },
+      },
+    });
+    const blocks: PolledBlock[] = [];
+    const poller = new DnrBlockPoller({
+      api,
+      loadIndex: () => Promise.resolve({ easylist: [[1, 100]] }),
+      onBlocked: (b) => blocks.push(b),
+      loadCursor: () => Promise.resolve(cursor),
+      saveCursor: (t) => ((cursor = t), Promise.resolve()),
+      now: () => now,
+    });
+    return {
+      poller,
+      blocks,
+      calls: () => calls,
+      advance: (ms: number) => (now += ms),
+      fail: (v: boolean) => (fail = v),
+      matches,
+    };
+  }
+
+  it('counts blocking matches once, and only blocking ones', async () => {
+    const t = setup([
+      { ruleId: 5, rulesetId: 'easylist', tabId: 3, timeStamp: 10 },
+      { ruleId: 500, rulesetId: 'easylist', tabId: 3, timeStamp: 11 }, // an allow rule
+      { ruleId: 6, rulesetId: 'unknown', tabId: 3, timeStamp: 12 },
+    ]);
+    await t.poller.poll();
+    expect(t.blocks).toEqual([{ tabId: 3, listId: 'easylist', timeStamp: 10 }]);
+    t.matches.push({ ruleId: 7, rulesetId: 'easylist', tabId: 4, timeStamp: 20 });
+    await t.poller.poll();
+    expect(t.blocks.map((b) => b.timeStamp)).toEqual([10, 20]);
+  });
+
+  it('stays inside the getMatchedRules quota and backs off on errors', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup([]);
+      t.poller.request();
+      await vi.waitFor(() => expect(t.calls()).toBe(1));
+      t.poller.request();
+      t.poller.request();
+      expect(t.calls()).toBe(1); // throttled: a timer is pending
+      t.advance(31_000);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(t.calls()).toBe(2);
+      t.fail(true);
+      t.advance(31_000);
+      t.poller.request();
+      await vi.waitFor(() => expect(t.calls()).toBe(3));
+      t.advance(31_000);
+      t.poller.request(); // backed off to 2 intervals: not yet
+      await vi.advanceTimersByTimeAsync(1);
+      expect(t.calls()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('RecentEngineBlocks', () => {
+  it('pairs a polled match with the nearest engine block in the same tab, once', () => {
+    const r = new RecentEngineBlocks({ windowMs: 1000 });
+    r.add(7, 10_000);
+    r.add(7, 10_400);
+    expect(r.consume(8, 10_000)).toBe(false); // other tab
+    expect(r.consume(7, 12_000)).toBe(false); // outside the window
+    expect(r.consume(7, 10_450)).toBe(true); // nearest: 10_400
+    expect(r.consume(7, 10_450)).toBe(true); // then 10_000 (450 ms away)
+    expect(r.consume(7, 10_450)).toBe(false); // both used up
+  });
+
+  it('pairs a tab-less match (tab since navigated) with any tab', () => {
+    const r = new RecentEngineBlocks({ windowMs: 1000 });
+    r.add(3, 5000);
+    r.add(9, 5300);
+    expect(r.consume(-1, 5250)).toBe(true); // tab 9 is nearer
+    expect(r.consume(9, 5250)).toBe(false);
+    expect(r.consume(-1, 5250)).toBe(true); // then tab 3
+    expect(r.consume(-1, 5250)).toBe(false);
+  });
+
+  it('prunes old entries and caps each tab', () => {
+    const r = new RecentEngineBlocks({ maxAgeMs: 1000, maxPerTab: 2 });
+    r.add(1, 0);
+    r.add(1, 5000);
+    r.add(1, 5001);
+    r.add(1, 5002);
+    expect(r.consume(1, 0)).toBe(false); // dropped by the cap
+    r.prune(6500);
+    expect(r.consume(1, 5002)).toBe(false); // older than maxAgeMs
+  });
+});
+
+describe('RecentEngineBlocks persistence', () => {
+  it('survives a snapshot round trip and ignores malformed data', () => {
+    const a = new RecentEngineBlocks();
+    a.add(3, 100);
+    a.add(4, 200);
+    const b = new RecentEngineBlocks();
+    b.restore(JSON.parse(JSON.stringify(a.snapshot())));
+    b.restore([['x', [1]], [5, 'y'], null, [6, [Number.NaN, 'z']]]);
+    b.restore('garbage');
+    expect(b.snapshot()).toEqual([
+      [3, [100]],
+      [4, [200]],
+    ]);
+    expect(b.consume(3, 150)).toBe(true);
   });
 });

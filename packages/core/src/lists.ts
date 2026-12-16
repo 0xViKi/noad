@@ -1,0 +1,287 @@
+/**
+ * Filter-list management in the background: which lists are subscribed (the
+ * catalogue, minus lists turned off, plus custom lists), scheduled and manual
+ * updates through the safe pipeline, rollback, held versions, local imports,
+ * and the overview the UI shows.
+ */
+import { CATALOG, type ListSelection, catalogIdsFor, isCatalogList } from '@noad/catalog';
+import type { EnforcementBackend, ExtensionApi } from '@noad/browser-adapters';
+import type { ListManager, ListSource, UpdateResult } from '@noad/filter-list-manager';
+import type { Config, CustomList, ListRow, ListUpdateSummary, ListsOverview } from '@noad/shared-types';
+import { MAX_CUSTOM_LISTS } from '@noad/shared-types';
+import type { ConfigRepository } from '@noad/storage';
+
+export const LIST_UPDATE_ALARM = 'noad-list-updates';
+
+export interface BundledInfo {
+  sha256: string;
+  /** ISO date from lists.lock.json. */
+  fetchedAt: string;
+}
+
+export interface ListServiceDeps {
+  api: ExtensionApi;
+  config: ConfigRepository;
+  backend: EnforcementBackend;
+  manager: ListManager;
+  bundledInfo(id: string): Promise<BundledInfo | null>;
+  /** Re-applies settings and the list selection to enforcement. */
+  sync(): Promise<void>;
+  now?: () => number;
+}
+
+export class ListService {
+  readonly #d: ListServiceDeps;
+  constructor(deps: ListServiceDeps) {
+    this.#d = deps;
+  }
+
+  #now(): number {
+    return (this.#d.now ?? Date.now)();
+  }
+
+  /** The source record for any list id (catalogue or custom). */
+  source(id: string, config?: Config): ListSource | null {
+    const entry = CATALOG.find((e) => e.id === id);
+    if (entry) return { id, url: entry.url, bundled: true };
+    const custom = config?.lists.custom.find((c) => c.id === id);
+    if (custom) return { id, url: custom.url, bundled: false };
+    if (id.startsWith('custom-')) return { id, url: null, bundled: false };
+    return null;
+  }
+
+  /** What enforcement should use: turned-off lists, and custom lists that have a version. */
+  async selection(config: Config): Promise<ListSelection> {
+    const custom: string[] = [];
+    for (const c of config.lists.custom) {
+      if (!c.enabled) continue;
+      if ((await this.#d.manager.state(c.id)).active !== null) custom.push(c.id);
+    }
+    return { disabled: config.lists.disabled, custom };
+  }
+
+  /** Lists that are subscribed now: the mode's catalogue lists plus enabled custom ones. */
+  #subscribed(config: Config): ListSource[] {
+    const out: ListSource[] = [];
+    for (const id of catalogIdsFor(config.protection.mode, { disabled: config.lists.disabled, custom: [] })) {
+      const s = this.source(id, config);
+      if (s) out.push(s);
+    }
+    for (const c of config.lists.custom) if (c.enabled) out.push({ id: c.id, url: c.url, bundled: false });
+    return out;
+  }
+
+  /** Scheduled check (the alarm): only lists that are due, and only with automatic updates on. */
+  async updateDue(): Promise<UpdateResult[]> {
+    const { config } = await this.#d.config.load();
+    if (!config.lists.autoUpdate) return [];
+    const results = await this.#d.manager.updateDue(this.#subscribed(config));
+    await this.#afterUpdates(results);
+    return results;
+  }
+
+  /** "Update now": the given lists, or every subscribed downloadable list. */
+  async updateNow(ids?: readonly string[]): Promise<ListUpdateSummary> {
+    const { config } = await this.#d.config.load();
+    const sources = ids
+      ? ids.map((id) => this.source(id, config)).filter((s): s is ListSource => s !== null)
+      : this.#subscribed(config);
+    const results: UpdateResult[] = [];
+    for (const s of sources) if (s.url !== null) results.push(await this.#d.manager.update(s));
+    await this.#afterUpdates(results);
+    return this.#summary(results);
+  }
+
+  /** A custom list that got its first version must enter the selection. */
+  async #afterUpdates(results: readonly UpdateResult[]): Promise<void> {
+    if (results.some((r) => r.outcome === 'updated' && !isCatalogList(r.id))) await this.#d.sync();
+  }
+
+  async rollback(id: string): Promise<ListsOverview> {
+    const { config } = await this.#d.config.load();
+    await this.#d.manager.rollback(this.#require(id, config));
+    return this.overview();
+  }
+
+  async acceptHeld(id: string): Promise<ListUpdateSummary> {
+    const { config } = await this.#d.config.load();
+    const r = await this.#d.manager.acceptHeld(this.#require(id, config));
+    await this.#afterUpdates([r]);
+    return this.#summary([r]);
+  }
+
+  async discardHeld(id: string): Promise<ListsOverview> {
+    await this.#d.manager.discardHeld(id);
+    return this.overview();
+  }
+
+  async setEnabled(id: string, enabled: boolean): Promise<ListsOverview> {
+    if (isCatalogList(id)) {
+      await this.#d.config.updateLists((l) => ({
+        ...l,
+        disabled: enabled ? l.disabled.filter((x) => x !== id) : [...new Set([...l.disabled, id])].sort(),
+      }));
+    } else {
+      await this.#d.config.updateLists((l) => {
+        if (!l.custom.some((c) => c.id === id)) throw new Error(`Unknown list "${id}".`);
+        return { ...l, custom: l.custom.map((c) => (c.id === id ? { ...c, enabled } : c)) };
+      });
+    }
+    await this.#d.sync();
+    return this.overview();
+  }
+
+  async setAutoUpdate(enabled: boolean): Promise<ListsOverview> {
+    await this.#d.config.updateLists((l) => ({ ...l, autoUpdate: enabled }));
+    return this.overview();
+  }
+
+  /**
+   * Subscribes to a list by URL. The address's host must already be allowed
+   * (the bundled lists' host is declared; any other needs the user's grant,
+   * which only a page can ask for).
+   */
+  async addCustom(title: string, url: string): Promise<ListUpdateSummary> {
+    const origin = new URL(url).origin;
+    const allowed = await this.#d.api.permissions.contains({ origins: [`${origin}/*`] });
+    if (!allowed) {
+      throw new Error(`NoAd may not download from ${origin} yet: allow access to that site first.`);
+    }
+    const { config } = await this.#d.config.load();
+    if (config.lists.custom.some((c) => c.url === url)) throw new Error('That list is already subscribed.');
+    const entry = await this.#addEntry(title, url);
+    const r = await this.#d.manager.update({ id: entry.id, url, bundled: false }, { force: true });
+    await this.#afterUpdates([r]);
+    return this.#summary([r]);
+  }
+
+  /** Adds a list from text the user picked from a file. */
+  async importCustom(title: string, text: string): Promise<ListUpdateSummary> {
+    const entry = await this.#addEntry(title, null);
+    let r: UpdateResult;
+    try {
+      r = await this.#d.manager.importText({ id: entry.id, url: null, bundled: false }, text);
+    } catch (err) {
+      await this.#removeEntry(entry.id);
+      throw err;
+    }
+    if (r.outcome === 'failed') await this.#removeEntry(entry.id);
+    await this.#afterUpdates([r]);
+    return this.#summary([r]);
+  }
+
+  async removeCustom(id: string): Promise<ListsOverview> {
+    if (isCatalogList(id)) throw new Error('Bundled lists can be turned off, not removed.');
+    await this.#removeEntry(id);
+    await this.#d.sync();
+    await this.#d.manager.remove(id);
+    return this.overview();
+  }
+
+  async #addEntry(title: string, url: string | null): Promise<CustomList> {
+    let entry: CustomList | null = null;
+    await this.#d.config.updateLists((l) => {
+      if (l.custom.length >= MAX_CUSTOM_LISTS) throw new Error(`At most ${MAX_CUSTOM_LISTS} custom lists.`);
+      let n = this.#now();
+      const taken = new Set(l.custom.map((c) => c.id));
+      let id = `custom-${n.toString(36)}`;
+      while (taken.has(id)) id = `custom-${(++n).toString(36)}`;
+      entry = { id, title: title.trim() || 'Custom list', url, enabled: true, addedAt: this.#now() };
+      return { ...l, custom: [...l.custom, entry] };
+    });
+    return entry!;
+  }
+
+  #removeEntry(id: string): Promise<Config> {
+    return this.#d.config.updateLists((l) => ({ ...l, custom: l.custom.filter((c) => c.id !== id) }));
+  }
+
+  #require(id: string, config: Config): ListSource {
+    const s = this.source(id, config);
+    if (!s || (!isCatalogList(id) && !config.lists.custom.some((c) => c.id === id))) {
+      throw new Error(`Unknown list "${id}".`);
+    }
+    return s;
+  }
+
+  async #summary(results: readonly UpdateResult[]): Promise<ListUpdateSummary> {
+    return {
+      results: results.map((r) => ({ id: r.id, outcome: r.outcome, problems: r.problems })),
+      overview: await this.overview(),
+    };
+  }
+
+  async overview(): Promise<ListsOverview> {
+    const { config } = await this.#d.config.load();
+    const selection = await this.selection(config);
+    const inUse = new Set([...catalogIdsFor(config.protection.mode, selection), ...selection.custom]);
+    const enforcing = config.protection.enabled;
+    const rows: ListRow[] = [];
+    const base = async (
+      id: string,
+      bundled: boolean,
+    ): Promise<
+      Omit<
+        ListRow,
+        'id' | 'title' | 'kind' | 'category' | 'url' | 'homepage' | 'license' | 'enabled' | 'inUse'
+      >
+    > => {
+      const st = await this.#d.manager.state(id);
+      const v = st.active === null ? undefined : st.versions.find((x) => x.seq === st.active);
+      let active: ListRow['active'] = null;
+      if (v) active = { sha256: v.sha256, rules: v.rules, fetchedAt: v.fetchedAt, source: v.source };
+      else if (bundled) {
+        const b = await this.#d.bundledInfo(id);
+        if (b)
+          active = {
+            sha256: b.sha256,
+            rules: null,
+            fetchedAt: Date.parse(b.fetchedAt) || null,
+            source: 'bundled',
+          };
+      }
+      const idx = v ? st.versions.indexOf(v) : -1;
+      return {
+        active,
+        retained: st.versions.length,
+        canRollback: v !== undefined && (idx < st.versions.length - 1 || bundled),
+        held: st.held
+          ? { rules: st.held.rules, fetchedAt: st.held.fetchedAt, problems: st.held.failures }
+          : null,
+        lastCheckAt: st.lastCheckAt,
+        lastSuccessAt: st.lastSuccessAt,
+        nextCheckAt: st.lastCheckAt === null ? null : st.nextCheckAt,
+        lastError: st.lastError,
+      };
+    };
+    for (const e of CATALOG) {
+      rows.push({
+        id: e.id,
+        title: e.title,
+        kind: 'catalog',
+        category: e.category,
+        url: e.url,
+        homepage: e.homepage,
+        license: e.license,
+        enabled: !config.lists.disabled.includes(e.id),
+        inUse: enforcing && inUse.has(e.id),
+        ...(await base(e.id, true)),
+      });
+    }
+    for (const c of config.lists.custom) {
+      rows.push({
+        id: c.id,
+        title: c.title,
+        kind: 'custom',
+        category: null,
+        url: c.url,
+        homepage: null,
+        license: null,
+        enabled: c.enabled,
+        inUse: enforcing && inUse.has(c.id),
+        ...(await base(c.id, false)),
+      });
+    }
+    return { autoUpdate: config.lists.autoUpdate, lists: rows };
+  }
+}

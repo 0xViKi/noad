@@ -32,10 +32,31 @@ The gate was run in Google Chrome for Testing 158.0.8127.88 (headless, Linux). A
 
 **Result: the gate passes for Chrome on Linux.** Not yet verified: Vivaldi, Brave and Edge (not installed in the build container), and managed Windows/macOS. The install scripts (Phase 3) include the same probe, so these can be checked on a real machine.
 
-## Status of the DNR backstop (end of Phase 3)
+## The DNR backstop (Phase 4)
 
-The Full build enforces with blocking `webRequest` only. The DNR backstop described above is not
-built yet. Until it is, requests made while the engine loads go through unfiltered. This happens
-after a browser start or a mode change, and takes about 0.8 s in Medium (see `docs/BENCHMARKS.md`).
-The backstop is scheduled with the compact engine snapshot in Phase 4, which also shortens that
-window.
+Built in Phase 4. Decision by the product owner (2026-12-16): **the DNR rulesets stay enabled at all
+times in Full**, next to the webRequest engine, rather than only until the engine is ready.
+
+- Behaviour measured in policy-installed Chrome for Testing 158 (2026-12-16): while the service worker
+  is running, a request both layers would block reaches the engine's `onBeforeRequest` and is
+  cancelled there, and Chromium *also* reports the DNR rule as matched. A first probe with a
+  synthetic extension had suggested DNR always wins and hides the request; the full build showed
+  otherwise. Either way the request is blocked.
+- Coverage: requests made before the service worker has loaded the engine are filtered at Chromium
+  Standard's level instead of passing unfiltered. Everything DNR allows still goes through the full
+  engine (`$removeparam`, `$csp`, rules DNR cannot express, user rules).
+- Statistics: `onRuleMatchedDebug` is unavailable to policy installs. NoAd polls `getMatchedRules`
+  (quota: 20 calls per 10 minutes) at most every 31 s, after page loads, with back-off on errors.
+  - A polled match that pairs with a block the engine already counted (within 1 s, same tab, or any
+    tab when Chromium reports tab -1) is skipped. The engine's recent blocks are kept in
+    `storage.session`, because the worker usually stops before the next poll.
+  - Accepted cost: the remaining matches, blocked while the worker was asleep or the engine was
+    loading, are counted up to about 30 s late and carry no domain, so "top domains" covers only the
+    engine's blocks. Chromium reports tab -1 once the tab has navigated, so most of them count for
+    the day but not for the page.
+  - A request blocked by an unrelated rule within 1 s of a backstop-only block could, rarely, be paired
+    with it and leave one block uncounted.
+- Accepted cost, precedence: a user exception or per-site pause must also be written as a DNR rule to
+  win over the rulesets. Pause already is (priority 9000); user exceptions will follow the same path
+  when the rule editor lands (Phase 9).
+- Firefox does not need the backstop: it holds requests until the engine is ready.

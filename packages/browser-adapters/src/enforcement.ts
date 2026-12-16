@@ -7,9 +7,37 @@
  *  - WebRequestBackend (Firefox, Chromium Full): the in-memory FilterEngine
  *    behind a blocking webRequest listener.
  */
-import { AGGRESSIVE_RULES, listsForMode, rulesetIdsForMode } from '@noad/catalog';
-import { type Decision, FilterEngine, type FilterRequest } from '@noad/filter-engine';
-import { type DnrRule, PAUSE_PRIORITY, inIdRanges } from '@noad/rule-compiler';
+import {
+  AGGRESSIVE_RULES,
+  DEFAULT_SELECTION,
+  type ListSelection,
+  engineListIds,
+  rulesetIdsForMode,
+} from '@noad/catalog';
+import {
+  compileSegment,
+  type Decision,
+  deserializeSegment,
+  FilterEngine,
+  type FilterRequest,
+  type Segment,
+  SEGMENT_FORMAT_VERSION,
+  serializeSegment,
+} from '@noad/filter-engine';
+import {
+  DEFAULT_DELTA_BUDGET,
+  DELTA_ID_BASE,
+  type DeltaBudget,
+  type DeltaReport,
+  type DnrDelta,
+  type DnrRule,
+  PAUSE_PRIORITY,
+  allocateDeltas,
+  dnrRuleKey,
+  inIdRanges,
+  isBlockingAction,
+  isUnsafeAction,
+} from '@noad/rule-compiler';
 import { type EngineFlavour, defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import type {
   BackendStatus,
@@ -17,13 +45,27 @@ import type {
   ProtectionMode,
   ProtectionSettings,
   ResourceType,
+  RuleBudget,
 } from '@noad/shared-types';
 import type { EventLike, ExtensionApi } from './api.ts';
+import { readDnrLimits } from './capabilities.ts';
 
 export interface EnforcementBackend {
   readonly kind: BackendStatus['kind'];
-  apply(settings: ProtectionSettings): Promise<void>;
+  /** Enforces the settings with the selected lists (default: the mode's catalogue lists). */
+  apply(settings: ProtectionSettings, lists?: ListSelection): Promise<void>;
+  /**
+   * Picks up new list versions (after an update or rollback). Resolves once they
+   * are enforced; rejects if they cannot be, leaving the previous state in use.
+   */
+  refresh(ids: readonly string[]): Promise<void>;
   status(): BackendStatus;
+  /** DNR rule-budget usage, for backends that install list updates as DNR rules. */
+  budget?(): Promise<RuleBudget>;
+}
+
+function selectionKey(mode: ProtectionMode, sel: ListSelection): string {
+  return `${mode}|${[...sel.disabled].sort().join(',')}|${[...sel.custom].sort().join(',')}`;
 }
 
 /** True if `hostname` is a listed site or a subdomain of one. */
@@ -39,8 +81,30 @@ interface DnrApi {
     enableRulesetIds?: string[];
     disableRulesetIds?: string[];
   }): Promise<void>;
-  getDynamicRules(): Promise<{ id: number }[]>;
+  getDynamicRules(): Promise<DnrRule[]>;
   updateDynamicRules(options: { addRules?: DnrRule[]; removeRuleIds?: number[] }): Promise<void>;
+  /** Chromium 111+. */
+  getDisabledRuleIds?(options: { rulesetId: string }): Promise<number[]>;
+  updateStaticRules?(options: {
+    rulesetId: string;
+    disableRuleIds?: number[];
+    enableRuleIds?: number[];
+  }): Promise<void>;
+}
+
+export interface DnrBackendOptions {
+  /**
+   * The delta that makes a list's ruleset match its current version (null when
+   * the bundled version is current). Custom lists have only additions.
+   */
+  delta?(listId: string): Promise<DnrDelta | null>;
+  /**
+   * `full` (Chromium Standard): add and disable rules. `disable-only` (the
+   * Chromium Full backstop): only disable rules the lists dropped, since the
+   * engine enforces additions.
+   */
+  deltaMode?: 'full' | 'disable-only';
+  budget?: DeltaBudget;
 }
 
 /** Dynamic rule ids owned by the backend. User rules start at 1000. */
@@ -58,13 +122,21 @@ export function pauseRule(pausedSites: readonly string[]): DnrRule {
 export class DnrBackend implements EnforcementBackend {
   readonly kind = 'dnr' as const;
   readonly #dnr: DnrApi;
+  readonly #api: ExtensionApi;
+  readonly #opts: DnrBackendOptions;
   readonly #available: Set<string>;
   #status: BackendStatus = { kind: 'dnr', ready: false, active: [], rules: null, error: null };
   #queue: Promise<unknown> = Promise.resolve();
+  #last: { settings: ProtectionSettings; lists: ListSelection } | null = null;
+  /** Blocking dynamic rules of list deltas → their list. */
+  #owner = new Map<number, string>();
+  #report: DeltaReport[] = [];
 
-  constructor(api: ExtensionApi) {
+  constructor(api: ExtensionApi, opts: DnrBackendOptions = {}) {
     if (!api.declarativeNetRequest) throw new Error('declarativeNetRequest is not available.');
+    this.#api = api;
     this.#dnr = api.declarativeNetRequest as unknown as DnrApi;
+    this.#opts = opts;
     const manifest = api.runtime.getManifest() as {
       declarative_net_request?: { rule_resources?: { id: string }[] };
     };
@@ -75,40 +147,147 @@ export class DnrBackend implements EnforcementBackend {
     return { ...this.#status, active: [...this.#status.active] };
   }
 
-  apply(settings: ProtectionSettings): Promise<void> {
-    const run = this.#queue.then(() => this.#apply(settings));
+  apply(settings: ProtectionSettings, lists: ListSelection = DEFAULT_SELECTION): Promise<void> {
+    return this.#enqueue(() => this.#apply(settings, lists));
+  }
+
+  /** Reinstalls the deltas of lists that changed version. */
+  refresh(ids: readonly string[]): Promise<void> {
+    return this.#enqueue(async () => {
+      const last = this.#last;
+      if (!last || !ids.some((id) => this.#deltaCandidates(last.settings, last.lists).includes(id))) return;
+      await this.#apply(last.settings, last.lists);
+    });
+  }
+
+  /** The list a matched dynamic rule came from, if it is one of the list-delta blocking rules. */
+  dynamicRuleList(ruleId: number): string | null {
+    return this.#owner.get(ruleId) ?? null;
+  }
+
+  /** Live rule-budget usage (the dashboard's meter). */
+  async budget(): Promise<RuleBudget> {
+    const limits = readDnrLimits(this.#api);
+    const disabledLimit = (this.#dnr as unknown as Record<string, unknown>)
+      .MAX_NUMBER_OF_DISABLED_STATIC_RULES;
+    const dynamic = await this.#dnr.getDynamicRules();
+    let disabledStatic = 0;
+    if (this.#dnr.getDisabledRuleIds) {
+      for (const rulesetId of this.#available) {
+        disabledStatic += (await this.#dnr.getDisabledRuleIds({ rulesetId })).length;
+      }
+    }
+    const reserved = this.#opts.budget ?? DEFAULT_DELTA_BUDGET;
+    return {
+      limits: {
+        dynamic: limits?.maxDynamicRules ?? null,
+        unsafe: limits?.maxUnsafeDynamicRules ?? null,
+        regex: limits?.maxRegexRules ?? null,
+        disabledStatic: typeof disabledLimit === 'number' ? disabledLimit : null,
+      },
+      reserved: {
+        dynamic: reserved.rules,
+        unsafe: reserved.unsafe,
+        regex: reserved.regex,
+        disabledStatic: reserved.disabledStatic,
+      },
+      used: {
+        dynamic: dynamic.length,
+        unsafe: dynamic.filter((r) => isUnsafeAction(r.action)).length,
+        regex: dynamic.filter((r) => r.condition.regexFilter !== undefined).length,
+        disabledStatic,
+      },
+      lists: this.#report.map((r) => ({ ...r })),
+    };
+  }
+
+  #enqueue(fn: () => Promise<void>): Promise<void> {
+    const run = this.#queue.then(fn);
     this.#queue = run.catch(() => undefined);
     return run;
   }
 
-  async #apply(settings: ProtectionSettings): Promise<void> {
+  /** Lists that may carry a delta: enabled catalogue rulesets, then (Standard only) custom lists. */
+  #deltaCandidates(settings: ProtectionSettings, lists: ListSelection): string[] {
+    if (!settings.enabled || !this.#opts.delta) return [];
+    const rulesets = rulesetIdsForMode(settings.mode).filter(
+      (id) => this.#available.has(id) && !lists.disabled.includes(id) && id !== AGGRESSIVE_RULES.id,
+    );
+    return this.#opts.deltaMode === 'disable-only' ? rulesets : [...rulesets, ...lists.custom];
+  }
+
+  async #apply(settings: ProtectionSettings, lists: ListSelection): Promise<void> {
+    this.#last = { settings, lists };
     try {
       const want = settings.enabled
-        ? rulesetIdsForMode(settings.mode).filter((id) => this.#available.has(id))
+        ? rulesetIdsForMode(settings.mode).filter(
+            (id) => this.#available.has(id) && !lists.disabled.includes(id),
+          )
         : [];
+      // Deltas first: a list that cannot be read fails the whole apply, before anything changes.
+      const deltas: DnrDelta[] = [];
+      for (const id of this.#deltaCandidates(settings, lists)) {
+        const d = await this.#opts.delta!(id);
+        if (!d) continue;
+        deltas.push(this.#opts.deltaMode === 'disable-only' ? { ...d, add: [] } : d);
+      }
+      const alloc = allocateDeltas(deltas, this.#opts.budget ?? DEFAULT_DELTA_BUDGET);
+
       const current = await this.#dnr.getEnabledRulesets();
       const enable = want.filter((id) => !current.includes(id));
       const disable = current.filter((id) => !want.includes(id));
       if (enable.length > 0 || disable.length > 0) {
         await this.#dnr.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
       }
+
+      // One atomic dynamic-rule update: the pause rule and every list delta.
       const dynamic = await this.#dnr.getDynamicRules();
       const add =
         settings.enabled && settings.pausedSites.length > 0 ? [pauseRule(settings.pausedSites)] : [];
-      const remove = dynamic.some((r) => r.id === PAUSE_RULE_ID) ? [PAUSE_RULE_ID] : [];
-      if (add.length > 0 || remove.length > 0)
-        await this.#dnr.updateDynamicRules({ removeRuleIds: remove, addRules: add });
+      add.push(...alloc.addRules);
+      const ours = dynamic.filter((r) => r.id === PAUSE_RULE_ID || r.id >= DELTA_ID_BASE);
+      const same =
+        ours.length === add.length &&
+        ours.every((r) => {
+          const n = add.find((x) => x.id === r.id);
+          return n !== undefined && dnrRuleKey(n) === dnrRuleKey(r);
+        });
+      if (!same) {
+        await this.#dnr.updateDynamicRules({ removeRuleIds: ours.map((r) => r.id), addRules: add });
+      }
+
+      // Then disable static rules the lists dropped (and re-enable those they no longer drop).
+      if (this.#dnr.getDisabledRuleIds && this.#dnr.updateStaticRules) {
+        for (const rulesetId of this.#available) {
+          const target = new Set(alloc.disable.get(rulesetId) ?? []);
+          const now = new Set(await this.#dnr.getDisabledRuleIds({ rulesetId }));
+          const enableRuleIds = [...now].filter((id) => !target.has(id));
+          const disableRuleIds = [...target].filter((id) => !now.has(id));
+          if (enableRuleIds.length > 0 || disableRuleIds.length > 0) {
+            await this.#dnr.updateStaticRules({ rulesetId, enableRuleIds, disableRuleIds });
+          }
+        }
+      }
+
+      this.#owner = new Map(
+        [...alloc.owner].filter(([id]) => {
+          const rule = alloc.addRules.find((r) => r.id === id);
+          return rule !== undefined && isBlockingAction(rule.action);
+        }),
+      );
+      this.#report = alloc.report;
+      const customActive = alloc.report.filter((r) => lists.custom.includes(r.listId) && r.added > 0);
       this.#status = {
         kind: 'dnr',
         ready: true,
-        active: await this.#dnr.getEnabledRulesets(),
+        active: [...(await this.#dnr.getEnabledRulesets()), ...customActive.map((r) => r.listId)],
         rules: null,
         error: null,
       };
     } catch (err) {
       this.#status = {
         ...this.#status,
-        ready: false,
+        ready: this.#status.ready,
         error: err instanceof Error ? err.message : String(err),
       };
       throw err;
@@ -125,6 +304,8 @@ export interface WebRequestDetails {
   method: string;
   tabId: number;
   frameId: number;
+  /** When the request started (ms since epoch). */
+  timeStamp?: number;
   /** Chromium: origin of the requesting frame. */
   initiator?: string;
   /** Firefox: URL of the requesting document. */
@@ -207,11 +388,25 @@ export function stripParams(
   return u.href;
 }
 
+/** Where compiled list segments are cached between starts (IndexedDB in the extension). */
+export interface SegmentCache {
+  get(key: string): Promise<ArrayBuffer | undefined>;
+  put(key: string, value: ArrayBuffer): Promise<void>;
+  delete(key: string): Promise<void>;
+  keys(prefix?: string): Promise<string[]>;
+}
+
 export interface WebRequestBackendOptions {
   api: ExtensionApi;
   target: 'firefox' | 'chromium-full';
-  /** Reads a bundled list snapshot. */
+  /** Reads a list's text. */
   loadList(id: string): Promise<string>;
+  /**
+   * A string that changes whenever the list's text does (its SHA-256 for
+   * bundled lists). Segments are cached under it; without it, nothing is cached.
+   */
+  listVersion?(id: string): Promise<string>;
+  segmentCache?: SegmentCache;
   /** Called for every request the engine decided (for statistics and the logger). */
   onDecision?(details: WebRequestDetails, decision: Decision, topHost: string | null): void;
 }
@@ -221,10 +416,15 @@ export class WebRequestBackend implements EnforcementBackend {
   readonly #opts: WebRequestBackendOptions;
   readonly #flavour: EngineFlavour = 'webrequest';
   #settings: ProtectionSettings | null = null;
+  #lists: ListSelection = DEFAULT_SELECTION;
+  /** Bumped when list versions change, so an engine built from older ones is not reused. */
+  #generation = 0;
   #engine: FilterEngine | null = null;
   #engineMode: ProtectionMode | null = null;
+  #engineKey: string | null = null;
+  #engineLists: string[] = [];
   #building: Promise<FilterEngine> | null = null;
-  #buildingMode: ProtectionMode | null = null;
+  #buildingKey: string | null = null;
   #status: BackendStatus = { kind: 'webrequest', ready: false, active: [], rules: null, error: null };
   /** Top-level hostname per tab, learnt from main_frame requests. */
   readonly #tabHosts = new Map<number, string>();
@@ -246,13 +446,21 @@ export class WebRequestBackend implements EnforcementBackend {
     return { ...this.#status, active: [...this.#status.active] };
   }
 
-  async apply(settings: ProtectionSettings): Promise<void> {
+  async apply(settings: ProtectionSettings, lists: ListSelection = DEFAULT_SELECTION): Promise<void> {
     this.#settings = settings;
+    this.#lists = lists;
     if (!settings.enabled) {
       this.#status = { ...this.#status, ready: true, active: [], error: null };
       return;
     }
-    await this.#ensureEngine(settings.mode);
+    await this.#ensureEngine();
+  }
+
+  async refresh(ids: readonly string[]): Promise<void> {
+    // An engine that does not use these lists stays valid.
+    if (this.#engine && !ids.some((id) => this.#engineLists.includes(id))) return;
+    this.#generation++;
+    if (this.#settings?.enabled) await this.#ensureEngine();
   }
 
   /** Test hook and simulator access. */
@@ -261,38 +469,80 @@ export class WebRequestBackend implements EnforcementBackend {
     return this.#engine;
   }
 
-  #ensureEngine(mode: ProtectionMode): Promise<FilterEngine> {
-    if (this.#engine && this.#engineMode === mode) return Promise.resolve(this.#engine);
-    if (this.#building && this.#buildingMode === mode) return this.#building;
-    const build = this.#build(mode);
+  #currentKey(): string {
+    return `${selectionKey(this.#settings?.mode ?? 'medium', this.#lists)}#${this.#generation}`;
+  }
+
+  #ensureEngine(): Promise<FilterEngine> {
+    const key = this.#currentKey();
+    if (this.#engine && this.#engineKey === key) return Promise.resolve(this.#engine);
+    if (this.#building && this.#buildingKey === key) return this.#building;
+    const mode = this.#settings?.mode ?? 'medium';
+    const build = this.#build(mode, engineListIds(mode, this.#lists), key);
     this.#building = build;
-    this.#buildingMode = mode;
+    this.#buildingKey = key;
     return build;
   }
 
-  async #build(mode: ProtectionMode): Promise<FilterEngine> {
+  /** Cache key of a list's segment: list version, parse environment and format all matter. */
+  #segmentKey(id: string, version: string): string {
+    return `seg/${id}/${version}/${this.#opts.target}-${this.#flavour}/${SEGMENT_FORMAT_VERSION}`;
+  }
+
+  /** A list's segment: from the cache when it is current, else parsed, compiled and cached. */
+  async #segment(id: string, text: () => Promise<string>): Promise<Segment> {
     const target = this.#opts.target === 'firefox' ? 'firefox' : 'chromium';
-    const env = defaultPreprocessorEnv(target, this.#flavour);
-    const ids = listsForMode(mode).map((e) => e.id);
-    try {
-      const texts = await Promise.all(ids.map((id) => this.#opts.loadList(id)));
-      const rules: NetworkRule[] = [];
-      texts.forEach((text, i) => {
-        const listId = ids[i] ?? '';
-        rules.push(...parseList(text, { listId, layer: 'subscription', env, maxDiagnostics: 0 }).network);
-      });
-      if (mode === 'aggressive') {
-        rules.push(
-          ...parseList(AGGRESSIVE_RULES.text, { listId: AGGRESSIVE_RULES.id, layer: 'subscription', env })
-            .network,
-        );
-        ids.push(AGGRESSIVE_RULES.id);
+    const cache = this.#opts.segmentCache;
+    const version =
+      cache && this.#opts.listVersion ? await this.#opts.listVersion(id).catch(() => null) : null;
+    const key = version === null ? null : this.#segmentKey(id, version);
+    if (cache && key !== null) {
+      try {
+        const buf = await cache.get(key);
+        if (buf) return deserializeSegment(buf);
+      } catch {
+        // Unreadable or outdated: rebuild below and overwrite it.
       }
-      const engine = new FilterEngine(rules);
-      // A newer apply() may have asked for another mode meanwhile; only the latest wins.
-      if (this.#settings?.mode === mode || this.#engine === null) {
+    }
+    // Yield between lists so pages and other events are served while compiling.
+    await new Promise((r) => setTimeout(r, 0));
+    const env = defaultPreprocessorEnv(target, this.#flavour);
+    const rules: NetworkRule[] = parseList(await text(), {
+      listId: id,
+      layer: 'subscription',
+      env,
+      maxDiagnostics: 0,
+    }).network;
+    const segment = compileSegment(id, 'subscription', rules);
+    if (cache && key !== null) {
+      const buf = serializeSegment(segment);
+      void (async () => {
+        await cache.put(key, buf);
+        // Drop this list's older segments (previous versions or formats).
+        for (const k of await cache.keys(`seg/${id}/`)) if (k !== key) await cache.delete(k);
+      })().catch(() => undefined);
+    }
+    return segment;
+  }
+
+  async #build(mode: ProtectionMode, ids: string[], key: string): Promise<FilterEngine> {
+    try {
+      const segments: Segment[] = [];
+      for (const id of ids) {
+        const text =
+          id === AGGRESSIVE_RULES.id
+            ? () => Promise.resolve(AGGRESSIVE_RULES.text)
+            : () => this.#opts.loadList(id);
+        segments.push(await this.#segment(id, text));
+      }
+      const engine = new FilterEngine(segments, true);
+      // A newer apply() or refresh() may have asked for something else meanwhile; only the latest wins.
+      // Until then the previous engine keeps serving requests.
+      if (this.#currentKey() === key || this.#engine === null) {
         this.#engine = engine;
         this.#engineMode = mode;
+        this.#engineKey = key;
+        this.#engineLists = ids;
         this.#status = {
           kind: 'webrequest',
           ready: true,
@@ -305,10 +555,15 @@ export class WebRequestBackend implements EnforcementBackend {
     } catch (err) {
       this.#status = {
         ...this.#status,
-        ready: false,
+        ready: this.#engine !== null,
         error: err instanceof Error ? err.message : String(err),
       };
       throw err;
+    } finally {
+      if (this.#buildingKey === key) {
+        this.#building = null;
+        this.#buildingKey = null;
+      }
     }
   }
 
@@ -404,6 +659,8 @@ export function watchDnrBlocks(
   api: ExtensionApi,
   loadIndex: () => Promise<BlockingIdIndex>,
   onBlocked: (req: BlockedRequest) => void,
+  /** The list a dynamic (list-update delta) rule was added for, if it blocks. */
+  dynamicOwner?: (ruleId: number) => string | null,
 ): boolean {
   const event = (
     api.declarativeNetRequest as
@@ -413,6 +670,11 @@ export function watchDnrBlocks(
   let index: BlockingIdIndex | null = null;
   const pending: RuleMatchedInfo[] = [];
   const handle = (info: RuleMatchedInfo) => {
+    if (info.rule.rulesetId === '_dynamic') {
+      const listId = dynamicOwner?.(info.rule.ruleId);
+      if (listId) onBlocked({ tabId: info.request.tabId, url: info.request.url, listId });
+      return;
+    }
     const ranges = Object.hasOwn(index!, info.rule.rulesetId) ? index![info.rule.rulesetId] : undefined;
     if (ranges && inIdRanges(ranges, info.rule.ruleId)) {
       onBlocked({ tabId: info.request.tabId, url: info.request.url, listId: info.rule.rulesetId });
@@ -433,4 +695,235 @@ export function watchDnrBlocks(
     },
   );
   return true;
+}
+
+// ------------------------------------------------ Chromium Full layering ----
+
+/**
+ * Chromium Full: the static DNR rulesets stay enabled as a backstop (they
+ * also cover the moments the service worker is asleep or still loading),
+ * and the full engine behind blocking webRequest handles everything DNR
+ * cannot express. Chromium evaluates DNR first; requests it blocks never
+ * reach the webRequest listener.
+ */
+export class LayeredBackend implements EnforcementBackend {
+  readonly kind = 'webrequest' as const;
+  readonly #dnr: DnrBackend;
+  readonly #engine: WebRequestBackend;
+
+  constructor(dnr: DnrBackend, engine: WebRequestBackend) {
+    this.#dnr = dnr;
+    this.#engine = engine;
+  }
+
+  async apply(settings: ProtectionSettings, lists: ListSelection = DEFAULT_SELECTION): Promise<void> {
+    const [dnr, engine] = await Promise.allSettled([
+      this.#dnr.apply(settings, lists),
+      this.#engine.apply(settings, lists),
+    ]);
+    if (engine.status === 'rejected') throw engine.reason;
+    if (dnr.status === 'rejected') throw dnr.reason;
+  }
+
+  async refresh(ids: readonly string[]): Promise<void> {
+    const [dnr, engine] = await Promise.allSettled([this.#dnr.refresh(ids), this.#engine.refresh(ids)]);
+    if (engine.status === 'rejected') throw engine.reason;
+    if (dnr.status === 'rejected') throw dnr.reason;
+  }
+
+  status(): BackendStatus {
+    const engine = this.#engine.status();
+    const dnr = this.#dnr.status();
+    return {
+      ...engine,
+      error: engine.error ?? (dnr.error === null ? null : `DNR backstop: ${dnr.error}`),
+    };
+  }
+
+  budget(): Promise<RuleBudget> {
+    return this.#dnr.budget();
+  }
+
+  /** The webRequest side (test hook and simulator access). */
+  engineBackend(): WebRequestBackend {
+    return this.#engine;
+  }
+}
+
+/** A DNR block reported by `getMatchedRules` (no URL: Chromium does not give one). */
+export interface PolledBlock {
+  tabId: number;
+  listId: string;
+  /** When the request was blocked (ms since epoch). */
+  timeStamp: number;
+}
+
+/**
+ * Blocks the engine has already counted, so the DNR poller in Chromium Full can
+ * skip the same requests. When the service worker is running, Chromium reports a
+ * DNR match for a request even though the engine's `onBeforeRequest` also saw and
+ * cancelled it; without this, such a request would be counted twice. A polled
+ * match is paired with an unpaired engine block whose timestamp is within
+ * `windowMs`, in the same tab when Chromium still reports one.
+ */
+export class RecentEngineBlocks {
+  readonly #byTab = new Map<number, number[]>();
+  readonly #windowMs: number;
+  readonly #maxAgeMs: number;
+  readonly #maxPerTab: number;
+
+  constructor(opts: { windowMs?: number; maxAgeMs?: number; maxPerTab?: number } = {}) {
+    this.#windowMs = opts.windowMs ?? 1000;
+    this.#maxAgeMs = opts.maxAgeMs ?? 15 * 60_000;
+    this.#maxPerTab = opts.maxPerTab ?? 2000;
+  }
+
+  add(tabId: number, timeStamp: number): void {
+    let list = this.#byTab.get(tabId);
+    if (!list) this.#byTab.set(tabId, (list = []));
+    list.push(timeStamp);
+    if (list.length > this.#maxPerTab) list.splice(0, list.length - this.#maxPerTab);
+  }
+
+  /**
+   * True (and the engine block is used up) if the engine already counted this
+   * request. Chromium reports a match with tab -1 once the tab has navigated away,
+   * so a tab-less match is paired with the nearest engine block in any tab.
+   */
+  consume(tabId: number, timeStamp: number): boolean {
+    let bestTab = 0;
+    let bestList: number[] | null = null;
+    let best = -1;
+    let bestGap = Infinity;
+    const lists: [number, number[]][] =
+      tabId >= 0 ? [[tabId, this.#byTab.get(tabId) ?? []]] : [...this.#byTab];
+    for (const [tab, list] of lists) {
+      for (let i = 0; i < list.length; i++) {
+        const gap = Math.abs(list[i]! - timeStamp);
+        if (gap <= this.#windowMs && gap < bestGap) {
+          bestTab = tab;
+          bestList = list;
+          best = i;
+          bestGap = gap;
+        }
+      }
+    }
+    if (!bestList) return false;
+    bestList.splice(best, 1);
+    if (bestList.length === 0) this.#byTab.delete(bestTab);
+    return true;
+  }
+
+  prune(now: number): void {
+    for (const [tabId, list] of this.#byTab) {
+      const keep = list.filter((t) => now - t <= this.#maxAgeMs);
+      if (keep.length === 0) this.#byTab.delete(tabId);
+      else this.#byTab.set(tabId, keep);
+    }
+  }
+
+  forgetTab(tabId: number): void {
+    this.#byTab.delete(tabId);
+  }
+
+  /** For `storage.session`: the service worker can stop before the next poll. */
+  snapshot(): [number, number[]][] {
+    return [...this.#byTab].map(([tabId, list]) => [tabId, [...list]]);
+  }
+
+  /** Merges a stored snapshot; malformed entries are ignored. */
+  restore(data: unknown): void {
+    if (!Array.isArray(data)) return;
+    for (const entry of data) {
+      if (!Array.isArray(entry) || entry.length !== 2) continue;
+      const [tabId, list] = entry as [unknown, unknown];
+      if (!Number.isInteger(tabId) || !Array.isArray(list)) continue;
+      for (const t of list) if (typeof t === 'number' && Number.isFinite(t)) this.add(tabId as number, t);
+    }
+    for (const list of this.#byTab.values()) list.sort((a, b) => a - b);
+  }
+}
+
+interface MatchedRulesApi {
+  getMatchedRules(filter: { minTimeStamp?: number }): Promise<{
+    rulesMatchedInfo: { rule: { ruleId: number; rulesetId: string }; tabId: number; timeStamp: number }[];
+  }>;
+}
+
+export interface DnrBlockPollerOptions {
+  api: ExtensionApi;
+  loadIndex(): Promise<BlockingIdIndex>;
+  onBlocked(block: PolledBlock): void;
+  /** Persists the newest timestamp seen, so a restarted worker does not count twice. */
+  loadCursor(): Promise<number>;
+  saveCursor(timeStamp: number): Promise<void>;
+  now?: () => number;
+  /**
+   * Chromium allows 20 `getMatchedRules` calls per 10 minutes outside user
+   * gestures; one call per 31 s stays inside it.
+   */
+  minIntervalMs?: number;
+}
+
+/**
+ * Counts DNR blocks where `onRuleMatchedDebug` is unavailable (policy-installed
+ * Chromium Full): polls `getMatchedRules`, at most once per interval. Chromium
+ * keeps matches for five minutes, so nothing is lost between polls.
+ */
+export class DnrBlockPoller {
+  readonly #o: DnrBlockPollerOptions;
+  readonly #interval: number;
+  #last = -Infinity;
+  #timer: ReturnType<typeof setTimeout> | null = null;
+  #running: Promise<void> | null = null;
+  #backoff = 1;
+
+  constructor(options: DnrBlockPollerOptions) {
+    this.#o = options;
+    this.#interval = options.minIntervalMs ?? 31_000;
+  }
+
+  /** Asks for a poll: runs now if the interval allows, else once it does. */
+  request(): void {
+    if (this.#timer !== null || this.#running !== null) return;
+    const now = (this.#o.now ?? Date.now)();
+    const wait = this.#last + this.#interval * this.#backoff - now;
+    if (wait <= 0) void this.poll();
+    else
+      this.#timer = setTimeout(() => {
+        this.#timer = null;
+        void this.poll();
+      }, wait);
+  }
+
+  poll(): Promise<void> {
+    this.#running ??= this.#poll().finally(() => {
+      this.#running = null;
+    });
+    return this.#running;
+  }
+
+  async #poll(): Promise<void> {
+    const dnr = this.#o.api.declarativeNetRequest as unknown as MatchedRulesApi | undefined;
+    if (!dnr?.getMatchedRules) return;
+    this.#last = (this.#o.now ?? Date.now)();
+    try {
+      const [index, cursor] = await Promise.all([this.#o.loadIndex(), this.#o.loadCursor()]);
+      const { rulesMatchedInfo } = await dnr.getMatchedRules({ minTimeStamp: cursor + 1 });
+      this.#backoff = 1;
+      let newest = cursor;
+      for (const m of rulesMatchedInfo) {
+        if (m.timeStamp <= cursor) continue;
+        newest = Math.max(newest, m.timeStamp);
+        const ranges = Object.hasOwn(index, m.rule.rulesetId) ? index[m.rule.rulesetId] : undefined;
+        if (ranges && inIdRanges(ranges, m.rule.ruleId)) {
+          this.#o.onBlocked({ tabId: m.tabId, listId: m.rule.rulesetId, timeStamp: m.timeStamp });
+        }
+      }
+      if (newest > cursor) await this.#o.saveCursor(newest);
+    } catch {
+      // Quota exceeded or API failure: back off (up to 8 intervals) and retry later.
+      this.#backoff = Math.min(this.#backoff * 2, 8);
+    }
+  }
 }

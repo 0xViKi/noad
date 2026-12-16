@@ -7,8 +7,14 @@
  *   user exception > user block > important exception > important block
  *   > exception > block.
  */
-import { applyBadfilters } from '@noad/rule-parser';
-import { type NetworkRule, type ResourceType, typeBit } from '@noad/shared-types';
+import { networkRuleKey } from '@noad/rule-parser';
+import {
+  type NetworkPattern,
+  type NetworkRule,
+  RESOURCE_TYPES,
+  type ResourceType,
+  typeBit,
+} from '@noad/shared-types';
 import {
   type CompiledDomainList,
   compileDomainList,
@@ -18,7 +24,49 @@ import {
   hostnameSuffixes,
   isThirdParty,
 } from './domains.ts';
-import { compilePattern, isBadToken, patternTokens, urlTokens } from './pattern.ts';
+import { compilePattern, urlTokens } from './pattern.ts';
+import {
+  ANCHOR_HOSTNAME,
+  ANCHOR_SHIFT,
+  ANCHOR_START,
+  bytesEqual,
+  compileSegments,
+  COSMETIC_KINDS,
+  COSMETIC_SHIFT,
+  F_ANCHOR_END,
+  F_BADFILTER,
+  F_DOCUMENT,
+  F_EXCEPTION,
+  F_FIRST_PARTY,
+  F_HAS_OPTS,
+  F_IMPORTANT,
+  F_MATCH_CASE,
+  F_SIMPLE,
+  F_THIRD_PARTY,
+  hash31,
+  ID_SPACE,
+  INDEX_KINDS,
+  type IndexKind,
+  KIND_ANY,
+  KIND_HOSTNAME,
+  KIND_REGEX,
+  KIND_SHIFT,
+  lowerBound,
+  MAX_RULES,
+  R_FLAGS,
+  R_LINE,
+  R_OPT_LEN,
+  R_OPT_OFF,
+  R_PAT_LEN,
+  R_PAT_OFF,
+  R_RAW_LEN,
+  R_RAW_OFF,
+  R_TYPES,
+  readString,
+  type RuleOptions,
+  type Segment,
+  STRIDE,
+} from './segment.ts';
 
 export const TIERS = [
   'user-exception',
@@ -69,30 +117,17 @@ export interface Decision {
   overridden: Match[];
 }
 
-interface Entry {
-  rule: NetworkRule;
-  tier: Tier;
-  re: RegExp | null | undefined; // undefined = not compiled yet
-  initiatorDomains?: CompiledDomainList;
-  requestDomains?: CompiledDomainList;
-  denyallow?: ReadonlySet<string>;
-  /** Request serial that last visited this entry; dedupes candidates without allocating. */
-  visited: number;
-}
-
 /** Everything about one request that matching needs, computed once. */
 interface Ctx {
-  serial: number;
   url: string;
   lowerUrl: string;
   host: string;
   hostSuffixes: string[];
   contextUrl: string;
-  contextHost: string;
   /** Domain keys (suffixes and entity forms) of the context host. */
   contextKeys: string[];
-  /** Same for the request host; computed on first use. */
-  hostKeys: string[] | undefined;
+  /** Same for the request host. */
+  hostKeys: string[];
   tokens: string[];
   typeBit: number;
   thirdParty: boolean;
@@ -107,121 +142,48 @@ function hostOf(url: string): string | null {
   }
 }
 
-function makeEntry(rule: NetworkRule): Entry {
-  const e: Entry = { rule, tier: tierOf(rule), re: undefined, visited: 0 };
-  if (rule.initiatorDomains) e.initiatorDomains = compileDomainList(rule.initiatorDomains);
-  if (rule.requestDomains) e.requestDomains = compileDomainList(rule.requestDomains);
-  if (rule.denyallow) e.denyallow = new Set(rule.denyallow);
-  return e;
+interface HostInfo {
+  suffixes: string[];
+  keys: string[];
 }
 
-function patternMatches(e: Entry, url: string, lowerUrl: string, host: string): boolean {
-  const p = e.rule.pattern;
-  if (p.kind === 'any') return true;
-  if (p.kind === 'hostname') return host === p.hostname || host.endsWith(`.${p.hostname}`);
-  if (e.re === undefined) e.re = compilePattern(p, e.rule.matchCase);
-  if (e.re === null) return false;
-  return e.re.test(p.kind === 'regex' || e.rule.matchCase ? url : lowerUrl);
+/** Options of one rule, with domain lists turned into sets. */
+interface CompiledOptions {
+  raw: RuleOptions;
+  initiatorDomains?: CompiledDomainList;
+  requestDomains?: CompiledDomainList;
+  denyallow?: ReadonlySet<string>;
 }
 
-function entryMatches(e: Entry, c: Ctx): boolean {
-  const r = e.rule;
-  if ((r.types & c.typeBit) === 0) return false;
-  if (r.party === 'third' && !c.thirdParty) return false;
-  if (r.party === 'first' && c.thirdParty) return false;
-  if (r.methods) {
-    if (c.method === undefined) {
-      if (r.methods.include.length > 0) return false;
-    } else if (
-      r.methods.exclude.includes(c.method) ||
-      (r.methods.include.length > 0 && !r.methods.include.includes(c.method))
-    ) {
-      return false;
-    }
+/** A matcher compiled on first use: a substring test or a RegExp. */
+type PatternMatcher = { kind: 'includes' | 'starts' | 'ends' | 'equals'; text: string } | RegExp | null;
+
+/** Small caches with a hard size: cleared wholesale when full (cheap, and bounded). */
+class BoundedCache<V> {
+  readonly #map = new Map<number, V>();
+  readonly limit: number;
+  constructor(limit: number) {
+    this.limit = limit;
   }
-  if (e.initiatorDomains && !domainListMatches(e.initiatorDomains, c.contextKeys)) return false;
-  if (e.requestDomains && !domainListMatches(e.requestDomains, (c.hostKeys ??= domainKeyList(c.host))))
-    return false;
-  if (e.denyallow && hostnameInSet(e.denyallow, c.hostSuffixes)) return false;
-  return patternMatches(e, c.url, c.lowerUrl, c.host);
-}
-
-function visit(list: readonly Entry[] | undefined, c: Ctx, out: Match[]): void {
-  if (list === undefined) return;
-  for (let i = 0; i < list.length; i++) {
-    const e = list[i] as Entry;
-    if (e.visited === c.serial) continue;
-    e.visited = c.serial;
-    if (entryMatches(e, c)) out.push({ rule: e.rule, tier: e.tier });
+  get(k: number): V | undefined {
+    return this.#map.get(k);
+  }
+  set(k: number, v: V): void {
+    if (this.#map.size >= this.limit) this.#map.clear();
+    this.#map.set(k, v);
   }
 }
 
-/**
- * Candidate index: hostname table, token buckets, initiator-domain buckets,
- * and a generic bucket for rules with no usable key.
- */
-class RuleIndex {
-  private readonly byHost = new Map<string, Entry[]>();
-  private readonly byToken = new Map<string, Entry[]>();
-  private readonly byContext = new Map<string, Entry[]>();
-  private readonly generic: Entry[] = [];
-  size = 0;
-
-  constructor(entries: readonly Entry[], tokenFrequency: ReadonlyMap<string, number>) {
-    const push = (m: Map<string, Entry[]>, k: string, e: Entry): void => {
-      const list = m.get(k);
-      if (list) list.push(e);
-      else m.set(k, [e]);
-    };
-    for (const e of entries) {
-      this.size++;
-      const p = e.rule.pattern;
-      if (p.kind === 'hostname') {
-        push(this.byHost, p.hostname, e);
-        continue;
-      }
-      let best: string | undefined;
-      let bestScore = Infinity;
-      for (const t of patternTokens(p)) {
-        const score = (tokenFrequency.get(t) ?? 0) + (isBadToken(t) ? 1e6 : 0) - t.length / 100;
-        if (score < bestScore) {
-          best = t;
-          bestScore = score;
-        }
-      }
-      if (best !== undefined) {
-        push(this.byToken, best, e);
-        continue;
-      }
-      const ctx = e.rule.initiatorDomains;
-      if (ctx && ctx.include.length > 0) {
-        for (const d of ctx.include) push(this.byContext, d, e);
-        continue;
-      }
-      this.generic.push(e);
-    }
-  }
-
-  /** Appends matching entries to `out`. Each entry is tested at most once per request. */
-  collect(c: Ctx, out: Match[]): void {
-    for (const h of c.hostSuffixes) visit(this.byHost.get(h), c, out);
-    for (const t of c.tokens) visit(this.byToken.get(t), c, out);
-    for (const k of c.contextKeys) visit(this.byContext.get(k), c, out);
-    visit(this.generic, c, out);
-  }
-
-  stats(): { hostnames: number; tokens: number; contexts: number; generic: number } {
-    return {
-      hostnames: this.byHost.size,
-      tokens: this.byToken.size,
-      contexts: this.byContext.size,
-      generic: this.generic.length,
-    };
-  }
+interface GlobalIndex {
+  host: Float64Array;
+  token: Float64Array;
+  context: Float64Array;
+  generic: Uint32Array;
+  /** `generic`, split by resource-type bit, so a request only visits rules for its type. */
+  genericByType: Uint32Array[];
 }
 
 const TIER_RANK = new Map<Tier, number>(TIERS.map((t, i) => [t, i]));
-const rank = (m: Match): number => TIER_RANK.get(m.tier) ?? TIERS.length;
 
 export interface RemoveParamResult {
   all: boolean;
@@ -237,89 +199,407 @@ export interface CosmeticExemptions {
 }
 
 export interface EngineStats {
+  /** Rules taking part in matching (badfilter rules and the rules they cancel excluded). */
   rules: number;
   cancelledByBadfilter: number;
-  plain: ReturnType<RuleIndex['stats']>;
+  segments: number;
+  /** Index sizes of the main (blocking and exception) index. */
+  plain: { hostnames: number; tokens: number; contexts: number; generic: number };
   modifiers: number;
   documentExceptions: number;
   cosmeticExemptions: number;
+  /** Bytes held in typed arrays (records, rule text, indexes). */
+  bytes: number;
 }
 
+/**
+ * The matcher, over one or more compiled segments (one per list). Rules are
+ * decoded from the segments' typed arrays only when they are reported.
+ */
 export class FilterEngine {
-  private readonly plain: RuleIndex;
-  /** redirect-rule, redirect exceptions, removeparam and csp rules. */
-  private readonly modifiers: RuleIndex;
-  /** `@@...$document`, matched against the page that made a request. */
-  private readonly documentIndex: RuleIndex;
-  private readonly cosmeticIndex: RuleIndex;
-  private readonly cancelled: number;
-  private serial = 0;
+  readonly #segments: readonly Segment[];
+  /** Global rule id → segment number. */
+  readonly #segOf: Uint8Array | Uint16Array;
+  readonly #base: Uint32Array;
+  readonly #indexes: Record<IndexKind, GlobalIndex>;
+  readonly #visited: Uint32Array;
+  readonly #cancelled: number;
+  readonly #active: number;
+  #serial = 0;
+  readonly #matchers = new BoundedCache<PatternMatcher>(32_768);
+  readonly #options = new BoundedCache<CompiledOptions>(16_384);
 
-  constructor(rules: readonly NetworkRule[]) {
-    const { kept, cancelled } = applyBadfilters(rules);
-    this.cancelled = cancelled;
-    const plain: Entry[] = [];
-    const modifiers: Entry[] = [];
-    const documents: Entry[] = [];
-    const cosmetic: Entry[] = [];
-    for (const rule of kept) {
-      const e = makeEntry(rule);
-      if (rule.cosmeticExemption) {
-        cosmetic.push(e);
-        continue;
+  /** Compiles rules (grouped by list) and assembles an engine. */
+  constructor(rules: readonly NetworkRule[]);
+  /** Assembles an engine from compiled or deserialised segments. */
+  constructor(segments: readonly Segment[], fromSegments: true);
+  constructor(input: readonly NetworkRule[] | readonly Segment[], fromSegments?: true) {
+    const segments = fromSegments
+      ? (input as readonly Segment[])
+      : compileSegments(input as readonly NetworkRule[]);
+    this.#segments = segments;
+    const total = segments.reduce((n, s) => n + s.size, 0);
+    if (total >= MAX_RULES) throw new Error(`Too many rules for one engine (${total}).`);
+    this.#base = new Uint32Array(segments.length);
+    this.#segOf = segments.length < 256 ? new Uint8Array(total) : new Uint16Array(total);
+    let base = 0;
+    segments.forEach((s, i) => {
+      this.#base[i] = base;
+      this.#segOf.fill(i, base, base + s.size);
+      base += s.size;
+    });
+    this.#visited = new Uint32Array(total);
+
+    // $badfilter across segments: cancelled ids are left out of every index.
+    const cancelled = new Uint8Array(total);
+    const keys = new Set<string>();
+    for (const s of segments) for (const k of s.badfilterKeys) keys.add(k);
+    let cancelledCount = 0;
+    let badfilters = 0;
+    if (keys.size > 0) {
+      const hashes = new Set([...keys].map(hash31));
+      for (let id = 0; id < total; id++) {
+        const seg = this.#segOf[id] as number;
+        const s = segments[seg] as Segment;
+        const local = id - (this.#base[seg] as number);
+        if ((s.recs[local * STRIDE + R_FLAGS] as number) & F_BADFILTER) continue;
+        if (hashes.has(s.keyHash[local] as number) && keys.has(networkRuleKey(this.ruleAt(id)))) {
+          cancelled[id] = 1;
+          cancelledCount++;
+        }
       }
-      if (rule.document) {
-        // Allows the page itself (plain index) and everything it loads (document index).
-        plain.push(e);
-        documents.push(e);
-        continue;
-      }
-      const isModifier =
-        rule.removeparam !== undefined ||
-        rule.csp !== undefined ||
-        (rule.redirect !== undefined && (rule.exception || rule.redirect.onlyIfBlocked));
-      if (isModifier) modifiers.push(e);
-      else plain.push(e);
-      // A `$redirect=` block rule both blocks and supplies a redirect.
-      if (rule.redirect && !rule.exception && !rule.redirect.onlyIfBlocked) modifiers.push(e);
     }
-    const freq = new Map<string, number>();
-    for (const e of [...plain, ...modifiers]) {
-      for (const t of new Set(patternTokens(e.rule.pattern))) freq.set(t, (freq.get(t) ?? 0) + 1);
-    }
-    this.plain = new RuleIndex(plain, freq);
-    this.modifiers = new RuleIndex(modifiers, freq);
-    this.documentIndex = new RuleIndex(documents, freq);
-    this.cosmeticIndex = new RuleIndex(cosmetic, freq);
+    for (const s of segments)
+      for (let i = 0; i < s.size; i++) if ((s.recs[i * STRIDE] as number) & F_BADFILTER) badfilters++;
+    this.#cancelled = cancelledCount;
+    this.#active = total - cancelledCount - badfilters;
+
+    const merge = (pick: (s: Segment) => Float64Array): Float64Array => {
+      let n = 0;
+      for (const s of segments) n += pick(s).length;
+      const out = new Float64Array(n);
+      let o = 0;
+      segments.forEach((s, i) => {
+        const b = this.#base[i] as number;
+        for (const key of pick(s)) {
+          const id = (key % ID_SPACE) + b;
+          if (cancelled[id]) continue;
+          out[o++] = key - (key % ID_SPACE) + id;
+        }
+      });
+      return out.subarray(0, o).sort();
+    };
+    const mergeGeneric = (pick: (s: Segment) => Uint32Array): Uint32Array => {
+      const out: number[] = [];
+      segments.forEach((s, i) => {
+        for (const local of pick(s)) {
+          const id = local + (this.#base[i] as number);
+          if (!cancelled[id]) out.push(id);
+        }
+      });
+      return Uint32Array.from(out);
+    };
+    const byType = (generic: Uint32Array): Uint32Array[] =>
+      RESOURCE_TYPES.map((_, bit) =>
+        generic.filter((id) => {
+          const [s, r] = this.#loc(id);
+          return ((s.recs[r + R_TYPES] as number) & (1 << bit)) !== 0;
+        }),
+      );
+    this.#indexes = Object.fromEntries(
+      INDEX_KINDS.map((k) => {
+        const generic = mergeGeneric((s) => s.indexes[k].generic);
+        return [
+          k,
+          {
+            host: merge((s) => s.indexes[k].host),
+            token: merge((s) => s.indexes[k].token),
+            context: merge((s) => s.indexes[k].context),
+            generic,
+            genericByType: byType(generic),
+          },
+        ];
+      }),
+    ) as Record<IndexKind, GlobalIndex>;
+  }
+
+  /** The segments this engine was assembled from (to persist them). */
+  segments(): readonly Segment[] {
+    return this.#segments;
   }
 
   stats(): EngineStats {
+    const size = (k: IndexKind) => {
+      const ix = this.#indexes[k];
+      return ix.host.length + ix.token.length + ix.context.length + ix.generic.length;
+    };
+    const p = this.#indexes.plain;
+    let bytes = this.#visited.byteLength + this.#segOf.byteLength;
+    for (const ix of Object.values(this.#indexes)) {
+      bytes += ix.host.byteLength + ix.token.byteLength + ix.context.byteLength + ix.generic.byteLength;
+    }
+    for (const s of this.#segments) bytes += s.recs.byteLength + s.keyHash.byteLength + s.bytes.byteLength;
     return {
-      rules: this.plain.size + this.modifiers.size + this.cosmeticIndex.size,
-      cancelledByBadfilter: this.cancelled,
-      plain: this.plain.stats(),
-      modifiers: this.modifiers.size,
-      documentExceptions: this.documentIndex.size,
-      cosmeticExemptions: this.cosmeticIndex.size,
+      rules: this.#active,
+      cancelledByBadfilter: this.#cancelled,
+      segments: this.#segments.length,
+      plain: {
+        hostnames: p.host.length,
+        tokens: p.token.length,
+        contexts: p.context.length,
+        generic: p.generic.length,
+      },
+      modifiers: size('modifiers'),
+      documentExceptions: size('documents'),
+      cosmeticExemptions: size('cosmetic'),
+      bytes,
     };
   }
 
-  private context(url: string, type: ResourceType, initiator?: string, method?: string): Ctx | null {
+  // --- rule access ------------------------------------------------------------
+
+  #loc(id: number): [Segment, number] {
+    const seg = this.#segOf[id] as number;
+    return [this.#segments[seg] as Segment, (id - (this.#base[seg] as number)) * STRIDE];
+  }
+
+  #tier(id: number): Tier {
+    const [s, r] = this.#loc(id);
+    const f = s.recs[r + R_FLAGS] as number;
+    if (s.layer === 'user') return f & F_EXCEPTION ? 'user-exception' : 'user-block';
+    if (f & F_IMPORTANT) return f & F_EXCEPTION ? 'important-exception' : 'important-block';
+    return f & F_EXCEPTION ? 'exception' : 'block';
+  }
+
+  #rawOptions(s: Segment, r: number): RuleOptions {
+    return JSON.parse(
+      readString(s.bytes, s.recs[r + R_OPT_OFF] as number, s.recs[r + R_OPT_LEN] as number),
+    ) as RuleOptions;
+  }
+
+  #compiledOptions(id: number): CompiledOptions {
+    let o = this.#options.get(id);
+    if (o === undefined) {
+      const [s, r] = this.#loc(id);
+      const raw = this.#rawOptions(s, r);
+      o = { raw };
+      if (raw.initiatorDomains) o.initiatorDomains = compileDomainList(raw.initiatorDomains);
+      if (raw.requestDomains) o.requestDomains = compileDomainList(raw.requestDomains);
+      if (raw.denyallow) o.denyallow = new Set(raw.denyallow);
+      this.#options.set(id, o);
+    }
+    return o;
+  }
+
+  /** Options of a rule that has them (undefined otherwise). */
+  #opts(id: number): RuleOptions | undefined {
+    const [s, r] = this.#loc(id);
+    return (s.recs[r + R_FLAGS] as number) & F_HAS_OPTS ? this.#compiledOptions(id).raw : undefined;
+  }
+
+  /** Decodes a rule into the IR. Used for reporting only, never on the hot path. */
+  ruleAt(id: number): NetworkRule {
+    const [s, r] = this.#loc(id);
+    const rec = s.recs;
+    const f = rec[r + R_FLAGS] as number;
+    const pat = readString(s.bytes, rec[r + R_PAT_OFF] as number, rec[r + R_PAT_LEN] as number);
+    const kind = (f >> KIND_SHIFT) & 3;
+    const anchor = (f >> ANCHOR_SHIFT) & 3;
+    const pattern: NetworkPattern =
+      kind === KIND_ANY
+        ? { kind: 'any' }
+        : kind === KIND_HOSTNAME
+          ? { kind: 'hostname', hostname: pat }
+          : kind === KIND_REGEX
+            ? { kind: 'regex', source: pat }
+            : {
+                kind: 'wildcard',
+                value: pat,
+                anchor: anchor === ANCHOR_START ? 'start' : anchor === ANCHOR_HOSTNAME ? 'hostname' : 'none',
+                anchorEnd: (f & F_ANCHOR_END) !== 0,
+              };
+    const rule: NetworkRule = {
+      origin: { listId: s.listId, line: rec[r + R_LINE] as number, layer: s.layer },
+      raw: readString(s.bytes, rec[r + R_RAW_OFF] as number, rec[r + R_RAW_LEN] as number),
+      exception: (f & F_EXCEPTION) !== 0,
+      important: (f & F_IMPORTANT) !== 0,
+      pattern,
+      matchCase: (f & F_MATCH_CASE) !== 0,
+      party: f & F_FIRST_PARTY ? 'first' : f & F_THIRD_PARTY ? 'third' : 'any',
+      types: rec[r + R_TYPES] as number,
+      badfilter: (f & F_BADFILTER) !== 0,
+    };
+    if (f & F_DOCUMENT) rule.document = true;
+    const cosmetic = COSMETIC_KINDS[(f >> COSMETIC_SHIFT) & 3];
+    if (cosmetic) rule.cosmeticExemption = cosmetic;
+    if (f & F_HAS_OPTS) Object.assign(rule, this.#rawOptions(s, r));
+    return rule;
+  }
+
+  #match(id: number): Match {
+    return { rule: this.ruleAt(id), tier: this.#tier(id) };
+  }
+
+  // --- matching ---------------------------------------------------------------
+
+  #matcher(id: number, s: Segment, r: number, f: number): PatternMatcher {
+    let m = this.#matchers.get(id);
+    if (m === undefined) {
+      const text = readString(s.bytes, s.recs[r + R_PAT_OFF] as number, s.recs[r + R_PAT_LEN] as number);
+      if (f & F_SIMPLE) {
+        const start = ((f >> ANCHOR_SHIFT) & 3) === ANCHOR_START;
+        const end = (f & F_ANCHOR_END) !== 0;
+        m = { kind: start ? (end ? 'equals' : 'starts') : end ? 'ends' : 'includes', text };
+      } else {
+        const kind = (f >> KIND_SHIFT) & 3;
+        const anchor = (f >> ANCHOR_SHIFT) & 3;
+        const pattern: NetworkPattern =
+          kind === KIND_REGEX
+            ? { kind: 'regex', source: text }
+            : {
+                kind: 'wildcard',
+                value: text,
+                anchor: anchor === ANCHOR_START ? 'start' : anchor === ANCHOR_HOSTNAME ? 'hostname' : 'none',
+                anchorEnd: (f & F_ANCHOR_END) !== 0,
+              };
+        m = compilePattern(pattern, (f & F_MATCH_CASE) !== 0);
+      }
+      this.#matchers.set(id, m);
+    }
+    return m;
+  }
+
+  #patternMatches(id: number, s: Segment, r: number, f: number, c: Ctx): boolean {
+    const kind = (f >> KIND_SHIFT) & 3;
+    if (kind === KIND_ANY) return true;
+    if (kind === KIND_HOSTNAME) {
+      const off = s.recs[r + R_PAT_OFF] as number;
+      const len = s.recs[r + R_PAT_LEN] as number;
+      for (const h of c.hostSuffixes) if (bytesEqual(s.bytes, off, len, h)) return true;
+      return false;
+    }
+    const m = this.#matcher(id, s, r, f);
+    if (m === null) return false;
+    const target = kind === KIND_REGEX || f & F_MATCH_CASE ? c.url : c.lowerUrl;
+    if (m instanceof RegExp) return m.test(target);
+    switch (m.kind) {
+      case 'includes':
+        return target.includes(m.text);
+      case 'starts':
+        return target.startsWith(m.text);
+      case 'ends':
+        return target.endsWith(m.text);
+      default:
+        return target === m.text;
+    }
+  }
+
+  #entryMatches(id: number, c: Ctx): boolean {
+    const [s, r] = this.#loc(id);
+    const f = s.recs[r + R_FLAGS] as number;
+    if (((s.recs[r + R_TYPES] as number) & c.typeBit) === 0) return false;
+    if (f & F_THIRD_PARTY && !c.thirdParty) return false;
+    if (f & F_FIRST_PARTY && c.thirdParty) return false;
+    if (f & F_HAS_OPTS) {
+      const o = this.#compiledOptions(id);
+      const methods = o.raw.methods;
+      if (methods) {
+        if (c.method === undefined) {
+          if (methods.include.length > 0) return false;
+        } else if (
+          methods.exclude.includes(c.method) ||
+          (methods.include.length > 0 && !methods.include.includes(c.method))
+        ) {
+          return false;
+        }
+      }
+      if (o.initiatorDomains && !domainListMatches(o.initiatorDomains, c.contextKeys)) return false;
+      if (o.requestDomains && !domainListMatches(o.requestDomains, c.hostKeys)) {
+        return false;
+      }
+      if (o.denyallow && hostnameInSet(o.denyallow, c.hostSuffixes)) return false;
+    }
+    return this.#patternMatches(id, s, r, f, c);
+  }
+
+  #visitRange(keys: Float64Array, key: string, serial: number, c: Ctx, out: number[]): void {
+    const h = hash31(key) * ID_SPACE;
+    const end = h + ID_SPACE;
+    for (let i = lowerBound(keys, h); i < keys.length; i++) {
+      const k = keys[i] as number;
+      if (k >= end) break;
+      this.#visit(k - h, serial, c, out);
+    }
+  }
+
+  #visit(id: number, serial: number, c: Ctx, out: number[]): void {
+    if (this.#visited[id] === serial) return;
+    this.#visited[id] = serial;
+    if (this.#entryMatches(id, c)) out.push(id);
+  }
+
+  /** Ids of matching rules in one index; each rule is tested at most once. */
+  #collect(kind: IndexKind, c: Ctx): number[] {
+    if (++this.#serial === 0xffffffff) {
+      this.#visited.fill(0);
+      this.#serial = 1;
+    }
+    const serial = this.#serial;
+    const ix = this.#indexes[kind];
+    const out: number[] = [];
+    if (ix.host.length > 0) for (const h of c.hostSuffixes) this.#visitRange(ix.host, h, serial, c, out);
+    if (ix.token.length > 0) for (const t of c.tokens) this.#visitRange(ix.token, t, serial, c, out);
+    if (ix.context.length > 0) for (const k of c.contextKeys) this.#visitRange(ix.context, k, serial, c, out);
+    const typed = c.typeBit > 0 ? ix.genericByType[31 - Math.clz32(c.typeBit)] : undefined;
+    for (const id of typed ?? ix.generic) this.#visit(id, serial, c, out);
+    return out;
+  }
+
+  #rank(id: number): number {
+    return TIER_RANK.get(this.#tier(id)) ?? TIERS.length;
+  }
+
+  #sortByTier(ids: number[]): number[] {
+    if (ids.length > 1) {
+      const ranks = new Map(ids.map((id) => [id, this.#rank(id)]));
+      ids.sort((a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0));
+    }
+    return ids;
+  }
+
+  #isException(id: number): boolean {
+    const [s, r] = this.#loc(id);
+    return ((s.recs[r + R_FLAGS] as number) & F_EXCEPTION) !== 0;
+  }
+
+  /** Per-hostname derived data; pages make many requests to few hosts. */
+  readonly #hosts = new Map<string, HostInfo>();
+
+  #host(host: string): HostInfo {
+    let h = this.#hosts.get(host);
+    if (h === undefined) {
+      h = { suffixes: [...hostnameSuffixes(host)], keys: domainKeyList(host) };
+      if (this.#hosts.size >= 4096) this.#hosts.clear();
+      this.#hosts.set(host, h);
+    }
+    return h;
+  }
+
+  #context(url: string, type: ResourceType, initiator?: string, method?: string): Ctx | null {
     const host = hostOf(url);
     if (host === null || host === '') return null;
     const contextUrl = initiator ?? url;
     const contextHost = (initiator === undefined ? host : hostOf(initiator)) ?? host;
     const lowerUrl = url.toLowerCase();
+    const h = this.#host(host);
     return {
-      serial: 0,
       url,
       lowerUrl,
       host,
-      hostSuffixes: [...hostnameSuffixes(host)],
+      hostSuffixes: h.suffixes,
       contextUrl,
-      contextHost,
-      contextKeys: domainKeyList(contextHost),
-      hostKeys: undefined,
+      contextKeys: contextHost === host ? h.keys : this.#host(contextHost).keys,
+      hostKeys: h.keys,
       tokens: urlTokens(lowerUrl),
       typeBit: typeBit(type),
       thirdParty: isThirdParty(host, contextHost),
@@ -327,68 +607,72 @@ export class FilterEngine {
     };
   }
 
-  private collect(index: RuleIndex, c: Ctx): Match[] {
-    // Entries are shared between indexes, so each pass needs a fresh serial.
-    c.serial = ++this.serial;
-    const out: Match[] = [];
-    index.collect(c, out);
-    return out;
-  }
+  /** Contexts of recent pages (for `$document`), keyed by page URL. */
+  readonly #pages = new Map<string, Ctx | null>();
 
   /** `$document` exceptions matching the page that made a sub-request. */
-  private documentAllows(c: Ctx): Match[] {
-    if (c.contextUrl === c.url || this.documentIndex.size === 0) return [];
-    const page = this.context(c.contextUrl, 'document');
-    return page === null ? [] : this.collect(this.documentIndex, page);
+  #documentAllows(c: Ctx): number[] {
+    if (c.contextUrl === c.url) return [];
+    const ix = this.#indexes.documents;
+    if (ix.host.length + ix.token.length + ix.context.length + ix.generic.length === 0) return [];
+    let page = this.#pages.get(c.contextUrl);
+    if (page === undefined) {
+      page = this.#context(c.contextUrl, 'document');
+      if (this.#pages.size >= 256) this.#pages.clear();
+      this.#pages.set(c.contextUrl, page);
+    }
+    return page === null ? [] : this.#collect('documents', page);
   }
 
   match(req: FilterRequest): Decision {
-    const c = this.context(req.url, req.type, req.initiator, req.method);
+    const c = this.#context(req.url, req.type, req.initiator, req.method);
     if (c === null) return { action: 'none', overridden: [] };
-    const matches = this.collect(this.plain, c);
-    matches.push(...this.documentAllows(c));
-    if (matches.length === 0) return { action: 'none', overridden: [] };
-    if (matches.length > 1) matches.sort((a, b) => rank(a) - rank(b));
-    const [decidedBy, ...overridden] = matches as [Match, ...Match[]];
-    if (decidedBy.rule.exception) return { action: 'allow', decidedBy, overridden };
-
-    const redirect = this.pickRedirect(c);
+    const ids = this.#collect('plain', c);
+    ids.push(...this.#documentAllows(c));
+    if (ids.length === 0) return { action: 'none', overridden: [] };
+    const [first, ...rest] = this.#sortByTier(ids) as [number, ...number[]];
+    const decidedBy = this.#match(first);
+    const overridden = rest.map((id) => this.#match(id));
+    if (this.#isException(first)) return { action: 'allow', decidedBy, overridden };
+    const redirect = this.#pickRedirect(c);
     if (redirect) return { action: 'redirect', decidedBy, redirect, overridden };
     return { action: 'block', decidedBy, overridden };
   }
 
-  private pickRedirect(c: Ctx): { resource: string; rule: NetworkRule } | undefined {
-    const mods = this.collect(this.modifiers, c).filter((m) => m.rule.redirect !== undefined);
+  #pickRedirect(c: Ctx): { resource: string; rule: NetworkRule } | undefined {
+    const mods = this.#collect('modifiers', c).filter((id) => this.#opts(id)?.redirect !== undefined);
     if (mods.length === 0) return undefined;
     const disabled = new Set<string>();
-    for (const m of mods) if (m.rule.exception) disabled.add(m.rule.redirect?.resource ?? '');
+    for (const id of mods) if (this.#isException(id)) disabled.add(this.#opts(id)?.redirect?.resource ?? '');
     if (disabled.has('')) return undefined;
-    const candidates = mods
-      .filter((m) => !m.rule.exception && !disabled.has(m.rule.redirect?.resource ?? ''))
-      .sort((a, b) => rank(a) - rank(b));
+    const candidates = this.#sortByTier(
+      mods.filter((id) => !this.#isException(id) && !disabled.has(this.#opts(id)?.redirect?.resource ?? '')),
+    );
     const best = candidates[0];
-    return best?.rule.redirect ? { resource: best.rule.redirect.resource, rule: best.rule } : undefined;
+    if (best === undefined) return undefined;
+    const rule = this.ruleAt(best);
+    return rule.redirect ? { resource: rule.redirect.resource, rule } : undefined;
   }
 
   /** `$removeparam` for an allowed request (used by the webRequest backend). */
   removeParams(req: FilterRequest): RemoveParamResult | null {
-    const c = this.context(req.url, req.type, req.initiator, req.method);
+    const c = this.#context(req.url, req.type, req.initiator, req.method);
     if (c === null) return null;
-    const mods = this.collect(this.modifiers, c).filter((m) => m.rule.removeparam !== undefined);
+    const mods = this.#collect('modifiers', c).filter((id) => this.#opts(id)?.removeparam !== undefined);
     if (mods.length === 0) return null;
     const exempt = new Set<string>();
     let exemptAll = false;
-    for (const m of mods) {
-      if (!m.rule.exception) continue;
-      const v = m.rule.removeparam;
+    for (const id of mods) {
+      if (!this.#isException(id)) continue;
+      const v = this.#opts(id)?.removeparam;
       if (v === true) exemptAll = true;
       else exempt.add(typeof v === 'string' ? v : `/${v?.regex ?? ''}/`);
     }
     if (exemptAll) return null;
     const result: RemoveParamResult = { all: false, names: [], patterns: [], rules: [] };
-    for (const m of mods) {
-      const v = m.rule.removeparam;
-      if (m.rule.exception || v === undefined) continue;
+    for (const id of mods) {
+      const v = this.#opts(id)?.removeparam;
+      if (this.#isException(id) || v === undefined) continue;
       if (v === true) result.all = true;
       else if (typeof v === 'string') {
         if (exempt.has(v)) continue;
@@ -397,21 +681,24 @@ export class FilterEngine {
         if (exempt.has(`/${v.regex}/`)) continue;
         result.patterns.push(new RegExp(v.regex, 'i'));
       }
-      result.rules.push(m.rule);
+      result.rules.push(this.ruleAt(id));
     }
     return result.rules.length > 0 ? result : null;
   }
 
   /** `$csp` directives to add to a document or frame response. */
   cspDirectives(req: FilterRequest): { directives: string[]; rules: NetworkRule[] } {
-    const c = this.context(req.url, req.type, req.initiator, req.method);
+    const c = this.#context(req.url, req.type, req.initiator, req.method);
     const none = { directives: [], rules: [] };
     if (c === null) return none;
-    const mods = this.collect(this.modifiers, c).filter((m) => m.rule.csp !== undefined);
-    const exempt = new Set(mods.filter((m) => m.rule.exception).map((m) => m.rule.csp ?? ''));
+    const mods = this.#collect('modifiers', c).filter((id) => this.#opts(id)?.csp !== undefined);
+    const exempt = new Set(mods.filter((id) => this.#isException(id)).map((id) => this.#opts(id)?.csp ?? ''));
     if (exempt.has('')) return none;
-    const kept = mods.filter((m) => !m.rule.exception && !exempt.has(m.rule.csp ?? ''));
-    return { directives: [...new Set(kept.map((m) => m.rule.csp ?? ''))], rules: kept.map((m) => m.rule) };
+    const kept = mods.filter((id) => !this.#isException(id) && !exempt.has(this.#opts(id)?.csp ?? ''));
+    return {
+      directives: [...new Set(kept.map((id) => this.#opts(id)?.csp ?? ''))],
+      rules: kept.map((id) => this.ruleAt(id)),
+    };
   }
 
   /**
@@ -421,11 +708,13 @@ export class FilterEngine {
    */
   cosmeticExemptions(pageUrl: string): CosmeticExemptions {
     const out: CosmeticExemptions = { elemhide: false, generichide: false, specifichide: false };
-    const c = this.context(pageUrl, 'document');
+    const c = this.#context(pageUrl, 'document');
     if (c === null) return out;
     c.typeBit = -1; // every type bit set
-    for (const m of [...this.collect(this.cosmeticIndex, c), ...this.collect(this.documentIndex, c)]) {
-      out[m.rule.cosmeticExemption ?? 'elemhide'] = true;
+    for (const id of [...this.#collect('cosmetic', c), ...this.#collect('documents', c)]) {
+      const [s, r] = this.#loc(id);
+      const kind = COSMETIC_KINDS[((s.recs[r + R_FLAGS] as number) >> COSMETIC_SHIFT) & 3];
+      out[kind ?? 'elemhide'] = true;
     }
     return out;
   }

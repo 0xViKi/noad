@@ -7,5 +7,11 @@
   "description": "Subscriptions, safe update pipeline, version retention, rollback, list intelligence.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/rule-parser": "workspace:*",
+    "@noad/shared-types": "workspace:*",
+    "@noad/storage": "workspace:*",
+    "valibot": "^1.6.0"
   }
 }

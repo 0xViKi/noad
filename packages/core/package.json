@@ -11,6 +11,8 @@
   "dependencies": {
     "@noad/shared-types": "workspace:*",
     "@noad/browser-adapters": "workspace:*",
-    "@noad/storage": "workspace:*"
+    "@noad/storage": "workspace:*",
+    "@noad/catalog": "workspace:*",
+    "@noad/filter-list-manager": "workspace:*"
   }
 }

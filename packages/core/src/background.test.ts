@@ -10,12 +10,20 @@ const newStats = () => new StatsRecorder({ local: memoryStorageArea(), flushDela
 
 const ctx = { sender: 'extension-page' as const, tabId: undefined, frameId: undefined, url: undefined };
 
-function fakeBackend(fail = false): EnforcementBackend & { applied: ProtectionSettings[] } {
+function fakeBackend(
+  fail = false,
+): EnforcementBackend & { applied: ProtectionSettings[]; refreshed: string[][] } {
   const applied: ProtectionSettings[] = [];
+  const refreshed: string[][] = [];
   let status: BackendStatus = { kind: 'dnr', ready: false, active: [], rules: null, error: null };
   return {
     kind: 'dnr',
     applied,
+    refreshed,
+    refresh(ids) {
+      refreshed.push([...ids]);
+      return Promise.resolve();
+    },
     apply(settings) {
       applied.push(settings);
       if (fail) {

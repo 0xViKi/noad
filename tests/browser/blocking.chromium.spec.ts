@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { loadScript, rpc, waitReady } from './helpers.ts';
 
 /**
  * Real blocking through the bundled static rulesets (Chromium Standard).
@@ -33,42 +33,13 @@ const AD = () => `http://adserver.test:${port}/ads.js`;
 const TRACKER = () => `http://stats.test:${port}/matomo.js`;
 const THIRD_PARTY_LIB = () => `http://cdn.thirdparty.test:${port}/lib.js`;
 
-/** Loads a script from the page and reports whether it ran or was blocked. */
-function loadScript(page: Page, src: string): Promise<'loaded' | 'blocked'> {
-  return page.evaluate(
-    (url) =>
-      new Promise<'loaded' | 'blocked'>((resolve) => {
-        const s = document.createElement('script');
-        s.src = url;
-        s.onload = () => resolve('loaded');
-        s.onerror = () => resolve('blocked');
-        document.head.append(s);
-      }),
-    src,
-  );
-}
-
-async function rpc(page: Page, method: string, params?: unknown): Promise<unknown> {
-  return page.evaluate(
-    async ([m, p]) => {
-      const res = await chrome.runtime.sendMessage<
-        unknown,
-        { ok: boolean; result?: unknown; error?: unknown }
-      >({ noad: 1, method: m, params: p });
-      if (!res.ok) throw new Error(JSON.stringify(res.error));
-      return res.result;
-    },
-    [method, params] as const,
-  );
-}
-
 test.describe('Chromium Standard: blocking with bundled lists', () => {
   test('modes, global switch and site pause', async ({ context, openExtensionPage }) => {
     const ui = await openExtensionPage('popup.html');
-    const state = (await rpc(ui, 'protection.get')) as {
-      settings: { mode: string };
-      backend: { active: string[] };
-    };
+    type State = { settings: { mode: string }; backend: { ready: boolean; active: string[] } };
+    // The rulesets are enabled at startup, which may still be running.
+    await expect.poll(async () => ((await rpc(ui, 'protection.get')) as State).backend.ready).toBe(true);
+    const state = (await rpc(ui, 'protection.get')) as State;
     expect(state.settings.mode).toBe('medium');
     expect(state.backend.active).toEqual(expect.arrayContaining(['easylist', 'easyprivacy']));
 
@@ -116,6 +87,7 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
 
   test('counts blocks per page, per day and per domain', async ({ context, openExtensionPage }) => {
     const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
     const page = await context.newPage();
     await page.goto(`http://news.test:${port}/`);
     expect(await loadScript(page, `${AD()}?s1`)).toBe('blocked');

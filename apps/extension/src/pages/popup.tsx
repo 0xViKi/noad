@@ -173,6 +173,16 @@ function Popup() {
     rpc.call('capabilities.get').then(setCaps, () => undefined);
   }, []);
 
+  // While filters load (startup, a list update), follow the backend until it is ready.
+  const loading = state !== null && !state.backend.ready;
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setInterval(() => {
+      rpc.call('protection.get').then(setState, () => undefined);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [loading]);
+
   // Page counters move while the popup is open.
   useEffect(() => {
     if (!tab) return;

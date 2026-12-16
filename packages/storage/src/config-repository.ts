@@ -1,10 +1,12 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV2Schema,
+  ConfigV3Schema,
   DEFAULT_MODE,
   MAX_PAUSED_SITES,
   defaultConfig,
+  defaultListSettings,
+  type ListSettings,
   type Config,
   type ConfigPatch,
   type Diagnostic,
@@ -28,6 +30,11 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       schemaVersion: 2,
       protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [] },
     }),
+  },
+  {
+    from: 2,
+    describe: 'Add list settings: automatic updates on, no lists turned off, no custom lists.',
+    migrate: (input) => ({ ...input, schemaVersion: 3, lists: defaultListSettings() }),
   },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
@@ -68,7 +75,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV2Schema,
+      schema: opts.schema ?? ConfigV3Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -162,6 +169,11 @@ export class ConfigRepository {
       }
       return { ...current, protection: { ...current.protection, pausedSites: sites } };
     });
+  }
+
+  /** List settings; the result is validated like every write. */
+  updateLists(change: (lists: ListSettings) => ListSettings): Promise<Config> {
+    return this.#mutate((current) => ({ ...current, lists: change(current.lists) }));
   }
 
   markOnboardingComplete(): Promise<Config> {

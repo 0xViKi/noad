@@ -294,7 +294,9 @@ flowchart TB
 | Session rules | 5,000 | temporary overrides |
 | Regex rules | 1,000 per scope | regex filters, after rewriting to `urlFilter` where possible |
 
-Because static rulesets can only change with a new release, list updates downloaded at runtime are applied as a **delta**. Rules removed since the bundled snapshot are disabled with `updateStaticRules`. Added rules go into the dynamic pool. Host-only rules are packed many per DNR rule via `requestDomains` to save budget. The dashboard shows a live **rule-budget meter**. When a budget is exceeded, the compiler drops the lowest-value rules deterministically and reports exactly which ones.
+Because static rulesets can only change with a new release, list updates downloaded at runtime are applied as a **delta** (`rule-compiler/src/delta.ts`, `browser-adapters/src/dnr-delta.ts`). The downloaded version is compiled exactly as the build compiles the snapshot and diffed rule by rule against the bundled ruleset: rules it no longer has are disabled with `updateStaticRules`, rules it gained go into the dynamic pool (ids from 1,000,000). Regexes not already in the bundled ruleset are checked with `isRegexSupported` first, since one bad regex makes Chromium refuse the whole batch. Deltas are cached per list version. Host-only rules are packed many per DNR rule via `requestDomains`, so a changed hostname replaces one packed rule.
+
+Deltas share a budget kept below the browser's limits, leaving room for user rules: 25,000 dynamic rules, 4,000 unsafe, 800 regex and 5,000 disabled static rules. They are allocated in a fixed order (catalogue order, then custom lists; within a list, highest priority first); rules that do not fit are dropped and reported per list. All dynamic rules are replaced in one `updateDynamicRules` call; if Chromium refuses it, the previous rules stay. `lists.budget` reports the live counts read from the browser (the dashboard's **rule-budget meter**). Blocks by added rules are attributed to their list in statistics. Chromium Full applies only the disabling half (`disable-only`): its engine enforces the update in full, and the backstop must not keep blocking what a list removed.
 
 **Firefox (webRequest).** The full engine runs in the background with blocking `webRequest`, giving exact attribution, CNAME uncloaking (`dns.resolve`), HTML filtering (`filterResponseData`) and TLS info (`getSecurityInfo`). DNR is also available in Firefox, but we don't use it for list rules there; we may use it later for startup-race coverage before the event page wakes.
 
@@ -337,34 +339,41 @@ The DNS dashboard explains the four layers (extension filtering, browser secure-
 
 ## 8. Filter-list management: the safe update pipeline
 
+Implemented in `packages/filter-list-manager` (Phase 4.3); the background's `ListService` (`packages/core/src/lists.ts`) schedules it and exposes it over RPC (`lists.*`, extension pages only).
+
 ```mermaid
 sequenceDiagram
-  participant SCH as Scheduler (alarms)
-  participant FLM as filter-list-manager
-  participant NET as fetch (HTTPS)
-  participant P as parser + compiler
-  participant STO as storage (IndexedDB)
+  participant SCH as Hourly alarm (noad-list-updates)
+  participant FLM as ListManager (one operation at a time)
+  participant NET as fetch
+  participant STO as IndexedDB (ListStore)
   participant ENF as enforcement backend
-  SCH->>FLM: list X due
-  FLM->>NET: GET (If-None-Match / If-Modified-Since, timeout, size cap)
-  NET-->>FLM: body (streamed, aborted if > cap)
-  FLM->>FLM: content-type + format sniff, UTF-8 validation, sanity checks
-  FLM->>P: parse + compile (chunked, yields to event loop)
-  P-->>FLM: IR + diagnostics + stats
-  FLM->>FLM: verify: rule count within ±X% of previous, error ratio < threshold
-  alt verification passes
-    FLM->>STO: write version N+1 (keep N, N-1)
-    FLM->>ENF: atomic swap (single updateDynamicRules / snapshot pointer flip)
-    ENF-->>FLM: ok
-  else fails at any step
-    FLM->>FLM: keep version N active, record failure, backoff retry
+  SCH->>FLM: lists that are due (auto-update on)
+  FLM->>NET: GET, credentials omitted, If-None-Match / If-Modified-Since, 60 s timeout
+  NET-->>FLM: body, streamed and aborted past 25 MiB
+  FLM->>FLM: final URL still HTTPS, content type, strict UTF-8, format sniff
+  FLM->>NET: !#include files (same origin and directory, 2 levels, shared size cap)
+  FLM->>FLM: normalise, SHA-256, parse and analyse, sanity gates
+  alt gates pass
+    FLM->>STO: store version, flip the active pointer
+    FLM->>ENF: refresh(list)
+    alt activation fails
+      FLM->>STO: flip back (automatic rollback)
+    end
+  else a gate fails
+    FLM->>STO: hold the download for the user (accept or discard)
+  else download or format fails
+    FLM->>FLM: keep the version in use, record the error, back off
   end
 ```
 
-- **Atomicity.** Chromium: one `updateDynamicRules({removeRuleIds, addRules})` call is atomic. If it rejects, the previous rules remain. Firefox: the new snapshot is built off to the side, and a single pointer is flipped.
-- **Retention.** Two prior versions per list. Rollback is a one-click action, and is automatic if activation fails.
-- **Sanity gates** (configurable): maximum download size (default 25 MB), a minimum valid-line ratio, and a maximum ±% change in rule count from the last version. Failing a gate keeps the old version and produces a warning the user can override.
-- **Intelligence** is computed from the IR: exact and normalised duplicates across lists, overlap (Jaccard on hostname sets and normalised rule text), invalid and unsupported counts, staleness (`! Expires:` plus last-modified), size outliers, and suspicious sources (plain HTTP, recently changed host, lists that only contain `@@` exceptions for broad domains). Warnings are explained and never acted on automatically.
+- **Untrusted input.** List servers are untrusted. Only HTTPS (plain HTTP only to `localhost`, `127.0.0.1` or `[::1]`), no credentials in URLs, no cookies sent, a redirect to a non-HTTPS address is refused, HTML/JSON/binary bodies are refused before parsing, and invalid UTF-8 is an error. `!#include` may reach only the list's own directory (or below) on the same origin, two levels deep, each file once, within the same size cap. An imported file is sniffed the same way and its include lines are never fetched. `packages/filter-list-manager/src/hostile.test.ts` covers these cases.
+- **Sanity gates.** No rules at all; fewer than half the content lines valid (from 20 content lines); more than 50 % of rules lost, or more than 4× growth, against a previous version of at least 100 rules; more than 500,000 rules. A gated download is **held**: the version in use stays, and the user sees the problems and can accept or discard it.
+- **Versions.** Each list keeps up to three downloaded versions (plus the bundled snapshot for catalogue lists). Rollback moves to the next older version, finally the bundled one, and remembers the version it left, so the same download is not activated again by the next check. Activation failure rolls back automatically.
+- **Schedule.** The next check follows the list's `! Expires:` header, clamped to 12 h–14 d (4 d without one). Failures back off 1 h, doubling, up to 24 h. Unchanged downloads (304, or the same hash) cost nothing more.
+- **Activation.** Firefox and Chromium Full rebuild the engine with the new version off to the side; the old engine serves until the swap (segments of unchanged lists come from the cache). Chromium Standard enforces the version as a DNR delta (§5.5).
+- **Custom lists.** Up to 20, subscribed by URL (the host must be granted first) or imported from a file. Only lists with a downloaded version are enforced. Their rules are always "added" rules on Chromium Standard.
+- **Intelligence** (Phase 4.4) will be computed from the IR: duplicates and overlap across lists, invalid and unsupported counts, staleness, size outliers and suspicious sources. Warnings are explained and never acted on automatically.
 
 ---
 
@@ -373,8 +382,8 @@ sequenceDiagram
 | Data | Store | Notes |
 |---|---|---|
 | Settings, profiles, per-site policies, my rules | `storage.local` (`config:v{n}`) | small, JSON, schema-versioned |
-| Raw list versions (N, N-1, N-2) | IndexedDB `lists` | text, compressed with `CompressionStream` where available |
-| Compiled snapshots, cosmetic bundles | IndexedDB `compiled` | binary |
+| Downloaded list versions (up to 3 per list) and update state | IndexedDB blob store, `list/<id>/text/<seq>` and `list/<id>/meta` | text; state validated on read (unreadable state starts fresh) |
+| Compiled engine segments; Chromium DNR deltas | IndexedDB blob store, `seg/…` and `dnrdelta/<id>/<version>` | binary / JSON; caches, rebuilt when missing |
 | Catalogue cache | IndexedDB `catalog` | |
 | Statistics | IndexedDB `stats` | **daily aggregates only**: counts by category, list and blocked third-party domain; 30-day default retention |
 | Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
@@ -390,18 +399,18 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 
 ## 10. Performance budgets (to be enforced in CI from Phase 3)
 
-| Metric | Budget | Measured by | Phase 3 measurement (`docs/BENCHMARKS.md`) |
+| Metric | Budget | Measured by | Phase 4 measurement (`docs/BENCHMARKS.md`) |
 |---|---|---|---|
-| Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `scripts/bench.ts` | 0.59 s ✅ |
-| Snapshot restore (background cold start) | < 50 ms | browser perf test | not built; full rebuild takes 0.8 s in Medium ❌ |
-| Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | 0.07 ms (EasyList + EasyPrivacy), 0.13 ms (Medium) ❌ |
-| Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 57 MiB (Medium) ❌ |
+| Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `scripts/bench.ts` | 0.46 s ✅ |
+| Snapshot restore (background cold start) | < 50 ms | browser perf test | Node: 23 ms (Medium), 37 ms (Aggressive) ✅; not yet measured in a browser |
+| Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | steady state (best of 3): 0.034 ms (Medium) ✅; single cold run 0.06 ms ⚠ |
+| Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
 | Popup first render | < 150 ms | Playwright trace | not measured |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
 | Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test | n/a (Phase 5) |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus | n/a |
 
-The three missed engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. They are Phase 4 work: a compact rule store, the snapshot, and the match hot path. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
+The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
 
 The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. We never claim zero overhead.
 

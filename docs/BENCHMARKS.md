@@ -14,32 +14,42 @@ The script measures:
 
 ## Results
 
-These figures come from 2026-12-15, a Linux container (x64), Node 22.23. They are single runs, so
-expect about ±15% noise. Compare runs only on the same machine.
+These figures come from 2026-12-16, a Linux container (x64), Node 22.23, after the Phase 4 compact
+engine. Single runs except the "best of 3" column, so expect about ±15% noise. Compare runs only on
+the same machine.
 
-| Mode (lists) | Network rules | NoAd parse + build | Ghostery parse + build | NoAd memory | Ghostery memory | NoAd match mean / p99 | Ghostery match mean / p99 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Light (4) | 62,165 | 542 ms | 255 ms | 33 MiB | 2.9 MiB | 28 / 100 µs | 18 / 66 µs |
-| Medium (6, default) | 120,423 | 770 ms | 559 ms | 57 MiB | 5.1 MiB | 40 / 129 µs | 101 / 334 µs |
-| Strong (10) | 129,531 | 816 ms | 487 ms | 62 MiB | 5.5 MiB | 46 / 146 µs | 106 / 413 µs |
-| Aggressive (11) | 220,285 | 1,270 ms | 776 ms | 98 MiB | 6.8 MiB | 42 / 127 µs | 86 / 362 µs |
-| EasyList + EasyPrivacy | 110,996 | 588 ms | 497 ms | 48 MiB | 4.5 MiB | 17 / 71 µs | 6 / 24 µs |
+"Restore" is what the extension does at start when a cached snapshot exists: deserialise each list's
+segment from IndexedDB and assemble the engine, with no parsing. "Parse + build" happens only when a
+list or the engine code changes; its result is then cached.
 
-The DNR compile of all lists takes about 0.7–0.9 s. It runs at build time and does not affect users.
+| Mode (lists) | Network rules | NoAd parse + build | Ghostery parse + build | Snapshot | NoAd restore | NoAd memory | Ghostery memory | NoAd match mean / p99 / p99 best of 3 | Ghostery match mean / p99 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Light (4) | 62,165 | 453 ms | 251 ms | 5.0 MiB | 14 ms | 6.0 MiB | 2.9 MiB | 15 / 51 / 29 µs | 15 / 54 µs |
+| Medium (6, default) | 120,423 | 619 ms | 360 ms | 9.2 MiB | 23 ms | 11.0 MiB | 5.1 MiB | 17 / 60 / 34 µs | 96 / 306 µs |
+| Strong (10) | 129,531 | 808 ms | 437 ms | 10.1 MiB | 34 ms | 12.0 MiB | 5.5 MiB | 20 / 68 / 39 µs | 99 / 356 µs |
+| Aggressive (11) | 220,285 | 1,075 ms | 662 ms | 16.6 MiB | 37 ms | 19.7 MiB | 6.7 MiB | 18 / 57 / 36 µs | 81 / 320 µs |
+| EasyList + EasyPrivacy | 110,996 | 455 ms | 356 ms | 7.8 MiB | 19 ms | 9.2 MiB | 4.5 MiB | 11 / 38 / 19 µs | 4 / 18 µs |
+
+Phase 3, for comparison (2026-12-15): Medium used 57 MiB and 770 ms to build at every start, with 40 µs
+mean and 129 µs p99; Aggressive used 98 MiB and 1,270 ms.
+
+The DNR compile of all lists takes about 0.4–0.8 s. It runs at build time and does not affect users.
 
 ## Reading the numbers
 
-- **Matching is fast enough.** A page with 100 requests costs NoAd about 4 ms in total. With the uBO
-  lists loaded, NoAd's p99 is about 2.5× lower than Ghostery's. Ghostery is faster on EasyList and
+- **Matching is fast.** A page with 100 requests costs NoAd about 2 ms in total. With the uBO lists
+  loaded, NoAd's p99 is about 5× lower than Ghostery's. Ghostery is still faster on EasyList and
   EasyPrivacy alone.
-- **Startup.** The engine is built synchronously when the background starts, or when the mode
-  changes: about 0.8 s for Medium and 1.3 s for Aggressive.
+- **p99 and the 50 µs budget.** In steady state (best of 3 runs) p99 is 29–39 µs in every mode. A
+  single run measures 51–68 µs, because garbage collection and JIT tiering land inside the timed
+  calls. The budget is met in steady state, not in a single cold run.
+- **Startup.** With a cached snapshot the engine is ready in 14–37 ms. Without one (first install,
+  list or engine change), the background parses and compiles each list, yielding to the event loop
+  between lists so extension pages stay responsive, and then caches the result.
   - Firefox holds requests that arrive meanwhile until the engine is ready.
-  - Chromium Full lets them through, because Chromium needs a synchronous answer and the planned
-    DNR backstop is not built yet (ADR-0012).
+  - Chromium Full keeps its DNR rulesets enabled at all times (ADR-0012), so requests made before the
+    engine is ready are still filtered by the bundled rulesets.
   - Chromium Standard does not build this engine; it uses static DNR rulesets.
-- **Memory is NoAd's weak point.** NoAd keeps every parsed rule as an object, about 300 bytes each,
-  so that the logger and explanations can show the source rule. Ghostery serialises its engine into
-  compact typed arrays. On Firefox and Chromium Full, NoAd uses about 10× more memory than Ghostery.
-  A compact rule store is planned for Phase 4. The targets are under 25 MiB for Medium and an
-  engine served from a cached snapshot instead of being re-parsed at start.
+- **Memory.** Rules live in typed arrays and a UTF-8 byte table, one segment per list. A rule is
+  decoded only when it matches or is shown, through bounded caches. Memory is 2–3× Ghostery's,
+  down from 10×.
