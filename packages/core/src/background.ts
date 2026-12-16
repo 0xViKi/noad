@@ -1,3 +1,4 @@
+import type { PageReports } from './page-reports.ts';
 import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
   getHostAccess,
@@ -43,6 +44,8 @@ export interface BackgroundDeps {
   /** NoAd's blocked page; without it, blocked pages show the browser's error. */
   blocked?: BlockedPageService;
   /** What NoAd would do with a domain (Dashboard → DNS), per backend. */
+  /** Content-script reports (cost, paywall mark). */
+  pages?: PageReports;
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
 }
 
@@ -164,6 +167,8 @@ export function createRpcHandlers(
       if (!deps.blocked) throw new Error('The blocked page is not available.');
       return deps.blocked.proceed(ctx);
     },
+    'page.report': (p, ctx) => deps.pages?.report(ctx, p) ?? null,
+    'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
@@ -307,8 +312,12 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   });
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
-    if (change.status === 'loading') deps.stats.resetTab(tabId);
+    if (change.status === 'loading') {
+      deps.stats.resetTab(tabId);
+      deps.pages?.forgetTab(tabId);
+    }
   });
+  deps.api.tabs.onRemoved?.addListener((tabId) => deps.pages?.forgetTab(tabId));
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.stats.removeTab(tabId));
   // Enforce stored settings now (also migrates and warms the config).
   void protection.sync().catch(() => undefined);

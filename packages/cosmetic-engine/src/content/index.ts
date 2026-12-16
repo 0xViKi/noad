@@ -7,8 +7,10 @@
  */
 import type { FrameCosmetics, ProceduralFilter } from '@noad/shared-types';
 import { select, validate, watchedAttributes } from './evaluate.ts';
+import { type CostMeter, ScrollGuard } from './overlays.ts';
 
 export { select, validate, watchedAttributes } from './evaluate.ts';
+export { type CostMeter, ScrollGuard, marksPaywall } from './overlays.ts';
 
 /** Sends one request to the background; resolves to null when it fails. */
 export type Send = <T>(method: string, params?: unknown) => Promise<T | null>;
@@ -27,6 +29,12 @@ type Pass = (records: readonly MutationRecord[] | null) => void;
 /** Runs `pass` after DOM changes, at most once per delay, slowing down when passes are expensive. */
 class Scheduler {
   #delay = BASE_DELAY_MS;
+  readonly #meter: CostMeter | null;
+
+  constructor(meter: CostMeter | null) {
+    this.#meter = meter;
+  }
+
   #timer: ReturnType<typeof setTimeout> | null = null;
   #records: MutationRecord[] = [];
   readonly #passes: Pass[] = [];
@@ -58,6 +66,10 @@ class Scheduler {
       }
     }
     const spent = performance.now() - start;
+    if (this.#meter) {
+      this.#meter.ms += spent;
+      this.#meter.passes++;
+    }
     this.#delay = spent > PASS_BUDGET_MS ? Math.min(this.#delay * 2, MAX_DELAY_MS) : BASE_DELAY_MS;
   }
 }
@@ -138,9 +150,16 @@ export class Surveyor {
   }
 
   #element(el: Element): void {
-    const id = el.id;
-    if (id !== '' && KEY_NAME.test(id)) this.#add(`#${id}`);
-    for (const c of el.classList) if (KEY_NAME.test(c)) this.#add(`.${c}`);
+    const id = el.getAttribute('id');
+    if (id !== null && id !== '' && KEY_NAME.test(id)) this.#add(`#${id}`);
+    const cls = el.getAttribute('class');
+    if (cls === null || cls === '') return;
+    // The attribute string, not classList: no token list object per element.
+    if (!cls.includes(' ') && !cls.includes('\t') && !cls.includes('\n')) {
+      if (KEY_NAME.test(cls)) this.#add(`.${cls}`);
+      return;
+    }
+    for (const c of cls.split(/\s+/)) if (c !== '' && KEY_NAME.test(c)) this.#add(`.${c}`);
   }
 
   scan(root: Element): void {
@@ -166,11 +185,26 @@ export class Surveyor {
 }
 
 /** Starts cosmetic filtering in this frame. Returns a stop function. */
-export async function startCosmetics(doc: Document, send: Send): Promise<() => void> {
+export async function startCosmetics(
+  doc: Document,
+  send: Send,
+  meter: CostMeter | null = null,
+): Promise<() => void> {
   const page = await send<FrameCosmetics>('cosmetic.page');
-  if (page === null || (page.procedural.length === 0 && !page.generic)) return () => undefined;
+  const started = performance.now();
+  try {
+    return start(doc, send, page, meter);
+  } finally {
+    if (meter) meter.ms += performance.now() - started;
+  }
+}
 
-  const scheduler = new Scheduler();
+function start(doc: Document, send: Send, page: FrameCosmetics | null, meter: CostMeter | null): () => void {
+  const top = doc.defaultView !== null && doc.defaultView === doc.defaultView.top;
+  const overlays = page?.overlays === true && top;
+  if (page === null || (page.procedural.length === 0 && !page.generic && !overlays)) return () => undefined;
+
+  const scheduler = new Scheduler(meter);
   const runner = page.procedural.length > 0 ? new ProceduralRunner(doc, page.token, page.procedural) : null;
   if (runner !== null && runner.size > 0) scheduler.add(() => runner.run());
   if (page.generic) {
@@ -180,16 +214,37 @@ export async function startCosmetics(doc: Document, send: Send): Promise<() => v
     });
   }
 
+  if (overlays) {
+    const guard = new ScrollGuard(doc, meter);
+    scheduler.add(() => guard.schedule());
+    const later = () => {
+      guard.schedule(0);
+      setTimeout(() => guard.schedule(0), 1000);
+      setTimeout(() => guard.schedule(0), 3000);
+    };
+    if (doc.readyState === 'complete') later();
+    else doc.defaultView?.addEventListener('load', later, { once: true });
+    // Scroll locks are often set on <html> or <body> alone (a class or inline style).
+    const lockWatch = new MutationObserver(() => guard.schedule());
+    const watchRoot = (el: Element | null) =>
+      el && lockWatch.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+    watchRoot(doc.documentElement);
+    if (doc.body) watchRoot(doc.body);
+    else doc.addEventListener('DOMContentLoaded', () => watchRoot(doc.body), { once: true });
+  }
+
   const attrs = ['id', 'class', ...(runner ? watchedAttributes(page.procedural) : [])];
   const observer = new MutationObserver((records) => scheduler.queue(records));
   const root = doc.documentElement;
   if (root)
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: attrs });
 
-  // A full pass now (elements parsed so far) and once the document is complete.
+  // A full pass now (elements parsed so far). The observer reports every
+  // element the parser adds later, so the document is not scanned again; at
+  // DOMContentLoaded only the procedural filters run once more (styles loaded).
   scheduler.queue(null);
-  if (doc.readyState === 'loading') {
-    doc.addEventListener('DOMContentLoaded', () => scheduler.queue(null), { once: true });
+  if (doc.readyState === 'loading' && runner !== null && runner.size > 0) {
+    doc.addEventListener('DOMContentLoaded', () => scheduler.queue([]), { once: true });
   }
   return () => observer.disconnect();
 }

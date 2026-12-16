@@ -325,6 +325,9 @@ Deltas share a budget kept below the browser's limits, leaving room for user rul
 
 - `cosmetic.page`: injects the frame's stylesheet (domain-scoped hides, high-generic hides, `:style()` rules, and attribute rules for procedural hiding) and returns the procedural filters plus a random attribute token;
 - `cosmetic.generic`: given the class and id names the surveyor found, injects the matching low-generic selectors.
+- `page.report` (P5.5e): once per frame, 2 s after load, the script's own main-thread cost and, from the top frame, whether the site marks the page as not free (`isAccessibleForFree: false`). Stored in memory per tab, at most 50 frames, cleared when the tab loads a new page or closes; the popup reads it with `page.info`. It records facts about the sender's own frame only and changes no setting.
+
+**Overlays (P5.5e).** In Strong and Aggressive mode the top frame's content script also runs a scroll guard: when `html` or `body` is locked with `overflow: hidden`, the page is taller than the window, no visible fixed element covers the centre of the window (`elementsFromPoint`), and a fixed element within four levels of `body` has no layout box (hidden), it sets `overflow-y: auto !important` inline on the locked elements, and removes it again if a visible overlay comes back. NoAd never clicks, answers or dismisses a consent tool.
 
 Every selector becomes its own `selector{display:none!important}` rule, so an invalid one only loses itself. Selectors and declarations are checked first: no braces, comments, unbalanced strings or brackets, `url()`, `@import` or `image-set()`. Exceptions (`#@#`) apply across lists. `$elemhide`, `$generichide`, `$specifichide` and `$document` exceptions are matched by a small filter engine built from those rules alone. Not yet handled: `about:blank` and `srcdoc` frames (no hostname of their own), `:others()`, `:matches-prop()`, `:shadow-dom()` and `:-abp-properties()` (dropped with a reason).
 
@@ -450,12 +453,12 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
 | Popup first render | < 150 ms | Playwright trace | not measured |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test | n/a (Phase 5) |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅, Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus | n/a |
 
 The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
 
-The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. We never claim zero overhead.
+The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. Revision (Phase 5): the Firefox content-script budget is 5 ms. Firefox measured 3.2–4.3 ms on the idle fixture, and a cheaper scan did not change it (`docs/BENCHMARKS.md`). We never claim zero overhead.
 
 ---
 

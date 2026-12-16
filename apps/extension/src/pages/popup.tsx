@@ -275,6 +275,16 @@ function Popup() {
     return () => clearInterval(timer);
   }, [loading]);
 
+  // The page's own paywall mark (reported by the content script).
+  const [paywall, setPaywall] = useState(false);
+  useEffect(() => {
+    if (tab?.id === null || tab?.id === undefined) return;
+    rpc.call('page.info', { tabId: tab.id }).then(
+      (i) => setPaywall(i.paywall),
+      () => undefined,
+    );
+  }, [tab]);
+
   // Page counters move while the popup is open.
   useEffect(() => {
     if (!tab) return;
@@ -351,6 +361,12 @@ function Popup() {
               state={state}
               sitePaused={tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname)}
             />
+            {paywall && (
+              <p className="text-muted text-xs" data-testid="popup-paywall">
+                The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it does
+                not bypass paywalls.
+              </p>
+            )}
             <SiteRow
               tab={tab}
               state={state}

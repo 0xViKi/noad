@@ -31,6 +31,7 @@ import type { LoggerRead } from './logger.ts';
 import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
+import type { PageInfo } from './page.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -66,6 +67,19 @@ export const RPC_METHODS = {
   // Content scripts: page-scoped and read-only. The page is the sender's own frame
   // (tab, frame and URL from the browser), never something the script names.
   'cosmetic.page': { params: NoParams, allowedFrom: ['content-script'] },
+  // Once per frame load: the script's own cost, and (top frame) the paywall mark.
+  'page.report': {
+    params: v.strictObject({
+      costMs: v.pipe(v.number(), v.minValue(0), v.maxValue(600_000)),
+      passes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1_000_000)),
+      paywall: v.optional(v.boolean()),
+    }),
+    allowedFrom: ['content-script'],
+  },
+  'page.info': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
   'cosmetic.generic': {
     params: v.strictObject({
       keys: v.pipe(
@@ -283,6 +297,8 @@ export interface RpcResults {
   'logger.read': LoggerRead;
   'logger.clear': { cleared: true };
   'cosmetic.page': FrameCosmetics | null;
+  'page.report': null;
+  'page.info': PageInfo;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;

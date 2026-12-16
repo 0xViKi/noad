@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <title>spa</title>
+  </head>
+  <body>
+    <nav><a id="go" href="/spa/two">Page two</a></nav>
+    <main id="view"><p id="home">Home view</p></main>
+    <script>
+      // A single-page app: the view changes without a page load.
+      document.getElementById('go').addEventListener('click', (e) => {
+        e.preventDefault();
+        history.pushState({}, '', '/spa/two');
+        setTimeout(() => {
+          document.getElementById('view').innerHTML =
+            '<p id="two">Page two view</p>' +
+            '<div class="sticky-ad" id="spa-sticky">ad</div>' +
+            '<div class="ad--300x250" id="spa-generic">ad</div>' +
+            '<div class="cookie-recipe" id="spa-recipe">Cookie recipe</div>';
+        }, 50);
+      });
+    </script>
+  </body>
+</html>

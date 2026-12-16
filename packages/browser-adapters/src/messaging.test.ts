@@ -36,6 +36,8 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'logger.read': notInTest,
     'logger.clear': notInTest,
     'cosmetic.page': () => null,
+    'page.report': () => null,
+    'page.info': () => ({ paywall: false, contentCost: [] }),
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
       throw new Error('not in test');

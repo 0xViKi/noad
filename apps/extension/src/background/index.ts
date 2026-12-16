@@ -27,6 +27,7 @@ import { filterHtml } from '@noad/cosmetic-engine/html';
 import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
   BlockedPageService,
+  PageReports,
   CosmeticService,
   type DnrRuleInfo,
   RequestLogger,
@@ -531,4 +532,5 @@ startBackground({
   logger,
   blocked,
   dnsCheck,
+  pages: new PageReports(),
 });

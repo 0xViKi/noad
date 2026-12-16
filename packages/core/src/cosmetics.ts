@@ -312,7 +312,13 @@ export class CosmeticService {
       });
     }
     await this.#insert(c.tabId, c.frameId, css);
-    return { token, procedural: page.procedural, generic: page.generic };
+    const mode = this.#settings?.mode;
+    return {
+      token,
+      procedural: page.procedural,
+      generic: page.generic,
+      overlays: c.frameId === 0 && (mode === 'strong' || mode === 'aggressive'),
+    };
   }
 
   /** `cosmetic.generic`: injects low-generic rules for the classes and ids a frame reported. */

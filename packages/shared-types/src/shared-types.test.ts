@@ -77,11 +77,13 @@ describe('diagnostic registry', () => {
 });
 
 describe('rpc contract', () => {
-  it('exposes only page-scoped, read-only methods to content scripts', () => {
+  it('exposes only page-scoped methods to content scripts', () => {
+    // All read-only except page.report, which only records (in memory, bounded)
+    // facts about the sender's own frame.
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
-    expect(csMethods).toEqual(['system.ping', 'cosmetic.page', 'cosmetic.generic']);
+    expect(csMethods).toEqual(['system.ping', 'cosmetic.page', 'page.report', 'cosmetic.generic']);
   });
 
   it('does not treat prototype keys as methods', () => {

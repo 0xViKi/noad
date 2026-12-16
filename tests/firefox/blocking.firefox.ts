@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
@@ -62,6 +62,18 @@ const server = createServer((req, res) => {
     res
       .writeHead(200, { 'content-type': 'text/html' })
       .end('<!doctype html><title>news</title><script>document.title = "inline ran"</script>');
+    return;
+  }
+  if (req.url?.startsWith('/fx/')) {
+    // Shared Phase 5 fixtures (tests/fixtures/pages); /fx/spa/two is the SPA's second view.
+    const path = new URL(req.url, 'http://x').pathname.slice(4);
+    const name = path.startsWith('spa') ? 'spa' : path;
+    try {
+      const body = readFileSync(new URL(`../fixtures/pages/${name}.html`, import.meta.url));
+      res.writeHead(200, { 'content-type': 'text/html' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
     return;
   }
   if (req.url === '/html-filter') {
@@ -165,6 +177,8 @@ before(async () => {
       // Optional-permission requests resolve without a doorhanger (test-only pref).
       'extensions.webextOptionalPermissionPrompts': false,
       'network.dns.localDomains': HOSTS.join(','),
+      // Sub-millisecond timers for the content-script budget (Firefox rounds to 1 ms by default).
+      'privacy.reduceTimerPrecision': false,
       'network.proxy.type': 0,
       'dom.security.https_first': false,
       'browser.shell.checkDefaultBrowser': false,
@@ -637,4 +651,76 @@ void test('HTML filtering removes elements before the page parses them', async (
   await protect('protection.get', undefined);
   await site('/html-filter');
   assert.equal((await state()).title, 'probe ran');
+});
+
+void test('Phase 5 fixtures: overlays, scrolling, consent, false positives, SPA, paywall note, budget', async () => {
+  const shown = (id: string) =>
+    ff.run<boolean>(
+      'const el = document.getElementById(args[0]); return el !== null && el.getClientRects().length > 0;',
+      id,
+    );
+  const overflowY = () => ff.run<string>('return getComputedStyle(document.body).overflowY;');
+  const until = async <T>(get: () => Promise<T>, want: T, what: string) => {
+    let got: T | undefined;
+    for (let i = 0; i < 60; i++) {
+      got = await get();
+      if (got === want) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(got, want, what);
+  };
+  const fx = (path: string) => `http://news.test:${port}/fx/${path}`;
+
+  await protect('protection.update', { mode: 'strong' });
+  await ff.switchTo(webTab);
+  await ff.goto(fx('overlays'));
+  await until(() => shown('onetrust-banner-sdk'), false, 'cookie banner');
+  await until(() => shown('newsletter_popup'), false, 'newsletter modal');
+  assert.equal(await shown('sticky'), false);
+  for (const id of ['header', 'article', 'recipe', 'newsletter-archive'])
+    assert.equal(await shown(id), true, id);
+  await until(overflowY, 'auto', 'scrolling given back');
+  assert.equal(await ff.run<string | null>('return document.documentElement.dataset.consent ?? null;'), null);
+
+  await ff.goto(fx('dialog'));
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(await shown('login'), true);
+  assert.equal(await overflowY(), 'hidden');
+
+  await ff.goto(fx('spa'));
+  await ff.run('document.getElementById("go").click();');
+  await until(() => shown('two'), true, 'SPA view');
+  assert.ok((await ff.url()).endsWith('/spa/two'));
+  await until(() => shown('spa-sticky'), false, 'SPA sticky ad');
+  await until(() => shown('spa-generic'), false, 'SPA generic ad');
+  assert.equal(await shown('spa-recipe'), true);
+  await protect('protection.update', { mode: 'medium' });
+
+  type Info = { paywall: boolean; contentCost: { frameId: number; ms: number }[] };
+  const info = async (url: string) => {
+    const tabId = await (async () => {
+      await ff.switchTo(extTab);
+      return ff.run<number>(
+        'return (await browser.tabs.query({})).find((t) => t.url?.startsWith(args[0]))?.id ?? -1;',
+        url,
+      );
+    })();
+    return rpc<Info>('page.info', { tabId });
+  };
+  await ff.switchTo(webTab);
+  await ff.goto(fx('article'));
+  await until(async () => (await info(fx('article'))).paywall, true, 'paywall mark');
+
+  const costs: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    await ff.switchTo(webTab);
+    await ff.goto(`${fx('idle')}?${i}`);
+    await until(async () => (await info(fx('idle'))).contentCost.length, 1, 'cost report');
+    costs.push((await info(fx('idle'))).contentCost[0]!.ms);
+  }
+  const cold = costs.shift()!;
+  costs.sort((a, b) => a - b);
+  console.error(`[e2e] content-script cost, idle page (ms): first load ${cold}; then ${costs.join(', ')}`);
+  // Firefox budget: < 5 ms (ARCHITECTURE §10; content scripts start cold on every page there).
+  assert.ok(costs[2]! < 5, `median ${costs[2]} ms`);
 });

@@ -51,4 +51,9 @@ export interface FrameCosmetics {
   procedural: ProceduralFilter[];
   /** Report classes and ids for generic rules (`cosmetic.generic`). */
   generic: boolean;
+  /**
+   * Strong and Aggressive modes (annoyance lists on): give scrolling back when
+   * NoAd hid an overlay that had locked the page. Top frame only.
+   */
+  overlays: boolean;
 }

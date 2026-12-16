@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <title>busy</title>
+  </head>
+  <body>
+    <main id="feed"></main>
+    <script>
+      // A feed that keeps adding posts (an infinite-scroll page): 40 batches of 50 posts, 50 ms apart.
+      let n = 0;
+      const timer = setInterval(() => {
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < 50; i++, n++) {
+          const post = document.createElement('article');
+          post.className = `post post-${n % 13}`;
+          post.innerHTML = `<h2 class="title">Post ${n}</h2><p class="body">Text ${n}</p>`;
+          frag.append(post);
+        }
+        document.getElementById('feed').append(frag);
+        if (n >= 2000) {
+          clearInterval(timer);
+          document.title = 'busy done';
+        }
+      }, 50);
+    </script>
+  </body>
+</html>

@@ -2,7 +2,9 @@
  * Content script (every frame, document_start, isolated world). Kept small:
  * no RPC library, no schemas. It only asks the background about its own frame.
  */
-import { startCosmetics, type Send } from '@noad/cosmetic-engine/content';
+import { type CostMeter, type Send, marksPaywall, startCosmetics } from '@noad/cosmetic-engine/content';
+
+const begin = performance.now();
 
 interface RuntimeLike {
   sendMessage(message: unknown): Promise<unknown>;
@@ -20,6 +22,22 @@ const send: Send = async <T>(method: string, params?: unknown): Promise<T | null
   }
 };
 
+/** Reported once, 2 s after the page loaded: this script's own cost (content-script budget). */
+const REPORT_DELAY_MS = 2000;
+
 if (runtime !== undefined && document instanceof HTMLDocument) {
-  void startCosmetics(document, send);
+  const meter: CostMeter = { ms: 0, passes: 0 };
+  const top = window === window.top;
+  void startCosmetics(document, send, meter);
+  meter.ms += performance.now() - begin;
+
+  const report = () =>
+    setTimeout(() => {
+      const t = performance.now();
+      const paywall = top && marksPaywall(document);
+      meter.ms += performance.now() - t;
+      void send('page.report', { costMs: meter.ms, passes: meter.passes, ...(paywall ? { paywall } : {}) });
+    }, REPORT_DELAY_MS);
+  if (document.readyState === 'complete') report();
+  else window.addEventListener('load', report, { once: true });
 }
