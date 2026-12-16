@@ -7,6 +7,7 @@ import {
   LayeredBackend,
   PAUSE_RULE_ID,
   RecentEngineBlocks,
+  SITE_SETTINGS_LIST,
   type PolledBlock,
   WebRequestBackend,
   type WebRequestDetails,
@@ -15,7 +16,9 @@ import {
   stripParams,
   watchDnrBlocks,
 } from './enforcement.ts';
+import { SCRIPTS_OFF_CSP, SITE_RULE_ID_BASE, SITE_RULE_ID_END } from './site-policy.ts';
 import { createFakeApi, fakeEvent } from './testing.ts';
+import { defaultSitePolicy } from '@noad/shared-types';
 
 describe('helpers', () => {
   it('matches paused sites and subdomains', () => {
@@ -38,7 +41,7 @@ describe('helpers', () => {
   });
 });
 
-function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
+function fakeDnr(rulesets: string[], opts: { maxDynamic?: number; topDomains?: boolean } = {}) {
   let enabled: string[] = [];
   let dynamic: DnrRule[] = [];
   const disabled = new Map<string, Set<number>>();
@@ -71,6 +74,10 @@ function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
           dynamic = next;
           return Promise.resolve();
         },
+        updateSessionRules: (o: { addRules?: DnrRule[] }) =>
+          opts.topDomains === false && o.addRules?.some((r) => r.condition.topDomains)
+            ? Promise.reject(new Error('Unexpected property: "topDomains".'))
+            : Promise.resolve(),
         getDisabledRuleIds: (o: { rulesetId: string }) =>
           Promise.resolve([...(disabled.get(o.rulesetId) ?? [])]),
         updateStaticRules: (o: {
@@ -662,5 +669,73 @@ describe('RecentEngineBlocks persistence', () => {
       [4, [200]],
     ]);
     expect(b.consume(3, 150)).toBe(true);
+  });
+});
+
+describe('site settings in the backends', () => {
+  const sites = [
+    { ...defaultSitePolicy('news.test'), scripts: true },
+    { ...defaultSitePolicy('bad.test'), deny: true },
+  ];
+
+  it('DnrBackend installs site rules with topDomains, or initiatorDomains on older Chromium', async () => {
+    const f = fakeDnr(rulesetIdsForMode('medium'));
+    const b = new DnrBackend(f.api);
+    expect(await b.siteScope()).toBe('top');
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: ['p.test'], sites });
+    const site = f.dynamic().filter((r) => r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END);
+    expect(site).toHaveLength(3);
+    expect(site[0]?.condition.topDomains).toEqual(['news.test']);
+    expect(f.dynamic().some((r) => r.id === PAUSE_RULE_ID)).toBe(true);
+    expect(b.siteRule(site[0]!.id)).toEqual({ site: 'news.test', setting: 'scripts' });
+    expect(b.siteRule(site[1]!.id)).toBeNull(); // the page CSP rule blocks nothing
+    expect(b.dynamicRuleList(site[2]!.id)).toBe(SITE_SETTINGS_LIST);
+    // Removing the settings removes their rules; protection off removes them all.
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: [], sites: sites.slice(1) });
+    expect(
+      f
+        .dynamic()
+        .filter((r) => r.id >= SITE_RULE_ID_BASE)
+        .map((r) => r.condition.requestDomains),
+    ).toEqual([['bad.test']]);
+    await b.apply({ enabled: false, mode: 'medium', pausedSites: [], sites });
+    expect(f.dynamic()).toEqual([]);
+
+    const old = fakeDnr(rulesetIdsForMode('medium'), { topDomains: false });
+    const ob = new DnrBackend(old.api);
+    await ob.apply({ enabled: true, mode: 'medium', pausedSites: [], sites });
+    expect(await ob.siteScope()).toBe('initiator');
+    expect(old.dynamic()[0]?.condition.initiatorDomains).toEqual(['news.test']);
+  });
+
+  it('WebRequestBackend blocks by site settings before the lists, and adds the no-scripts policy', async () => {
+    const f = fakeWebRequest({ easylist: '@@||cdn.test^\n' });
+    const blocks: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onSiteBlock: (_d, block) => blocks.push(`${block.site}:${block.setting}`),
+    });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], sites });
+    // Tier 2 beats a list exception.
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toEqual({
+      cancel: true,
+    });
+    expect(f.before({ url: 'https://bad.test/', type: 'main_frame', tabId: 4 })).toEqual({ cancel: true });
+    expect(blocks).toEqual(['news.test:scripts', 'bad.test:deny']);
+    const headers = f.onHeadersReceived.listeners[0]!({
+      requestId: '2',
+      method: 'GET',
+      tabId: 1,
+      frameId: 0,
+      type: 'main_frame',
+      url: 'https://news.test/',
+      responseHeaders: [],
+    }) as { responseHeaders: { name: string; value: string }[] };
+    expect(headers.responseHeaders).toEqual([{ name: 'Content-Security-Policy', value: SCRIPTS_OFF_CSP }]);
+    // A paused page: no site settings either.
+    await b.apply({ enabled: true, mode: 'light', pausedSites: ['news.test'], sites });
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toBeUndefined();
   });
 });

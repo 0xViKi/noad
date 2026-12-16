@@ -26,6 +26,7 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
       return Promise.resolve();
     },
     get: () => Promise.resolve(undefined),
+    clear: () => Promise.resolve(true),
     onAlarm: {
       addListener: (cb) => alarmListeners.push(cb),
       removeListener: () => undefined,

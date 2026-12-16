@@ -108,10 +108,10 @@ Every feature, including the small ones, with its status. It is updated as each 
 | **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | 🔜 P5 |
 | DNS page: blocked and allowed domains, source list, reason | 🔜 P5 |
 | CNAME uncloaking (catch trackers disguised as first-party) | 🟡 Firefox only; ❌ Chromium |
-| Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | 🔜 P5 |
-| Per-site allowlist and denylist | 🔜 P5 |
-| Temporary per-site exceptions with expiry | 🔜 P5 |
-| Reset a site to defaults | 🔜 P5 |
+| Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | ✅ P5.5a. Popup ("Site settings") and Dashboard → Sites. A setting covers the site and its subdomains; the most specific listed site applies. "Block scripts" also stops inline scripts (a page CSP). Site settings come before every list and rule; a paused site gets nothing. Chromium Standard: DNR rules at the top-level site (`topDomains`); a Chromium too old for that uses the requesting frame instead, and NoAd says so |
+| Per-site allowlist and denylist | ✅ Allowlist = paused sites. Denylist blocks a site as a page and wherever other pages load it (the browser's error page for now; NoAd's blocked page comes with the DNS view) |
+| Temporary per-site exceptions with expiry | ✅ "Pause for 1 hour" in the popup; any length from 1 minute to 30 days through RPC. An alarm ends the pause on time, also after a restart |
+| Reset a site to defaults | ✅ Removes the site's settings and its pause (subdomain entries stay) |
 | Custom and Allowlist-only modes | 🔜 P5 |
 | Multiple custom profiles: duplicate, rename, import/export, per-site assignment | 🔜 P5 |
 | Automatic profile choice by site rule (always visible, never silent) | 🔜 P5 |

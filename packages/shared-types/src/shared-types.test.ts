@@ -7,28 +7,33 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV3Schema,
+  ConfigV4Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
+  coversHost,
   defaultConfig,
+  defaultSitePolicy,
+  deniedSiteFor,
+  hostnameFromInput,
+  isDefaultSitePolicy,
   isRpcMethod,
 } from './index.ts';
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV3Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV4Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV3Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV4Schema, bad).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV3Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV4Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {
@@ -124,5 +129,27 @@ describe('request log export', () => {
     expect(doc.format).toBe('noad-request-log');
     expect(doc.requests[0]).not.toHaveProperty('rev');
     expect(doc.requests[0]).toMatchObject({ time: '2026-12-16T10:00:00.005Z', outcome: 'blocked' });
+  });
+});
+
+describe('site helpers', () => {
+  it('reads a site name from user input', () => {
+    expect(hostnameFromInput(' https://www.Example.com/path ')).toBe('example.com');
+    expect(hostnameFromInput('news.example.co.uk')).toBe('news.example.co.uk');
+    expect(hostnameFromInput('localhost')).toBeNull();
+    expect(hostnameFromInput('not a host')).toBeNull();
+    expect(hostnameFromInput('')).toBeNull();
+  });
+
+  it('finds the denied site for a host', () => {
+    const sites = [
+      { ...defaultSitePolicy('bad.test'), deny: true },
+      { ...defaultSitePolicy('ok.bad.test'), images: true },
+    ];
+    expect(deniedSiteFor(sites, 'x.bad.test')).toBe('bad.test');
+    expect(deniedSiteFor(sites, 'ok.bad.test')).toBeNull();
+    expect(isDefaultSitePolicy(defaultSitePolicy('a.test'))).toBe(true);
+    expect(coversHost('a.test', 'b.a.test')).toBe(true);
+    expect(coversHost('a.test', 'ba.test')).toBe(false);
   });
 });

@@ -1,7 +1,13 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV3Schema,
+  ConfigV4Schema,
+  MAX_PAUSE_MS,
+  MAX_SITE_POLICIES,
+  coversHost,
+  defaultSitePolicy,
+  isDefaultSitePolicy,
+  type SitePolicyPatch,
   DEFAULT_MODE,
   MAX_PAUSED_SITES,
   defaultConfig,
@@ -35,6 +41,15 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
     from: 2,
     describe: 'Add list settings: automatic updates on, no lists turned off, no custom lists.',
     migrate: (input) => ({ ...input, schemaVersion: 3, lists: defaultListSettings() }),
+  },
+  {
+    from: 3,
+    describe: 'Add per-site settings and temporary pauses: none set.',
+    migrate: (input) => ({
+      ...input,
+      schemaVersion: 4,
+      protection: { ...(input['protection'] as object), pauseUntil: {}, sites: [] },
+    }),
   },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
@@ -75,7 +90,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV3Schema,
+      schema: opts.schema ?? ConfigV4Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -151,23 +166,108 @@ export class ConfigRepository {
 
   /**
    * Pauses or resumes a site (a lowercase hostname; it also covers subdomains).
+   * With `until` (ms since epoch) the pause ends then; without it, it stays.
    * Resuming removes the hostname and any parent entry that covers it, so
    * "resume" always takes effect on the site the user is looking at.
    */
-  setSitePaused(hostname: string, paused: boolean): Promise<Config> {
+  setSitePaused(hostname: string, paused: boolean, until?: number): Promise<Config> {
     return this.#mutate((current) => {
-      const covers = (entry: string): boolean => hostname === entry || hostname.endsWith(`.${entry}`);
+      const covers = (entry: string): boolean => coversHost(entry, hostname);
       let sites = current.protection.pausedSites;
+      const pauseUntil = { ...current.protection.pauseUntil };
       if (paused) {
-        if (!sites.some(covers)) {
+        if (until !== undefined && (until <= this.#now() || until > this.#now() + MAX_PAUSE_MS)) {
+          throw new Error('A temporary pause must end within 30 days.');
+        }
+        const existing = sites.find(covers);
+        if (existing === undefined) {
           if (sites.length >= MAX_PAUSED_SITES)
             throw new Error(`At most ${MAX_PAUSED_SITES} sites can be paused.`);
           sites = [...sites, hostname].sort();
         }
+        const entry = existing ?? hostname;
+        if (until === undefined) delete pauseUntil[entry];
+        else pauseUntil[entry] = until;
       } else {
+        for (const entry of sites.filter(covers)) delete pauseUntil[entry];
         sites = sites.filter((entry) => !covers(entry));
       }
-      return { ...current, protection: { ...current.protection, pausedSites: sites } };
+      return { ...current, protection: { ...current.protection, pausedSites: sites, pauseUntil } };
+    });
+  }
+
+  /**
+   * Ends temporary pauses that are due. Returns the earliest expiry still to
+   * come (null when none), so the caller can schedule the next check.
+   */
+  async expirePauses(): Promise<number | null> {
+    const { config: current, readOnly } = await this.load();
+    const now = this.#now();
+    const pauseUntil = current.protection.pauseUntil ?? {};
+    const due = Object.keys(pauseUntil).filter((h) => (pauseUntil[h] ?? 0) <= now);
+    if (due.length > 0 && !readOnly) {
+      await this.#mutate((c) => {
+        const left = { ...c.protection.pauseUntil };
+        for (const h of due) delete left[h];
+        return {
+          ...c,
+          protection: {
+            ...c.protection,
+            pausedSites: c.protection.pausedSites.filter((h) => !due.includes(h)),
+            pauseUntil: left,
+          },
+        };
+      });
+    }
+    const left = Object.entries(pauseUntil)
+      .filter(([h]) => !due.includes(h))
+      .map(([, t]) => t);
+    return left.length > 0 ? Math.min(...left) : null;
+  }
+
+  /**
+   * Changes one site's own settings. A site whose settings are all back to
+   * the defaults is removed. Turning on the denylist ends a pause of that
+   * exact site, and pausing a denied site is refused by the caller's UI.
+   */
+  setSitePolicy(host: string, patch: SitePolicyPatch): Promise<Config> {
+    return this.#mutate((current) => {
+      const sites = [...(current.protection.sites ?? [])];
+      const i = sites.findIndex((p) => p.host === host);
+      const before = i >= 0 ? sites[i]! : defaultSitePolicy(host);
+      const next = { ...before, ...stripUndefined(patch) };
+      if (i >= 0) sites.splice(i, 1);
+      if (!isDefaultSitePolicy(next)) {
+        if (sites.length >= MAX_SITE_POLICIES) {
+          throw new Error(`At most ${MAX_SITE_POLICIES} sites can have their own settings.`);
+        }
+        sites.push(next);
+        sites.sort((a, b) => (a.host < b.host ? -1 : a.host > b.host ? 1 : 0));
+      }
+      let { pausedSites, pauseUntil } = current.protection;
+      if (next.deny && pausedSites.includes(host)) {
+        pausedSites = pausedSites.filter((h) => h !== host);
+        pauseUntil = { ...pauseUntil };
+        delete pauseUntil[host];
+      }
+      return { ...current, protection: { ...current.protection, sites, pausedSites, pauseUntil } };
+    });
+  }
+
+  /** Resets a site to the defaults: its own settings and its pause go (subdomain entries stay). */
+  resetSite(host: string): Promise<Config> {
+    return this.#mutate((current) => {
+      const pauseUntil = { ...current.protection.pauseUntil };
+      delete pauseUntil[host];
+      return {
+        ...current,
+        protection: {
+          ...current.protection,
+          sites: (current.protection.sites ?? []).filter((p) => p.host !== host),
+          pausedSites: current.protection.pausedSites.filter((h) => h !== host),
+          pauseUntil,
+        },
+      };
     });
   }
 

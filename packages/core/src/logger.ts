@@ -14,7 +14,7 @@
  *   its fate (`request`, `failed`, `redirected`); `onRuleMatchedDebug`
  *   (unpacked installs) names the DNR rule (`dnrMatch`, *observed*).
  */
-import type { ExtensionApi } from '@noad/browser-adapters';
+import { type ExtensionApi, SITE_SETTINGS_LIST } from '@noad/browser-adapters';
 import type { Decision } from '@noad/filter-engine';
 import { registrableDomain } from '@noad/filter-engine';
 import { parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
@@ -188,6 +188,16 @@ export class RequestLogger {
       e.attribution = 'observed';
     }
     if (decision.action === 'redirect' && decision.redirect) e.note = `Served ${decision.redirect.resource}`;
+    this.#touch(e);
+  }
+
+  /** A site setting (tier 2) blocked the request, before any list. */
+  siteBlock(d: LoggedRequest, text: string, page: string | null): void {
+    const e = this.#entry(d, page);
+    if (!e) return;
+    e.outcome = 'blocked';
+    e.rule = { text, listId: SITE_SETTINGS_LIST, line: null, exception: false };
+    e.attribution = 'observed';
     this.#touch(e);
   }
 

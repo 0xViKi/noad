@@ -4,6 +4,7 @@ import {
   ConfigPatchSchema,
   CustomListSchema,
   HostnameSchema,
+  SitePolicyPatchSchema,
   ListIdSchema,
   ListUrlSchema,
   ProtectionPatchSchema,
@@ -71,9 +72,19 @@ export const RPC_METHODS = {
   'protection.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'protection.update': { params: ProtectionPatchSchema, allowedFrom: ['extension-page'] },
   'protection.pauseSite': {
-    params: v.strictObject({ hostname: HostnameSchema, paused: v.boolean() }),
+    params: v.strictObject({
+      hostname: HostnameSchema,
+      paused: v.boolean(),
+      /** Pause for this long only (1 minute to 30 days); omitted: until resumed. */
+      minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(30 * 24 * 60))),
+    }),
     allowedFrom: ['extension-page'],
   },
+  'sites.set': {
+    params: v.strictObject({ host: HostnameSchema, patch: SitePolicyPatchSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'sites.reset': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
   'stats.summary': {
     params: v.optional(v.strictObject({ tabId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) })),
     allowedFrom: ['extension-page'],
@@ -176,6 +187,8 @@ export interface RpcResults {
   'protection.get': ProtectionState;
   'protection.update': ProtectionState;
   'protection.pauseSite': ProtectionState;
+  'sites.set': ProtectionState;
+  'sites.reset': ProtectionState;
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
   'stats.clear': StatsOverview;

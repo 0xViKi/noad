@@ -87,10 +87,14 @@ export interface ExtensionApi {
     setBadgeBackgroundColor(details: { color: string }): Promise<void>;
     setBadgeTextColor?(details: { color: string }): Promise<void>;
   };
-  /** Scheduled list updates (`alarms` permission). */
+  /** Scheduled list updates and pause expiry (`alarms` permission). */
   alarms?: {
-    create(name: string, info: { delayInMinutes?: number; periodInMinutes?: number }): Promise<void> | void;
+    create(
+      name: string,
+      info: { delayInMinutes?: number; periodInMinutes?: number; when?: number },
+    ): Promise<void> | void;
     get(name: string): Promise<{ name: string } | undefined>;
+    clear(name: string): Promise<boolean>;
     onAlarm: EventLike<(alarm: { name: string }) => void>;
   };
   // Optional namespaces: present only when the browser supports them *and*

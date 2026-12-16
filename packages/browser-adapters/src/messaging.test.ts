@@ -17,6 +17,7 @@ const CONTENT = { id: 'abc', url: 'https://example.com/', tab: { id: 7 }, frameI
 const state = () => ({
   settings: defaultConfig().protection,
   backend: { kind: 'dnr' as const, ready: true, active: [], rules: null, error: null },
+  siteScope: 'top' as const,
 });
 
 const notInTest = (): never => {
@@ -45,6 +46,8 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'protection.get': () => state(),
     'protection.update': () => state(),
     'protection.pauseSite': () => state(),
+    'sites.set': () => state(),
+    'sites.reset': () => state(),
     'stats.summary': () => {
       throw new Error('not in test');
     },

@@ -54,6 +54,16 @@ import type {
 import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
 import { getHostAccess } from './permissions.ts';
+import {
+  SITE_RULE_ID_BASE,
+  SITE_RULE_ID_END,
+  SCRIPTS_OFF_CSP,
+  type SiteBlock,
+  scriptsOffFor,
+  siteBlockFor,
+  siteRuleInfo,
+  siteRules,
+} from './site-policy.ts';
 
 export interface EnforcementBackend {
   readonly kind: BackendStatus['kind'];
@@ -67,6 +77,8 @@ export interface EnforcementBackend {
   status(): BackendStatus;
   /** DNR rule-budget usage, for backends that install list updates as DNR rules. */
   budget?(): Promise<RuleBudget>;
+  /** DNR backends: how per-site rules find the page's site (see `siteRules`). */
+  siteScope?(): Promise<'top' | 'initiator'>;
 }
 
 function selectionKey(mode: ProtectionMode, sel: ListSelection): string {
@@ -88,6 +100,7 @@ interface DnrApi {
   }): Promise<void>;
   getDynamicRules(): Promise<DnrRule[]>;
   updateDynamicRules(options: { addRules?: DnrRule[]; removeRuleIds?: number[] }): Promise<void>;
+  updateSessionRules?(options: { addRules?: DnrRule[]; removeRuleIds?: number[] }): Promise<void>;
   /** Chromium 111+. */
   getDisabledRuleIds?(options: { rulesetId: string }): Promise<number[]>;
   updateStaticRules?(options: {
@@ -124,6 +137,12 @@ export function pauseRule(pausedSites: readonly string[]): DnrRule {
   };
 }
 
+/** The "list" that site-setting blocks count under (statistics, logger). */
+export const SITE_SETTINGS_LIST = 'site-settings';
+
+/** Session rule id used once to probe for `topDomains` support. */
+const PROBE_RULE_ID = 999_999;
+
 export class DnrBackend implements EnforcementBackend {
   readonly kind = 'dnr' as const;
   readonly #dnr: DnrApi;
@@ -136,6 +155,9 @@ export class DnrBackend implements EnforcementBackend {
   /** Blocking dynamic rules of list deltas → their list. */
   #owner = new Map<number, string>();
   #report: DeltaReport[] = [];
+  #siteScope: Promise<'top' | 'initiator'> | null = null;
+  /** Per-site rule id → the setting it enforces. */
+  #siteOwner = new Map<number, SiteBlock>();
 
   constructor(api: ExtensionApi, opts: DnrBackendOptions = {}) {
     if (!api.declarativeNetRequest) throw new Error('declarativeNetRequest is not available.');
@@ -175,7 +197,38 @@ export class DnrBackend implements EnforcementBackend {
 
   /** The list a matched dynamic rule came from, if it is one of the list-delta blocking rules. */
   dynamicRuleList(ruleId: number): string | null {
+    if (this.#siteOwner.has(ruleId)) return SITE_SETTINGS_LIST;
     return this.#owner.get(ruleId) ?? null;
+  }
+
+  /**
+   * How per-site rules find the page's site: `topDomains` where this Chromium
+   * accepts it, else `initiatorDomains`. Probed once with a session rule.
+   */
+  siteScope(): Promise<'top' | 'initiator'> {
+    this.#siteScope ??= (async () => {
+      const dnr = this.#dnr;
+      if (!dnr.updateSessionRules) return 'initiator' as const;
+      const probe: DnrRule = {
+        id: PROBE_RULE_ID,
+        priority: 1,
+        action: { type: 'allow' },
+        condition: { topDomains: ['probe.invalid'], resourceTypes: ['ping'] },
+      };
+      try {
+        await dnr.updateSessionRules({ removeRuleIds: [PROBE_RULE_ID], addRules: [probe] });
+      } catch {
+        return 'initiator' as const;
+      }
+      await dnr.updateSessionRules({ removeRuleIds: [PROBE_RULE_ID] }).catch(() => undefined);
+      return 'top' as const;
+    })();
+    return this.#siteScope;
+  }
+
+  /** The site setting behind a matched dynamic rule id (the logger). */
+  siteRule(ruleId: number): SiteBlock | null {
+    return this.#siteOwner.get(ruleId) ?? null;
   }
 
   /** Live rule-budget usage (the dashboard's meter). */
@@ -271,8 +324,16 @@ export class DnrBackend implements EnforcementBackend {
       const dynamic = await this.#dnr.getDynamicRules();
       const add =
         settings.enabled && settings.pausedSites.length > 0 ? [pauseRule(settings.pausedSites)] : [];
+      const scope = await this.siteScope();
+      const sites = settings.enabled ? siteRules(settings.sites, scope) : [];
+      add.push(...sites);
       add.push(...alloc.addRules);
-      const ours = dynamic.filter((r) => r.id === PAUSE_RULE_ID || r.id >= DELTA_ID_BASE);
+      const ours = dynamic.filter(
+        (r) =>
+          r.id === PAUSE_RULE_ID ||
+          r.id >= DELTA_ID_BASE ||
+          (r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END),
+      );
       const same =
         ours.length === add.length &&
         ours.every((r) => {
@@ -303,6 +364,11 @@ export class DnrBackend implements EnforcementBackend {
         }),
       );
       this.#report = alloc.report;
+      this.#siteOwner = new Map();
+      for (const r of sites) {
+        const info = r.action.type === 'block' ? siteRuleInfo(settings.sites, r.id, scope) : null;
+        if (info) this.#siteOwner.set(r.id, info);
+      }
       const customActive = alloc.report.filter((r) => lists.custom.includes(r.listId) && r.added > 0);
       this.#status = {
         kind: 'dnr',
@@ -439,6 +505,8 @@ export interface WebRequestBackendOptions {
   segmentCache?: SegmentCache;
   /** Called for every request the engine decided (for statistics and the logger). */
   onDecision?(details: WebRequestDetails, decision: Decision, topHost: string | null): void;
+  /** Called for every request a site setting blocked (tier 2, before the lists). */
+  onSiteBlock?(details: WebRequestDetails, block: SiteBlock, topHost: string | null): void;
 }
 
 export class WebRequestBackend implements EnforcementBackend {
@@ -655,6 +723,18 @@ export class WebRequestBackend implements EnforcementBackend {
     if (topHost !== null && isSitePaused(settings.pausedSites, topHost)) return undefined;
     if (d.url.startsWith(this.#opts.api.runtime.getURL(''))) return undefined;
 
+    // Tier 2: the site's own settings, before any list.
+    const host = hostOf(d.url);
+    if (host !== null && settings.sites && settings.sites.length > 0) {
+      const type = mapResourceType(d.type);
+      const init = type === 'document' ? null : hostOf(d.documentUrl ?? d.initiator);
+      const block = siteBlockFor(settings.sites, { host, type, initiatorHost: init, topHost });
+      if (block) {
+        this.#opts.onSiteBlock?.(d, block, topHost);
+        return { cancel: true };
+      }
+    }
+
     const engine = this.#engineMode === settings.mode ? this.#engine : null;
     if (engine) return this.#decide(engine, d, topHost);
     // Engine still loading. Firefox can wait (async blocking listeners);
@@ -667,14 +747,20 @@ export class WebRequestBackend implements EnforcementBackend {
 
   #onHeadersReceived(d: WebRequestDetails): BlockingResponse | undefined {
     const settings = this.#settings;
-    const engine = this.#engine;
-    if (!settings?.enabled || !engine || this.#engineMode !== settings.mode) return undefined;
+    if (!settings?.enabled) return undefined;
     const topHost = this.#topHost(d);
     if (topHost !== null && isSitePaused(settings.pausedSites, topHost)) return undefined;
-    const req: FilterRequest = { url: d.url, type: mapResourceType(d.type) };
-    const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
-    if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
-    const { directives } = engine.cspDirectives(req);
+    const directives: string[] = [];
+    // "Block scripts" on the site: inline scripts too.
+    const host = hostOf(d.url);
+    if (host !== null && scriptsOffFor(settings.sites, host)) directives.push(SCRIPTS_OFF_CSP);
+    const engine = this.#engineMode === settings.mode ? this.#engine : null;
+    if (engine) {
+      const req: FilterRequest = { url: d.url, type: mapResourceType(d.type) };
+      const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
+      if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
+      directives.push(...engine.cspDirectives(req).directives);
+    }
     if (directives.length === 0) return undefined;
     const headers = [...(d.responseHeaders ?? [])];
     for (const value of directives) headers.push({ name: 'Content-Security-Policy', value });

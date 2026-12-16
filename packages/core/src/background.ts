@@ -35,6 +35,26 @@ export interface BackgroundDeps {
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
   /** The request logger; the engine (where there is one) reports its decisions to it. */
   logger?: RequestLogger;
+  /** Clock (tests). */
+  now?: () => number;
+}
+
+export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
+
+/**
+ * Ends temporary pauses that are due and sets the alarm for the next one.
+ * Returns true when a pause ended (protection must be re-applied).
+ */
+export async function schedulePauseExpiry(deps: Pick<BackgroundDeps, 'api' | 'config'>): Promise<boolean> {
+  const before = (await deps.config.load()).config.protection.pausedSites.length;
+  const next = await deps.config.expirePauses();
+  const after = (await deps.config.load()).config.protection.pausedSites.length;
+  const alarms = deps.api.alarms;
+  if (alarms) {
+    if (next === null) await alarms.clear(PAUSE_EXPIRY_ALARM);
+    else await alarms.create(PAUSE_EXPIRY_ALARM, { when: next });
+  }
+  return after !== before;
 }
 
 /** Minutes between checks for due list updates. Each list has its own schedule. */
@@ -63,7 +83,10 @@ export class ProtectionController {
 
   async state(): Promise<ProtectionState> {
     const { config } = await this.#deps.config.load();
-    return { settings: config.protection, backend: this.#deps.backend.status() };
+    const b = this.#deps.backend;
+    // A layered backend (Chromium Full) decides with its engine: no siteScope there.
+    const siteScope = b.siteScope ? await b.siteScope().catch(() => 'initiator' as const) : 'engine';
+    return { settings: config.protection, backend: b.status(), siteScope };
   }
 
   /** Persists a change, then enforces it. The state reflects any backend error. */
@@ -81,6 +104,7 @@ export function createRpcHandlers(
   picker: PickerService | null = null,
 ): RpcHandlers {
   const { api, target, config, env, stats } = deps;
+  const now = deps.now ?? Date.now;
   const L = (): ListService => {
     if (!lists) throw new Error('List management is not available.');
     return lists;
@@ -107,8 +131,19 @@ export function createRpcHandlers(
     'onboarding.complete': () => config.markOnboardingComplete(),
     'protection.get': () => protection.state(),
     'protection.update': (patch) => protection.change(() => config.updateProtection(patch)),
-    'protection.pauseSite': ({ hostname, paused }) =>
-      protection.change(() => config.setSitePaused(hostname, paused)),
+    'protection.pauseSite': async ({ hostname, paused, minutes }) => {
+      const state = await protection.change(() =>
+        config.setSitePaused(hostname, paused, minutes === undefined ? undefined : now() + minutes * 60_000),
+      );
+      await schedulePauseExpiry(deps);
+      return state;
+    },
+    'sites.set': ({ host, patch }) => protection.change(() => config.setSitePolicy(host, patch)),
+    'sites.reset': async ({ host }) => {
+      const state = await protection.change(() => config.resetSite(host));
+      await schedulePauseExpiry(deps);
+      return state;
+    },
     'stats.summary': (params) => stats.summary(params?.tabId),
     'stats.overview': () => stats.overview(),
     'stats.clear': () => stats.clear(),
@@ -190,6 +225,16 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       }
     })().catch(() => undefined);
   }
+  // Temporary pauses end on time, also across restarts.
+  deps.api.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name !== PAUSE_EXPIRY_ALARM) return;
+    void schedulePauseExpiry(deps)
+      .then((ended) => (ended ? protection.sync() : undefined))
+      .catch(() => undefined);
+  });
+  void schedulePauseExpiry(deps)
+    .then((ended) => (ended ? protection.sync() : undefined))
+    .catch(() => undefined);
   deps.api.runtime.onInstalled.addListener((details) => {
     if (details.reason !== 'install') return;
     void deps.config.load().then(({ config }) => {

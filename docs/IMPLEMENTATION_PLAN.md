@@ -69,7 +69,8 @@ Progress:
 - P5.2: done (ADR-0013). uBlock Origin 1.77.4's scriptlets and redirect resources, vendored with a hash lock; user scripts at document start when allowed, commit-time injection otherwise; `$redirect` on both engines, with per-list redirect rulesets on Chromium Standard; onboarding step for user scripts.
 - P5.3: done. Element picker: page script in a closed shadow root, extension-origin UI frame with a session token, `embedded-page` sender class, filters checked again in the background and saved to "My filters"; popup button and dashboard panel; Chromium and Firefox browser tests.
 - P5.4: done. Request logger: memory-only ring buffer recorded while the view reads; engine decisions (observed), DNR backstop blocks explained by the engine (inferred), Chromium Standard through observe-only webRequest (optional permission) and `onRuleMatchedDebug`; dashboard section with filters, details, rule creation into "My filters", JSON and CSV export. Temporary allow/block moves to P8 with the popup's temporary overrides.
-- Next: P5.5 per-site controls and profiles, DNS view, CNAME uncloaking and HTML filtering (Firefox), banner and overlay fixtures, content-script performance budget.
+- P5.5a: done. Per-site settings (config v4): block scripts (with a page CSP), images, frames, third-party requests; cosmetic toggle; denylist; temporary pauses ended by an alarm; reset. Tier 2 in the engine (Firefox, Chromium Full) and as DNR rules at priority 7000 (Chromium Standard, `topDomains` where supported). Popup "Site settings" and Dashboard → Sites.
+- Next: P5.5b profiles; P5.5c DNS view, blocked page and CNAME uncloaking (Firefox); P5.5d HTML filtering (Firefox); P5.5e banner and overlay fixtures, content-script performance budget.
 
 ## Phase 6: Privacy and security
 

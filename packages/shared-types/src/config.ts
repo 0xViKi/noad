@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 3;
+export const CONFIG_SCHEMA_VERSION = 4;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -47,7 +47,7 @@ export const ConfigV1Schema = v.strictObject({
 
 export type ConfigV1 = v.InferOutput<typeof ConfigV1Schema>;
 
-const ProtectionSchema = v.strictObject({
+const ProtectionSchemaV2 = v.strictObject({
   /** Global switch (tier 0). */
   enabled: v.boolean(),
   mode: ProtectionMode,
@@ -58,7 +58,7 @@ const ProtectionSchema = v.strictObject({
 export const ConfigV2Schema = v.strictObject({
   ...ConfigV1Schema.entries,
   schemaVersion: v.literal(2),
-  protection: ProtectionSchema,
+  protection: ProtectionSchemaV2,
 });
 
 export const MAX_CUSTOM_LISTS = 20;
@@ -97,7 +97,55 @@ export const ConfigV3Schema = v.strictObject({
   lists: ListsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV3Schema>;
+export const MAX_SITE_POLICIES = 500;
+/** Longest temporary pause: 30 days. */
+export const MAX_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** What a site's own settings block (tier 2 of ARCHITECTURE §5.4). */
+export const SITE_SWITCHES = ['scripts', 'images', 'frames', 'thirdParty'] as const;
+export type SiteSwitch = (typeof SITE_SWITCHES)[number];
+
+/**
+ * One site's own settings. A policy covers the site and its subdomains; for a
+ * page, the policy of the most specific listed site applies, whole.
+ */
+export const SitePolicySchema = v.strictObject({
+  host: HostnameSchema,
+  /** Block every script (requests, and inline scripts by a page CSP). */
+  scripts: v.boolean(),
+  /** Block every image. */
+  images: v.boolean(),
+  /** Block every frame. */
+  frames: v.boolean(),
+  /** Block every request to another site (third-party). */
+  thirdParty: v.boolean(),
+  /** Cosmetic filtering (hiding, scriptlets) on this site. */
+  cosmetic: v.boolean(),
+  /** Denylist: block the site itself, wherever it is loaded. */
+  deny: v.boolean(),
+});
+export type SitePolicy = v.InferOutput<typeof SitePolicySchema>;
+
+const ProtectionSchema = v.strictObject({
+  ...ProtectionSchemaV2.entries,
+  /** Expiry (ms since epoch) of paused sites that are paused for a time only. */
+  pauseUntil: v.optional(
+    v.pipe(
+      v.record(HostnameSchema, v.pipe(v.number(), v.integer(), v.minValue(0))),
+      v.check((r) => Object.keys(r).length <= MAX_PAUSED_SITES, 'Too many temporary pauses.'),
+    ),
+  ),
+  /** Per-site settings (tier 2), sorted by host. */
+  sites: v.optional(v.pipe(v.array(SitePolicySchema), v.maxLength(MAX_SITE_POLICIES))),
+});
+
+export const ConfigV4Schema = v.strictObject({
+  ...ConfigV3Schema.entries,
+  schemaVersion: v.literal(4),
+  protection: ProtectionSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV4Schema>;
 export type CustomList = v.InferOutput<typeof CustomListSchema>;
 export type ListSettings = v.InferOutput<typeof ListsSchema>;
 
@@ -111,12 +159,12 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
-    protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [] },
+    protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [], pauseUntil: {}, sites: [] },
     lists: defaultListSettings(),
   };
 }
@@ -145,3 +193,67 @@ export const ProtectionPatchSchema = v.partial(
   v.strictObject({ enabled: v.boolean(), mode: ProtectionMode }),
 );
 export type ProtectionPatch = v.InferOutput<typeof ProtectionPatchSchema>;
+
+/** A site's settings with nothing changed. */
+export function defaultSitePolicy(host: string): SitePolicy {
+  return {
+    host,
+    scripts: false,
+    images: false,
+    frames: false,
+    thirdParty: false,
+    cosmetic: true,
+    deny: false,
+  };
+}
+
+/** Changes to one site's settings, through `sites.set`. */
+export const SitePolicyPatchSchema = v.partial(
+  v.strictObject({
+    scripts: v.boolean(),
+    images: v.boolean(),
+    frames: v.boolean(),
+    thirdParty: v.boolean(),
+    cosmetic: v.boolean(),
+    deny: v.boolean(),
+  }),
+);
+export type SitePolicyPatch = v.InferOutput<typeof SitePolicyPatchSchema>;
+
+/** True if `hostname` is `site` or one of its subdomains. */
+export function coversHost(site: string, hostname: string): boolean {
+  return hostname === site || hostname.endsWith(`.${site}`);
+}
+
+/** The policy that applies to pages on `hostname`: the most specific listed site's. */
+export function sitePolicyFor(sites: readonly SitePolicy[] | undefined, hostname: string): SitePolicy | null {
+  let best: SitePolicy | null = null;
+  for (const p of sites ?? []) {
+    if (coversHost(p.host, hostname) && (best === null || p.host.length > best.host.length)) best = p;
+  }
+  return best;
+}
+
+/** True if a policy changes nothing (it can be dropped). */
+export function isDefaultSitePolicy(p: SitePolicy): boolean {
+  return !p.scripts && !p.images && !p.frames && !p.thirdParty && p.cosmetic && !p.deny;
+}
+
+/** The denylist entry that covers `hostname`, if any (deny applies to the site wherever it loads). */
+export function deniedSiteFor(sites: readonly SitePolicy[] | undefined, hostname: string): string | null {
+  const p = sitePolicyFor(sites, hostname);
+  return p?.deny === true ? p.host : null;
+}
+
+/** A site name from what the user typed (a bare host or an address); `www.` is dropped. Null when invalid. */
+export function hostnameFromInput(input: string): string | null {
+  let s = input.trim().toLowerCase();
+  if (s === '') return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//.test(s)) s = `https://${s}`;
+  try {
+    const host = new URL(s).hostname.replace(/^www\./, '');
+    return v.is(HostnameSchema, host) && host.includes('.') ? host : null;
+  } catch {
+    return null;
+  }
+}

@@ -263,6 +263,7 @@ Evaluated top-down; the first tier that produces a decision wins. The table is n
 
 Notes:
 
+- Tier 2 (P5.5a): a site's settings cover the site and its subdomains, and the most specific listed site's settings apply whole. They block scripts (requests, and inline scripts through an appended `Content-Security-Policy: script-src 'none'`), images, frames or third-party requests on pages of the site, and the denylist blocks the site itself wherever it loads. The engine checks them before the lists; Chromium Standard installs them as dynamic rules (ids 100,000–199,999, priority 7000). Those rules name the page's site with `topDomains` where the browser accepts it (probed once with a session rule), else with `initiatorDomains` (the requesting frame), and each excludes its more specific listed subdomains. Cosmetic filtering off removes hiding and scriptlets on the site.
 - `$badfilter` and duplicates are resolved at compile time, before tiers apply.
 - `$redirect` is "block, but serve resource X". It sits in the redirect sub-band of its tier, so it beats a plain block in the same tier. This matches DNR's ordering at equal priority (allow > allowAllRequests > block > upgradeScheme > redirect).
 - `$removeparam` and `$csp` are *modifiers*. They apply only when the final decision is allow, and have their own exception semantics (`@@…$removeparam`).

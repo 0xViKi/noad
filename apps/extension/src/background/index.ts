@@ -3,12 +3,14 @@ import {
   DnrBackend,
   DnrBlockPoller,
   RecentEngineBlocks,
+  SITE_SETTINGS_LIST,
   type EnforcementBackend,
   LayeredBackend,
   type UserAgentEnv,
   WebRequestBackend,
   browserStorageArea,
   createDeltaProvider,
+  describeSiteBlock,
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
@@ -178,6 +180,8 @@ async function describeDnr(rulesetId: string, ruleId: number): Promise<DnrRuleIn
       getDynamicRules(f?: { ruleIds?: number[] }): Promise<DnrRule[]>;
     };
     [rule] = await dnr.getDynamicRules({ ruleIds: [ruleId] });
+    const site = dnrBackend?.siteRule(ruleId) ?? null;
+    if (site && rule) return { text: describeSiteBlock(site), listId: SITE_SETTINGS_LIST, action: 'block' };
     listId = dnrBackend?.dynamicRuleList(ruleId) ?? (ruleId === 1 ? 'site pause' : 'NoAd (dynamic)');
   } else {
     let rules = dnrRuleCache.get(rulesetId);
@@ -215,6 +219,11 @@ function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
         noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
       }
       if (logger.capturing) logger.decision(details, decision, topHost);
+    },
+    onSiteBlock: (details, block, topHost) => {
+      recordBlock(details.tabId, details.url, SITE_SETTINGS_LIST);
+      noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
+      if (logger.capturing) logger.siteBlock(details, describeSiteBlock(block), topHost);
     },
   });
   return engine;

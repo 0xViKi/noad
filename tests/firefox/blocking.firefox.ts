@@ -58,6 +58,12 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/javascript' }).end('window.servedByServer = true;');
     return;
   }
+  if (req.url === '/inline') {
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end('<!doctype html><title>news</title><script>document.title = "inline ran"</script>');
+    return;
+  }
   if (req.url === '/cosmetic') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
@@ -479,4 +485,40 @@ void test('request logger: engine decisions with their rules', async () => {
   assert.equal(e.rule?.listId, 'easylist');
   assert.ok((e.rule?.line ?? 0) > 0);
   assert.equal(e.page, 'news.test');
+});
+
+void test('site settings: block scripts (inline too), denylist, temporary pause, reset', async () => {
+  const title = () => ff.run<string>('return document.title;');
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+  assert.equal(await loadScript(`${LIB()}?s1`), 'loaded');
+
+  await protect('sites.set', { host: 'news.test', patch: { scripts: true } });
+  await site('/inline');
+  assert.equal(await title(), 'news');
+  assert.equal(await loadScript(`${LIB()}?s2`), 'blocked');
+
+  await protect('sites.set', { host: 'customads.test', patch: { deny: true } });
+  await site();
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?s3`), 'blocked');
+
+  const paused = await rpc<{ settings: { pauseUntil: Record<string, number> } }>('protection.pauseSite', {
+    hostname: 'news.test',
+    paused: true,
+    minutes: 5,
+  });
+  assert.ok((paused.settings.pauseUntil['news.test'] ?? 0) > Date.now());
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+
+  await protect('sites.reset', { host: 'news.test' });
+  await protect('sites.reset', { host: 'customads.test' });
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?s4`), 'loaded');
+  const s3 = hits.filter((h) => h.includes('?s'));
+  assert.deepEqual(
+    s3.map((h) => h.split('?')[1]),
+    ['s1', 's4'],
+  );
 });

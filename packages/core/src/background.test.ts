@@ -53,7 +53,13 @@ describe('background', () => {
     fire('install');
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create).toHaveBeenCalledWith({ url: `chrome-extension://x/${ONBOARDING_PAGE}` });
-    expect(backend.applied[0]).toEqual({ enabled: true, mode: 'medium', pausedSites: [] });
+    expect(backend.applied[0]).toEqual({
+      enabled: true,
+      mode: 'medium',
+      pausedSites: [],
+      pauseUntil: {},
+      sites: [],
+    });
 
     await config.markOnboardingComplete();
     fire('install');
@@ -94,7 +100,25 @@ describe('background', () => {
       enabled: false,
       mode: 'strong',
       pausedSites: ['news.example'],
+      pauseUntil: {},
+      sites: [],
     });
+    const site = await h['sites.set']({ host: 'news.example', patch: { images: true } }, ctx);
+    expect(site.siteScope).toBe('engine');
+    expect(backend.applied.at(-1)?.sites).toEqual([
+      {
+        host: 'news.example',
+        scripts: false,
+        images: true,
+        frames: false,
+        thirdParty: false,
+        cosmetic: true,
+        deny: false,
+      },
+    ]);
+    const reset = await h['sites.reset']({ host: 'news.example' }, ctx);
+    expect(reset.settings.sites).toEqual([]);
+    expect(reset.settings.pausedSites).toEqual([]);
   });
 
   it('keeps the setting and reports the error when enforcement fails', async () => {

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CapabilityReport, ProtectionMode, ProtectionState, StatsSummary } from '@noad/shared-types';
+import type {
+  CapabilityReport,
+  ProtectionMode,
+  ProtectionState,
+  SitePolicyPatch,
+  StatsSummary,
+} from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import {
   Button,
@@ -13,6 +19,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
+import { SiteSwitches, effectivePolicy, scopeNote, untilText } from './shared/site-settings.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 interface ActiveTab {
@@ -55,17 +62,28 @@ function SiteRow({
   tab,
   state,
   onPause,
+  onSite,
+  onReset,
+  busy,
   needsReload,
 }: {
   tab: ActiveTab;
   state: ProtectionState;
-  onPause: (paused: boolean) => void;
+  onPause: (paused: boolean, minutes?: number) => void;
+  onSite: (host: string, patch: SitePolicyPatch) => void;
+  onReset: (host: string) => void;
+  busy: boolean;
   needsReload: boolean;
 }) {
+  const [now] = useState(() => Date.now());
   if (!tab.hostname) {
     return <p className="text-muted text-xs">NoAd does not filter this page.</p>;
   }
   const paused = isSitePaused(state.settings.pausedSites, tab.hostname);
+  const pauseEntry = state.settings.pausedSites.find((h) => isSitePaused([h], tab.hostname!));
+  const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
+  const { policy, own } = effectivePolicy(state, tab.hostname);
+  const note = scopeNote(state.siteScope);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
@@ -87,6 +105,53 @@ function SiteRow({
           onChange={(on) => onPause(!on)}
         />
       </div>
+      {paused && until !== undefined && (
+        <p className="text-amber text-xs" data-testid="pause-until">
+          Paused for {untilText(until, now)} more.
+        </p>
+      )}
+      {!paused && state.settings.enabled && (
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline-offset-2 hover:underline disabled:opacity-50"
+          disabled={busy}
+          data-testid="pause-hour"
+          onClick={() => onPause(true, 60)}
+        >
+          Pause for 1 hour
+        </button>
+      )}
+      <details className="group" data-testid="site-settings">
+        <summary className="text-muted cursor-pointer text-xs tracking-wider uppercase select-none">
+          Site settings{own ? ` · ${policy.host}` : ''}
+        </summary>
+        <div className="mt-2 flex flex-col gap-2">
+          {own && policy.host !== tab.hostname && (
+            <p className="text-muted text-xs">These settings are for {policy.host} and its subdomains.</p>
+          )}
+          {paused && (
+            <p className="text-amber text-xs">NoAd is paused here: these settings wait until you resume.</p>
+          )}
+          <SiteSwitches
+            policy={policy}
+            disabled={busy || !state.settings.enabled}
+            testPrefix="site"
+            onChange={(patch) => onSite(own ? policy.host : tab.hostname!, patch)}
+          />
+          {note && <p className="text-muted text-xs">{note}</p>}
+          {(own || paused) && (
+            <button
+              type="button"
+              className="text-cyan self-start text-xs underline-offset-2 hover:underline disabled:opacity-50"
+              disabled={busy}
+              data-testid="site-reset"
+              onClick={() => onReset(own ? policy.host : (pauseEntry ?? tab.hostname!))}
+            >
+              Reset {own ? policy.host : (pauseEntry ?? tab.hostname)} to defaults
+            </button>
+          )}
+        </div>
+      </details>
       {needsReload && tab.id !== null && (
         <button
           type="button"
@@ -260,10 +325,21 @@ function Popup() {
               tab={tab}
               state={state}
               needsReload={needsReload}
-              onPause={(paused) =>
+              busy={busy}
+              onPause={(paused, minutes) =>
                 tab.hostname &&
-                void mutate(() => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused }), true)
+                void mutate(
+                  () =>
+                    rpc.call('protection.pauseSite', {
+                      hostname: tab.hostname!,
+                      paused,
+                      ...(minutes === undefined ? {} : { minutes }),
+                    }),
+                  true,
+                )
               }
+              onSite={(host, patch) => void mutate(() => rpc.call('sites.set', { host, patch }), true)}
+              onReset={(host) => void mutate(() => rpc.call('sites.reset', { host }), true)}
             />
             <ModeSelector
               compact

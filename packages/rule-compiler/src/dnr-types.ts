@@ -35,6 +35,9 @@ export interface DnrCondition {
   requestMethods?: DnrRequestMethod[];
   excludedRequestMethods?: DnrRequestMethod[];
   domainType?: 'firstParty' | 'thirdParty';
+  /** Top-level site of the request (newer Chromium only; feature-detected). */
+  topDomains?: string[];
+  excludedTopDomains?: string[];
 }
 
 export interface DnrHeaderInfo {
