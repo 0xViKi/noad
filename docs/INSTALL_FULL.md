@@ -97,6 +97,6 @@ Upload `noad-full.crx` and `updates.xml` to that URL, and deploy `policy.json`'s
 
 ## Current limits
 
-- The Full build filters with blocking `webRequest` only. ADR-0012's DNR backstop (which blocks before the service worker wakes) isn't built yet, so the first requests after a browser start can slip through while the engine loads.
+- The bundled DNR rulesets stay enabled next to the engine (ADR-0012), so requests made before the service worker has loaded the engine are still filtered, at Chromium Standard's level. Blocks the engine did not see itself (made while the service worker was asleep or loading) are counted in statistics up to about 30 s late and without their domain.
 - Redirect resources aren't packaged yet: `$redirect` rules block instead.
 - Lists are the snapshots bundled at build time; there are no runtime updates yet.

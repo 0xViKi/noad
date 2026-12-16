@@ -45,9 +45,9 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-15, Linux container)
+## Current results (2026-12-16, Linux container)
 
-- Unit and integration: 15 files, 204 tests, all passing. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
+- Unit and integration: 17 files, 232 tests, all passing. New since Phase 3: engine segment round trips and snapshot-vs-direct decisions, the IndexedDB blob store (fake-indexeddb), the segment cache (reuse, version change, corrupt entry), the Chromium Full layered backend, the DNR match poller (quota throttle, back-off, cursor) and its de-duplication against engine blocks. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
 - Chromium (bundled Chromium 158): 9 Playwright tests, all passing. They cover the foundation smoke tests, popup and dashboard against live data, and DNR blocking with the real lists:
   - modes;
   - global switch and site pause;
@@ -61,6 +61,7 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 - `web-ext lint` (Firefox build): 0 errors, 4 expected warnings:
   - 2× `data_collection_permissions`: unknown to Firefox 128–139, which ignore the key; it is required for current AMO policy.
   - 2× `UNSAFE_VAR_ASSIGNMENT` inside React DOM's internal code. Our code cannot use `innerHTML`; ESLint forbids it.
+- Chromium Full is checked by hand, not in CI: it needs a policy install, which writes to the system policy directory, and Chrome refuses DevTools access to force-installed extensions unless the `DeveloperToolsAvailability` policy allows it. The last result is in `PROJECT_STATUS.md`.
 - Not yet tested in automation: Edge, Brave, Opera, Vivaldi (run locally with `NOAD_BROWSER_PATH`), and Firefox 128 ESR (CI uses the runner's current Firefox).
 
 ## Known gaps in automated coverage

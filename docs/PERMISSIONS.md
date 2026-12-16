@@ -2,7 +2,7 @@
 
 Every permission NoAd declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
 
-## Current build (v0.1.0, Phase 3)
+## Current build (v0.1.0, Phase 4)
 
 Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** (`chromium-full`, installed by enterprise policy) and **Firefox** (`firefox`).
 
@@ -10,8 +10,8 @@ Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** 
 |---|---|---|---|---|
 | `storage` | required | all | Persist configuration (protection mode, paused sites, theme, onboarding state) locally. Nothing leaves the device. | none |
 | `activeTab` | required | all | The popup reads the current tab's address only while it is open, to show its hostname and pause or resume protection on that site. No standing access to tabs. | none |
-| `declarativeNetRequestFeedback` | required | Chromium Standard | Statistics: Chromium reports each matched DNR rule (`onRuleMatchedDebug`, unpacked installs only). NoAd keeps the count, the list's category and the blocked request's registrable domain; the URL itself is discarded. | "Read your browsing history" |
-| `declarativeNetRequest` | required | Chromium Standard | Network blocking with the bundled static rulesets; paused sites as one `allowAllRequests` rule. Also used to report the browser's real rule-budget limits. Blocking rules need no host access. | "Block content on any page" |
+| `declarativeNetRequestFeedback` | required | Chromium Standard, Chromium Full | Statistics. Standard: Chromium reports each matched DNR rule (`onRuleMatchedDebug`, unpacked installs only); NoAd keeps the count, the list's category and the blocked request's registrable domain, and discards the URL. Full: `onRuleMatchedDebug` is unavailable to policy installs, so NoAd polls `getMatchedRules` (at most every 31 s) and keeps only the count and category per tab. | "Read your browsing history" (none for policy installs) |
+| `declarativeNetRequest` | required | Chromium Standard, Chromium Full | Network blocking with the bundled static rulesets; paused sites as one `allowAllRequests` rule. Also used to report the browser's real rule-budget limits. Blocking rules need no host access. In Full the rulesets are an always-on backstop that filters before the service worker wakes (ADR-0012). | "Block content on any page" (none for policy installs) |
 | `webRequest`, `webRequestBlocking` | required | Firefox, Chromium Full | The in-memory filtering engine decides each request (block, strip tracking parameters, add `$csp` headers). Chromium honours `webRequestBlocking` only for policy-installed extensions; unpacked Chromium Full blocks nothing and says so in the capability report. | Firefox: none beyond host access |
 | `<all_urls>` | **optional** host permission | Chromium Standard, Firefox | Requested only when the user clicks "Grant access to all sites". On Firefox all network blocking needs it; on Chromium, cosmetic filtering and the logger (later phases) will (ADR-0009). | shown at request time |
 | `<all_urls>` | required host permission | Chromium Full | Policy installs grant it at install; blocking webRequest cannot work without it. | none (policy install) |

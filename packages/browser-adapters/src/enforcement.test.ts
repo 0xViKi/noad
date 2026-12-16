@@ -2,7 +2,11 @@ import { rulesetIdsForMode } from '@noad/catalog';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DnrBackend,
+  DnrBlockPoller,
+  LayeredBackend,
   PAUSE_RULE_ID,
+  RecentEngineBlocks,
+  type PolledBlock,
   WebRequestBackend,
   type WebRequestDetails,
   isSitePaused,
@@ -204,6 +208,55 @@ describe('WebRequestBackend', () => {
     });
   });
 
+  it('caches compiled lists and reuses them until the list version changes', async () => {
+    const store = new Map<string, ArrayBuffer>();
+    const cache = {
+      get: (k: string) => Promise.resolve(store.get(k)),
+      put: (k: string, v: ArrayBuffer) => (store.set(k, v), Promise.resolve()),
+      delete: (k: string) => (store.delete(k), Promise.resolve()),
+      keys: (prefix = '') => Promise.resolve([...store.keys()].filter((k) => k.startsWith(prefix))),
+    };
+    let version = 'v1';
+    const make = () => {
+      const f = fakeWebRequest(lists);
+      const b = new WebRequestBackend({
+        api: f.api,
+        target: 'firefox',
+        loadList: f.loadList,
+        listVersion: () => Promise.resolve(version),
+        segmentCache: cache,
+      });
+      return { f, b };
+    };
+    const first = make();
+    await first.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(first.f.loadList).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => expect(store.size).toBe(4));
+    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/1`);
+
+    // A new start (or browser restart) restores every list from the cache.
+    const second = make();
+    await second.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(second.f.loadList).not.toHaveBeenCalled();
+    expect(second.f.before({ url: 'https://ads.example/a.js', documentUrl: 'https://news.test/' })).toEqual({
+      cancel: true,
+    });
+
+    // New list versions are recompiled, and the old segments removed.
+    version = 'v2';
+    const third = make();
+    await third.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(third.f.loadList).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => expect([...store.keys()].every((k) => k.includes('/v2/'))).toBe(true));
+
+    // A corrupt entry is rebuilt instead of failing.
+    store.set('seg/easylist/v2/firefox-webrequest/1', new ArrayBuffer(8));
+    const fourth = make();
+    await fourth.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(fourth.f.loadList).toHaveBeenCalledWith('easylist');
+    expect(fourth.b.status().ready).toBe(true);
+  });
+
   it('reports list loading failures', async () => {
     const f = fakeWebRequest(lists);
     const b = new WebRequestBackend({
@@ -252,5 +305,160 @@ describe('watchDnrBlocks', () => {
         () => {},
       ),
     ).toBe(false);
+  });
+});
+
+describe('LayeredBackend', () => {
+  it('keeps the DNR rulesets on next to the engine and switches both', async () => {
+    const d = fakeDnr(rulesetIdsForMode('aggressive'));
+    const onBeforeRequest = fakeEvent<(d: WebRequestDetails) => unknown>();
+    const onHeadersReceived = fakeEvent<(d: WebRequestDetails) => unknown>();
+    Object.assign(d.api, { webRequest: { onBeforeRequest, onHeadersReceived } });
+    const engine = new WebRequestBackend({
+      api: d.api,
+      target: 'chromium-full',
+      loadList: (id) => Promise.resolve(id === 'easylist' ? '||ads.example^' : ''),
+    });
+    const b = new LayeredBackend(new DnrBackend(d.api), engine);
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: ['paused.test'] });
+    expect(d.enabled().sort()).toEqual(rulesetIdsForMode('medium').sort());
+    expect(d.dynamic().map((r) => r.id)).toEqual([PAUSE_RULE_ID]);
+    expect(b.status()).toMatchObject({ kind: 'webrequest', ready: true, error: null });
+    await b.apply({ enabled: false, mode: 'medium', pausedSites: [] });
+    expect(d.enabled()).toEqual([]);
+  });
+});
+
+describe('DnrBlockPoller', () => {
+  function setup(matches: { ruleId: number; rulesetId: string; tabId: number; timeStamp: number }[]) {
+    let now = 100_000;
+    let calls = 0;
+    let fail = false;
+    let cursor = 0;
+    const api = createFakeApi({
+      extra: {
+        declarativeNetRequest: {
+          getMatchedRules: ({ minTimeStamp = 0 }: { minTimeStamp?: number }) => {
+            calls++;
+            if (fail) return Promise.reject(new Error('quota'));
+            return Promise.resolve({
+              rulesMatchedInfo: matches
+                .filter((m) => m.timeStamp >= minTimeStamp)
+                .map((m) => ({
+                  rule: { ruleId: m.ruleId, rulesetId: m.rulesetId },
+                  tabId: m.tabId,
+                  timeStamp: m.timeStamp,
+                })),
+            });
+          },
+        },
+      },
+    });
+    const blocks: PolledBlock[] = [];
+    const poller = new DnrBlockPoller({
+      api,
+      loadIndex: () => Promise.resolve({ easylist: [[1, 100]] }),
+      onBlocked: (b) => blocks.push(b),
+      loadCursor: () => Promise.resolve(cursor),
+      saveCursor: (t) => ((cursor = t), Promise.resolve()),
+      now: () => now,
+    });
+    return {
+      poller,
+      blocks,
+      calls: () => calls,
+      advance: (ms: number) => (now += ms),
+      fail: (v: boolean) => (fail = v),
+      matches,
+    };
+  }
+
+  it('counts blocking matches once, and only blocking ones', async () => {
+    const t = setup([
+      { ruleId: 5, rulesetId: 'easylist', tabId: 3, timeStamp: 10 },
+      { ruleId: 500, rulesetId: 'easylist', tabId: 3, timeStamp: 11 }, // an allow rule
+      { ruleId: 6, rulesetId: 'unknown', tabId: 3, timeStamp: 12 },
+    ]);
+    await t.poller.poll();
+    expect(t.blocks).toEqual([{ tabId: 3, listId: 'easylist', timeStamp: 10 }]);
+    t.matches.push({ ruleId: 7, rulesetId: 'easylist', tabId: 4, timeStamp: 20 });
+    await t.poller.poll();
+    expect(t.blocks.map((b) => b.timeStamp)).toEqual([10, 20]);
+  });
+
+  it('stays inside the getMatchedRules quota and backs off on errors', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup([]);
+      t.poller.request();
+      await vi.waitFor(() => expect(t.calls()).toBe(1));
+      t.poller.request();
+      t.poller.request();
+      expect(t.calls()).toBe(1); // throttled: a timer is pending
+      t.advance(31_000);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(t.calls()).toBe(2);
+      t.fail(true);
+      t.advance(31_000);
+      t.poller.request();
+      await vi.waitFor(() => expect(t.calls()).toBe(3));
+      t.advance(31_000);
+      t.poller.request(); // backed off to 2 intervals: not yet
+      await vi.advanceTimersByTimeAsync(1);
+      expect(t.calls()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('RecentEngineBlocks', () => {
+  it('pairs a polled match with the nearest engine block in the same tab, once', () => {
+    const r = new RecentEngineBlocks({ windowMs: 1000 });
+    r.add(7, 10_000);
+    r.add(7, 10_400);
+    expect(r.consume(8, 10_000)).toBe(false); // other tab
+    expect(r.consume(7, 12_000)).toBe(false); // outside the window
+    expect(r.consume(7, 10_450)).toBe(true); // nearest: 10_400
+    expect(r.consume(7, 10_450)).toBe(true); // then 10_000 (450 ms away)
+    expect(r.consume(7, 10_450)).toBe(false); // both used up
+  });
+
+  it('pairs a tab-less match (tab since navigated) with any tab', () => {
+    const r = new RecentEngineBlocks({ windowMs: 1000 });
+    r.add(3, 5000);
+    r.add(9, 5300);
+    expect(r.consume(-1, 5250)).toBe(true); // tab 9 is nearer
+    expect(r.consume(9, 5250)).toBe(false);
+    expect(r.consume(-1, 5250)).toBe(true); // then tab 3
+    expect(r.consume(-1, 5250)).toBe(false);
+  });
+
+  it('prunes old entries and caps each tab', () => {
+    const r = new RecentEngineBlocks({ maxAgeMs: 1000, maxPerTab: 2 });
+    r.add(1, 0);
+    r.add(1, 5000);
+    r.add(1, 5001);
+    r.add(1, 5002);
+    expect(r.consume(1, 0)).toBe(false); // dropped by the cap
+    r.prune(6500);
+    expect(r.consume(1, 5002)).toBe(false); // older than maxAgeMs
+  });
+});
+
+describe('RecentEngineBlocks persistence', () => {
+  it('survives a snapshot round trip and ignores malformed data', () => {
+    const a = new RecentEngineBlocks();
+    a.add(3, 100);
+    a.add(4, 200);
+    const b = new RecentEngineBlocks();
+    b.restore(JSON.parse(JSON.stringify(a.snapshot())));
+    b.restore([['x', [1]], [5, 'y'], null, [6, [Number.NaN, 'z']]]);
+    b.restore('garbage');
+    expect(b.snapshot()).toEqual([
+      [3, [100]],
+      [4, [200]],
+    ]);
+    expect(b.consume(3, 150)).toBe(true);
   });
 });

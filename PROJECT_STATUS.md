@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-15. Current phase: **3, Filtering engine: complete (P3.1–P3.7)**. Next: Phase 4 (list manager, runtime updates, compact engine snapshot)._
+_Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progress** (P4.1 compact engine and P4.2 startup cache with the Chromium Full DNR backstop are done). Next: P4.3, the list manager with runtime updates._
 
 ## What works today (verified)
 
@@ -14,11 +14,12 @@ _Last updated: 2026-12-15. Current phase: **3, Filtering engine: complete (P3.1�
 | `ui-components`: design tokens (dark and light, cyberpunk-inspired), theme application with OS-follow, Panel / Button / LevelBadge / StatusDot / Wordmark | WCAG AA contrast tests for every text/background pair |
 | Extension builds for `chromium` and `firefox` from one manifest generator | `pnpm build` |
 | `rule-parser`: uBO/ABP/AdGuard network and cosmetic syntax, hosts and domain lists, `!#if`/`!#include`, diagnostics; parses every bundled list (`docs/FILTER_SYNTAX.md`) | unit tests + real lists + differential test |
-| `filter-engine`: indexed matcher with precedence tiers, `$important`, `$badfilter`, `$document`, `$removeparam`, `$csp`, explanations | unit tests; differential test against Ghostery: 99.987% agreement over 213,114 requests, every difference explained (`docs/DIFFERENTIAL.md`); benchmarks in `docs/BENCHMARKS.md` (Medium: 40 µs mean, 129 µs p99 per request) |
+| `filter-engine`: indexed matcher with precedence tiers, `$important`, `$badfilter`, `$document`, `$removeparam`, `$csp`, explanations | unit tests; differential test against Ghostery: 99.987% agreement over 213,114 requests, every difference explained (`docs/DIFFERENTIAL.md`); benchmarks in `docs/BENCHMARKS.md` (Medium: 17 µs mean, 34 µs p99 in steady state, 11 MiB) |
+| Compact engine: one segment per list in typed arrays, serialised to a snapshot and cached in IndexedDB per list version and engine build; restored in 14–37 ms without parsing, rebuilt per list in the background when a list or the engine changes | unit tests (round trip, cache reuse, version change, corrupt entry); Firefox end-to-end tests run on the cached path |
 | `rule-compiler`: DNR static rulesets with hostname packing, budgets and regex acceptance checked against Chromium | unit tests + Chromium acceptance |
 | Bundled lists (11 open lists, snapshots + lock file) and four modes: Light, Medium (default), Strong, Aggressive | Chromium browser test |
 | Chromium Standard: blocking through static DNR rulesets; mode switch, global on/off, per-site pause | Chromium browser test (real lists, local server) |
-| Chromium Full: signed CRX3, policy installers for Linux/Windows/macOS, `docs/INSTALL_FULL.md` | Linux: installed by policy on Chrome for Testing 158 with `webRequestBlocking`, ads and trackers blocked, uninstall verified. Windows/macOS scripts unverified. |
+| Chromium Full: signed CRX3, policy installers for Linux/Windows/macOS, `docs/INSTALL_FULL.md`; DNR rulesets always on as a backstop next to the engine, DNR matches polled and de-duplicated against the engine's own blocks | Linux: installed by policy on Chrome for Testing 158 (2026-12-16 build): `webRequestBlocking` and DNR granted, engine ready alongside the rulesets, ads and trackers blocked, `gclid` stripped, each block counted once after a worker restart and a DNR poll. Windows/macOS scripts unverified. |
 | Firefox / Chromium Full: blocking webRequest with the full engine (block, `$removeparam`, `$csp`, pause) | Firefox 162 end-to-end tests (WebDriver): onboarding, modes, `gclid` stripping, pause, global switch, statistics; Chromium Full verified as above |
 | Statistics: per-page counter + toolbar badge, daily aggregates (ads / trackers / other, top domains) kept 30 days with a size budget, clear on demand | unit tests + Chromium browser test (real DNR matches) |
 | Popup: global switch, pause/resume this site, mode selector, blocked on this page (ads/trackers/other), today, total, 7-day sparkline, top blocked domain | Chromium browser test |
@@ -33,17 +34,17 @@ _Last updated: 2026-12-15. Current phase: **3, Filtering engine: complete (P3.1�
 |---|---|
 | Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
-| Storage drivers | `storage.local`/`session` key-value drivers only. Lists are bundled files; an IndexedDB driver comes with runtime list updates (Phase 4). |
+| Storage drivers | `storage.local`/`session` key-value drivers and an IndexedDB blob store (engine segment cache). Lists are still bundled files until runtime updates (P4.3). |
 | Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
 | Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
 | Dashboard | Overview only; the other sections arrive with their features. |
-| Engine memory and startup | The full engine (Firefox, Chromium Full) holds about 57 MiB in Medium and 98 MiB in Aggressive, roughly 10× Ghostery, and takes 0.8–1.3 s to build at start (`docs/BENCHMARKS.md`). On Firefox the build runs in the extension process, so it also delays the extension's own pages: on a GitHub runner the setup page took about 15 s to appear after install. A compact rule store and cached engine snapshot are Phase 4 work. |
-| Chromium Full startup window | ADR-0012's DNR backstop isn't built: requests made while the engine builds after a browser start pass unfiltered. Firefox holds them until the engine is ready. |
+| Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
+| Chromium Full statistics | Blocks made by the DNR backstop alone (worker asleep or loading) are counted up to ~30 s late, without a domain, and usually not for the page (ADR-0012). The backstop-only path is covered by unit tests; it was not forced in the real-Chrome check. |
 | Page counter reset | Resets when the tab starts loading a page; single-page apps that report a load on in-page navigation may reset it early. |
 
 ## Not started
 
-Phases 4–10: runtime list updates and the list manager, cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
+Phases 4 (rest)–10: runtime list updates and the list manager, cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 

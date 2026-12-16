@@ -19,12 +19,19 @@ export const GECKO_ID = 'noad@noad-extension';
 /** Permissions per target. Each must be justified in docs/PERMISSIONS.md. */
 export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
   chromium: ['storage', 'activeTab', 'declarativeNetRequest', 'declarativeNetRequestFeedback'],
-  'chromium-full': ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
+  'chromium-full': [
+    'storage',
+    'activeTab',
+    'webRequest',
+    'webRequestBlocking',
+    'declarativeNetRequest',
+    'declarativeNetRequestFeedback',
+  ],
   firefox: ['storage', 'activeTab', 'webRequest', 'webRequestBlocking'],
 };
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
 
-/** Static rulesets declared by the Chromium Standard build; the default mode's are enabled at install. */
+/** Static rulesets declared by the Chromium builds; the default mode's are enabled at install. */
 export function ruleResources(): { id: string; enabled: boolean; path: string }[] {
   const enabled = new Set(rulesetIdsForMode(DEFAULT_MODE));
   return [...CATALOG.map((e) => e.id), AGGRESSIVE_RULES.id].map((id) => ({
@@ -71,6 +78,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
+      // Always-on backstop next to the full engine (ADR-0012).
+      declarative_net_request: { rule_resources: ruleResources() },
     };
   }
   return {

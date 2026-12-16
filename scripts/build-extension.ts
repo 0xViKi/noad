@@ -8,7 +8,8 @@
  * self-contained IIFE file so it runs as a Chromium service worker and a
  * Firefox event page without module-loading differences.
  */
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -30,12 +31,28 @@ for (const t of targets) {
 
 const { version } = JSON.parse(await readFile(`${extDir}/package.json`, 'utf8')) as { version: string };
 
+/**
+ * Changes whenever code that decides how lists compile changes, so compiled
+ * segments cached by an older build are rebuilt instead of reused.
+ */
+async function engineBuildId(): Promise<string> {
+  const h = createHash('sha256');
+  for (const dir of ['packages/rule-parser/src', 'packages/filter-engine/src', 'packages/shared-types/src']) {
+    const files = (await readdir(`${root}${dir}`))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .sort();
+    for (const f of files) h.update(f).update(await readFile(`${root}${dir}/${f}`));
+  }
+  return `${version}+${h.digest('hex').slice(0, 12)}`;
+}
+const buildId = await engineBuildId();
+
 for (const target of targets) {
   const outDir = `${root}dist/${target}`;
   const shared: InlineConfig = {
     configFile: false,
     logLevel: 'warn',
-    define: { __NOAD_TARGET__: JSON.stringify(target) },
+    define: { __NOAD_TARGET__: JSON.stringify(target), __NOAD_ENGINE_BUILD__: JSON.stringify(buildId) },
     mode: dev ? 'development' : 'production',
   };
   const esTarget = target === 'firefox' ? 'firefox128' : 'chrome128';
@@ -85,13 +102,14 @@ for (const target of targets) {
     },
   });
 
-  // 3. Filtering data: static DNR rulesets (Chromium Standard) or list
+  // 3. Filtering data: static DNR rulesets (both Chromium builds) and list
   // snapshots for the in-memory engine (webRequest targets).
-  if (target === 'chromium') {
+  if (target !== 'firefox') {
     const reports = await buildRulesets(outDir);
     const total = reports.reduce((n, r) => n + r.rules, 0);
     console.log(`  ${reports.length} rulesets, ${total} DNR rules`);
-  } else {
+  }
+  if (target !== 'chromium') {
     await mkdir(`${outDir}/lists`, { recursive: true });
     for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
   }
