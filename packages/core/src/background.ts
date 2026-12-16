@@ -167,7 +167,12 @@ export function createRpcHandlers(
       const { config: current, diagnostics } = await config.load();
       return { config: current, diagnostics };
     },
-    'config.update': (patch) => config.update(patch),
+    'config.update': async (patch) => {
+      const next = await config.update(patch);
+      // Turning the per-site breakdown off deletes what it kept.
+      await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
+      return next;
+    },
     'onboarding.complete': () => config.markOnboardingComplete(),
     'protection.get': () => protection.state(),
     'protection.update': (patch) => protection.change(() => config.updateProtection(patch)),
@@ -230,6 +235,8 @@ export function createRpcHandlers(
     },
     'stats.summary': (params) => stats.summary(params?.tabId),
     'stats.overview': () => stats.overview(),
+    'stats.details': () => stats.details(),
+    'stats.graph': () => stats.graph(),
     'stats.clear': () => stats.clear(),
     'lists.get': () => L().overview(),
     'lists.update': (p) => L().updateNow(p?.ids),
@@ -306,6 +313,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
+  protection.afterSync.push((config) => deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown));
   // All-sites access decides whether the guards can run.
   deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
   deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));

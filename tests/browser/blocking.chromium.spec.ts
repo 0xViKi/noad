@@ -125,4 +125,51 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     await dash.getByTestId('confirm-clear').click();
     await expect(dash.getByTestId('dash-total')).toHaveText('0');
   });
+
+  test('Statistics section: list contribution, top trackers and the opt-in tracker graph', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#statistics');
+    await waitReady(ui);
+    await expect(ui.getByTestId('graph-off')).toBeVisible();
+    await ui.getByRole('switch', { name: 'Keep per-site data for the tracker graph' }).click();
+    await expect(ui.getByTestId('graph-empty')).toBeVisible();
+
+    const page = await context.newPage();
+    await page.goto(`http://news.test:${port}/`);
+    expect(await loadScript(page, `${AD()}?g1`)).toBe('blocked');
+    expect(await loadScript(page, `${TRACKER()}?g2`)).toBe('blocked');
+    type Details = { lists: { list: string; count: number }[]; topTrackers: { domain: string }[] };
+    await expect
+      .poll(async () => ((await rpc(ui, 'stats.details')) as Details).lists.map((l) => l.list).sort())
+      .toEqual(expect.arrayContaining(['easylist', 'easyprivacy']));
+    type Graph = {
+      nodes: { id: string; kind: string }[];
+      edges: { source: string; target: string; kind: string }[];
+    };
+    const graph = (await rpc(ui, 'stats.graph')) as Graph;
+    expect(graph.nodes).toEqual(expect.arrayContaining([{ id: 'news.test', kind: 'site', count: 2 }]));
+    expect(graph.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: 'news.test', target: 'adserver.test', kind: 'observed' }),
+      ]),
+    );
+
+    await ui.reload();
+    await expect(ui.getByTestId('stats-lists')).toContainText('EasyList');
+    await expect(ui.getByTestId('stats-lists')).toContainText('EasyPrivacy');
+    await expect(ui.getByTestId('stats-top-trackers')).toContainText('stats.test');
+    await expect(ui.getByTestId('tracker-graph')).toBeVisible();
+    await ui.getByRole('button', { name: /^news\.test, site/ }).focus();
+    await expect(ui.getByTestId('graph-readout')).toContainText('news.test · site');
+    await ui.getByRole('button', { name: 'Show table' }).last().click();
+    await expect(ui.getByTestId('graph-table')).toContainText('Observed (blocks)');
+
+    // Turning the breakdown off deletes the per-site data.
+    await ui.getByRole('switch', { name: 'Stop keeping per-site data' }).click();
+    await expect(ui.getByTestId('graph-off')).toBeVisible();
+    await rpc(ui, 'config.update', { stats: { perSiteBreakdown: true } });
+    expect(((await rpc(ui, 'stats.graph')) as Graph).nodes).toEqual([]);
+  });
 });

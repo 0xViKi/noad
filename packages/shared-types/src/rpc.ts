@@ -21,7 +21,7 @@ import {
 import type { FrameCosmetics } from './cosmetic.ts';
 import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
 import type { ProtectionState } from './protection.ts';
-import type { StatsOverview, StatsSummary } from './stats.ts';
+import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './stats.ts';
 import type {
   BackupImportPlan,
   BackupImportResult,
@@ -214,6 +214,8 @@ export const RPC_METHODS = {
     allowedFrom: ['extension-page'],
   },
   'stats.overview': { params: NoParams, allowedFrom: ['extension-page'] },
+  'stats.details': { params: NoParams, allowedFrom: ['extension-page'] },
+  'stats.graph': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -341,6 +343,8 @@ export interface RpcResults {
   'profiles.import': ProfilesView & { imported: number };
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
+  'stats.details': StatsDetails;
+  'stats.graph': TrackerGraph;
   'stats.clear': StatsOverview;
   'lists.get': ListsOverview;
   'lists.update': ListUpdateSummary;

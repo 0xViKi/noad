@@ -58,6 +58,8 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'security.check': notInTest,
     'security.downloads': notInTest,
     'privacy.get': notInTest,
+    'stats.details': notInTest,
+    'stats.graph': notInTest,
     'reader.toggle': notInTest,
     'reader.state': notInTest,
     'reader.savePrefs': notInTest,

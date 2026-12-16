@@ -153,14 +153,30 @@ const stats = new StatsRecorder({
   },
 });
 
-function recordBlock(tabId: number, url: string, listId: string): void {
+/** The site (registrable domain) of each tab's top page, for the opt-in per-site breakdown. */
+const tabSites = new Map<number, string>();
+api.webNavigation?.onCommitted.addListener((nav) => {
+  if (nav.frameId !== 0) return;
+  try {
+    const u = new URL(nav.url);
+    if (u.protocol === 'http:' || u.protocol === 'https:')
+      tabSites.set(nav.tabId, registrableDomain(u.hostname));
+    else tabSites.delete(nav.tabId);
+  } catch {
+    tabSites.delete(nav.tabId);
+  }
+});
+api.tabs.onRemoved?.addListener((tabId) => tabSites.delete(tabId));
+
+function recordBlock(tabId: number, url: string, listId: string, topHost?: string | null): void {
   let domain: string | null = null;
   try {
     domain = registrableDomain(new URL(url).hostname);
   } catch {
     // Unparseable URL: count it without a domain.
   }
-  stats.record({ tabId, category: blockCategory(listId), domain });
+  const site = topHost ? registrableDomain(topHost) : (tabSites.get(tabId) ?? null);
+  stats.record({ tabId, category: blockCategory(listId), domain, list: listId, site });
 }
 
 // Chromium Full: engine blocks the DNR poller must not count a second time. Kept in
@@ -246,7 +262,7 @@ function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
     segmentCache: blobs,
     onDecision: (details, decision, topHost) => {
       if ((decision.action === 'block' || decision.action === 'redirect') && decision.decidedBy) {
-        recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
+        recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId, topHost);
         noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
       }
       if (logger.capturing) logger.decision(details, decision, topHost);
@@ -272,11 +288,12 @@ function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
         }
       : {}),
     onCnameBlock: (details, decision, cname, topHost) => {
-      if (decision.decidedBy) recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
+      if (decision.decidedBy)
+        recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId, topHost);
       if (logger.capturing) logger.cnameBlock(details, decision, cname, topHost);
     },
     onSiteBlock: (details, block, topHost) => {
-      recordBlock(details.tabId, details.url, SITE_SETTINGS_LIST);
+      recordBlock(details.tabId, details.url, SITE_SETTINGS_LIST, topHost);
       noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
       if (logger.capturing) logger.siteBlock(details, describeSiteBlock(block), topHost);
     },
@@ -499,7 +516,7 @@ if (target === 'chromium-full') {
       }
       // A late report for a page the tab has since left counts for the day only.
       const tabId = b.tabId >= 0 && b.timeStamp >= (pageStart.get(b.tabId) ?? 0) ? b.tabId : -1;
-      stats.record({ tabId, category: blockCategory(b.listId), domain: null });
+      stats.record({ tabId, category: blockCategory(b.listId), domain: null, list: b.listId });
     },
     loadCursor: async () => {
       await engineBlocksRestored; // before any match is checked against it

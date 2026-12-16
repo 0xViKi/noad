@@ -22,6 +22,7 @@ import { ListsPage } from './lists.tsx';
 import { LoggerPage } from './logger.tsx';
 import { ProfilesPage } from './profiles.tsx';
 import { SitesPage } from './sites.tsx';
+import { StatisticsPage } from './statistics.tsx';
 import { mount } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -307,6 +308,7 @@ function Overview() {
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'statistics', label: 'Statistics' },
   { id: 'lists', label: 'Filter lists' },
   { id: 'sites', label: 'Sites' },
   { id: 'profiles', label: 'Profiles' },
@@ -364,7 +366,9 @@ function Dashboard() {
           </ul>
         </nav>
         <main id={section} className="min-w-0 flex-1">
-          {section === 'lists' ? (
+          {section === 'statistics' ? (
+            <StatisticsPage />
+          ) : section === 'lists' ? (
             <ListsPage />
           ) : section === 'sites' ? (
             <SitesPage />
