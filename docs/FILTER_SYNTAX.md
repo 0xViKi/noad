@@ -14,7 +14,7 @@ Detected from up to 500 non-comment lines (90% threshold), or forced by the cata
 | Hosts file | `0.0.0.0 ads.example tracker.example # note` | `\|\|host^` for each name; `localhost` and friends ignored. Accepted IPs: `0.0.0.0`, `127.0.0.1`, `0`, `::`, `::1`, `255.255.255.255`, `fe80::1%lo0` |
 | Domain list | `ads.example` | `\|\|host^` |
 
-Hosts-style lines are also accepted inside adblock lists. A UTF-8 BOM and any line ending are accepted. Lines over 8,192 characters are dropped (NOAD-P012).
+Hosts-style lines are also accepted inside adblock lists. A UTF-8 BOM and any line ending are accepted. Lines over 65,536 characters are dropped (NOAD-P012); the longest real rule in the bundled lists is about 17,500.
 
 Metadata read from comments in the first 100 lines: `Title`, `Homepage`, `License`/`Licence`, `Version`, `Last modified`/`Updated`, `Expires` (`N days` or `N hours`, clamped to 1 hour–14 days).
 
@@ -43,7 +43,7 @@ Metadata read from comments in the first 100 lines: `Title`, `Homepage`, `Licens
 | `\|\|example.com/path` | hostname-anchored wildcard |
 | `\|https://x` / `x\|` | start / end anchor |
 | `*` and `^` | any sequence / separator |
-| `/regex/` | JavaScript regex, at most 1,024 characters, validated (NOAD-P004) |
+| `/regex/` | JavaScript regex, at most 1,024 characters, validated (NOAD-P004). Regexes with nested unbounded quantifiers and no delimiter, such as `(a+)+` or `(\w+\s?)*`, are dropped as a catastrophic-backtracking risk. None of the bundled lists' 412 regexes is affected. |
 | `@@` | exception |
 
 Case-insensitive unless `$match-case`. Internationalised hostnames are converted to punycode. Leading and trailing `*` are removed. A rule matching everything with no narrowing option is dropped (NOAD-P005).
@@ -119,7 +119,7 @@ Parsed in Node 22 on the CI-class container, December 2026 snapshots:
 | NOAD-P001 | unknown option |
 | NOAD-P002 | recognised but unsupported |
 | NOAD-P003 | invalid option value |
-| NOAD-P004 | invalid regex |
+| NOAD-P004 | invalid regex, or a catastrophic-backtracking risk |
 | NOAD-P005 | matches everything |
 | NOAD-P006 | no resource type left |
 | NOAD-P007 | `!#include` path not allowed |

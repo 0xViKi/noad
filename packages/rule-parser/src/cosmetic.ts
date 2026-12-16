@@ -11,6 +11,8 @@ import { type Note, note } from './notes.ts';
 /** `domains` + separator + body. Domains cannot contain `#` or `$`. */
 const COSMETIC = /^([^#$]*)(#@?(?:\?|\$\??|%)?#|\$@?\$)(.*)$/s;
 const DOMAIN_PREFIX = /^[a-z0-9.*~,_\-\u0080-￿]*$/i;
+/** uBO's `host>>` (the host and the frames it embeds): recognised, not supported yet. */
+const FRAME_DOMAIN_PREFIX = /^[a-z0-9.*~,_\-\u0080-￿>]*>>[a-z0-9.*~,_\-\u0080-￿>]*$/i;
 
 const PROCEDURAL_OPERATORS = [
   ':has-text(',
@@ -69,7 +71,18 @@ export function parseCosmeticFilter(line: string, origin: RuleOrigin): CosmeticP
   const sep = m[2] ?? '';
   let body = (m[3] ?? '').trim();
 
-  if (!DOMAIN_PREFIX.test(prefix)) return null;
+  if (FRAME_DOMAIN_PREFIX.test(prefix)) {
+    return { rule: null, notes: [note('NOAD-P002', '`host>>` frame-descendant domains')] };
+  }
+  if (!DOMAIN_PREFIX.test(prefix)) {
+    // Like uBO: a `##`-family separator makes the line cosmetic, so an invalid
+    // domain list drops it rather than turning it into a network pattern.
+    // (`$$` / `$@$` keep the network fallback: `$` also starts network options.)
+    if (sep.startsWith('#') && !prefix.includes('$')) {
+      return { rule: null, notes: [note('NOAD-P009', `domain list "${prefix.slice(0, 80)}"`)] };
+    }
+    return null;
+  }
 
   const domains: DomainList = { include: [], exclude: [] };
   if (prefix !== '') {

@@ -41,6 +41,11 @@ Exit:
 - Browser tests block ad and tracker fixtures in Chrome and Firefox.
 - Budgets are met, or revised with justification.
 
+Status (2026-12-15): done. Changes from the plan:
+- The differential test runs against Ghostery only, over all 11 bundled lists (`docs/DIFFERENTIAL.md`). An AGTree differential was not needed: AGTree is a parser, and the end-to-end decision comparison covers parsing too.
+- Benchmarks are in `scripts/bench.ts` (`docs/BENCHMARKS.md`). The full engine misses the §10 memory budget. A compact rule store and engine snapshot move to Phase 4, together with ADR-0012's DNR backstop.
+- Parser fuzzing and a static ReDoS guard are in `rule-parser`.
+
 ## Phase 4: Filter-list management
 
 Catalogue manifest and schema (with a licence field). Subscriptions. The safe update pipeline (size caps, sniffing, sanity gates, atomic swap, retention, rollback). Local file import. uBO and AdGuard backup import with a compatibility report. List intelligence. Licence verification of default lists, and `THIRD_PARTY_NOTICES`.

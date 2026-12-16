@@ -31,3 +31,11 @@ The gate was run in Google Chrome for Testing 158.0.8127.88 (headless, Linux). A
 | Unpacked (control) | listener registration accepted | loaded (not blocked) | loaded |
 
 **Result: the gate passes for Chrome on Linux.** Not yet verified: Vivaldi, Brave and Edge (not installed in the build container), and managed Windows/macOS. The install scripts (Phase 3) include the same probe, so these can be checked on a real machine.
+
+## Status of the DNR backstop (end of Phase 3)
+
+The Full build enforces with blocking `webRequest` only. The DNR backstop described above is not
+built yet. Until it is, requests made while the engine loads go through unfiltered. This happens
+after a browser start or a mode change, and takes about 0.8 s in Medium (see `docs/BENCHMARKS.md`).
+The backstop is scheduled with the compact engine snapshot in Phase 4, which also shortens that
+window.

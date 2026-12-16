@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test --trace off",
+    "test:firefox": "node --test --test-timeout=180000 tests/firefox/blocking.firefox.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "build:chromium-full": "node scripts/build-extension.ts chromium-full",
     "package:full": "pnpm build:chromium-full && node scripts/package-full.ts",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@ghostery/adblocker": "2.20.3",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/chrome": "^0.3.10",

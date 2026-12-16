@@ -1,0 +1,212 @@
+/**
+ * Firefox end-to-end test: the real `dist/firefox` build, installed as a
+ * temporary add-on in a real Firefox through geckodriver, blocking with the
+ * bundled lists through blocking webRequest.
+ *
+ *   NOAD_FIREFOX=/path/to/firefox NOAD_GECKODRIVER=/path/to/geckodriver pnpm test:firefox
+ *
+ * Hostnames resolve to a local server (network.dns.localDomains), so no
+ * request leaves the machine.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Firefox } from './webdriver.ts';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const GECKO_ID = 'noad@noad-extension';
+const UUID = '4e0ad000-0000-4000-8000-00000000e2e0';
+const EXT = `moz-extension://${UUID}`;
+const HOSTS = ['news.test', 'adserver.test', 'stats.test', 'cdn.thirdparty.test', 'doubleclick.net'];
+
+const hits: string[] = [];
+const server = createServer((req, res) => {
+  hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
+  if (new URL(req.url ?? '/', 'http://x').pathname.endsWith('.js')) {
+    res.writeHead(200, { 'content-type': 'text/javascript' }).end('/* ok */');
+  } else {
+    res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>news</title><p>news');
+  }
+});
+let port = 0;
+let ff: Firefox;
+/** Window handles: a web-page tab and an extension-page tab (for RPC). */
+let webTab = '';
+let extTab = '';
+
+const AD = () => `http://adserver.test:${port}/ads.js`;
+const TRACKER = () => `http://stats.test:${port}/matomo.js`;
+const LIB = () => `http://cdn.thirdparty.test:${port}/lib.js`;
+
+const loadScript = async (src: string) => {
+  debug('script', src);
+  await ff.switchTo(webTab);
+  return ff.run<'loaded' | 'blocked' | 'timeout'>(
+    `return await new Promise((resolve) => {
+       const s = document.createElement('script');
+       s.src = args[0];
+       s.onload = () => resolve('loaded');
+       s.onerror = () => resolve('blocked');
+       setTimeout(() => resolve('timeout'), 10000);
+       document.head.append(s);
+     });`,
+    src,
+  );
+};
+
+/** Calls the background from an extension page (the test navigates there first). */
+const debug = (...a: unknown[]) => process.env['NOAD_DEBUG'] && console.error('[e2e]', ...a);
+
+async function rpc<T = unknown>(method: string, params?: unknown): Promise<T> {
+  debug('rpc', method, JSON.stringify(params));
+  await ff.switchTo(extTab);
+  const res = await ff.run<{ ok: boolean; result?: T; error?: unknown }>(
+    // WebDriver turns undefined into null, which the RPC schema rightly rejects.
+    'return await browser.runtime.sendMessage(args[1] === null ? { noad: 1, method: args[0] } : { noad: 1, method: args[0], params: args[1] });',
+    method,
+    params,
+  );
+  if (!res.ok) throw new Error(`${method}: ${JSON.stringify(res.error)}`);
+  return res.result as T;
+}
+
+type State = {
+  settings: { mode: string; enabled: boolean };
+  backend: { ready: boolean; rules: number | null };
+};
+
+/** Changes protection and waits until the engine for the new settings is built. */
+async function protect(method: string, params: unknown): Promise<State> {
+  await rpc(method, params);
+  for (let i = 0; i < 200; i++) {
+    const s = await rpc<State>('protection.get');
+    debug('state', JSON.stringify(s.backend));
+    if (s.backend.ready) return s;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('engine did not become ready');
+}
+
+async function site(path = '/'): Promise<void> {
+  debug('site', path);
+  await ff.switchTo(webTab);
+  await ff.goto(`http://news.test:${port}${path}`);
+}
+
+before(async () => {
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  port = (server.address() as AddressInfo).port;
+  const out = mkdtempSync(`${tmpdir()}/noad-ff-`);
+  execFileSync(
+    `${root}node_modules/.bin/web-ext`,
+    ['build', '--source-dir', `${root}dist/firefox`, '--artifacts-dir', out, '--filename', 'noad.zip'],
+    { stdio: 'ignore' },
+  );
+  ff = await Firefox.launch({
+    firefox: process.env['NOAD_FIREFOX'] ?? 'firefox',
+    geckodriver: process.env['NOAD_GECKODRIVER'] ?? 'geckodriver',
+    prefs: {
+      'extensions.webextensions.uuids': JSON.stringify({ [GECKO_ID]: UUID }),
+      // Optional-permission requests resolve without a doorhanger (test-only pref).
+      'extensions.webextOptionalPermissionPrompts': false,
+      'network.dns.localDomains': HOSTS.join(','),
+      'network.proxy.type': 0,
+      'dom.security.https_first': false,
+      'browser.shell.checkDefaultBrowser': false,
+      'datareporting.policy.dataSubmissionEnabled': false,
+      'toolkit.telemetry.enabled': false,
+      'app.update.disabledForTesting': true,
+      'services.settings.server': 'http://127.0.0.1:9/',
+      'geo.provider.network.url': '',
+      'browser.region.network.url': '',
+    },
+  });
+  assert.equal(await ff.installAddon(`${out}/noad.zip`), GECKO_ID);
+  webTab = await ff.handle();
+  // First install opens onboarding (WebDriver itself may not navigate to extension pages).
+  extTab = await ff.waitForTab(`${EXT}/onboarding.html`);
+});
+
+after(async () => {
+  await ff?.quit();
+  server.close();
+});
+
+void test('onboarding grants site access', async () => {
+  await ff.switchTo(extTab);
+  await ff.click('[data-testid="grant-all"]');
+  for (let i = 0; i < 50; i++) {
+    if (await ff.run<boolean>("return await browser.permissions.contains({ origins: ['<all_urls>'] });"))
+      return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail('<all_urls> was not granted');
+});
+
+void test('Medium blocks ads and trackers with the full engine and strips tracking parameters', async () => {
+  const s = await protect('protection.get', undefined);
+  assert.equal(s.settings.mode, 'medium');
+  assert.ok((s.backend.rules ?? 0) > 50_000, `engine rules: ${s.backend.rules}`);
+  await site();
+  assert.equal(await loadScript(AD()), 'blocked');
+  assert.equal(await loadScript(TRACKER()), 'blocked');
+  assert.equal(await loadScript(LIB()), 'loaded');
+
+  // uBO Privacy: $removeparam=gclid on the page request itself.
+  await site('/landing?gclid=abc&id=1');
+  assert.ok(hits.includes('news.test/landing?id=1'), hits.join('\n'));
+  assert.ok(!hits.some((h) => h.includes('gclid')));
+  assert.equal(await ff.url(), `http://news.test:${port}/landing?id=1`);
+});
+
+void test('modes change what is blocked', async () => {
+  await protect('protection.update', { mode: 'light' });
+  await site();
+  assert.equal(await loadScript(`${AD()}?2`), 'blocked');
+  assert.equal(await loadScript(`${TRACKER()}?2`), 'loaded');
+
+  await protect('protection.update', { mode: 'aggressive' });
+  await site();
+  assert.equal(await loadScript(`${LIB()}?3`), 'blocked');
+  // StevenBlack hosts: the navigation itself is cancelled.
+  await ff.switchTo(webTab);
+  await ff.goto(`http://doubleclick.net:${port}/`).catch(() => undefined);
+  assert.ok(!hits.some((h) => h.startsWith('doubleclick.net')), 'doubleclick.net was reached');
+  await protect('protection.update', { mode: 'medium' });
+});
+
+void test('site pause and the global switch', async () => {
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: true });
+  await site();
+  assert.equal(await loadScript(`${AD()}?4`), 'loaded');
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: false });
+  await site();
+  assert.equal(await loadScript(`${AD()}?5`), 'blocked');
+
+  await protect('protection.update', { enabled: false });
+  await site();
+  assert.equal(await loadScript(`${AD()}?6`), 'loaded');
+  await protect('protection.update', { enabled: true });
+  await site();
+  assert.equal(await loadScript(`${AD()}?7`), 'blocked');
+
+  const adHits = hits.filter((h) => h.startsWith('adserver.test')).map((h) => h.split('?')[1]);
+  assert.deepEqual(adHits, ['4', '6']);
+});
+
+void test('statistics count the blocks', async () => {
+  type Overview = {
+    total: { ads: number; trackers: number };
+    topDomains: { domain: string; count: number }[];
+  };
+  const o = await rpc<Overview>('stats.overview');
+  // Blocked above: ads 1, 2, 5, 7 and the tracker once (the aggressive-mode lib counts as other).
+  assert.equal(o.total.ads, 4);
+  assert.equal(o.total.trackers, 1);
+  assert.deepEqual(o.topDomains[0], { domain: 'adserver.test', count: 4 });
+});

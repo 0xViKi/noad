@@ -5,12 +5,13 @@
 | Suite | Location | Runner | Runs in CI |
 |---|---|---|---|
 | Unit | `packages/*/src/**/*.test.ts` | Vitest | yes |
-| Integration | `tests/integration` | Vitest | yes (none yet) |
+| Integration | `tests/integration` (CRX3 packer; differential vs Ghostery) | Vitest | yes |
 | Regression | `tests/regression` | Vitest | yes (none yet) |
 | Browser (Chromium) | `tests/browser/*.chromium.spec.ts` | Playwright | yes |
-| Browser (Firefox) | planned: web-ext + Selenium/Marionette | n/a | **not yet** |
+| Browser (Firefox) | `tests/firefox/*.firefox.ts` (real Firefox over WebDriver/geckodriver) | `node --test` | yes |
 | Firefox static checks | `web-ext lint` | web-ext | yes |
-| Performance | `tests/performance` | n/a | from Phase 3 |
+| Differential | `tests/differential` (oracle: Ghostery, dev dependency only) | Vitest + `scripts/differential.ts` | yes |
+| Performance | `scripts/bench.ts` | Node | no (manual; see `docs/BENCHMARKS.md`) |
 
 ## Running
 
@@ -22,6 +23,22 @@ pnpm test
 pnpm build:chromium && pnpm test:browser
 ```
 
+Firefox (needs Firefox 128+ and geckodriver; paths default to `firefox` and `geckodriver` on `PATH`):
+
+```bash
+pnpm build:firefox && NOAD_FIREFOX=/path/to/firefox NOAD_GECKODRIVER=/path/to/geckodriver pnpm test:firefox
+```
+
+Differential report and benchmarks:
+
+```bash
+node scripts/differential.ts easylist easyprivacy
+```
+
+```bash
+node --expose-gc scripts/bench.ts medium
+```
+
 To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its executable:
 
 ```bash
@@ -30,12 +47,21 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 
 ## Current results (2026-12-15, Linux container)
 
-- Unit: 6 files, 90 tests, all passing (schemas, RPC security, capability probe, migrations, config repository, background wiring, colour contrast).
-- Chromium smoke (bundled Chromium 158): 6 tests, all passing. They cover background start, onboarding on install, popup status, the live capability report (DNR limits read from the browser), theme persistence, onboarding persistence, and that web pages have no channel to the extension.
+- Unit and integration: 15 files, 204 tests, all passing. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
+- Chromium (bundled Chromium 158): 9 Playwright tests, all passing. They cover the foundation smoke tests, popup and dashboard against live data, and DNR blocking with the real lists:
+  - modes;
+  - global switch and site pause;
+  - statistics, counted from real DNR matches.
+- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 5 tests, all passing, on both the production and the dev build. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
+  - onboarding grants all-sites access;
+  - Medium blocks ads and trackers with the full engine and strips `gclid`, so the server sees the cleaned URL;
+  - Light and Aggressive mode, including a blocked top-level navigation that never reaches the server;
+  - site pause and the global switch;
+  - statistics.
 - `web-ext lint` (Firefox build): 0 errors, 4 expected warnings:
   - 2× `data_collection_permissions`: unknown to Firefox 128–139, which ignore the key; it is required for current AMO policy.
   - 2× `UNSAFE_VAR_ASSIGNMENT` inside React DOM's internal code. Our code cannot use `innerHTML`; ESLint forbids it.
-- Not yet tested: Firefox runtime, Edge, Brave, Opera, Vivaldi. No Firefox binary is available in the build container. Edge, Brave, Opera and Vivaldi need local runs with `NOAD_BROWSER_PATH`.
+- Not yet tested in automation: Edge, Brave, Opera, Vivaldi (run locally with `NOAD_BROWSER_PATH`), and Firefox 128 ESR (CI uses the runner's current Firefox).
 
 ## Known gaps in automated coverage
 
