@@ -24,6 +24,8 @@ function allSitesBuild(): string {
 interface ExtensionFixtures {
   /** Load a copy with all-sites access granted (see allSitesBuild). */
   allSites: boolean;
+  /** Turn on "Allow User Scripts" for NoAd (chrome://extensions), as a user would. */
+  userScripts: boolean;
   context: BrowserContext;
   extensionId: string;
   openExtensionPage: (path: string) => Promise<Page>;
@@ -35,7 +37,8 @@ interface ExtensionFixtures {
  */
 export const test = base.extend<ExtensionFixtures>({
   allSites: [false, { option: true }],
-  context: async ({ allSites }, use) => {
+  userScripts: [false, { option: true }],
+  context: async ({ allSites, userScripts }, use) => {
     if (!existsSync(`${CHROMIUM_DIST}/manifest.json`)) {
       throw new Error('dist/chromium is missing: run `pnpm build:chromium` first.');
     }
@@ -51,6 +54,13 @@ export const test = base.extend<ExtensionFixtures>({
         '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',
       ],
     });
+    if (userScripts) {
+      const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+      const page = await context.newPage();
+      await page.goto(`chrome://extensions/?id=${new URL(worker.url()).host}`);
+      await page.locator('#allow-user-scripts').click();
+      await page.close();
+    }
     await use(context);
     await context.close();
     if (dist !== CHROMIUM_DIST) rmSync(dist, { recursive: true, force: true });

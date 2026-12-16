@@ -4,8 +4,9 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "description": "Clean-room scriptlet library and redirect resources. Bundled; referenced by name only.",
+  "description": "uBlock Origin's scriptlets and redirect resources (vendored, GPL-3.0): catalogue, argument parsing, injection helper, build-time generator.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./generate": "./src/generate.ts"
   }
 }

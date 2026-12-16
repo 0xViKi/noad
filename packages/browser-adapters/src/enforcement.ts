@@ -12,7 +12,10 @@ import {
   DEFAULT_SELECTION,
   type ListSelection,
   engineListIds,
+  listOfRuleset,
+  redirectRulesetId,
   rulesetIdsForMode,
+  trustsScriptlets,
 } from '@noad/catalog';
 import {
   compileSegment,
@@ -39,6 +42,7 @@ import {
   isUnsafeAction,
 } from '@noad/rule-compiler';
 import { type EngineFlavour, defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
+import { WAR_DIR, resolveRedirect } from '@noad/scriptlets';
 import type {
   BackendStatus,
   NetworkRule,
@@ -49,6 +53,7 @@ import type {
 } from '@noad/shared-types';
 import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
+import { getHostAccess } from './permissions.ts';
 
 export interface EnforcementBackend {
   readonly kind: BackendStatus['kind'];
@@ -141,6 +146,14 @@ export class DnrBackend implements EnforcementBackend {
       declarative_net_request?: { rule_resources?: { id: string }[] };
     };
     this.#available = new Set((manifest.declarative_net_request?.rule_resources ?? []).map((r) => r.id));
+    // Redirect rules follow all-sites access (see redirectRulesetId).
+    const reapply = () => {
+      void this.#enqueue(async () => {
+        if (this.#last) await this.#apply(this.#last.settings, this.#last.lists);
+      }).catch(() => undefined);
+    };
+    api.permissions.onAdded?.addListener(reapply);
+    api.permissions.onRemoved?.addListener(reapply);
   }
 
   status(): BackendStatus {
@@ -224,12 +237,26 @@ export class DnrBackend implements EnforcementBackend {
             (id) => this.#available.has(id) && !lists.disabled.includes(id),
           )
         : [];
+      // Chromium applies a redirect only with access to the request's site, and
+      // then does not fall back to the block under it: redirects need all sites.
+      const redirects = (await getHostAccess(this.#api)).allSites;
       // Deltas first: a list that cannot be read fails the whole apply, before anything changes.
       const deltas: DnrDelta[] = [];
       for (const id of this.#deltaCandidates(settings, lists)) {
         const d = await this.#opts.delta!(id);
         if (!d) continue;
-        deltas.push(this.#opts.deltaMode === 'disable-only' ? { ...d, add: [] } : d);
+        if (this.#opts.deltaMode === 'disable-only') deltas.push({ ...d, add: [] });
+        else if (redirects && d.redirects && d.redirects.length > 0) {
+          // An updated list's redirects replace its redirect ruleset (left off below).
+          deltas.push({ ...d, add: [...d.redirects, ...d.add].sort((a, b) => b.priority - a.priority) });
+        } else deltas.push(d);
+      }
+      const updated = new Set(deltas.map((d) => d.listId));
+      if (redirects) {
+        for (const id of [...want]) {
+          const r = redirectRulesetId(id);
+          if (this.#available.has(r) && !updated.has(id)) want.push(r);
+        }
       }
       const alloc = allocateDeltas(deltas, this.#opts.budget ?? DEFAULT_DELTA_BUDGET);
 
@@ -280,7 +307,10 @@ export class DnrBackend implements EnforcementBackend {
       this.#status = {
         kind: 'dnr',
         ready: true,
-        active: [...(await this.#dnr.getEnabledRulesets()), ...customActive.map((r) => r.listId)],
+        active: [
+          ...new Set((await this.#dnr.getEnabledRulesets()).map(listOfRuleset)),
+          ...customActive.map((r) => r.listId),
+        ],
         rules: null,
         error: null,
       };
@@ -581,10 +611,16 @@ export class WebRequestBackend implements EnforcementBackend {
     if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
     const decision = engine.match(req);
     this.#opts.onDecision?.(d, decision, topHost);
-    if (decision.action === 'block' || decision.action === 'redirect') {
-      // Redirect resources are not bundled yet (Phase 5): block instead.
+    if (decision.action === 'redirect' && decision.redirect) {
+      // A harmless stand-in (uBlock Origin's resources, bundled), so the page
+      // does not break on a missing script. Unknown resource: block.
+      const r = resolveRedirect(decision.redirect.resource);
+      if (r !== null && (!r.trusted || trustsScriptlets(decision.redirect.rule.origin.listId))) {
+        return { redirectUrl: this.#opts.api.runtime.getURL(`${WAR_DIR}/${r.name}`) };
+      }
       return { cancel: true };
     }
+    if (decision.action === 'block') return { cancel: true };
     if (req.type === 'document' || req.type === 'subdocument') {
       const params = engine.removeParams(req);
       const stripped = params ? stripParams(d.url, params) : null;
@@ -677,7 +713,11 @@ export function watchDnrBlocks(
     }
     const ranges = Object.hasOwn(index!, info.rule.rulesetId) ? index![info.rule.rulesetId] : undefined;
     if (ranges && inIdRanges(ranges, info.rule.ruleId)) {
-      onBlocked({ tabId: info.request.tabId, url: info.request.url, listId: info.rule.rulesetId });
+      onBlocked({
+        tabId: info.request.tabId,
+        url: info.request.url,
+        listId: listOfRuleset(info.rule.rulesetId),
+      });
     }
   };
   event.addListener((info) => {
@@ -917,7 +957,11 @@ export class DnrBlockPoller {
         newest = Math.max(newest, m.timeStamp);
         const ranges = Object.hasOwn(index, m.rule.rulesetId) ? index[m.rule.rulesetId] : undefined;
         if (ranges && inIdRanges(ranges, m.rule.ruleId)) {
-          this.#o.onBlocked({ tabId: m.tabId, listId: m.rule.rulesetId, timeStamp: m.timeStamp });
+          this.#o.onBlocked({
+            tabId: m.tabId,
+            listId: listOfRuleset(m.rule.rulesetId),
+            timeStamp: m.timeStamp,
+          });
         }
       }
       if (newest > cursor) await this.#o.saveCursor(newest);

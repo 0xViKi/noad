@@ -83,7 +83,15 @@ export interface CompileDiagnostic {
 }
 
 export interface CompileResult {
+  /** Every rule except redirects to bundled resources; those are blocks here. */
   rules: DnrRule[];
+  /**
+   * Redirects to bundled resources, ids from 1, each also a block in `rules`.
+   * Chromium applies a redirect only with host access to the request and
+   * then never falls back to a lower-priority block, so callers install these
+   * only with all-sites access.
+   */
+  redirects: DnrRule[];
   /** Rules not enforced (warnings) and approximations (info). */
   diagnostics: CompileDiagnostic[];
   stats: {
@@ -256,6 +264,12 @@ function toProtos(
     if (base.packHost !== undefined) proto.packHost = base.packHost;
     protos.push(proto);
   }
+  // A redirect only applies where NoAd has access to the request's site, and
+  // goes to `redirects`; this block twin stays in the list's own rules.
+  if (act.action.type === 'redirect' && 'extensionPath' in act.action.redirect) {
+    for (const p of [...protos])
+      protos.push({ ...p, priority: p.priority - act.offset, action: { type: 'block' } });
+  }
   return protos;
 }
 
@@ -334,9 +348,24 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
   }
   const ordered = [...unique.values()].sort((a, b) => b.priority - a.priority);
   const rules: DnrRule[] = [];
+  const redirects: DnrRule[] = [];
   let regexRules = 0;
   let id = opts.firstId ?? 1;
   for (const p of ordered) {
+    if (p.action.type === 'redirect' && 'extensionPath' in p.action.redirect) {
+      // Its block twin is in `rules`; regexes count against the same browser limit.
+      if (p.condition.regexFilter !== undefined) {
+        if (regexRules >= opts.maxRegexRules) continue;
+        regexRules++;
+      }
+      redirects.push({
+        id: redirects.length + 1,
+        priority: p.priority,
+        action: p.action,
+        condition: p.condition,
+      });
+      continue;
+    }
     if (rules.length >= opts.maxRules) {
       diagnostics.push({ code: 'NOAD-K004', detail: `limit ${opts.maxRules}`, rule: p.source });
       continue;
@@ -354,6 +383,7 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
   const warnings = diagnostics.filter((d) => d.code !== 'NOAD-K006' && d.code !== 'NOAD-K007');
   return {
     rules,
+    redirects,
     diagnostics,
     stats: {
       input: input.length,

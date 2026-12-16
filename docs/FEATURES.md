@@ -100,8 +100,8 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Restores scrolling when an overlay locked the page | 🔜 P5 |
 | Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |
 | Explains when content is locked server-side (no paywall bypass) | 🔜 P5 |
-| Scriptlets (neutralise anti-adblock and ad scripts), reusing uBlock Origin / AdGuard scriptlets (ADR-0011) | 🟡 P5: full on Firefox; Chromium needs you to enable "Allow User Scripts" for list updates to apply |
-| Redirect resources (harmless stand-ins for blocked scripts), reused from uBlock Origin | 🔜 P5 |
+| Scriptlets (neutralise anti-adblock and ad scripts): uBlock Origin 1.77.4's, all 99 (ADR-0013) | ✅ P5.2, on sites NoAd has access to. Before the page's own scripts once you allow user scripts (Chromium: "Allow User Scripts" switch on NoAd's details page; Firefox: a permission, offered at onboarding). Without that they still run, but can be too late for a page's first scripts; onboarding and the capability report say so. Rules for entity domains (`example.*`) always use the later path. `trusted-*` scriptlets only from uBO's own lists |
+| Redirect resources (harmless stand-ins for blocked scripts): uBlock Origin's 48 | ✅ P5.2. Chromium Standard redirects only with all-sites access; without it those requests are blocked. Firefox and Chromium Full: always |
 | HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
 | **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
 | Picker warns when a rule is too broad or would hide main content | 🔜 P5 |

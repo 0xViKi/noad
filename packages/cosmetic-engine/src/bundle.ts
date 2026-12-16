@@ -8,6 +8,7 @@
  * Bundles are built for the bundled list snapshots at build time
  * (`cosmetics/<id>.json`) and for downloaded versions in the background.
  */
+import { parseScriptlet } from '@noad/scriptlets';
 import type { CosmeticRule, NetworkRule } from '@noad/shared-types';
 import { isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
 import { type ProceduralFilter, containsProcedural, parseProcedural } from './procedural.ts';
@@ -23,6 +24,8 @@ export interface CosmeticEntry {
   key: string;
   /** `style`: [selector, declarations]; `procedural`: the parsed filter. */
   d?: [string, string] | ProceduralFilter;
+  /** `scriptlet`: canonical name then arguments (`key` is their JSON); empty for `#@#+js()`. */
+  s?: string[];
   /** Domains (hostnames or `entity.*`). Empty with `x` set: everywhere except `x`. */
   i: string[];
   x: string[];
@@ -71,10 +74,16 @@ function plainStyle(body: string): [string, string] | null {
   return isSafeSelector(sel) && isSafeDeclarations(decls) ? [sel, decls] : null;
 }
 
+export interface CompileOptions {
+  /** The list may use scriptlets uBlock Origin reserves for trusted sources. */
+  trustedScriptlets?: boolean;
+}
+
 export function compileBundle(
   listId: string,
   cosmetic: readonly CosmeticRule[],
   network: readonly NetworkRule[],
+  options: CompileOptions = {},
 ): CosmeticBundle {
   const bundle: CosmeticBundle = {
     format: BUNDLE_FORMAT,
@@ -121,6 +130,22 @@ export function compileBundle(
 
     const entry: CosmeticEntry = { k, key: body, i: [...rule.domains.include], x: [...rule.domains.exclude] };
     if (rule.exception) entry.e = 1;
+    if (k === 'scriptlet') {
+      // Exceptions name scriptlets too: both sides are normalised (aliases, `.js`).
+      const p = parseScriptlet(body, options.trustedScriptlets === true || rule.exception);
+      if (!p.ok) {
+        drop(p.reason);
+        continue;
+      }
+      if (p.target === null && !rule.exception) {
+        drop('empty scriptlet');
+        continue;
+      }
+      entry.s = p.args;
+      entry.key = JSON.stringify(p.args);
+      bundle.entries.push(entry);
+      continue;
+    }
     if (!rule.exception) {
       if (k === 'hide' && !isSafeSelector(body)) {
         drop('unsafe selector');

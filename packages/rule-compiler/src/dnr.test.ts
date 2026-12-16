@@ -105,10 +105,12 @@ describe('compileDnr', () => {
     expect(without.rules[0]?.action).toEqual({ type: 'block' });
     expect(without.diagnostics[0]?.code).toBe('NOAD-K007');
     const withRes = compile(text, { redirectResources: new Map([['noopjs', '/resources/noop.js']]) });
-    expect(withRes.rules[0]).toMatchObject({
-      priority: 1100,
-      action: { type: 'redirect', redirect: { extensionPath: '/resources/noop.js' } },
-    });
+    // The redirect goes apart (installed only with all-sites access); a block stays.
+    expect(withRes.rules.map((r) => [r.id, r.priority, r.action])).toEqual([[1, 1000, { type: 'block' }]]);
+    expect(withRes.redirects.map((r) => [r.id, r.priority, r.action])).toEqual([
+      [1, 1100, { type: 'redirect', redirect: { extensionPath: '/resources/noop.js' } }],
+    ]);
+    expect(withRes.redirects[0]?.condition).toEqual(withRes.rules[0]?.condition);
     expect(compile('||a.example/x.js$redirect-rule=noopjs').diagnostics[0]?.code).toBe('NOAD-K001');
   });
   it('compiles removeparam and csp as modifiers below blocks', () => {

@@ -16,8 +16,8 @@ export interface PageCosmetics {
   hide: string[];
   styles: [selector: string, declarations: string][];
   procedural: ProceduralFilter[];
-  /** Scriptlet invocations (raw bodies), run by P5.2's injector. */
-  scriptlets: string[];
+  /** Scriptlet calls: canonical name, then arguments. */
+  scriptlets: string[][];
   /** Whether the page should report its classes and ids for low-generic rules. */
   generic: boolean;
 }
@@ -131,8 +131,13 @@ export class CosmeticIndex {
     };
     const { rules, generic, except } = this.#scoped(hostname);
     // Scriptlets are not cosmetic hiding: `$elemhide` & co. leave them running.
-    for (const e of rules) {
-      if (e.k === 'scriptlet' && !except.has(`scriptlet\n${e.key}`)) out.scriptlets.push(e.key);
+    if (!except.has('scriptlet\n[]')) {
+      const seen = new Set<string>();
+      for (const e of rules) {
+        if (e.k !== 'scriptlet' || e.s === undefined || seen.has(e.key)) continue;
+        seen.add(e.key);
+        if (!except.has(`scriptlet\n${e.key}`)) out.scriptlets.push(e.s);
+      }
     }
     if (exemptions.elemhide) return out;
     const take = (e: CosmeticEntry): void => {
@@ -155,6 +160,21 @@ export class CosmeticIndex {
    * Low-generic selectors for the classes and ids a page reported (`.name`,
    * `#name`), minus the page's exceptions. Empty when generic hiding is off.
    */
+  scriptletPlan(): ScriptletPlan {
+    const plan: ScriptletPlan = { rules: [], exceptions: [] };
+    const seen = new Set<CosmeticEntry>();
+    const add = (e: CosmeticEntry): void => {
+      if (e.k !== 'scriptlet' || seen.has(e)) return;
+      seen.add(e);
+      if (e.e === 1) plan.exceptions.push({ key: e.key, i: [...e.i], x: [...e.x] });
+      else if (e.s !== undefined && e.i.length > 0)
+        plan.rules.push({ s: [...e.s], i: [...e.i], x: [...e.x] });
+    };
+    for (const list of this.#byDomain.values()) for (const e of list) add(e);
+    for (const e of this.#unscoped) add(e);
+    return plan;
+  }
+
   generic(pageUrl: string, hostname: string, keys: readonly string[]): string[] {
     const ex = this.exemptions(pageUrl);
     if (ex.elemhide || ex.generichide) return [];
@@ -165,6 +185,18 @@ export class CosmeticIndex {
     }
     return out;
   }
+}
+
+/**
+ * Every scriptlet rule and exception of the merged lists, for registering
+ * them ahead of navigation (user scripts). A page applies them with
+ * {@link page}'s semantics: a rule runs where its domains match unless an
+ * exception with the same call, or `#@#+js()`, matches too.
+ */
+export interface ScriptletPlan {
+  rules: { s: string[]; i: string[]; x: string[] }[];
+  /** `key` is the call's JSON (`[]`: every scriptlet). */
+  exceptions: { key: string; i: string[]; x: string[] }[];
 }
 
 function applies(e: CosmeticEntry, keys: readonly string[]): boolean {

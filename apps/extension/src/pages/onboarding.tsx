@@ -62,6 +62,74 @@ function SiteAccessStep({ onChange }: { onChange: () => void }) {
   );
 }
 
+/**
+ * Scriptlets run before a page's own scripts only as user scripts, which the
+ * browser keeps off until the user allows them (ADR-0013).
+ */
+function UserScriptsStep({ onChange }: { onChange: () => void }) {
+  const [caps, refresh] = useRpcQuery('capabilities.get');
+  const [message, setMessage] = useState<string | null>(null);
+  if (caps.status !== 'ready') return null;
+  const entry = caps.data.entries.find((e) => e.id === 'userScripts');
+  if (entry === undefined || entry.level === 'not-requested') return null;
+  const on = entry.level === 'full';
+  const firefox = caps.data.target === 'firefox';
+
+  async function allow() {
+    try {
+      if (firefox) {
+        const granted = await api.permissions.request({ permissions: ['userScripts'] });
+        setMessage(granted ? null : 'The permission was not granted. You can change this at any time.');
+      } else {
+        // The toggle lives on the browser's own page for NoAd.
+        await api.tabs.create({ url: `chrome://extensions/?id=${api.runtime.id}` });
+        setMessage('Turn on "Allow User Scripts", then come back and check again.');
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+    refresh();
+    onChange();
+  }
+
+  return (
+    <Panel title="2 · Scriptlets at page start" accent={on ? 'lime' : 'amber'}>
+      <div className="flex flex-col gap-3 text-sm" data-testid="user-scripts-step">
+        <p className="text-muted">
+          Some filters run small scripts in the page (scriptlets), for example to defuse anti-adblock checks.
+          To run them before the page&apos;s own scripts, NoAd needs the browser&apos;s permission for user
+          scripts.{' '}
+          {firefox
+            ? 'Firefox asks you to grant it.'
+            : 'Chromium browsers keep it behind an "Allow User Scripts" switch on NoAd\'s details page.'}{' '}
+          Without it, scriptlets are injected as each page starts loading and can be too late on some sites.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {!on && entry.level !== 'unsupported' && (
+            <Button onClick={() => void allow()} data-testid="allow-user-scripts">
+              {firefox ? 'Allow user scripts' : 'Open NoAd’s details page'}
+            </Button>
+          )}
+          {!on && !firefox && (
+            <Button variant="secondary" onClick={refresh}>
+              Check again
+            </Button>
+          )}
+          <span className="text-text flex items-center gap-2" data-testid="user-scripts-state">
+            <StatusDot tone={on ? 'lime' : 'amber'} />
+            {on
+              ? 'Allowed'
+              : entry.level === 'unsupported'
+                ? 'Not supported by this browser version'
+                : 'Not allowed'}
+          </span>
+        </div>
+        {message !== null && <p className="text-muted text-xs">{message}</p>}
+      </div>
+    </Panel>
+  );
+}
+
 function AppearanceStep() {
   const [config, refresh] = useRpcQuery('config.get');
   const current = config.status === 'ready' ? config.data.config.ui.theme : undefined;
@@ -71,7 +139,7 @@ function AppearanceStep() {
     refresh();
   }
   return (
-    <Panel title="2 · Appearance">
+    <Panel title="3 · Appearance">
       <div role="radiogroup" aria-label="Theme" className="flex gap-2">
         {(['system', 'dark', 'light'] as const).map((t) => (
           <Button
@@ -140,9 +208,10 @@ function Onboarding() {
         )}
 
         <SiteAccessStep onChange={refreshCaps} />
+        <UserScriptsStep onChange={refreshCaps} />
         <AppearanceStep />
 
-        <Panel title="3 · Finish" accent={done ? 'lime' : 'volt'}>
+        <Panel title="4 · Finish" accent={done ? 'lime' : 'volt'}>
           <div className="flex items-center gap-3">
             <Button onClick={() => void finish()} disabled={done} data-testid="finish">
               {done ? 'Setup complete' : 'Finish setup'}

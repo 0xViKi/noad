@@ -12,7 +12,9 @@ import {
   computeDnrDelta,
   regexesToCheck,
 } from '@noad/rule-compiler';
+import { trustsScriptlets } from '@noad/catalog';
 import { defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
+import { redirectPaths } from '@noad/scriptlets';
 import type { ExtensionApi } from './api.ts';
 
 /** Same limits as the build (per list). */
@@ -111,8 +113,12 @@ export function createDeltaProvider(o: DeltaProviderOptions): (listId: string) =
       maxRules: MAX_RULES,
       maxRegexRules: MAX_REGEX_RULES,
       regexVerdict: await verdicts(staticRules, regexesToCheck(network)),
+      redirectResources: redirectPaths(trustsScriptlets(listId)),
     });
-    const delta = computeDnrDelta(listId, staticRules, out.rules);
+    const delta: DnrDelta = {
+      ...computeDnrDelta(listId, staticRules, out.rules),
+      redirects: out.redirects.map(({ priority, action, condition }) => ({ priority, action, condition })),
+    };
     if (o.cache) {
       const cache = o.cache;
       await (async () => {

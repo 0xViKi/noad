@@ -12,7 +12,7 @@
 | 1 | Network filtering (URL, domain, party, type) | ✅ | ✅ | DNR / webRequest + engine | 3 | planned |
 | 2 | Exceptions, `$important`, documented precedence | ✅ | ✅ | priority bands / engine tiers | 3 | planned |
 | 3 | Regex rules | 🟡 budget 1k, RE2 | ✅ | compiler rewrite where possible | 3 | planned |
-| 4 | Redirect rules (bundled resources) | 🟡 | ✅ | `scriptlets` package resources | 5 | planned |
+| 4 | Redirect rules (bundled resources) | 🟡 needs all-sites access, else blocks | ✅ | uBO resources in `war/`; `<list>-redirects` rulesets | 5 | done (P5.2) |
 | 5 | WebSocket filtering | ✅ | ✅ | resource type | 3 | planned |
 | 6 | Syntax: ABP/EasyList, uBO, AdGuard subset, hosts, DNS lists | ✅ parse | ✅ parse | `rule-parser` | 3 | planned |
 | 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | planned |
@@ -28,7 +28,7 @@
 | **Advanced blocking** |
 | 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | done (P5.1) |
 | 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | done (P5.1) |
-| 18 | Scriptlet injection | 🔌 🟡 | 🔌 | MAIN world / userScripts | 5 | planned |
+| 18 | Scriptlet injection | 🔌 🟡 early only with "Allow User Scripts" | 🔌 🟡 early with the userScripts permission | userScripts at `document_start`; `executeScript` at commit otherwise | 5 | done (P5.2) |
 | 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
 | 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | planned |
 | 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |

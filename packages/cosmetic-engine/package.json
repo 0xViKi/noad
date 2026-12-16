@@ -12,6 +12,7 @@
   "dependencies": {
     "@noad/filter-engine": "workspace:*",
     "@noad/rule-parser": "workspace:*",
+    "@noad/scriptlets": "workspace:*",
     "@noad/shared-types": "workspace:*"
   }
 }

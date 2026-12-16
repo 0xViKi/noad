@@ -12,7 +12,7 @@ import {
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { AGGRESSIVE_RULES, blockCategory, isCatalogList } from '@noad/catalog';
+import { AGGRESSIVE_RULES, blockCategory, isCatalogList, trustsScriptlets } from '@noad/catalog';
 import { CosmeticService, StatsRecorder, WithCosmetics, startBackground } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { registrableDomain } from '@noad/filter-engine';
@@ -197,14 +197,16 @@ async function loadBundle(id: string): Promise<CosmeticBundle> {
       // Corrupt cache entry: compile again.
     }
   }
-  const bundle = compileListCosmetics(id, await loadList(id), target);
+  const bundle = compileListCosmetics(id, await loadList(id), target, {
+    trustedScriptlets: trustsScriptlets(id),
+  });
   void (async () => {
     for (const old of await blobs.keys(`${COSMETIC_PREFIX}${id}/`)) if (old !== key) await blobs.delete(old);
     await blobs.put(key, new TextEncoder().encode(JSON.stringify(bundle)).buffer);
   })().catch(() => undefined); // the cache is an optimisation only
   return bundle;
 }
-const cosmetics = new CosmeticService({ api, loadBundle });
+const cosmetics = new CosmeticService({ api, loadBundle, scriptletKey: __NOAD_SCRIPTLET_KEY__ });
 
 const backend: EnforcementBackend = new WithCosmetics(
   target === 'chromium'

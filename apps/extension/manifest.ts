@@ -4,7 +4,12 @@
  * of package imports (relative imports only): it is executed directly by Node
  * during the build.
  */
-import { CATALOG, AGGRESSIVE_RULES, rulesetIdsForMode } from '../../packages/catalog/src/index.ts';
+import {
+  CATALOG,
+  AGGRESSIVE_RULES,
+  redirectRulesetId,
+  rulesetIdsForMode,
+} from '../../packages/catalog/src/index.ts';
 import { BRAND } from '../../packages/shared-types/src/brand.ts';
 import { DEFAULT_MODE } from '../../packages/shared-types/src/config.ts';
 import type { BuildTarget } from '../../packages/shared-types/src/capabilities.ts';
@@ -23,6 +28,10 @@ export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
     'activeTab',
     'alarms',
     'scripting',
+    'webNavigation',
+    // Scriptlets at document start; usable only once the user turns on
+    // "Allow User Scripts" for NoAd.
+    'userScripts',
     'declarativeNetRequest',
     'declarativeNetRequestFeedback',
   ],
@@ -31,12 +40,22 @@ export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
     'activeTab',
     'alarms',
     'scripting',
+    'webNavigation',
+    'userScripts',
     'webRequest',
     'webRequestBlocking',
     'declarativeNetRequest',
     'declarativeNetRequestFeedback',
   ],
-  firefox: ['storage', 'activeTab', 'alarms', 'scripting', 'webRequest', 'webRequestBlocking'],
+  firefox: [
+    'storage',
+    'activeTab',
+    'alarms',
+    'scripting',
+    'webNavigation',
+    'webRequest',
+    'webRequestBlocking',
+  ],
 };
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
 
@@ -51,11 +70,18 @@ export function listHostPermissions(): string[] {
 /** Static rulesets declared by the Chromium builds; the default mode's are enabled at install. */
 export function ruleResources(): { id: string; enabled: boolean; path: string }[] {
   const enabled = new Set(rulesetIdsForMode(DEFAULT_MODE));
-  return [...CATALOG.map((e) => e.id), AGGRESSIVE_RULES.id].map((id) => ({
+  const lists = [...CATALOG.map((e) => e.id), AGGRESSIVE_RULES.id].map((id) => ({
     id,
     enabled: enabled.has(id),
     path: `rulesets/${id}.json`,
   }));
+  // Off until NoAd has all-sites access (the background turns them on).
+  const redirects = CATALOG.map((e) => ({
+    id: redirectRulesetId(e.id),
+    enabled: false,
+    path: `rulesets/${redirectRulesetId(e.id)}.json`,
+  }));
+  return [...lists, ...redirects];
 }
 
 const ICONS = { '16': 'icons/16.png', '32': 'icons/32.png', '48': 'icons/48.png', '128': 'icons/128.png' };
@@ -77,6 +103,15 @@ export function buildManifest(target: Target, version: string): Record<string, u
         js: ['content.js'],
         run_at: 'document_start',
         all_frames: true,
+      },
+    ],
+    // Redirect resources (uBlock Origin's stand-ins for blocked scripts, images, media).
+    web_accessible_resources: [
+      {
+        resources: ['war/*'],
+        matches: ['<all_urls>'],
+        // Chromium: a per-session address, so pages cannot probe for NoAd.
+        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
     ],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
@@ -114,6 +149,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
     ...options,
     host_permissions: listHostPermissions(),
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
+    // Firefox offers userScripts only as an optional permission (scriptlets at document start).
+    optional_permissions: ['userScripts'],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
       gecko: {

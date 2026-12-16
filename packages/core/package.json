@@ -13,6 +13,7 @@
     "@noad/catalog": "workspace:*",
     "@noad/cosmetic-engine": "workspace:*",
     "@noad/filter-list-manager": "workspace:*",
+    "@noad/scriptlets": "workspace:*",
     "@noad/shared-types": "workspace:*",
     "@noad/storage": "workspace:*"
   }

@@ -1,4 +1,4 @@
-import { rulesetIdsForMode } from '@noad/catalog';
+import { AGGRESSIVE_RULES, redirectRulesetId, rulesetIdsForMode } from '@noad/catalog';
 import { DELTA_ID_BASE, type DnrDelta, type DnrRule, computeDnrDelta } from '@noad/rule-compiler';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -105,6 +105,39 @@ describe('DnrBackend', () => {
     condition: { urlFilter: url },
   });
   const on = { enabled: true, mode: 'medium' as const, pausedSites: [] };
+
+  it('installs redirect rules only with all-sites access', async () => {
+    // Chromium ignores a redirect without host access and does not fall back
+    // to the block under it, so redirects live apart.
+    const withRedirects = [...all, ...all.filter((id) => id !== AGGRESSIVE_RULES.id).map(redirectRulesetId)];
+    const f = fakeDnr(withRedirects);
+    const redirect = {
+      priority: 1100,
+      action: { type: 'redirect' as const, redirect: { extensionPath: '/war/noop.js' } },
+      condition: { urlFilter: '||r.example^' },
+    };
+    const deltas: Record<string, DnrDelta> = {
+      easylist: { ...computeDnrDelta('easylist', [], []), redirects: [redirect] },
+    };
+    const b = new DnrBackend(f.api, { delta: (id) => Promise.resolve(deltas[id] ?? null) });
+    await b.apply(on);
+    expect(f.enabled().filter((id) => id.endsWith('-redirects'))).toEqual([]);
+    expect(f.dynamic()).toEqual([]);
+
+    f.api.granted.origins.push('<all_urls>');
+    await b.apply(on);
+    const redirects = f.enabled().filter((id) => id.endsWith('-redirects'));
+    expect(redirects).toContain('easyprivacy-redirects');
+    // An updated list's redirects come from its new version, as dynamic rules.
+    expect(redirects).not.toContain('easylist-redirects');
+    expect(f.dynamic().map((r) => r.action.type)).toEqual(['redirect']);
+    expect(b.status().active.some((id) => id.endsWith('-redirects'))).toBe(false);
+
+    f.api.granted.origins.length = 0;
+    await b.apply(on);
+    expect(f.enabled().filter((id) => id.endsWith('-redirects'))).toEqual([]);
+    expect(f.dynamic()).toEqual([]);
+  });
 
   it('installs list deltas: new rules as dynamic, dropped rules disabled', async () => {
     const f = fakeDnr(all);
@@ -244,7 +277,8 @@ function fakeWebRequest(lists: Record<string, string>) {
 
 describe('WebRequestBackend', () => {
   const lists = {
-    easylist: '||ads.example^\n||cdn.example/track.js$redirect=noopjs\n$removeparam=utm_source\n',
+    easylist:
+      '||ads.example^\n||cdn.example/track.js$redirect=noopjs\n||cdn.example/x.js$redirect=no-such-resource\n$removeparam=utm_source\n',
     easyprivacy: '||tracker.example^\n',
   };
   const page = (url: string, tabId = 1) => ({ url, type: 'main_frame', tabId });
@@ -276,8 +310,12 @@ describe('WebRequestBackend', () => {
     expect(f.before({ url: 'https://tracker.example/t.js', documentUrl: 'https://news.test/' })).toEqual({
       cancel: true,
     });
-    // Redirect resources are not bundled yet: block.
+    // uBlock Origin's bundled stand-in (noopjs is an alias of noop.js).
     expect(f.before({ url: 'https://cdn.example/track.js', documentUrl: 'https://news.test/' })).toEqual({
+      redirectUrl: expect.stringMatching(/^chrome-extension:\/\/[^/]+\/war\/noop\.js$/) as unknown,
+    });
+    // An unknown resource: blocked.
+    expect(f.before({ url: 'https://cdn.example/x.js', documentUrl: 'https://news.test/' })).toEqual({
       cancel: true,
     });
     expect(f.before(page('https://news.test/?utm_source=x&id=2'))).toEqual({

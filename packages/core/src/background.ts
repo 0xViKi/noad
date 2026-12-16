@@ -159,6 +159,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       return undefined;
     });
   });
+  // Scriptlets go in when a frame commits, before the page's own scripts run.
+  const cosmetics = deps.cosmetics;
+  if (cosmetics && deps.api.webNavigation) {
+    deps.api.webNavigation.onCommitted.addListener((nav) => {
+      void cosmetics.onCommitted(nav).catch(() => undefined); // a closed or restricted frame
+    });
+    deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
+  }
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
     if (change.status === 'loading') deps.stats.resetTab(tabId);

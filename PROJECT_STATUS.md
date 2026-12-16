@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**. P5.1 cosmetic filtering is done. Next: P5.2, scriptlets and redirect resources (uBlock Origin's, vendored at a pinned release), then the element picker, the request logger and per-site controls. Phase 4 (filter-list management) is complete._
+_Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**. P5.1 cosmetic filtering and P5.2 scriptlets and redirect resources are done. Next: the element picker, the request logger and per-site controls. Phase 4 (filter-list management) is complete._
 
 ## What works today (verified)
 
@@ -32,6 +32,7 @@ _Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**.
 | uBlock Origin / AdGuard backup import: preview with a compatibility report (imported / approximated / unsupported / skipped), lists mapped to the catalogue or subscribed by address, user rules, trusted sites; configuration saved first, undo restores it (`config.backups`, `config.restore`) | 10 parser tests (incl. hostile input) + service and storage tests; Chromium browser test: uBO backup preview, apply, undo |
 | Licences: bundled list headers checked against the catalogue (test and `lists:update`); `THIRD_PARTY_NOTICES.md`, `LICENSE` and dependency licence texts in every build | integration test |
 | Cosmetic filtering (`cosmetic-engine`, `CosmeticService`): per-list bundles (shipped for bundled versions, compiled and cached for downloads and custom lists), domain-scoped and generic hiding with a class/id surveyor, cross-list exceptions, `$generichide`/`$elemhide`/`$specifichide`, `:style()`, procedural filters re-run on DOM changes; stylesheets injected as user styles; capability report entry | 18 unit tests (stylesheet safety, procedural parser, index semantics, the bundled lists, service); Chromium browser test (specific, EasyList generic, low and high generic, exceptions, false positives, 7 procedural operators, a frame, content added later, un-hiding, pause, global switch); Firefox end-to-end |
+| Scriptlets and redirect resources (ADR-0013): uBlock Origin 1.77.4's 99 scriptlets and 48 resources, vendored with a SHA-256 lock checked by every build; `trusted-*` only from uBO's lists. Scriptlets registered as user scripts (document start, sites named by the rules, sharded tables) when the user allows them, else injected at navigation commit; no call runs twice. Redirects: `war/` files via webRequest; on Chromium Standard per-list `-redirects` rulesets enabled only with all-sites access (blocks otherwise). Onboarding step and capability entry for user scripts | 15 scriptlet unit tests (vendor lock, catalogue, injection protocol and dispatcher in `node:vm`, sharding), cosmetic, compiler, DNR-backend and user-script sync tests; Chromium browser test: scriptlet before the page's first inline script on 5 of 5 loads with user scripts, runs without them, `noop.js` served with no server hit, redirect rule blocks without site access (Chromium was measured to neither redirect nor fall back to a block there); Firefox 162 end-to-end: commit-time and user-script paths, redirect via webRequest |
 | Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
 | CI workflow: format, lint, typecheck, unit + integration + differential tests, prod dependency audit, build, package, web-ext lint, Chromium and Firefox end-to-end tests, artifact upload | GitHub Actions, with a manual SHA-256 checkout step |
 
@@ -41,8 +42,9 @@ _Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**.
 |---|---|
 | Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
-| Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
-| Cosmetic filtering | Works on `http`/`https` frames NoAd has access to; `about:blank` and `srcdoc` frames get nothing yet. Stylesheets are injected when the content script asks at `document_start`, so a heavy page may show an ad for a moment before it is hidden; injecting at navigation commit comes with P5.2. Scriptlet rules are indexed but not run (P5.2). |
+| Scriptlets | Before the page's own scripts only once the user allows user scripts; otherwise at commit, which can be too late for a page's first inline scripts. Entity rules (`example.*`) and resource scriptlets (`nofab.js`) always use commit time. `about:blank` frames get none. `$document` exceptions in lists do not stop user-script scriptlets (pause does). Custom lists cannot use `trusted-*` scriptlets yet. On a list change, the new rules start a moment later (index rebuild, then registration). |
+| Redirect resources | Chromium Standard redirects only with all-sites access; without it, those requests are blocked. `$redirect-rule` is not enforced on Chromium Standard (NOAD-K001). |
+| Cosmetic filtering | Works on `http`/`https` frames NoAd has access to; `about:blank` and `srcdoc` frames get nothing yet. Stylesheets are injected when the content script asks at `document_start`, so a heavy page may show an ad for a moment before it is hidden. |
 | Dashboard | Overview and Filter lists; the other sections arrive with their features. |
 | Chromium Full list updates | Engine refresh and the `disable-only` backstop delta are unit-tested; not yet run in policy-installed Chrome. |
 | Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
@@ -51,7 +53,7 @@ _Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**.
 
 ## Not started
 
-Phases 5 (rest)–10: scriptlets and redirect resources, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
+Phases 5 (rest)–10: element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 

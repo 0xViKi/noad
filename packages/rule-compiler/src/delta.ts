@@ -19,6 +19,12 @@ export interface DnrDelta {
   disable: number[];
   /** Rules the bundled ruleset lacks, highest priority first. */
   add: DnrRuleBody[];
+  /**
+   * The new version's redirects to bundled resources, all of them: they
+   * replace the list's redirect ruleset, and are installed only with
+   * all-sites access.
+   */
+  redirects?: DnrRuleBody[];
 }
 
 function canonical(value: unknown): unknown {

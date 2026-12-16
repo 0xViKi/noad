@@ -174,6 +174,24 @@ export function rulesetIdsForMode(mode: ProtectionMode): string[] {
   return ids;
 }
 
+/**
+ * Redirect rules (`$redirect=`) live in a ruleset of their own per list,
+ * enabled only with all-sites access: Chromium ignores a redirect it has no
+ * host access for and does not fall back to a lower-priority block, so
+ * without access the list's own ruleset blocks those requests instead.
+ */
+export const REDIRECT_RULESET_SUFFIX = '-redirects';
+
+export const redirectRulesetId = (listId: string): string => `${listId}${REDIRECT_RULESET_SUFFIX}`;
+
+/** The list a DNR ruleset belongs to. */
+export function listOfRuleset(rulesetId: string): string {
+  return rulesetId.endsWith(REDIRECT_RULESET_SUFFIX) &&
+    isCatalogList(rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length))
+    ? rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length)
+    : rulesetId;
+}
+
 /** The user's choices on top of the mode: catalogue lists turned off, custom lists turned on. */
 export interface ListSelection {
   disabled: readonly string[];
@@ -195,6 +213,14 @@ export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT
   const ids = [...catalogIdsFor(mode, sel), ...sel.custom];
   if (mode === 'aggressive') ids.push(AGGRESSIVE_RULES.id);
   return ids;
+}
+
+/**
+ * Lists allowed to use the scriptlets uBlock Origin reserves for trusted
+ * sources: uBO's own lists, as in uBO.
+ */
+export function trustsScriptlets(id: string): boolean {
+  return id.startsWith('ubo-') && isCatalogList(id);
 }
 
 export function isCatalogList(id: string): boolean {

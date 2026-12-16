@@ -7,7 +7,12 @@ export {
   type EntryKind,
 } from './bundle.ts';
 export { compileListCosmetics, emptyBundle } from './compile-list.ts';
-export { CosmeticIndex, type CosmeticIndexStats, type PageCosmetics } from './cosmetic-index.ts';
+export {
+  CosmeticIndex,
+  type CosmeticIndexStats,
+  type PageCosmetics,
+  type ScriptletPlan,
+} from './cosmetic-index.ts';
 export { hideCss, isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
 export {
   containsProcedural,

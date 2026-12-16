@@ -17,7 +17,10 @@ import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.ts';
-import { CATALOG } from '../packages/catalog/src/index.ts';
+import { CATALOG, trustsScriptlets } from '../packages/catalog/src/index.ts';
+import { WAR_DIR } from '../packages/scriptlets/src/catalog.ts';
+import { generate as generateScriptlets } from '../packages/scriptlets/src/generate.ts';
+import { randomBytes } from 'node:crypto';
 import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
 import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
 
@@ -66,6 +69,8 @@ async function engineBuildId(): Promise<string> {
     'packages/filter-engine/src',
     'packages/shared-types/src',
     'packages/cosmetic-engine/src',
+    'packages/rule-compiler/src',
+    'packages/scriptlets/src',
   ]) {
     const files = (await readdir(`${root}${dir}`))
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
@@ -75,13 +80,21 @@ async function engineBuildId(): Promise<string> {
   return `${version}+${h.digest('hex').slice(0, 12)}`;
 }
 const buildId = await engineBuildId();
+// Property the scriptlet files register under in a page; differs per build.
+const scriptletKey = `__noad_${randomBytes(9).toString('base64url')}`;
+// uBlock Origin's scriptlets and redirect resources (vendor/ublock, hash-checked).
+const scriptlets = await generateScriptlets(scriptletKey);
 
 for (const target of targets) {
   const outDir = `${root}dist/${target}`;
   const shared: InlineConfig = {
     configFile: false,
     logLevel: 'warn',
-    define: { __NOAD_TARGET__: JSON.stringify(target), __NOAD_ENGINE_BUILD__: JSON.stringify(buildId) },
+    define: {
+      __NOAD_TARGET__: JSON.stringify(target),
+      __NOAD_ENGINE_BUILD__: JSON.stringify(buildId),
+      __NOAD_SCRIPTLET_KEY__: JSON.stringify(scriptletKey),
+    },
     mode: dev ? 'development' : 'production',
   };
   const esTarget = target === 'firefox' ? 'firefox128' : 'chrome128';
@@ -167,8 +180,21 @@ for (const target of targets) {
   // Standard ships no list text, and the others skip parsing at startup).
   await mkdir(`${outDir}/cosmetics`, { recursive: true });
   for (const e of CATALOG) {
-    const bundle = compileListCosmetics(e.id, await readFile(`${LISTS_DIR}/${e.id}.txt`, 'utf8'), target);
+    const bundle = compileListCosmetics(e.id, await readFile(`${LISTS_DIR}/${e.id}.txt`, 'utf8'), target, {
+      trustedScriptlets: trustsScriptlets(e.id),
+    });
     await writeFile(`${outDir}/cosmetics/${e.id}.json`, JSON.stringify(bundle));
+  }
+
+  // Scriptlets (one file each) and redirect resources.
+  await mkdir(`${outDir}/scriptlets`, { recursive: true });
+  for (const [path, code] of scriptlets.files) await writeFile(`${outDir}/${path}`, code);
+  await mkdir(`${outDir}/${WAR_DIR}`, { recursive: true });
+  for (const r of scriptlets.redirects) {
+    await copyFile(
+      new URL(`src/web_accessible_resources/${r.name}`, new URL('../vendor/ublock/', import.meta.url)),
+      `${outDir}/${WAR_DIR}/${r.name}`,
+    );
   }
 
   // Licences: NoAd's, the notices, and each shipped component's full text.
@@ -180,6 +206,7 @@ for (const target of targets) {
     const from = `${packageDir(name, via ? packageDir(via, `${root}apps/extension`) : `${root}apps/extension`)}/${file}`;
     await copyFile(from, `${outDir}/licenses/${name.replace('/', '__')}.txt`);
   }
+  await copyFile(`${root}vendor/ublock/LICENSE.txt`, `${outDir}/licenses/ublock-origin.txt`);
 
   // 4. Manifest.
   await writeFile(`${outDir}/manifest.json`, `${JSON.stringify(buildManifest(target, version), null, 2)}\n`);

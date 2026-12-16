@@ -35,4 +35,8 @@ The StevenBlack list states no licence in its header; its repository licence (MI
 | `@fontsource/chakra-petch` (Chakra Petch) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
 | `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |
 
+## Scriptlets and redirect resources
+
+NoAd's scriptlets (`+js(...)` filters) and redirect resources (`$redirect=`, `$redirect-rule=`) are uBlock Origin's, vendored unmodified from a pinned release: uBlock Origin 1.77.4, Copyright (C) Raymond Hill and contributors, licensed GPL-3.0 (https://github.com/gorhill/uBlock/blob/master/LICENSE.txt). The files are in `vendor/ublock/`, with a SHA-256 for each in `vendor/ublock/ublock.lock.json`; the build checks every hash before it generates `scriptlets/` and `war/` in the extension, and fails if one differs. Its licence text ships as `licenses/ublock-origin.txt`. `pnpm ubo:update` refreshes the vendored files from a release tag.
+
 Tools used only to build or test NoAd (TypeScript, Vite, ESLint, Vitest, Playwright, Ghostery's adblocker as a test oracle, and others) are not shipped and are not listed.

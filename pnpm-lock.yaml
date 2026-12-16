@@ -139,6 +139,9 @@ importers:
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -162,6 +165,9 @@ importers:
       '@noad/filter-list-manager':
         specifier: workspace:*
         version: link:../filter-list-manager
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -177,6 +183,9 @@ importers:
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
