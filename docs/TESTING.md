@@ -63,7 +63,7 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
   - profiles (`profiles.chromium.spec.ts`): the default setup saved as a protection profile; Allowlist-only with a trusted host blocks another site's script but not the trusted one's or the site's own; applying the first profile turns it off; a site profile given to a site in Sites blocks third-party requests, and changing the profile to block scripts reaches the site; export and import add copies with new names.
   - the request logger (`logger.chromium.spec.ts`): the optional `webRequest` permission is granted from the Logger section; an EasyList block shows its DNR rule and list (observed), a custom-list exception shows as allowed, an unmatched script as passed; a rule made from an entry is saved and then blocks; CSV and JSON exports hold the filtered rows.
   - the blocked page (`blocked.chromium.spec.ts`): a page on a host blocked by a custom list (`||blocked-site.test^`) opens NoAd's blocked page with the host, address and rule; Proceed once loads the page in that tab, another tab still gets the blocked page; the DNS section's domain check says "Blocked" for a subdomain and "Not blocked" for another host, and the CNAME note says it is not available; a denylisted site's blocked page names the site settings.
-- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 14 tests, all passing. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
+- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 15 tests, all passing. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
   - onboarding grants all-sites access;
   - Medium blocks ads and trackers with the full engine and strips `gclid`, so the server sees the cleaned URL;
   - Light and Aggressive mode, including a blocked top-level navigation that never reaches the server;
@@ -77,7 +77,8 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
   - the request logger: the Logger section shows the blocked ad and the passed script; the entry names EasyList, a line number and *observed* attribution;
   - site settings in the engine: "Block scripts" stops an inline script and a third-party script, the denylist blocks a site, a timed pause lifts them, and reset restores the defaults; the server never sees the blocked requests;
   - profiles in the engine: Allowlist-only trusts a host and its subdomains and blocks another, a saved protection profile turns it off again, and a site profile that blocks scripts applies until it is deleted;
-  - the blocked page: a denylisted site redirects to NoAd's blocked page with the site reason, Proceed once loads it (the server sees it), the domain check answers from the engine; the `dns.resolve` capability is full, and with CNAME uncloaking on, pages still load and ads are still blocked.
+  - the blocked page: a denylisted site redirects to NoAd's blocked page with the site reason, Proceed once loads it (the server sees it), the domain check answers from the engine; the `dns.resolve` capability is full, and with CNAME uncloaking on, pages still load and ads are still blocked;
+  - HTML filtering: a `##^script:has-text()` rule removes an inline script before it runs and an AdGuard `$$` rule removes a `div`; UTF-8 text survives; pause and removing the list turn it off.
 - `web-ext lint` (Firefox build): 0 errors, 9 expected warnings:
   - 2× `data_collection_permissions`: unknown to Firefox 128–139, which ignore the key; it is required for current AMO policy.
   - 2× `UNSAFE_VAR_ASSIGNMENT` inside React DOM's internal code. Our code cannot use `innerHTML`; ESLint forbids it.

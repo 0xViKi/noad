@@ -64,6 +64,15 @@ const server = createServer((req, res) => {
       .end('<!doctype html><title>news</title><script>document.title = "inline ran"</script>');
     return;
   }
+  if (req.url === '/html-filter') {
+    res
+      .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      .end(
+        '<!doctype html><title>html</title><script>/* noadHtmlProbe */ document.title = "probe ran";</script>' +
+          '<p id="kept">café</p><div class="htmlad">ad</div><script>window.other = 1;</script>',
+      );
+    return;
+  }
   if (req.url === '/cosmetic') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
@@ -599,4 +608,33 @@ void test('blocked page: the reason, proceed once; domain check; CNAME setting',
   assert.equal(await loadScript(`${LIB()}?c1`), 'loaded');
   assert.equal(await loadScript(`${AD()}?c2`), 'blocked');
   await protect('protection.update', { cnameUncloak: false });
+});
+
+void test('HTML filtering removes elements before the page parses them', async () => {
+  const imported = await rpc<{ overview: { lists: { id: string; kind: string }[] } }>('lists.importCustom', {
+    title: 'HTML rules',
+    text: ['news.test##^script:has-text(noadHtmlProbe)', 'news.test$$div[class="htmlad"]'].join('\n'),
+  });
+  await protect('protection.get', undefined);
+  const state = () =>
+    ff.run<{ title: string; ad: boolean; kept: string | null; other: unknown }>(
+      `return { title: document.title, ad: document.querySelector('.htmlad') !== null,
+        kept: document.getElementById('kept')?.textContent ?? null, other: window.wrappedJSObject?.other ?? window.other };`,
+    );
+  await site('/html-filter');
+  const s = await state();
+  assert.equal(s.title, 'html'); // the probe script was removed, so it never ran
+  assert.equal(s.ad, false);
+  assert.equal(s.kept, 'café');
+
+  // A paused site is not filtered.
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: true });
+  await site('/html-filter');
+  assert.equal((await state()).title, 'probe ran');
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: false });
+  const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
+  await rpc('lists.removeCustom', { id: custom.id });
+  await protect('protection.get', undefined);
+  await site('/html-filter');
+  assert.equal((await state()).title, 'probe ran');
 });

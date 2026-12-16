@@ -55,6 +55,8 @@ export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
     'webNavigation',
     'webRequest',
     'webRequestBlocking',
+    // HTML filtering (filterResponseData), Firefox MV3.
+    'webRequestFilterResponse',
     'dns',
   ],
 };

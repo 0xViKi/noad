@@ -889,3 +889,52 @@ describe('CNAME uncloaking', () => {
     expect(await f.before(req)).toEqual({});
   });
 });
+
+describe('HTML filtering in the engine (Firefox)', () => {
+  it('attaches a response filter to documents that have HTML filters', async () => {
+    const f = fakeWebRequest({});
+    const filters: { id: string; ondata: unknown }[] = [];
+    (f.api.webRequest as Record<string, unknown>).filterResponseData = (id: string) => {
+      const sf = {
+        id,
+        ondata: null,
+        onstop: null,
+        onerror: null,
+        write: () => undefined,
+        close: () => undefined,
+        disconnect: () => undefined,
+      };
+      filters.push(sf);
+      return sf;
+    };
+    const asked: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      htmlFilter: (d) => (asked.push(d.url), d.url.includes('news') ? () => null : null),
+    });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    const doc = (url: string, value = 'text/html; charset=iso-8859-1') =>
+      f.onHeadersReceived.listeners[0]!({
+        requestId: url,
+        method: 'GET',
+        tabId: 1,
+        frameId: 0,
+        type: 'main_frame',
+        url,
+        responseHeaders: [{ name: 'Content-Type', value }],
+      });
+    expect(await doc('https://news.test/')).toEqual({
+      responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
+    });
+    expect(await doc('https://other.test/')).toEqual({});
+    expect(await doc('https://news.test/x.json', 'application/json')).toEqual({});
+    expect(filters.map((x) => x.id)).toEqual(['https://news.test/']);
+    expect(typeof filters[0]!.ondata).toBe('function');
+
+    await b.apply({ enabled: true, mode: 'light', pausedSites: ['news.test'] });
+    expect(doc('https://news.test/')).toBeUndefined();
+    expect(asked).toHaveLength(3);
+  });
+});

@@ -11,9 +11,15 @@
 import { parseScriptlet } from '@noad/scriptlets';
 import type { CosmeticRule, NetworkRule } from '@noad/shared-types';
 import { isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
-import { type ProceduralFilter, containsProcedural, parseProcedural } from './procedural.ts';
+import {
+  type ProceduralFilter,
+  type ProceduralParse,
+  type ProceduralSelector,
+  containsProcedural,
+  parseProcedural,
+} from './procedural.ts';
 
-export const BUNDLE_FORMAT = 1;
+export const BUNDLE_FORMAT = 2;
 
 export type EntryKind = 'hide' | 'style' | 'procedural' | 'scriptlet' | 'html';
 
@@ -101,8 +107,16 @@ export function compileBundle(
   const seenGeneric = new Set<string>();
 
   for (const rule of cosmetic) {
-    const body = rule.body.trim();
+    let body = rule.body.trim();
     const k = kindOf(rule);
+    if (k === 'html' && isAdGuardHtml(rule.raw)) {
+      const converted = adGuardHtmlToSelector(body);
+      if (typeof converted !== 'string') {
+        drop(converted.reason);
+        continue;
+      }
+      body = converted;
+    }
     const generic = rule.domains.include.length === 0 && rule.domains.exclude.length === 0;
 
     if (k === 'hide' && !rule.exception && generic) {
@@ -143,6 +157,18 @@ export function compileBundle(
       }
       entry.s = p.args;
       entry.key = JSON.stringify(p.args);
+      bundle.entries.push(entry);
+      continue;
+    }
+    if (k === 'html') {
+      // Firefox only: elements removed from the HTML before the page parses it.
+      const p = parseHtmlFilter(body);
+      if (!p.ok) {
+        drop(p.reason);
+        continue;
+      }
+      entry.key = body;
+      if (!rule.exception) entry.d = p.filter;
       bundle.entries.push(entry);
       continue;
     }
@@ -192,6 +218,68 @@ export function compileBundle(
     }
   }
   return bundle;
+}
+
+/** Operators that need a rendered page or a live DOM: refused in HTML filters. */
+const HTML_UNSUPPORTED = new Set(['matches-css', 'matches-media', 'matches-path', 'watch-attr']);
+
+function htmlOperatorProblem(ps: ProceduralSelector): string | null {
+  for (const t of ps.tasks) {
+    if (HTML_UNSUPPORTED.has(t.op)) return `:${t.op}() in HTML filter`;
+    if (t.op === 'has') {
+      const inner = htmlOperatorProblem(t.sub);
+      if (inner !== null) return inner;
+    }
+  }
+  return null;
+}
+
+/** An HTML filter body (`##^body`): a CSS selector with optional procedural operators, no action. */
+export function parseHtmlFilter(body: string): ProceduralParse {
+  if (body === '') return { ok: false, reason: 'empty HTML filter' };
+  const p = parseProcedural(body);
+  if (!p.ok) return p;
+  if (p.filter.action.type !== 'hide') return { ok: false, reason: 'action in HTML filter' };
+  if (p.filter.css !== '' && !isSafeSelector(p.filter.css)) return { ok: false, reason: 'unsafe selector' };
+  const problem = htmlOperatorProblem(p.filter);
+  return problem === null ? p : { ok: false, reason: problem };
+}
+
+/** AdGuard HTML rules use `$$` / `$@$`; uBlock Origin's use `##^` / `#@#^`. */
+function isAdGuardHtml(raw: string): boolean {
+  return !/#@?#\^/.test(raw) && /\$@?\$/.test(raw);
+}
+
+const ADG_ATTR = /^\[([\w-]+)="((?:[^"]|"")*)"\]/;
+
+/**
+ * AdGuard `tag[attr="value"][tag-content="text"]` to the uBlock Origin form:
+ * `[attr="value"]` means "contains" there, so `[attr*="value"]`;
+ * `tag-content` becomes `:has-text()`. `wildcard`, `max-length` and
+ * `min-length` are refused.
+ */
+export function adGuardHtmlToSelector(body: string): string | { reason: string } {
+  const tag = /^[a-zA-Z][\w-]*/.exec(body)?.[0] ?? '';
+  let rest = body.slice(tag.length);
+  let css = tag;
+  const texts: string[] = [];
+  while (rest !== '') {
+    const m = ADG_ATTR.exec(rest);
+    if (m === null) return { reason: 'AdGuard HTML rule syntax' };
+    const name = m[1] as string;
+    const value = (m[2] as string).replace(/""/g, '"');
+    rest = rest.slice(m[0].length);
+    if (name === 'tag-content') texts.push(value);
+    else if (name === 'wildcard' || name === 'max-length' || name === 'min-length')
+      return { reason: `AdGuard HTML ${name}` };
+    else css += `[${name}*=${JSON.stringify(value)}]`;
+  }
+  if (css === '') return { reason: 'AdGuard HTML rule without a tag or attribute' };
+  for (const t of texts) {
+    if (/[()]/.test(t) || t.startsWith('/')) return { reason: 'AdGuard HTML tag-content with brackets' };
+    css += `:has-text(${t})`;
+  }
+  return css;
 }
 
 /** Shape check for a bundle read from the package or a cache (both written by NoAd). */

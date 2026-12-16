@@ -100,3 +100,36 @@ describe('CosmeticService', () => {
     expect(service.status().error).toBeNull();
   });
 });
+
+describe('HTML filters', () => {
+  it('serves them on Firefox bundles, and not on paused sites or with cosmetic filtering off', async () => {
+    const service = new CosmeticService({
+      api: createFakeApi(),
+      loadBundle: (id) =>
+        Promise.resolve(compileListCosmetics(id, 'example.com##^script:has-text(adblock)', 'firefox')),
+    });
+    const settings: ProtectionSettings = { ...defaultConfig().protection, mode: 'light' };
+    const doc = { tabId: 1, frameId: 0, url: 'https://www.example.com/', tabUrl: 'https://www.example.com/' };
+    service.configure(settings);
+    expect((await service.htmlFilters(doc)).map((f) => f.key)).toEqual(['script:has-text(adblock)']);
+    service.configure({ ...settings, pausedSites: ['example.com'] });
+    expect(await service.htmlFilters(doc)).toEqual([]);
+    service.configure({
+      ...settings,
+      sites: [
+        {
+          host: 'example.com',
+          scripts: false,
+          images: false,
+          frames: false,
+          thirdParty: false,
+          cosmetic: false,
+          deny: false,
+        },
+      ],
+    });
+    expect(await service.htmlFilters(doc)).toEqual([]);
+    // Chromium bundles leave HTML filters out.
+    expect(compileListCosmetics('x', 'example.com##^script', 'chromium').entries).toEqual([]);
+  });
+});

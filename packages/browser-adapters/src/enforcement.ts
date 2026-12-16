@@ -17,6 +17,7 @@ import {
   rulesetIdsForMode,
   trustsScriptlets,
 } from '@noad/catalog';
+import { type HtmlTransform, type StreamFilter, planHtmlFilter } from './response-filter.ts';
 import {
   registrableDomain,
   compileSegment,
@@ -564,6 +565,14 @@ export interface WebRequestBackendOptions {
    * it has none. Used only while the setting is on.
    */
   resolveCname?: (host: string) => Promise<string | null>;
+  /**
+   * HTML filtering (Firefox): a transform for this document, or null when no
+   * HTML filter applies. Asked for top-level and frame documents.
+   */
+  htmlFilter?: (
+    d: WebRequestDetails,
+    topHost: string | null,
+  ) => Promise<HtmlTransform | null> | HtmlTransform | null;
   /** A request blocked because its canonical name matched a rule. */
   onCnameBlock?(details: WebRequestDetails, decision: Decision, cname: string, topHost: string | null): void;
 }
@@ -901,7 +910,38 @@ export class WebRequestBackend implements EnforcementBackend {
     return undefined;
   }
 
-  #onHeadersReceived(d: WebRequestDetails): BlockingResponse | undefined {
+  #onHeadersReceived(d: WebRequestDetails): BlockingResponse | Promise<BlockingResponse> | undefined {
+    const csp = this.#cspHeaders(d);
+    const html = this.#opts.htmlFilter;
+    if (!html || this.#opts.target !== 'firefox' || !this.#settings?.enabled) return csp;
+    const topHost = this.#topHost(d);
+    if (topHost !== null && isSitePaused(this.#settings.pausedSites, topHost)) return csp;
+    const filterApi = (
+      this.#opts.api.webRequest as unknown as { filterResponseData?: (id: string) => StreamFilter }
+    ).filterResponseData;
+    if (!filterApi) return csp;
+    const withTransform = (transform: HtmlTransform | null): BlockingResponse => {
+      if (transform === null) return csp ?? {};
+      const headers = csp?.responseHeaders ?? d.responseHeaders;
+      const plan = planHtmlFilter(headers, transform);
+      if (plan === null) return csp ?? {};
+      try {
+        plan.attach(filterApi(d.requestId));
+      } catch {
+        return csp ?? {};
+      }
+      return plan.headers ? { responseHeaders: plan.headers } : (csp ?? {});
+    };
+    let t: Promise<HtmlTransform | null> | HtmlTransform | null;
+    try {
+      t = html(d, topHost);
+    } catch {
+      return csp;
+    }
+    return t instanceof Promise ? t.then(withTransform, () => csp ?? {}) : withTransform(t);
+  }
+
+  #cspHeaders(d: WebRequestDetails): BlockingResponse | undefined {
     const settings = this.#settings;
     if (!settings?.enabled) return undefined;
     const topHost = this.#topHost(d);

@@ -319,7 +319,7 @@ Deltas share a budget kept below the browser's limits, leaving room for user rul
 | Generic high-specificity (complex selectors) | one shared stylesheet, unless `#@#`, `$generichide` or `$elemhide` apply | at commit |
 | Procedural (`:has-text`, `:upward`, `:matches-css`, `:xpath`, `:min-text-length`, `:remove()`, `:style()`) | content-script evaluator with **one** throttled `MutationObserver` per frame (rAF-batched, budgeted per frame) | dynamic |
 | Scriptlets (`##+js(...)`) | uBlock Origin's scriptlets (vendored, ADR-0013) in the MAIN world: registered as user scripts when the user allows them, otherwise injected when the frame commits | `document_start` with user scripts; at commit otherwise |
-| HTML filters (`##^`) | Firefox `filterResponseData` only | response stream |
+| HTML filters (`##^`) | Firefox `filterResponseData` only | response stream: in `onHeadersReceived` for `text/html` documents whose site has HTML filters, the body is buffered (16 MiB cap), decoded (UTF-8, or a declared charset rewritten to UTF-8 in the header), parsed with `DOMParser` (inert), matched with the procedural evaluator (no operators that need rendering), and serialised only if something was removed; otherwise the original bytes are written. Any failure writes the original |
 
 **Implementation (P5.1).** `packages/cosmetic-engine` compiles each list into a JSON bundle, shipped as `cosmetics/<id>.json` for the bundled list versions (Chromium Standard ships no list text) and compiled in the background, then cached per version, for downloaded and custom lists. The background's `CosmeticService` (`packages/core/src/cosmetics.ts`) merges the enabled lists and answers two content-script methods, always for the sender's own frame as the browser reports it:
 

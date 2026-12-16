@@ -23,6 +23,8 @@ import {
   listOfRuleset,
   trustsScriptlets,
 } from '@noad/catalog';
+import { filterHtml } from '@noad/cosmetic-engine/html';
+import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
   BlockedPageService,
   CosmeticService,
@@ -248,6 +250,25 @@ function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
       if (logger.capturing) logger.decision(details, decision, topHost);
     },
     ...(t === 'firefox' && resolveCname ? { resolveCname } : {}),
+    ...(t === 'firefox'
+      ? {
+          htmlFilter: async (details: WebRequestDetails) => {
+            const filters = await cosmetics.htmlFilters({
+              tabId: details.tabId,
+              frameId: details.frameId,
+              url: details.url,
+              tabUrl: details.type === 'main_frame' ? details.url : details.frameAncestors?.at(-1)?.url,
+            });
+            if (filters.length === 0) return null;
+            return (html: string) => {
+              const r = filterHtml(html, filters);
+              if (r === null) return null;
+              logger.htmlFiltered(details, r.removed, r.rules);
+              return r.html;
+            };
+          },
+        }
+      : {}),
     onCnameBlock: (details, decision, cname, topHost) => {
       if (decision.decidedBy) recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
       if (logger.capturing) logger.cnameBlock(details, decision, cname, topHost);

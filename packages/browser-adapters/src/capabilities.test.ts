@@ -74,7 +74,10 @@ describe('probeCapabilities', () => {
 
   it('reports Firefox-only APIs when permitted and present', async () => {
     const api = createFakeApi({
-      manifest: { version: '0.1.0', permissions: ['webRequest', 'webRequestBlocking', 'dns'] },
+      manifest: {
+        version: '0.1.0',
+        permissions: ['webRequest', 'webRequestBlocking', 'webRequestFilterResponse', 'dns'],
+      },
       granted: { origins: ['<all_urls>'] },
       extra: {
         webRequest: { filterResponseData: () => {}, getSecurityInfo: () => {} },

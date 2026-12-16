@@ -35,6 +35,14 @@ function logger(opts: Partial<ConstructorParameters<typeof RequestLogger>[0]> = 
 afterEach(() => vi.useRealTimers());
 
 describe('RequestLogger', () => {
+  it('notes HTML filtering on the document', () => {
+    const { l } = logger();
+    l.read(0);
+    l.request(req('9', 'https://news.example/', 'main_frame'));
+    l.htmlFiltered(req('9', 'https://news.example/', 'main_frame'), 2, ['a', 'b', 'c', 'd']);
+    expect(l.read(0).entries[0]?.note).toBe('HTML filtering removed 2 elements: ##^a, ##^b, ##^c, +1 more');
+  });
+
   it('notes CNAME uncloaking blocks', () => {
     const { l } = logger();
     l.read(0);

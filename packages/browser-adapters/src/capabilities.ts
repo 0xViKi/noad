@@ -229,9 +229,9 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         : entry('webRequest.blocking', 'Blocking webRequest', 'full', 'Full in-memory engine possible.'),
     );
     const fr = gated(
-      blocking,
+      await perm('webRequestFilterResponse'),
       has(api.webRequest, 'filterResponseData'),
-      'Requested with HTML filtering (Phase 5).',
+      'webRequestFilterResponse is not declared.',
     );
     entries.push(
       fr
@@ -240,7 +240,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
             'webRequest.filterResponseData',
             'HTML filtering (response bodies)',
             'full',
-            'filterResponseData available.',
+            'HTML filters (##^) remove elements from documents before they are parsed.',
           ),
     );
     const si = gated(

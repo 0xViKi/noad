@@ -72,7 +72,8 @@ Progress:
 - P5.5a: done. Per-site settings (config v4): block scripts (with a page CSP), images, frames, third-party requests; cosmetic toggle; denylist; temporary pauses ended by an alarm; reset. Tier 2 in the engine (Firefox, Chromium Full) and as DNR rules at priority 7000 (Chromium Standard, `topDomains` where supported). Popup "Site settings" and Dashboard → Sites.
 - P5.5b: done. Config v5. Protection profiles (mode, lists, Allowlist-only; applied by hand, "changed since applied" shown) and site profiles (named site settings given to sites, resolved before enforcement). Allowlist-only blocks third-party requests except to trusted hosts (engine; one DNR rule at 7000). Dashboard → Profiles, profile choice in Sites and the popup, JSON export and import.
 - P5.5c: done. Config v6 (`cnameUncloak`). NoAd's blocked page with the reason and "Proceed once" (engine: redirect; Chromium Standard: swapped in after the browser's error page when NoAd's DNR rule matched; a per-tab session allow rule at priority 8000). Dashboard → DNS: the four layers, a domain check (`dns.check`), most-blocked domains, hosts lists, the CNAME switch. CNAME uncloaking on Firefox (`dns.resolve`, cached, same-site names ignored).
-- Next: P5.5d HTML filtering (Firefox); P5.5e banner and overlay fixtures, content-script performance budget.
+- P5.5d: done. HTML filtering on Firefox: `##^` and AdGuard `$$` rules compiled into the Firefox bundles (format 2), looked up per document, applied with `filterResponseData` and `DOMParser` (inert); exceptions, pause, cosmetic-off sites and `$elemhide`/`$specifichide` respected; charset handling and a 16 MiB cap; logger note. Permission `webRequestFilterResponse`.
+- Next: P5.5e banner and overlay fixtures, content-script performance budget.
 
 ## Phase 6: Privacy and security
 

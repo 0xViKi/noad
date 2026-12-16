@@ -29,7 +29,7 @@
 | 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | done (P5.1) |
 | 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | done (P5.1) |
 | 18 | Scriptlet injection | 🔌 🟡 early only with "Allow User Scripts" | 🔌 🟡 early with the userScripts permission | userScripts at `document_start`; `executeScript` at commit otherwise | 5 | done (P5.2) |
-| 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
+| 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | done (P5.5d) |
 | 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | done |
 | 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |
 | 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | done (P5.5c: domain rules, blocked page, DNS section) |

@@ -8,12 +8,16 @@
   "exports": {
     ".": "./src/index.ts",
     "./content": "./src/content/index.ts",
-    "./picker-page": "./src/content/picker.ts"
+    "./picker-page": "./src/content/picker.ts",
+    "./html": "./src/html-filter.ts"
   },
   "dependencies": {
     "@noad/filter-engine": "workspace:*",
     "@noad/rule-parser": "workspace:*",
     "@noad/scriptlets": "workspace:*",
     "@noad/shared-types": "workspace:*"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.15"
   }
 }
