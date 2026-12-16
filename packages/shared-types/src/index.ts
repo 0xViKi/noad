@@ -19,3 +19,4 @@ export * from './reader.ts';
 export * from './perf.ts';
 export * from './noad-backup.ts';
 export * from './activity.ts';
+export * from './recommendations.ts';

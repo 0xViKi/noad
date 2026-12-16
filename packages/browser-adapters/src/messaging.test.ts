@@ -37,7 +37,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'logger.clear': notInTest,
     'cosmetic.page': () => null,
     'page.report': () => null,
-    'page.info': () => ({ paywall: false, contentCost: [] }),
+    'page.info': () => ({ paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] }),
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
       throw new Error('not in test');
@@ -64,6 +64,8 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'activity.read': notInTest,
     'activity.clear': notInTest,
     'notifications.state': notInTest,
+    'recommendations.get': notInTest,
+    'recommendations.clear': notInTest,
     'myFilters.addRule': notInTest,
     'backup.export': notInTest,
     'backup.import': notInTest,

@@ -5,7 +5,7 @@ import {
   resolveSitePolicies,
   topConfidence,
 } from '@noad/shared-types';
-import { CATALOG, listCategory } from '@noad/catalog';
+import { CATALOG, COOKIE_LIST, listCategory, listsForMode } from '@noad/catalog';
 import {
   browserStorageArea,
   getHostAccess,
@@ -35,6 +35,7 @@ import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 import { ActivityLog, Notifier } from './activity.ts';
+import { RecommendationService } from './recommendations.ts';
 import { runCommand } from './commands.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
@@ -141,8 +142,22 @@ export function createRpcHandlers(
   privacy: PrivacyService | null = null,
   security: SecurityService | null = null,
   reader: ReaderService | null = null,
-  extra: { activity?: ActivityLog; notifier?: Notifier } = {},
+  extra: { activity?: ActivityLog; notifier?: Notifier; recommendations?: RecommendationService } = {},
 ): RpcHandlers {
+  const recommendationsView = async () => {
+    const { config: c } = await config.load();
+    const cookieListInUse = listsForMode(c.protection.mode).some(
+      (e) => e.url === COOKIE_LIST.url && !c.lists.disabled.includes(e.id),
+    );
+    const view = {
+      enabled: c.recommendations.enabled,
+      cookieListInUse,
+      customUrls: c.lists.custom.flatMap((l) => (l.url ? [l.url] : [])),
+    };
+    return extra.recommendations
+      ? extra.recommendations.view(view)
+      : { enabled: false, pages: 0, consentPages: 0, languages: [], items: [], noListFor: [] };
+  };
   const log = (...a: Parameters<ActivityLog['add']>) => void extra.activity?.add(...a).catch(() => undefined);
   const profiles = new ProfileService({
     config: deps.config,
@@ -190,6 +205,8 @@ export function createRpcHandlers(
       // Turning the per-site breakdown off deletes what it kept.
       await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
       await stats.setRetention(next.stats.retentionDays);
+      // Turning recommendations off deletes the counts.
+      if (!next.recommendations.enabled) await extra.recommendations?.clear();
       return next;
     },
     'onboarding.complete': () => config.markOnboardingComplete(),
@@ -230,8 +247,13 @@ export function createRpcHandlers(
       if (!deps.blocked) throw new Error('The blocked page is not available.');
       return deps.blocked.proceed(ctx);
     },
-    'page.report': ({ security: facts, ...p }, ctx) => {
+    'page.report': async ({ security: facts, consent, lang, ...p }, ctx) => {
       if (facts) security?.report(ctx, facts);
+      // Recommendations count only top frames, and only with the setting on.
+      if (extra.recommendations && (ctx.frameId ?? 0) === 0 && ctx.tabId !== undefined) {
+        const { config: c } = await config.load();
+        if (c.recommendations.enabled) await extra.recommendations.observe({ consent, lang });
+      }
       return deps.pages?.report(ctx, p) ?? null;
     },
     'security.site': ({ tabId }) => S().site(tabId),
@@ -248,7 +270,8 @@ export function createRpcHandlers(
         storageBytes: await browserStorageArea(deps.api.storage.local).bytesInUse(),
       };
     },
-    'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
+    'page.info': ({ tabId }) =>
+      deps.pages?.info(tabId) ?? { paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
@@ -330,6 +353,11 @@ export function createRpcHandlers(
       return null;
     },
     'notifications.state': async () => extra.notifier?.permission() ?? 'unsupported',
+    'recommendations.get': () => recommendationsView(),
+    'recommendations.clear': async () => {
+      await extra.recommendations?.clear();
+      return recommendationsView();
+    },
     'picker.start': ({ tabId }) => P().start(tabId),
     'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
@@ -481,7 +509,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   });
   listenForRpc(
     deps.api,
-    createRpcHandlers(deps, protection, lists, picker, privacy, security, reader, { activity, notifier }),
+    createRpcHandlers(deps, protection, lists, picker, privacy, security, reader, {
+      activity,
+      notifier,
+      recommendations: new RecommendationService(deps.api.storage.local),
+    }),
   );
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
@@ -538,11 +570,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     deps.backend.forgetTab?.(tabId);
   });
   // Page counters follow page loads; closed tabs are forgotten.
-  deps.api.tabs.onUpdated?.addListener((tabId, change) => {
+  deps.api.tabs.onUpdated?.addListener((tabId, change, tab) => {
     if (change.status === 'loading') {
       deps.stats.resetTab(tabId);
-      deps.pages?.forgetTab(tabId);
+      deps.pages?.tabLoading(tabId, change.url ?? tab?.url);
     }
+  });
+  deps.api.webNavigation?.onBeforeNavigate?.addListener((nav) => {
+    if (nav.frameId === 0) deps.pages?.navigationStart(nav.tabId, nav.url);
   });
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.pages?.forgetTab(tabId));
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.stats.removeTab(tabId));

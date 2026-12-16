@@ -155,6 +155,9 @@ const stats = new StatsRecorder({
   },
 });
 
+/** Per-tab page reports: content-script cost, paywall mark, breakage signs. */
+const pages = new PageReports();
+
 /** The site (registrable domain) of each tab's top page, for the opt-in per-site breakdown. */
 const tabSites = new Map<number, string>();
 api.webNavigation?.onCommitted.addListener((nav) => {
@@ -178,6 +181,7 @@ function recordBlock(tabId: number, url: string, listId: string, topHost?: strin
     // Unparseable URL: count it without a domain.
   }
   const site = topHost ? registrableDomain(topHost) : (tabSites.get(tabId) ?? null);
+  if (domain !== null && site !== null) pages.noteBlock(tabId, domain === site);
   stats.record({ tabId, category: blockCategory(listId), domain, list: listId, site });
 }
 
@@ -561,5 +565,5 @@ startBackground({
     const id = page.outcome === 'blocked' ? (page.reason?.listId ?? null) : null;
     return id !== null && listCategory(id) === 'security' ? id : null;
   },
-  pages: new PageReports(),
+  pages,
 });

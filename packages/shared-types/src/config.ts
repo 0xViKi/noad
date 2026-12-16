@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 9;
+export const CONFIG_SCHEMA_VERSION = 10;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -348,7 +348,21 @@ export const ConfigV9Schema = v.strictObject({
   notifications: NotificationPrefsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV9Schema>;
+/**
+ * Opt-in local list recommendations. When on, NoAd counts (on this device only)
+ * pages with a cookie-consent banner and page languages, and suggests lists
+ * that fit. Off by default; turning it off deletes the counts.
+ */
+export const RecommendationPrefsSchema = v.strictObject({ enabled: v.boolean() });
+export type RecommendationPrefs = v.InferOutput<typeof RecommendationPrefsSchema>;
+
+export const ConfigV10Schema = v.strictObject({
+  ...ConfigV9Schema.entries,
+  schemaVersion: v.literal(10),
+  recommendations: RecommendationPrefsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV10Schema>;
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -402,7 +416,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -421,6 +435,7 @@ export function defaultConfig(): Config {
     privacy: defaultPrivacySettings(),
     reader: defaultReaderSettings(),
     notifications: defaultNotificationPrefs(),
+    recommendations: { enabled: false },
   };
 }
 
@@ -441,6 +456,7 @@ export const ConfigPatchSchema = v.strictObject({
     ),
   ),
   notifications: v.optional(v.partial(NotificationPrefsSchema)),
+  recommendations: v.optional(v.partial(RecommendationPrefsSchema)),
 });
 export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
 

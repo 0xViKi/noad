@@ -72,7 +72,9 @@ export interface ExtensionApi {
   tabs: {
     create(props: { url: string }): Promise<unknown>;
     query?(q: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
-    onUpdated?: EventLike<(tabId: number, change: { status?: string; url?: string }) => void>;
+    onUpdated?: EventLike<
+      (tabId: number, change: { status?: string; url?: string }, tab?: { url?: string }) => void
+    >;
     onRemoved?: EventLike<(tabId: number) => void>;
     reload?(tabId: number): Promise<void>;
     get?(tabId: number): Promise<{ id?: number; url?: string }>;
@@ -81,6 +83,8 @@ export interface ExtensionApi {
   /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
   webNavigation?: {
     onCommitted: EventLike<(details: NavigationCommit) => void>;
+    /** A navigation starts, before its request (per-page reports reset here). */
+    onBeforeNavigate?: EventLike<(details: { tabId: number; frameId: number; url: string }) => void>;
     /** The page finished loading (Reader view auto-activation). */
     onCompleted?: EventLike<(details: NavigationCommit) => void>;
     onErrorOccurred?: EventLike<

@@ -489,3 +489,29 @@ describe('list management (background)', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('list recommendations (background)', () => {
+  it('counts top-frame page facts only with the setting on; turning it off deletes them', async () => {
+    const h = harness({});
+    const page = { id: 'x', tab: { id: 3 }, frameId: 0, url: 'https://a.test/' };
+    const report = (sender: Record<string, unknown>) =>
+      h.call('page.report', { costMs: 1, passes: 1, consent: true, lang: 'de' }, sender);
+    await report(page);
+    expect(await h.call('recommendations.get')).toMatchObject({ enabled: false, pages: 0 });
+
+    await h.call('config.update', { recommendations: { enabled: true } });
+    for (let i = 0; i < 6; i++) await report(page);
+    await report({ ...page, frameId: 4 }); // frames do not count
+    const v = (await h.call('recommendations.get')) as { pages: number; items: { id: string }[] };
+    expect(v.pages).toBe(6);
+    expect(v.items.map((i) => i.id)).toEqual(['cookies']);
+
+    // Strong mode uses the cookie list already.
+    await h.call('protection.update', { mode: 'strong' });
+    expect(((await h.call('recommendations.get')) as typeof v).items).toEqual([]);
+
+    await h.call('config.update', { recommendations: { enabled: false } });
+    await h.call('config.update', { recommendations: { enabled: true } });
+    expect(((await h.call('recommendations.get')) as typeof v).pages).toBe(0);
+  });
+});

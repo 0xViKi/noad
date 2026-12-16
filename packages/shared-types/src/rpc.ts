@@ -39,6 +39,7 @@ import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
+import type { RecommendationsView } from './recommendations.ts';
 import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
@@ -82,6 +83,11 @@ export const RPC_METHODS = {
       costMs: v.pipe(v.number(), v.minValue(0), v.maxValue(600_000)),
       passes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1_000_000)),
       paywall: v.optional(v.boolean()),
+      // Top frame only: the page shows an "ad blocker detected" message.
+      antiAdblock: v.optional(v.boolean()),
+      // Top frame only, used only with recommendations on: a cookie-consent banner, the page language.
+      consent: v.optional(v.boolean()),
+      lang: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{2,3}$/))),
       // Top frame only: facts for the site security report.
       security: v.optional(SecurityFactsSchema),
     }),
@@ -223,6 +229,8 @@ export const RPC_METHODS = {
   'activity.read': { params: NoParams, allowedFrom: ['extension-page'] },
   'activity.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'notifications.state': { params: NoParams, allowedFrom: ['extension-page'] },
+  'recommendations.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'recommendations.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -388,6 +396,8 @@ export interface RpcResults {
   'activity.read': ActivityEntry[];
   'activity.clear': null;
   'notifications.state': NotificationPermission;
+  'recommendations.get': RecommendationsView;
+  'recommendations.clear': RecommendationsView;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;
