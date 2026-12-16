@@ -14,6 +14,7 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
+import { ListsPage } from './lists.tsx';
 import { mount } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -297,7 +298,22 @@ function Overview() {
   );
 }
 
+const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'lists', label: 'Filter lists' },
+] as const;
+type SectionId = (typeof SECTIONS)[number]['id'];
+
+const sectionFromHash = (): SectionId =>
+  SECTIONS.find((x) => `#${x.id}` === window.location.hash)?.id ?? 'overview';
+
 function Dashboard() {
+  const [section, setSection] = useState<SectionId>(sectionFromHash);
+  useEffect(() => {
+    const onHash = () => setSection(sectionFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   return (
     <div className="bg-bg grid-backdrop min-h-screen">
       <div className="mx-auto flex max-w-6xl gap-8 px-6 py-8">
@@ -307,15 +323,21 @@ function Dashboard() {
             <FullName />
           </div>
           <ul className="flex flex-col gap-1 text-sm">
-            <li>
-              <a
-                aria-current="page"
-                href="#overview"
-                className="chamfer-sm bg-surface2 text-text border-volt block border-l-2 px-3 py-2 font-semibold"
-              >
-                Overview
-              </a>
-            </li>
+            {SECTIONS.map((x) => (
+              <li key={x.id}>
+                <a
+                  aria-current={section === x.id ? 'page' : undefined}
+                  href={`#${x.id}`}
+                  className={
+                    section === x.id
+                      ? 'chamfer-sm bg-surface2 text-text border-volt block border-l-2 px-3 py-2 font-semibold'
+                      : 'text-muted hover:text-text block px-3 py-2'
+                  }
+                >
+                  {x.label}
+                </a>
+              </li>
+            ))}
             <li>
               <button
                 type="button"
@@ -327,8 +349,8 @@ function Dashboard() {
             </li>
           </ul>
         </nav>
-        <main id="overview" className="min-w-0 flex-1">
-          <Overview />
+        <main id={section} className="min-w-0 flex-1">
+          {section === 'lists' ? <ListsPage /> : <Overview />}
         </main>
       </div>
     </div>

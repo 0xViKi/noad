@@ -176,6 +176,48 @@ export class ConfigRepository {
     return this.#mutate((current) => ({ ...current, lists: change(current.lists) }));
   }
 
+  /**
+   * A change made on the user's behalf in bulk (a settings import): the
+   * current configuration is saved as a backup first, so it can be restored.
+   */
+  async changeWithBackup(
+    change: (current: Config) => Config,
+  ): Promise<{ config: Config; backupKey: string }> {
+    const { config: current, readOnly } = await this.load();
+    if (readOnly) throw new Error('Configuration is read-only: it was written by a newer version of NoAd.');
+    const backupKey = await this.#serial(() => this.#backup(current));
+    return { config: await this.#mutate(change), backupKey };
+  }
+
+  /** Saved configurations, newest first. */
+  async backups(): Promise<{ key: string; savedAt: number }[]> {
+    const out: { key: string; savedAt: number }[] = [];
+    for (const key of await this.#area.keys()) {
+      if (!key.startsWith(CONFIG_BACKUP_PREFIX)) continue;
+      const stored = await this.#area.get<{ savedAt?: unknown }>(key);
+      out.push({ key, savedAt: typeof stored?.savedAt === 'number' ? stored.savedAt : 0 });
+    }
+    return out.sort((a, b) => b.savedAt - a.savedAt);
+  }
+
+  /**
+   * Restores a saved configuration. It goes through the same migrations and
+   * validation as stored data; the configuration it replaces is saved first.
+   */
+  async restoreBackup(key: string): Promise<Config> {
+    if (!key.startsWith(CONFIG_BACKUP_PREFIX)) throw new Error('Not a configuration backup.');
+    const stored = await this.#area.get<{ data?: unknown }>(key);
+    if (!stored) throw new Error('That backup no longer exists.');
+    const outcome = migrate(stored.data, this.#opts);
+    if (outcome.status !== 'ok') {
+      throw new Error(
+        `That backup cannot be restored (${outcome.status === 'newer' ? 'newer version' : outcome.status}).`,
+      );
+    }
+    const restored = outcome.value;
+    return (await this.changeWithBackup(() => restored)).config;
+  }
+
   markOnboardingComplete(): Promise<Config> {
     return this.#mutate((current) => ({ ...current, onboarding: { completedAt: this.#now() } }));
   }

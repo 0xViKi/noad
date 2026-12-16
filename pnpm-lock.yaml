@@ -181,6 +181,9 @@ importers:
 
   packages/filter-list-manager:
     dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser

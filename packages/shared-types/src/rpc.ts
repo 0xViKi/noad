@@ -11,7 +11,14 @@ import {
 } from './config.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
-import type { ListUpdateSummary, ListsOverview, RuleBudget } from './lists.ts';
+import type {
+  BackupImportPlan,
+  BackupImportResult,
+  ListIntelligence,
+  ListUpdateSummary,
+  ListsOverview,
+  RuleBudget,
+} from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 
 /**
@@ -81,6 +88,28 @@ export const RPC_METHODS = {
   },
   'lists.removeCustom': { params: ListIdParams, allowedFrom: ['extension-page'] },
   'lists.budget': { params: NoParams, allowedFrom: ['extension-page'] },
+  'lists.intelligence': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.preview': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'backup.apply': {
+    params: v.strictObject({
+      text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)),
+      choose: v.strictObject({
+        lists: v.boolean(),
+        customLists: v.pipe(v.array(v.pipe(v.string(), v.maxLength(2048))), v.maxLength(200)),
+        userRules: v.boolean(),
+        pausedSites: v.boolean(),
+      }),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
+  'config.restore': {
+    params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
+    allowedFrom: ['extension-page'],
+  },
 } as const satisfies Record<string, { params: v.GenericSchema; allowedFrom: readonly SenderContext[] }>;
 
 export type RpcMethod = keyof typeof RPC_METHODS;
@@ -117,6 +146,11 @@ export interface RpcResults {
   'lists.removeCustom': ListsOverview;
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
+  'lists.intelligence': ListIntelligence;
+  'backup.preview': BackupImportPlan;
+  'backup.apply': BackupImportResult;
+  'config.backups': { key: string; savedAt: number }[];
+  'config.restore': ProtectionState;
 }
 
 export type RpcResult<M extends RpcMethod> = RpcResults[M];

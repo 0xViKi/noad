@@ -11,6 +11,8 @@
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -35,6 +37,27 @@ const { version } = JSON.parse(await readFile(`${extDir}/package.json`, 'utf8'))
  * Changes whenever code that decides how lists compile changes, so compiled
  * segments cached by an older build are rebuilt instead of reused.
  */
+/** The directory of package `name` as seen from `fromDir` (node_modules lookup, symlinks followed). */
+function packageDir(name: string, fromDir: string): string {
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    const candidate = `${dir}/node_modules/${name}`;
+    if (existsSync(`${candidate}/package.json`)) return realpathSync(candidate);
+    if (dirname(dir) === dir) throw new Error(`Cannot find ${name} from ${fromDir}`);
+  }
+}
+
+/** Shipped third-party components and their licence files (see THIRD_PARTY_NOTICES.md). */
+const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
+  ['react', 'LICENSE'],
+  ['react-dom', 'LICENSE'],
+  ['scheduler', 'LICENSE', 'react-dom'],
+  ['valibot', 'LICENSE.md', '@noad/shared-types'],
+  ['@fontsource-variable/inter', 'LICENSE'],
+  ['@fontsource-variable/jetbrains-mono', 'LICENSE'],
+  ['@fontsource/chakra-petch', 'LICENSE'],
+  ['tailwindcss', 'LICENSE'],
+];
+
 async function engineBuildId(): Promise<string> {
   const h = createHash('sha256');
   for (const dir of ['packages/rule-parser/src', 'packages/filter-engine/src', 'packages/shared-types/src']) {
@@ -114,6 +137,16 @@ for (const target of targets) {
     for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
   }
   await copyFile(`${LISTS_DIR}/lists.lock.json`, `${outDir}/lists.lock.json`);
+
+  // Licences: NoAd's, the notices, and each shipped component's full text.
+  await copyFile(`${root}LICENSE`, `${outDir}/LICENSE`);
+  await copyFile(`${root}THIRD_PARTY_NOTICES.md`, `${outDir}/THIRD_PARTY_NOTICES.md`);
+  await mkdir(`${outDir}/licenses`, { recursive: true });
+  for (const [name, file, via] of SHIPPED_LICENSES) {
+    // Found the way Node resolves it: from the package that imports it, up the tree.
+    const from = `${packageDir(name, via ? packageDir(via, `${root}apps/extension`) : `${root}apps/extension`)}/${file}`;
+    await copyFile(from, `${outDir}/licenses/${name.replace('/', '__')}.txt`);
+  }
 
   // 4. Manifest.
   await writeFile(`${outDir}/manifest.json`, `${JSON.stringify(buildManifest(target, version), null, 2)}\n`);

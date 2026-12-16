@@ -257,3 +257,14 @@ void test('a custom list subscribed by URL is downloaded, enforced, kept on a ba
   await site();
   assert.equal(await loadScript(`${CUSTOM()}?4`), 'loaded');
 });
+
+void test('list analysis covers the bundled lists', async () => {
+  const intel = await rpc<{
+    lists: { id: string; rules: number }[];
+    notAnalysed: unknown[];
+    totalUnique: number;
+  }>('lists.intelligence');
+  assert.deepEqual(intel.notAnalysed, []);
+  assert.equal(intel.lists.length, 11);
+  assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
+});

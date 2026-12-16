@@ -103,6 +103,11 @@ export function createRpcHandlers(
     'lists.importCustom': ({ title, text }) => L().importCustom(title, text),
     'lists.removeCustom': ({ id }) => L().removeCustom(id),
     'lists.budget': () => deps.backend.budget?.() ?? null,
+    'lists.intelligence': () => L().intelligence(),
+    'backup.preview': ({ text }) => L().previewBackup(text),
+    'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
+    'config.backups': () => config.backups(),
+    'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
   };
 }
 

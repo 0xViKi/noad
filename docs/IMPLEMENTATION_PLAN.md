@@ -55,7 +55,7 @@ Exit: integration tests for subscribe, update, failed update and rollback. A mal
 Progress (2026-12-16):
 - P4.1 compact engine and P4.2 startup cache with the Chromium Full backstop: done.
 - P4.3 list manager: done. Safe update pipeline, custom lists (URL and file), rollback, Chromium DNR deltas with a reserved budget, `lists.*` RPC, hourly alarm. Exit criteria met for this part: browser tests for update, failed update, rollback and import on Chromium and Firefox; `hostile.test.ts`; the budget report is checked against the browser's own counts.
-- P4.4 next: dashboard Lists section, uBO/AdGuard backup import with a compatibility report, list intelligence, licence verification, `THIRD_PARTY_NOTICES`.
+- P4.4: done. Dashboard Lists section (search, category filter, toggles, update, rollback, held versions, add by address with a per-host request, file import, budget meter), list intelligence, uBO/AdGuard backup import with a compatibility report and undo, licence verification and `THIRD_PARTY_NOTICES`. Phase 4 is complete; Phase 5 (advanced blocking) is next.
 
 ## Phase 5: Advanced blocking
 

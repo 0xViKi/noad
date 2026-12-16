@@ -6,9 +6,28 @@
  */
 import { CATALOG, type ListSelection, catalogIdsFor, isCatalogList } from '@noad/catalog';
 import type { EnforcementBackend, ExtensionApi } from '@noad/browser-adapters';
-import type { ListManager, ListSource, UpdateResult } from '@noad/filter-list-manager';
-import type { Config, CustomList, ListRow, ListUpdateSummary, ListsOverview } from '@noad/shared-types';
-import { MAX_CUSTOM_LISTS } from '@noad/shared-types';
+import {
+  type ListContext,
+  type ListManager,
+  type ListProfile,
+  type ListSource,
+  type UpdateResult,
+  analyzeLists,
+  parseBackup,
+  profileList,
+} from '@noad/filter-list-manager';
+import type {
+  BackupImportItem,
+  BackupImportPlan,
+  BackupImportResult,
+  Config,
+  CustomList,
+  ListIntelligence,
+  ListRow,
+  ListUpdateSummary,
+  ListsOverview,
+} from '@noad/shared-types';
+import { MAX_CUSTOM_LISTS, MAX_PAUSED_SITES } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
@@ -30,8 +49,14 @@ export interface ListServiceDeps {
   now?: () => number;
 }
 
+const DAY = 86_400_000;
+
 export class ListService {
   readonly #d: ListServiceDeps;
+  /** Profiles are costly (every list parsed): kept per list version while the worker lives. */
+  readonly #profiles = new Map<string, ListProfile>();
+  #intel: { key: string; value: ListIntelligence } | null = null;
+  #intelRunning: Promise<ListIntelligence> | null = null;
   constructor(deps: ListServiceDeps) {
     this.#d = deps;
   }
@@ -209,6 +234,189 @@ export class ListService {
       results: results.map((r) => ({ id: r.id, outcome: r.outcome, problems: r.problems })),
       overview: await this.overview(),
     };
+  }
+
+  /** What importing a uBlock Origin or AdGuard backup would do. Changes nothing. */
+  async previewBackup(text: string): Promise<BackupImportPlan> {
+    const plan = parseBackup(text);
+    for (const l of plan.customLists) l.allowed = await this.#hostAllowed(l.url);
+    return plan;
+  }
+
+  async #hostAllowed(url: string): Promise<boolean> {
+    return this.#d.api.permissions.contains({ origins: [`${new URL(url).origin}/*`] });
+  }
+
+  /**
+   * Imports a backup: the parts the user chose, from the backup itself (the
+   * plan is recomputed here, not taken from the page). The configuration is
+   * saved first and can be restored.
+   */
+  async applyBackup(
+    text: string,
+    choose: { lists: boolean; customLists: readonly string[]; userRules: boolean; pausedSites: boolean },
+  ): Promise<BackupImportResult> {
+    const plan = parseBackup(text);
+    const items: BackupImportItem[] = [...plan.items];
+    const { config: before } = await this.#d.config.load();
+    const taken = new Set(before.lists.custom.map((c) => c.url).filter((u): u is string => u !== null));
+    const wanted = plan.customLists.filter((l) => choose.customLists.includes(l.url) && !taken.has(l.url));
+    const room = MAX_CUSTOM_LISTS - before.lists.custom.length - (choose.userRules && plan.userRules ? 1 : 0);
+    const adding = wanted.slice(0, Math.max(0, room));
+    for (const l of wanted.slice(adding.length)) {
+      items.push({
+        area: 'custom-lists',
+        source: l.title,
+        status: 'unsupported',
+        detail: `Not added: at most ${MAX_CUSTOM_LISTS} custom lists.`,
+      });
+    }
+    let n = this.#now();
+    const ids = new Set(before.lists.custom.map((c) => c.id));
+    const nextId = () => {
+      let id = `custom-${(n++).toString(36)}`;
+      while (ids.has(id)) id = `custom-${(n++).toString(36)}`;
+      ids.add(id);
+      return id;
+    };
+    const newLists: CustomList[] = adding.map((l) => ({
+      id: nextId(),
+      title: l.title.slice(0, 100) || 'Imported list',
+      url: l.url,
+      enabled: true,
+      addedAt: this.#now(),
+    }));
+    const rulesList: CustomList | null =
+      choose.userRules && plan.userRules && room > 0
+        ? { id: nextId(), title: plan.userRules.title, url: null, enabled: true, addedAt: this.#now() }
+        : null;
+
+    const { backupKey } = await this.#d.config.changeWithBackup((c) => {
+      let next = c;
+      if (choose.lists && plan.catalogLists.length > 0) {
+        next = {
+          ...next,
+          protection: { ...next.protection, mode: plan.mode },
+          lists: { ...next.lists, disabled: [...plan.turnOff].sort() },
+        };
+      }
+      if (choose.pausedSites && plan.pausedSites.length > 0) {
+        const sites = [...new Set([...next.protection.pausedSites, ...plan.pausedSites])].sort();
+        if (sites.length > MAX_PAUSED_SITES)
+          throw new Error(`At most ${MAX_PAUSED_SITES} sites can be paused.`);
+        next = { ...next, protection: { ...next.protection, pausedSites: sites } };
+      }
+      const custom = [...newLists, ...(rulesList ? [rulesList] : [])];
+      if (custom.length > 0)
+        next = { ...next, lists: { ...next.lists, custom: [...next.lists.custom, ...custom] } };
+      return next;
+    });
+
+    // Downloads and the rules import, list by list; failures are reported, not fatal.
+    for (const l of newLists) {
+      if (!(await this.#hostAllowed(l.url!))) {
+        items.push({
+          area: 'custom-lists',
+          source: l.title,
+          status: 'approximated',
+          detail: `Added but not downloaded yet: allow NoAd to access ${new URL(l.url!).host}, then update it.`,
+        });
+        continue;
+      }
+      const r = await this.#d.manager.update({ id: l.id, url: l.url, bundled: false }, { force: true });
+      if (r.outcome !== 'updated') {
+        items.push({
+          area: 'custom-lists',
+          source: l.title,
+          status: 'approximated',
+          detail: `Added, but the download failed: ${r.problems[0]?.message ?? r.outcome}. It will be retried.`,
+        });
+      }
+    }
+    if (rulesList && plan.userRules) {
+      let problem: string | null = null;
+      try {
+        const r = await this.#d.manager.importText(
+          { id: rulesList.id, url: null, bundled: false },
+          plan.userRules.text,
+        );
+        if (r.outcome === 'failed') problem = r.problems[0]?.message ?? 'failed';
+      } catch (err) {
+        problem = err instanceof Error ? err.message : String(err);
+      }
+      if (problem !== null) {
+        await this.#removeEntry(rulesList.id);
+        items.push({
+          area: 'rules',
+          source: rulesList.title,
+          status: 'unsupported',
+          detail: `Not imported: ${problem}`,
+        });
+      }
+    }
+    await this.#d.sync();
+    return { backupKey, items, overview: await this.overview() };
+  }
+
+  /**
+   * List intelligence over every list that has a version (catalogue lists and
+   * downloaded custom lists), whether or not the current mode uses it.
+   * Parsing every list takes a second or two, so results are cached per set
+   * of list versions (and per day, for staleness).
+   */
+  intelligence(): Promise<ListIntelligence> {
+    this.#intelRunning ??= this.#intelligence().finally(() => (this.#intelRunning = null));
+    return this.#intelRunning;
+  }
+
+  async #intelligence(): Promise<ListIntelligence> {
+    const overview = await this.overview();
+    const { config } = await this.#d.config.load();
+    const rows = overview.lists.filter((r) => r.active !== null);
+    const now = this.#now();
+    const key = `${Math.floor(now / DAY)}|${rows.map((r) => `${r.id}:${r.active!.sha256}`).join(',')}`;
+    if (this.#intel?.key === key) return this.#intel.value;
+    const profiles: ListProfile[] = [];
+    const context: ListContext[] = [];
+    const live = new Set<string>();
+    const notAnalysed: { id: string; reason: string }[] = [];
+    for (const r of rows) {
+      const pkey = `${r.id}:${r.active!.sha256}`;
+      live.add(pkey);
+      let p = this.#profiles.get(pkey);
+      if (!p) {
+        const source = this.source(r.id, config);
+        if (!source) continue;
+        let text: string;
+        try {
+          text = await this.#d.manager.activeText(source);
+        } catch {
+          // Chromium Standard ships compiled rulesets, not list text: a list still on its
+          // bundled version has no text here until its first update.
+          notAnalysed.push({ id: r.id, reason: 'Not downloaded yet: update it to include it.' });
+          continue;
+        }
+        p = profileList(r.id, text);
+        this.#profiles.set(pkey, p);
+        // Let other messages through between lists.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      profiles.push(p);
+      const st = await this.#d.manager.state(r.id);
+      context.push({
+        id: r.id,
+        title: r.title,
+        url: r.url,
+        source: r.active!.source,
+        fetchedAt: r.active!.fetchedAt,
+        expiresMs: st.expiresMs,
+        curated: r.kind === 'catalog',
+      });
+    }
+    for (const k of this.#profiles.keys()) if (!live.has(k)) this.#profiles.delete(k);
+    const value = { ...analyzeLists(profiles, context, now), notAnalysed };
+    this.#intel = { key, value };
+    return value;
   }
 
   async overview(): Promise<ListsOverview> {

@@ -1,0 +1,36 @@
+{
+  "timeStamp": 1765800000000,
+  "version": "1.67.0",
+  "userSettings": { "advancedUserEnabled": true, "externalLists": "" },
+  "selectedFilterLists": [
+    "user-filters",
+    "ublock-filters",
+    "ublock-badware",
+    "ublock-privacy",
+    "ublock-unbreak",
+    "ublock-quick-fixes",
+    "easylist",
+    "easyprivacy",
+    "urlhaus-1",
+    "plowe-0",
+    "fanboy-cookiemonster",
+    "some-removed-list",
+    "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+    "https://example.org/my-list.txt",
+    "http://insecure.example/list.txt"
+  ],
+  "hiddenSettings": {},
+  "whitelist": [
+    "chrome-extension-scheme",
+    "moz-extension-scheme",
+    "news.example",
+    "*.shop.example",
+    "https://bank.example/*",
+    "https://forum.example/thread/12",
+    "/^https?:\\/\\/regex\\.example\\//"
+  ],
+  "dynamicFilteringString": "behind-the-scene * * noop\nbehind-the-scene * inline-script noop\n* * 3p-script block\n* * 3p-frame block\nexample.com * 3p noop",
+  "urlFilteringString": "",
+  "hostnameSwitchesString": "no-large-media: behind-the-scene false\nno-csp-reports: * true\nno-popups: video.example true\nno-cosmetic-filtering: a.example true\nno-cosmetic-filtering: b.example true",
+  "userFilters": "! my rules\n||tracker.example^\nexample.com##.banner\n@@||cdn.example^$script\n"
+}

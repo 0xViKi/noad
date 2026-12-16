@@ -373,7 +373,15 @@ sequenceDiagram
 - **Schedule.** The next check follows the list's `! Expires:` header, clamped to 12 h–14 d (4 d without one). Failures back off 1 h, doubling, up to 24 h. Unchanged downloads (304, or the same hash) cost nothing more.
 - **Activation.** Firefox and Chromium Full rebuild the engine with the new version off to the side; the old engine serves until the swap (segments of unchanged lists come from the cache). Chromium Standard enforces the version as a DNR delta (§5.5).
 - **Custom lists.** Up to 20, subscribed by URL (the host must be granted first) or imported from a file. Only lists with a downloaded version are enforced. Their rules are always "added" rules on Chromium Standard.
-- **Intelligence** (Phase 4.4) will be computed from the IR: duplicates and overlap across lists, invalid and unsupported counts, staleness, size outliers and suspicious sources. Warnings are explained and never acted on automatically.
+- **Intelligence** (`filter-list-manager/src/intelligence.ts`, RPC `lists.intelligence`, run on demand). Each list is parsed once. Every rule is normalised (the parsed rule without its source text, so option order and letter case don't matter) and hashed to 53 bits. The sorted hashes give rules per list, rules only in that list, rules shared with others, duplicates within a list, and pairwise overlap (Jaccard, and how much of the smaller list is inside the larger).
+  - Warnings: near-duplicate lists (≥ 90 %); overlap (≥ 30 %, or ≥ 80 % contained); ≥ 10 % ignored lines; internal duplicates; staleness (older than 3× its update interval and a week); oversized lists (> 200,000 rules or 10 MiB); plain-HTTP sources; and, for non-catalogue lists, broad "allow everything" exceptions or lists that are mostly exceptions.
+  - Results are cached per set of list versions and per day. Warnings are explained and never acted on automatically.
+  - Chromium Standard ships only compiled rulesets, so lists still on their bundled version are reported as not analysed until their first update.
+- **Backup import** (`filter-list-manager/src/backup-import.ts`, RPC `backup.preview` / `backup.apply`). uBlock Origin and AdGuard (browser extension) JSON backups are untrusted input: type-checked field by field, with own-property lookups only.
+  - List ids map through tables generated from uBO's `assets.json` and AdGuard's FiltersRegistry (`scripts/update-import-sources.ts`). Catalogue equivalents are turned on, with the smallest mode that covers them (never Aggressive). Other lists are subscribed by their published HTTPS address.
+  - "My filters" / user rules become a custom list. Trusted sites given as whole hostnames become paused sites.
+  - Everything else appears in the compatibility report as approximated, unsupported or skipped.
+  - The plan is recomputed from the file on apply. The configuration is saved first (`config.backups`, `config.restore`), so the import can be undone.
 
 ---
 
