@@ -9,3 +9,6 @@ export * from './profiles.ts';
 export * from './blocked.ts';
 export * from './page-reports.ts';
 export * from './security.ts';
+export * from './reader.ts';
+export * from './activity.ts';
+export * from './commands.ts';

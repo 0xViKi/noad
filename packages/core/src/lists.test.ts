@@ -166,6 +166,9 @@ describe('list management (background)', () => {
     const back = (await h.call('lists.rollback', { id: 'easylist' })) as Overview;
     expect(row(back, 'easylist').active?.source).toBe('bundled');
     expect(h.refreshed).toHaveLength(2);
+    expect(await h.call('activity.read')).toEqual([
+      expect.objectContaining({ kind: 'list-update', level: 'info', title: 'List updated: EasyList' }),
+    ]);
   });
 
   it('turns catalogue lists off and on', async () => {
@@ -207,6 +210,9 @@ describe('list management (background)', () => {
     expect(s.results[0]).toMatchObject({ outcome: 'failed', problems: [{ code: 'not-a-list-html' }] });
     const custom = s.overview.lists.find((r) => r.kind === 'custom')!;
     expect(custom).toMatchObject({ inUse: false, active: null, lastError: { code: 'not-a-list-html' } });
+    const [entry] = (await h.call('activity.read')) as { kind: string; title: string; detail: string }[];
+    expect(entry).toMatchObject({ kind: 'list-failure', title: 'List update failed: Mine' });
+    expect(entry!.detail).toMatch(/^Mine: /);
   });
 
   it('imports a list from a file; rejects non-lists without keeping an entry', async () => {
@@ -390,6 +396,67 @@ describe('list management (background)', () => {
     expect(((await h.call('lists.get')) as Overview).lists.some((r) => r.id === 'custom-myfilters')).toBe(
       false,
     );
+  });
+
+  it('exports a full NoAd backup and imports it back, with a restore point', async () => {
+    const h = harness({});
+    await h.call('lists.get');
+    await h.call('myFilters.add', { filter: '||ads.example^' });
+    await h.call('lists.importCustom', { title: 'Local', text: rules('local', 20) });
+    await h.call('protection.update', { mode: 'strong' });
+    await h.call('onboarding.complete');
+    const file = (await h.call('backup.export')) as {
+      format: string;
+      config: { protection: { mode: string }; lists: { custom: { id: string; title: string }[] } };
+      localLists: { id: string; text: string }[];
+    };
+    expect(file.format).toBe('noad-backup');
+    expect(file.config.lists.custom.map((c) => c.title).sort()).toEqual(['Local', 'My filters']);
+    expect(file.localLists.map((l) => l.id)).toContain('custom-myfilters');
+    // The file also names a list to download from a host NoAd may not access.
+    file.config.lists.custom.push({
+      id: 'custom-remote',
+      title: 'Remote',
+      url: CUSTOM_URL,
+      enabled: true,
+      addedAt: 1,
+    } as never);
+
+    // Change things, then bring the file back.
+    await h.call('myFilters.remove', { filter: '||ads.example^' });
+    await h.call('protection.update', { mode: 'light' });
+    const local = file.config.lists.custom.find((c) => c.title === 'Local')!.id;
+    await h.call('lists.removeCustom', { id: local });
+    const onboarded = (await h.config.load()).config.onboarding.completedAt;
+
+    const result = (await h.call('backup.import', { text: JSON.stringify(file) })) as {
+      backupKey: string;
+      problems: string[];
+    };
+    expect(result.problems).toEqual([expect.stringMatching(/^Remote: allow NoAd to access lists\.example/)]);
+    expect(await h.call('myFilters.get')).toEqual({ filters: ['||ads.example^'] });
+    const { config } = await h.config.load();
+    expect(config.protection.mode).toBe('strong');
+    expect(config.onboarding.completedAt).toBe(onboarded);
+    const overview = (await h.call('lists.get')) as Overview;
+    expect(row(overview, local)).toMatchObject({ active: { rules: 20 } });
+    // The settings it replaced can be restored.
+    expect(((await h.call('config.backups')) as { key: string }[]).map((b) => b.key)).toContain(
+      result.backupKey,
+    );
+    await h.call('config.restore', { key: result.backupKey });
+    expect((await h.config.load()).config.protection.mode).toBe('light');
+
+    await expect(h.call('backup.import', { text: 'nope' })).rejects.toThrow(/not JSON/);
+    await expect(h.call('backup.import', { text: '{"format":"other"}' })).rejects.toThrow(
+      /not a NoAd backup/,
+    );
+    await expect(
+      h.call('backup.import', { text: JSON.stringify({ ...file, config: { schemaVersion: 99 } }) }),
+    ).rejects.toThrow(/newer version/);
+    await expect(
+      h.call('backup.import', { text: JSON.stringify({ ...file, config: { schemaVersion: 8, ui: 1 } }) }),
+    ).rejects.toThrow(/no valid NoAd settings/);
   });
 
   it('serves the request logger and saves logger rules to My filters', async () => {

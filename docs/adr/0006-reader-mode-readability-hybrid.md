@@ -7,3 +7,9 @@
   - Quality layers: JSON-LD/OpenGraph metadata, tables, per-site overrides, failure detection.
   - Rendering: a closed-shadow-root overlay. The original DOM is preserved (`inert` + one attribute) and restored without reload.
 - Consequences: About 40 KB of extra code, but only loaded on activation. Extraction quality is measured against a fixture corpus in CI.
+
+## Implementation notes (Phase 7)
+
+- `reader.js` is 67 KB minified (Readability plus the overlay and sanitizer), still loaded only on activation.
+- The page is not hidden by an attribute on `<html>`: the overlay is a top-layer popover that covers the viewport, and `<body>` is made `inert`. This changes one attribute and adds one element, and both are undone on close.
+- Quality is measured on a 38-page corpus in CI (`packages/reader-mode/src/corpus.test.ts`) with the thresholds in `docs/TESTING.md`.

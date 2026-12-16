@@ -15,6 +15,7 @@
     "@noad/cosmetic-engine": "workspace:*",
     "@noad/filter-engine": "workspace:*",
     "@noad/filter-list-manager": "workspace:*",
+    "@noad/reader-mode": "workspace:*",
     "@noad/rule-compiler": "workspace:*",
     "@noad/shared-types": "workspace:*",
     "@noad/storage": "workspace:*",

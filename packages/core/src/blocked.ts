@@ -29,6 +29,8 @@ export class BlockedPageService {
   readonly #d: BlockedPageDeps;
   /** Memory first; storage.session keeps records across service-worker restarts. */
   readonly #records = new Map<number, BlockedInfo>();
+  /** Called for each blocked page (the activity log). */
+  onRecord: ((info: BlockedInfo) => void) | null = null;
 
   constructor(deps: BlockedPageDeps) {
     this.#d = deps;
@@ -45,6 +47,7 @@ export class BlockedPageService {
     if (host === null || tabId < 0) return false;
     const info: BlockedInfo = { url, host, reason, time: (this.#d.now ?? Date.now)() };
     this.#records.set(tabId, info);
+    this.onRecord?.(info);
     void this.#d.api.storage.session?.set({ [`${SESSION_PREFIX}${tabId}`]: info }).catch(() => undefined);
     return true;
   }

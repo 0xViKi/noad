@@ -187,6 +187,32 @@ export class Firefox {
     return (await this.#cmd('GET', `/element/${await this.#find(css)}/text`)) as string;
   }
 
+  /** Presses keys in order (WebDriver key values; "\uE00C" is Escape). */
+  async keys(...values: string[]): Promise<void> {
+    await this.#cmd('POST', '/actions', {
+      actions: [
+        {
+          type: 'key',
+          id: 'keyboard',
+          actions: values.flatMap((value) => [
+            { type: 'keyDown', value },
+            { type: 'keyUp', value },
+          ]),
+        },
+      ],
+    });
+    await this.#cmd('DELETE', '/actions');
+  }
+
+  /** The viewport as a PNG. */
+  async screenshot(): Promise<Buffer> {
+    return Buffer.from((await this.#cmd('GET', '/screenshot')) as string, 'base64');
+  }
+
+  async setWindowSize(width: number, height: number): Promise<void> {
+    await this.#cmd('POST', '/window/rect', { width, height });
+  }
+
   async quit(): Promise<void> {
     try {
       await this.#cmd('DELETE', '');

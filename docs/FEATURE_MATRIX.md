@@ -52,9 +52,9 @@
 | 38 | Newly-registered-domain warnings | ❌ | ❌ | no reliable local data source; unsupported unless a feed is added | n/a | **unsupported (v1)** |
 | 39 | Site security dashboard + documented privacy score | ✅ | ✅ | `security-engine` | 6 | done |
 | **Reader Mode** |
-| 40 | Extraction (title, author, date, body, tables, captions) | ✅ | ✅ | Readability + our layers | 7 | planned |
-| 41 | Reading UI (themes, fonts, width, spacing, progress, text-only) | ✅ | ✅ | shadow-DOM overlay | 7 | planned |
-| 42 | Reversible without reload; shortcut; per-site auto-activation | ✅ | ✅ | `commands`, site prefs | 7 | planned |
+| 40 | Extraction (title, author, date, body, tables, captions) | ✅ | ✅ | Readability + our layers | 7 | done |
+| 41 | Reading UI (themes, fonts, width, spacing, progress, text-only) | ✅ | ✅ | shadow-DOM overlay | 7 | done |
+| 42 | Reversible without reload; shortcut; per-site auto-activation | ✅ | ✅ | `commands`, site prefs | 7 | done (auto-open needs site access) |
 | **UX** |
 | 43a | Popup on/off switch, per-site pause, mode selector, analytics (ADR-0010) | ✅ | ✅ | React + `core` | 3 | planned |
 | 43 | Popup (remaining: profile picker, reader, temp disable, allowlist) | ✅ | ✅ | React | 8 | planned |

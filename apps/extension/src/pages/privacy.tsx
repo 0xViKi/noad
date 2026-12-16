@@ -286,6 +286,10 @@ export function PrivacyPage() {
   if (!view) return <p className="text-muted text-sm">Loading…</p>;
   return (
     <div className="flex flex-col gap-4" data-testid="privacy-page">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Privacy</h1>
+        <p className="text-muted text-sm">Browser privacy settings and the page guards NoAd adds.</p>
+      </header>
       <Guards view={view} onChange={setView} />
       <BrowserSettings view={view} onChange={setView} />
     </div>

@@ -39,6 +39,7 @@ The malware-filter lists (URLhaus, phishing) are dedicated to the public domain 
 | `@fontsource-variable/jetbrains-mono` (JetBrains Mono) | 5.3 | OFL-1.1 | 2020 The JetBrains Mono Project Authors |
 | `@fontsource/chakra-petch` (Chakra Petch) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
 | `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |
+| `@mozilla/readability` (Reader view extraction, in `reader.js`) | 0.6 | Apache-2.0 | 2010 Arc90 Inc; Mozilla and contributors |
 
 ## Scriptlets and redirect resources
 

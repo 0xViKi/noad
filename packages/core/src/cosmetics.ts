@@ -19,6 +19,7 @@ import { type CosmeticBundle, CosmeticIndex, type HtmlFilter, hideCss } from '@n
 import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
 import {
   type BackendStatus,
+  type EnginePerf,
   type FrameCosmetics,
   type ProtectionSettings,
   type RuleBudget,
@@ -342,6 +343,7 @@ export class WithCosmetics implements EnforcementBackend {
   readonly siteScope?: () => Promise<'top' | 'initiator'>;
   readonly allowDocument?: (tabId: number, host: string) => Promise<void>;
   readonly forgetTab?: (tabId: number) => void;
+  readonly perf?: () => EnginePerf;
 
   constructor(inner: EnforcementBackend, cosmetics: CosmeticService) {
     this.#inner = inner;
@@ -350,6 +352,7 @@ export class WithCosmetics implements EnforcementBackend {
     if (inner.siteScope) this.siteScope = () => inner.siteScope!();
     if (inner.allowDocument) this.allowDocument = (t, h) => inner.allowDocument!(t, h);
     if (inner.forgetTab) this.forgetTab = (t) => inner.forgetTab!(t);
+    if (inner.perf) this.perf = () => inner.perf!();
   }
 
   get kind(): BackendStatus['kind'] {

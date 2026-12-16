@@ -18,6 +18,7 @@ import {
   trustsScriptlets,
 } from '@noad/catalog';
 import { type HtmlTransform, type StreamFilter, planHtmlFilter } from './response-filter.ts';
+import { TimingWindow } from './timings.ts';
 import {
   registrableDomain,
   compileSegment,
@@ -48,6 +49,8 @@ import { WAR_DIR, resolveRedirect } from '@noad/scriptlets';
 import type {
   BlockReason,
   BackendStatus,
+  EngineBuild,
+  EnginePerf,
   NetworkRule,
   ProtectionMode,
   ProtectionSettings,
@@ -89,6 +92,8 @@ export interface EnforcementBackend {
   allowDocument?(tabId: number, host: string): Promise<void>;
   /** Drops what was kept for a closed tab. */
   forgetTab?(tabId: number): void;
+  /** Measured engine cost (backends that match requests themselves). */
+  perf?(): EnginePerf;
 }
 
 function selectionKey(mode: ProtectionMode, sel: ListSelection): string {
@@ -603,6 +608,12 @@ export class WebRequestBackend implements EnforcementBackend {
   readonly #cnames = new Map<string, { cname: string | null; until: number }>();
   /** Hosts each tab may load as a page although they are blocked ("proceed once"). */
   readonly #proceed = new Map<number, string>();
+  readonly #requestTimes = new TimingWindow();
+  #lastBuild: EngineBuild | null = null;
+
+  perf(): EnginePerf {
+    return { lastBuild: this.#lastBuild, requests: this.#requestTimes.summary() };
+  }
 
   allowDocument(tabId: number, host: string): Promise<void> {
     this.#proceed.set(tabId, host);
@@ -625,7 +636,18 @@ export class WebRequestBackend implements EnforcementBackend {
     this.#opts = opts;
     const wr = opts.api.webRequest as unknown as WebRequestApi | undefined;
     if (!wr) throw new Error('webRequest is not available.');
-    wr.onBeforeRequest.addListener((d) => this.#onBeforeRequest(d), { urls: ['<all_urls>'] }, ['blocking']);
+    wr.onBeforeRequest.addListener(
+      (d) => {
+        const t = performance.now();
+        try {
+          return this.#onBeforeRequest(d);
+        } finally {
+          this.#requestTimes.add(performance.now() - t);
+        }
+      },
+      { urls: ['<all_urls>'] },
+      ['blocking'],
+    );
     wr.onHeadersReceived.addListener(
       (d) => this.#onHeadersReceived(d),
       { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
@@ -681,7 +703,7 @@ export class WebRequestBackend implements EnforcementBackend {
   }
 
   /** A list's segment: from the cache when it is current, else parsed, compiled and cached. */
-  async #segment(id: string, text: () => Promise<string>): Promise<Segment> {
+  async #segment(id: string, text: () => Promise<string>, hit?: { cached: number }): Promise<Segment> {
     const target = this.#opts.target === 'firefox' ? 'firefox' : 'chromium';
     const cache = this.#opts.segmentCache;
     const version =
@@ -690,7 +712,11 @@ export class WebRequestBackend implements EnforcementBackend {
     if (cache && key !== null) {
       try {
         const buf = await cache.get(key);
-        if (buf) return deserializeSegment(buf);
+        if (buf) {
+          const seg = deserializeSegment(buf);
+          if (hit) hit.cached++;
+          return seg;
+        }
       } catch {
         // Unreadable or outdated: rebuild below and overwrite it.
       }
@@ -718,13 +744,21 @@ export class WebRequestBackend implements EnforcementBackend {
 
   async #build(mode: ProtectionMode, ids: string[], key: string): Promise<FilterEngine> {
     try {
+      const started = performance.now();
+      const hit = { cached: 0 };
       const segments: Segment[] = [];
       for (const id of ids) {
         const generated = generatedList(id);
         const text = generated ? () => Promise.resolve(generated.text) : () => this.#opts.loadList(id);
-        segments.push(await this.#segment(id, text));
+        segments.push(await this.#segment(id, text, hit));
       }
       const engine = new FilterEngine(segments, true);
+      this.#lastBuild = {
+        ms: Math.round(performance.now() - started),
+        lists: ids.length,
+        cached: hit.cached,
+        at: Date.now(),
+      };
       // A newer apply() or refresh() may have asked for something else meanwhile; only the latest wins.
       // Until then the previous engine keeps serving requests.
       if (this.#currentKey() === key || this.#engine === null) {
@@ -1089,6 +1123,10 @@ export class LayeredBackend implements EnforcementBackend {
 
   budget(): Promise<RuleBudget> {
     return this.#dnr.budget();
+  }
+
+  perf(): EnginePerf {
+    return this.#engine.perf();
   }
 
   async allowDocument(tabId: number, host: string): Promise<void> {

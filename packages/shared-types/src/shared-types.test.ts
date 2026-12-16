@@ -7,7 +7,7 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV7Schema,
+  ConfigV9Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
@@ -22,18 +22,27 @@ import {
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV7Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV9Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV7Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV9Schema, bad).success).toBe(false);
+  });
+
+  it('bounds Reader view preferences', () => {
+    const bad = defaultConfig();
+    bad.reader.defaults.fontSize = 80;
+    expect(v.safeParse(ConfigV9Schema, bad).success).toBe(false);
+    const site = defaultConfig();
+    site.reader.sites.push({ host: 'Not A Host', auto: true });
+    expect(v.safeParse(ConfigV9Schema, site).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV7Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV9Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {
@@ -79,11 +88,18 @@ describe('diagnostic registry', () => {
 describe('rpc contract', () => {
   it('exposes only page-scoped methods to content scripts', () => {
     // All read-only except page.report, which only records (in memory, bounded)
-    // facts about the sender's own frame.
+    // facts about the sender's own frame, and reader.savePrefs, which changes
+    // Reader view preferences only (the site is the sender's top frame).
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
-    expect(csMethods).toEqual(['system.ping', 'cosmetic.page', 'page.report', 'cosmetic.generic']);
+    expect(csMethods).toEqual([
+      'system.ping',
+      'cosmetic.page',
+      'page.report',
+      'cosmetic.generic',
+      'reader.savePrefs',
+    ]);
   });
 
   it('does not treat prototype keys as methods', () => {

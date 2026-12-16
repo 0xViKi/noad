@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reading Large CSV Files Without Running Out of Memory</title>
+    <meta property="og:title" content="Reading Large CSV Files Without Running Out of Memory" />
+    <meta property="og:site_name" content="DevGuide" />
+    <meta property="article:published_time" content="2026-08-12T08:00:00Z" />
+    <meta name="author" content="Ravi Menon" />
+  </head>
+  <body>
+    <header class="docs-header" role="banner">
+      <a href="/">DevGuide</a><input type="search" placeholder="Search docs" />
+    </header>
+    <div class="docs-layout">
+      <nav class="docs-sidebar">
+        <a href="/docs/0">Guide chapter 0</a><a href="/docs/1">Guide chapter 1</a
+        ><a href="/docs/2">Guide chapter 2</a><a href="/docs/3">Guide chapter 3</a
+        ><a href="/docs/4">Guide chapter 4</a><a href="/docs/5">Guide chapter 5</a
+        ><a href="/docs/6">Guide chapter 6</a><a href="/docs/7">Guide chapter 7</a
+        ><a href="/docs/8">Guide chapter 8</a><a href="/docs/9">Guide chapter 9</a
+        ><a href="/docs/10">Guide chapter 10</a><a href="/docs/11">Guide chapter 11</a
+        ><a href="/docs/12">Guide chapter 12</a><a href="/docs/13">Guide chapter 13</a
+        ><a href="/docs/14">Guide chapter 14</a><a href="/docs/15">Guide chapter 15</a
+        ><a href="/docs/16">Guide chapter 16</a><a href="/docs/17">Guide chapter 17</a
+        ><a href="/docs/18">Guide chapter 18</a><a href="/docs/19">Guide chapter 19</a
+        ><a href="/docs/20">Guide chapter 20</a><a href="/docs/21">Guide chapter 21</a
+        ><a href="/docs/22">Guide chapter 22</a><a href="/docs/23">Guide chapter 23</a
+        ><a href="/docs/24">Guide chapter 24</a>
+      </nav>
+      <main class="docs-content">
+        <h1>Reading Large CSV Files Without Running Out of Memory</h1>
+        <p class="docs-meta">Last updated 12 August 2026 by Ravi Menon</p>
+        <p>
+          Loading a whole CSV file into memory is convenient until the file grows to several gigabytes. At
+          that point a simple script can slow to a crawl or crash, even on a machine with plenty of RAM. The
+          solution is to process the file as a stream of rows instead of a single block.
+        </p>
+        <p>
+          Most languages offer a streaming reader that returns one row at a time. In Python, the built-in csv
+          module already works this way: it reads lines lazily from the file object and parses each one only
+          when you ask for it.
+        </p>
+        <pre><code class="language-python">import csv
+
+with open(&quot;orders.csv&quot;, newline=&quot;&quot;) as f:
+    reader = csv.DictReader(f)
+    total = 0
+    for row in reader:
+        total += float(row[&quot;amount&quot;])
+print(total)</code></pre>
+        <p>
+          Because only one row is held in memory at a time, this loop uses roughly the same amount of memory
+          whether the file has a thousand rows or a billion. The trade-off is that you cannot easily look back
+          at earlier rows unless you store them yourself.
+        </p>
+        <p>
+          When you need grouped results, keep only the aggregates. A dictionary of running totals per customer
+          is usually far smaller than the file itself. If even that grows too large, split the work by key
+          into several passes or use an on-disk database.
+        </p>
+        <h2>Reader options</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Default</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>delimiter</td>
+              <td>,</td>
+              <td>The character that separates fields</td>
+            </tr>
+            <tr>
+              <td>quotechar</td>
+              <td>&quot;</td>
+              <td>The character that wraps fields containing delimiters</td>
+            </tr>
+            <tr>
+              <td>newline</td>
+              <td>None</td>
+              <td>Pass an empty string so the reader handles line endings</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Finally, measure before optimising further. Reading from a compressed file, a network share or a
+          slow disk can dominate the run time, and a profiler will show quickly whether parsing or input is
+          the real bottleneck.
+        </p>
+        <div class="edit-page"><a href="/edit">Edit this page on the repository</a></div>
+      </main>
+      <aside class="toc" role="complementary">
+        <h4>On this page</h4>
+        <a href="#a">Streaming</a><a href="#b">Options</a>
+      </aside>
+    </div>
+  </body>
+</html>

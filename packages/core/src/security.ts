@@ -113,6 +113,8 @@ export interface SecurityServiceOptions {
   summary(tabId: number): Promise<StatsSummary>;
   /** The list that would block this host as a page, if it is a security (threat) list. */
   threatList?(host: string): Promise<string | null>;
+  /** Called for each checked download (the activity log). */
+  onDownloadCheck?(check: DownloadCheck): void;
 }
 
 export class SecurityService {
@@ -375,6 +377,7 @@ export class SecurityService {
     };
     this.#downloads.unshift(check);
     if (this.#downloads.length > MAX_DOWNLOADS) this.#downloads.length = MAX_DOWNLOADS;
+    this.#o.onDownloadCheck?.(check);
     return check;
   }
 

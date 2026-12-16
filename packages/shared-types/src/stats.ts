@@ -21,13 +21,24 @@ const ThreatCount = v.optional(Count, 0);
 
 export const CountsSchema = v.object({ ads: Count, trackers: Count, threats: ThreatCount, other: Count });
 
+const DomainCounts = v.record(v.pipe(v.string(), v.maxLength(253)), Count);
+
 export const StatsDaySchema = v.object({
   date: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)),
   ads: Count,
   trackers: Count,
   threats: ThreatCount,
   other: Count,
-  domains: v.record(v.pipe(v.string(), v.maxLength(253)), Count),
+  domains: DomainCounts,
+  /** Phase 8: blocks per list id (which list did the work). */
+  lists: v.optional(v.record(v.pipe(v.string(), v.maxLength(64)), Count), {}),
+  /** Phase 8: blocked domains whose block counted as a tracker. */
+  trackerDomains: v.optional(DomainCounts, {}),
+  /**
+   * Phase 8, only while "Per-site breakdown" is on: site (registrable domain
+   * of the page) → blocked domain → count. Deleted when it is turned off.
+   */
+  sites: v.optional(v.record(v.pipe(v.string(), v.maxLength(253)), DomainCounts), {}),
 });
 export type StatsDay = v.InferOutput<typeof StatsDaySchema>;
 
@@ -71,6 +82,34 @@ export interface StatsOverview {
   retentionDays: number;
   /** Size of the stored aggregates. */
   bytes: number;
+}
+
+export interface ListCount {
+  list: string;
+  count: number;
+}
+
+/** Dashboard → Statistics. */
+export interface StatsDetails extends StatsOverview {
+  /** Blocks per list over the retained days, largest first. */
+  lists: ListCount[];
+  /** Top 10 tracker domains over the retained days. */
+  topTrackers: DomainCount[];
+  /** Per-site breakdown is on (the tracker graph has data). */
+  siteBreakdown: boolean;
+}
+
+/** Tracker relationship graph (Dashboard → Statistics). */
+export interface TrackerGraph {
+  siteBreakdown: boolean;
+  nodes: { id: string; kind: 'site' | 'tracker'; count: number }[];
+  /**
+   * `observed`: NoAd blocked requests to `target` on pages of `source`.
+   * `inferred`: two trackers seen on mostly the same sites (not observed talking to each other).
+   */
+  edges: { source: string; target: string; count: number; kind: 'observed' | 'inferred' }[];
+  /** Sites or trackers left out to keep the graph readable. */
+  truncated: boolean;
 }
 
 export const sumCounts = (c: Counts): number => c.ads + c.trackers + c.threats + c.other;

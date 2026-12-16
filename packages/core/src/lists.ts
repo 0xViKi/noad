@@ -27,12 +27,21 @@ import type {
   ListUpdateSummary,
   ListsOverview,
 } from '@noad/shared-types';
-import { MAX_CUSTOM_LISTS, MAX_PAUSED_SITES } from '@noad/shared-types';
+import {
+  MAX_CUSTOM_LISTS,
+  MAX_PAUSED_SITES,
+  NOAD_BACKUP_FORMAT,
+  NOAD_BACKUP_VERSION,
+  type NoadBackup,
+  parseNoadBackup,
+  type NoadBackupImportResult,
+} from '@noad/shared-types';
 
 /** The custom list the element picker saves to. */
 export const MY_FILTERS_ID = 'custom-myfilters';
 export const MY_FILTERS_TITLE = 'My filters';
 import type { ConfigRepository } from '@noad/storage';
+import type { ActivityLog } from './activity.ts';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
 
@@ -51,6 +60,8 @@ export interface ListServiceDeps {
   /** Re-applies settings and the list selection to enforcement. */
   sync(): Promise<void>;
   now?: () => number;
+  /** Update outcomes are logged here (Dashboard → Activity). */
+  activity?: ActivityLog;
 }
 
 const DAY = 86_400_000;
@@ -124,6 +135,40 @@ export class ListService {
   /** A custom list that got its first version must enter the selection. */
   async #afterUpdates(results: readonly UpdateResult[]): Promise<void> {
     if (results.some((r) => r.outcome === 'updated' && !isCatalogList(r.id))) await this.#d.sync();
+    await this.#logUpdates(results).catch(() => undefined);
+  }
+
+  async #logUpdates(results: readonly UpdateResult[]): Promise<void> {
+    const a = this.#d.activity;
+    if (!a || results.length === 0) return;
+    const { config } = await this.#d.config.load();
+    const name = (id: string) =>
+      CATALOG.find((e) => e.id === id)?.title ?? config.lists.custom.find((c) => c.id === id)?.title ?? id;
+    const updated = results.filter((r) => r.outcome === 'updated');
+    const held = results.filter((r) => r.outcome === 'held');
+    const failed = results.filter((r) => r.outcome === 'failed' || r.outcome === 'activation-failed');
+    if (updated.length > 0)
+      await a.add(
+        'list-update',
+        'info',
+        updated.length === 1 ? `List updated: ${name(updated[0]!.id)}` : `${updated.length} lists updated`,
+        updated.map((r) => name(r.id)).join(', '),
+      );
+    const bad = [...failed, ...held];
+    if (bad.length > 0)
+      await a.add(
+        'list-failure',
+        'warning',
+        bad.length === 1
+          ? `List update ${held.length ? 'held for review' : 'failed'}: ${name(bad[0]!.id)}`
+          : `${bad.length} list updates failed or were held`,
+        bad
+          .map(
+            (r) =>
+              `${name(r.id)}: ${r.outcome === 'held' ? 'held for review' : (r.problems[0]?.message ?? 'failed')}.`,
+          )
+          .join(' '),
+      );
   }
 
   async rollback(id: string): Promise<ListsOverview> {
@@ -435,6 +480,88 @@ export class ListService {
     }
     await this.#d.sync();
     return { backupKey, items, overview: await this.overview() };
+  }
+
+  /** A full NoAd backup: settings plus the text of lists that cannot be downloaded again. */
+  async exportBackup(): Promise<NoadBackup> {
+    const { config } = await this.#d.config.load();
+    const localLists: NoadBackup['localLists'] = [];
+    for (const c of config.lists.custom) {
+      if (c.url !== null) continue;
+      const text = await this.#d.manager
+        .activeText({ id: c.id, url: null, bundled: false })
+        .catch(() => null);
+      if (text !== null) localLists.push({ id: c.id, text });
+    }
+    let app = '';
+    try {
+      app = this.#d.api.runtime.getManifest().version;
+    } catch {
+      // No manifest in tests.
+    }
+    return {
+      format: NOAD_BACKUP_FORMAT,
+      version: NOAD_BACKUP_VERSION,
+      exportedAt: this.#now(),
+      app,
+      config: structuredClone(config),
+      localLists,
+    };
+  }
+
+  /**
+   * Restores a NoAd backup file. Settings replace the current ones (saved
+   * first as a restore point); onboarding state stays. Local lists get their
+   * text back; downloadable lists are fetched where NoAd may. List problems
+   * are reported, not fatal.
+   */
+  async importBackup(text: string): Promise<NoadBackupImportResult> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new Error('This file is not a NoAd backup (not JSON).');
+    }
+    const file = parseNoadBackup(raw);
+    if (!file) throw new Error('This file is not a NoAd backup, or it is damaged.');
+    const { config: before } = await this.#d.config.load();
+    const { config, backupKey } = await this.#d.config.importConfig(file.config, (current, imported) => ({
+      ...imported,
+      onboarding: current.onboarding,
+    }));
+    const problems: string[] = [];
+    const kept = new Set(config.lists.custom.map((c) => c.id));
+    for (const c of before.lists.custom) {
+      if (!kept.has(c.id)) await this.#d.manager.remove(c.id).catch(() => undefined);
+    }
+    for (const c of config.lists.custom) {
+      if (c.url === null) {
+        const local = file.localLists.find((l) => l.id === c.id);
+        if (!local) {
+          problems.push(`${c.title}: the file has no text for this list.`);
+          continue;
+        }
+        try {
+          const r = await this.#d.manager.importText({ id: c.id, url: null, bundled: false }, local.text);
+          if (r.outcome === 'failed')
+            problems.push(`${c.title}: ${r.problems[0]?.message ?? 'not imported'}.`);
+        } catch (err) {
+          problems.push(`${c.title}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      } else if (!before.lists.custom.some((b) => b.id === c.id && b.url === c.url)) {
+        if (!(await this.#hostAllowed(c.url))) {
+          problems.push(`${c.title}: allow NoAd to access ${new URL(c.url).host}, then update it.`);
+          continue;
+        }
+        const r = await this.#d.manager.update({ id: c.id, url: c.url, bundled: false }, { force: true });
+        if (r.outcome !== 'updated' && r.outcome !== 'unchanged' && r.outcome !== 'not-modified')
+          problems.push(
+            `${c.title}: download failed (${r.problems[0]?.message ?? r.outcome}). It will be retried.`,
+          );
+      }
+    }
+    await this.#d.sync();
+    return { backupKey, problems };
   }
 
   /**

@@ -14,11 +14,17 @@ import {
   ListUrlSchema,
   ProtectionPatchSchema,
   type Config,
+  ReaderPrefsPatchSchema,
+  ReaderPrefsSchema,
+  type ReaderSettings,
 } from './config.ts';
 import type { FrameCosmetics } from './cosmetic.ts';
 import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
 import type { ProtectionState } from './protection.ts';
-import type { StatsOverview, StatsSummary } from './stats.ts';
+import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './stats.ts';
+import type { PerfReport } from './perf.ts';
+import type { ActivityEntry, NotificationPermission } from './activity.ts';
+import { MAX_NOAD_BACKUP_CHARS, type NoadBackup, type NoadBackupImportResult } from './noad-backup.ts';
 import type {
   BackupImportPlan,
   BackupImportResult,
@@ -34,6 +40,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
+import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -149,6 +156,26 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['extension-page'],
   },
+  // Reader view (Phase 7). The popup and dashboard act on a tab or the settings;
+  // the overlay saves preferences for its own page's site only.
+  'reader.toggle': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'reader.state': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'reader.savePrefs': {
+    params: v.strictObject({ prefs: ReaderPrefsSchema, siteOnly: v.boolean() }),
+    allowedFrom: ['content-script'],
+  },
+  'reader.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'reader.setDefaults': { params: ReaderPrefsPatchSchema, allowedFrom: ['extension-page'] },
+  'reader.setSite': {
+    params: v.strictObject({ host: HostnameSchema, patch: ReaderSitePatchSchema }),
+    allowedFrom: ['extension-page'],
+  },
   // Profiles (P5.5b).
   'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'profiles.saveProtection': {
@@ -190,6 +217,12 @@ export const RPC_METHODS = {
     allowedFrom: ['extension-page'],
   },
   'stats.overview': { params: NoParams, allowedFrom: ['extension-page'] },
+  'stats.details': { params: NoParams, allowedFrom: ['extension-page'] },
+  'stats.graph': { params: NoParams, allowedFrom: ['extension-page'] },
+  'perf.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'activity.read': { params: NoParams, allowedFrom: ['extension-page'] },
+  'activity.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  'notifications.state': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -255,6 +288,7 @@ export const RPC_METHODS = {
   'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // Request logger. Reading keeps capture on for a short while; nothing is stored.
   'logger.read': {
     params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -262,6 +296,11 @@ export const RPC_METHODS = {
   },
   'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.import': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
   'config.restore': {
     params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
     allowedFrom: ['extension-page'],
@@ -296,6 +335,12 @@ export interface RpcResults {
   'security.site': SiteSecurity | null;
   'security.check': AddressCheck;
   'security.downloads': DownloadsView;
+  'reader.toggle': ReaderTabState;
+  'reader.state': ReaderTabState;
+  'reader.savePrefs': { saved: true };
+  'reader.get': ReaderSettings;
+  'reader.setDefaults': ReaderSettings;
+  'reader.setSite': ReaderSettings;
   'privacy.get': PrivacyView;
   'privacy.update': PrivacyView;
   'privacy.setBrowser': PrivacyView;
@@ -311,6 +356,8 @@ export interface RpcResults {
   'profiles.import': ProfilesView & { imported: number };
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
+  'stats.details': StatsDetails;
+  'stats.graph': TrackerGraph;
   'stats.clear': StatsOverview;
   'lists.get': ListsOverview;
   'lists.update': ListUpdateSummary;
@@ -329,6 +376,7 @@ export interface RpcResults {
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
   'myFilters.get': { filters: string[] };
+  'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
   'logger.read': LoggerRead;
@@ -336,10 +384,16 @@ export interface RpcResults {
   'cosmetic.page': FrameCosmetics | null;
   'page.report': null;
   'page.info': PageInfo;
+  'perf.get': PerfReport;
+  'activity.read': ActivityEntry[];
+  'activity.clear': null;
+  'notifications.state': NotificationPermission;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;
   'config.backups': { key: string; savedAt: number }[];
+  'backup.export': NoadBackup;
+  'backup.import': NoadBackupImportResult;
   'config.restore': ProtectionState;
 }
 

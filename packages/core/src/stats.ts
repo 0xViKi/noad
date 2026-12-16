@@ -11,7 +11,9 @@ import {
   type Counts,
   type DomainCount,
   type StatsDay,
+  type StatsDetails,
   type StatsOverview,
+  type TrackerGraph,
   type StatsStore,
   type StatsSummary,
 } from '@noad/shared-types';
@@ -24,7 +26,18 @@ export interface BlockEvent {
   category: BlockCategory;
   /** Registrable domain of the blocked request, or null when unknown. */
   domain: string | null;
+  /** The list whose rule blocked it (catalogue id, custom list id, or a NoAd source). */
+  list?: string | null;
+  /** Registrable domain of the page (top frame), or null when unknown. */
+  site?: string | null;
 }
+
+/** Per-site breakdown limits (only kept while the user has it on). */
+export const STATS_SITES_PER_DAY = 200;
+export const STATS_DOMAINS_PER_SITE = 40;
+/** Graph size limits. */
+export const GRAPH_MAX_SITES = 30;
+export const GRAPH_MAX_TRACKERS = 40;
 
 export interface StatsRecorderDeps {
   local: KeyValueArea;
@@ -57,6 +70,30 @@ const emptyStore = (now: number): StatsStore => ({
   days: [],
 });
 
+/** Adds one to `rec[key]`; `__proto__` would hit the prototype setter on a plain object. */
+function bump(rec: Record<string, number>, key: string): void {
+  if (key === '__proto__') return;
+  rec[key] = (Object.hasOwn(rec, key) ? rec[key]! : 0) + 1;
+}
+
+/** Keeps the `keep` largest entries once a record holds twice that many. */
+function cap(rec: Record<string, number>, keep: number): Record<string, number> {
+  const keys = Object.keys(rec);
+  if (keys.length <= keep * 2) return rec;
+  return Object.fromEntries(
+    Object.entries(rec)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, keep),
+  );
+}
+
+function top(records: readonly Record<string, number>[], n: number): [string, number][] {
+  const merged = new Map<string, number>();
+  for (const rec of records)
+    for (const [k, c] of Object.entries(rec)) merged.set(k, (merged.get(k) ?? 0) + c);
+  return [...merged].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n);
+}
+
 function topDomains(days: readonly StatsDay[], n: number): DomainCount[] {
   const merged = new Map<string, number>();
   for (const day of days) {
@@ -84,6 +121,8 @@ export class StatsRecorder {
   #timer: ReturnType<typeof setTimeout> | null = null;
   #dirtyLocal = false;
   #dirtySession = false;
+  #siteBreakdown = false;
+  #retention = STATS_RETENTION_DAYS;
 
   constructor(deps: StatsRecorderDeps) {
     this.#deps = deps;
@@ -178,8 +217,8 @@ export class StatsRecorder {
     const store = this.#current();
     const today = localDate(this.#now());
     const byDate = new Map(store.days.map((d) => [d.date, d]));
-    const days = Array.from({ length: STATS_RETENTION_DAYS }, (_, i) => {
-      const date = addDays(today, i - (STATS_RETENTION_DAYS - 1));
+    const days = Array.from({ length: this.#retention }, (_, i) => {
+      const date = addDays(today, i - (this.#retention - 1));
       const day = byDate.get(date);
       return {
         date,
@@ -194,8 +233,125 @@ export class StatsRecorder {
       total: { ...store.total },
       since: store.since,
       topDomains: topDomains(store.days, 10),
-      retentionDays: STATS_RETENTION_DAYS,
+      retentionDays: this.#retention,
       bytes: JSON.stringify(store).length,
+    };
+  }
+
+  /**
+   * Turns the per-site breakdown on or off. Off deletes what was kept, so no
+   * record of visited sites stays behind.
+   */
+  /** Days of statistics kept (Settings). Shortening it deletes the older days at once. */
+  async setRetention(days: number): Promise<void> {
+    const next = Math.max(1, Math.min(365, Math.floor(days)));
+    if (next === this.#retention) return;
+    const shorter = next < this.#retention;
+    this.#retention = next;
+    if (!shorter) return;
+    await this.#ready;
+    const store = this.#current();
+    const cutoff = addDays(localDate(this.#now()), -next);
+    const kept = store.days.filter((d) => d.date > cutoff);
+    if (kept.length === store.days.length) return;
+    store.days = kept;
+    this.#dirtyLocal = true;
+    await this.flush();
+  }
+
+  async setSiteBreakdown(on: boolean): Promise<void> {
+    this.#siteBreakdown = on;
+    if (on) return;
+    await this.#ready;
+    let changed = false;
+    for (const day of this.#current().days) {
+      if (Object.keys(day.sites).length > 0) {
+        day.sites = {};
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.#dirtyLocal = true;
+      await this.flush();
+    }
+  }
+
+  async details(): Promise<StatsDetails> {
+    const overview = await this.overview();
+    const days = this.#current().days;
+    return {
+      ...overview,
+      lists: top(
+        days.map((d) => d.lists),
+        50,
+      ).map(([list, count]) => ({ list, count })),
+      topTrackers: top(
+        days.map((d) => d.trackerDomains),
+        10,
+      ).map(([domain, count]) => ({ domain, count })),
+      siteBreakdown: this.#siteBreakdown,
+    };
+  }
+
+  /**
+   * Sites and the domains blocked on them (observed), plus pairs of trackers
+   * found on mostly the same sites (inferred: Jaccard similarity of their
+   * site sets ≥ 0.5 over at least 2 shared sites).
+   */
+  async graph(): Promise<TrackerGraph> {
+    await this.#ready;
+    const pairs = new Map<string, Map<string, number>>();
+    for (const day of this.#current().days) {
+      for (const [site, domains] of Object.entries(day.sites)) {
+        const m = pairs.get(site) ?? new Map<string, number>();
+        for (const [d, c] of Object.entries(domains)) if (d !== site) m.set(d, (m.get(d) ?? 0) + c);
+        pairs.set(site, m);
+      }
+    }
+    const siteTotals = [...pairs].map(
+      ([site, m]) => [site, [...m.values()].reduce((a, b) => a + b, 0)] as const,
+    );
+    siteTotals.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const sites = siteTotals.slice(0, GRAPH_MAX_SITES);
+    const trackerTotals = new Map<string, number>();
+    const trackerSites = new Map<string, Set<string>>();
+    for (const [site] of sites) {
+      for (const [d, c] of pairs.get(site)!) {
+        trackerTotals.set(d, (trackerTotals.get(d) ?? 0) + c);
+        trackerSites.set(d, (trackerSites.get(d) ?? new Set()).add(site));
+      }
+    }
+    const trackers = [...trackerTotals]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, GRAPH_MAX_TRACKERS);
+    const kept = new Set(trackers.map(([d]) => d));
+    const edges: TrackerGraph['edges'] = [];
+    for (const [site] of sites) {
+      for (const [d, c] of pairs.get(site)!)
+        if (kept.has(d)) edges.push({ source: site, target: d, count: c, kind: 'observed' });
+    }
+    for (let i = 0; i < trackers.length; i++) {
+      for (let j = i + 1; j < trackers.length; j++) {
+        const a = trackerSites.get(trackers[i]![0])!;
+        const b = trackerSites.get(trackers[j]![0])!;
+        let shared = 0;
+        for (const s of a) if (b.has(s)) shared++;
+        const union = a.size + b.size - shared;
+        if (shared >= 2 && shared / union >= 0.5) {
+          edges.push({ source: trackers[i]![0], target: trackers[j]![0], count: shared, kind: 'inferred' });
+        }
+      }
+    }
+    return {
+      siteBreakdown: this.#siteBreakdown,
+      nodes: [
+        ...sites.map(([id, count]) => ({ id, kind: 'site' as const, count })),
+        ...trackers
+          .filter(([d]) => !sites.some(([s]) => s === d))
+          .map(([id, count]) => ({ id, kind: 'tracker' as const, count })),
+      ],
+      edges,
+      truncated: siteTotals.length > sites.length || trackerTotals.size > trackers.length,
     };
   }
 
@@ -245,16 +401,22 @@ export class StatsRecorder {
     const day = this.#day(store, localDate(at));
     if (!day) return; // older than retention
     day[e.category]++;
-    // `__proto__` would hit the prototype setter on a plain object.
-    if (e.domain !== null && e.domain !== '__proto__') {
-      day.domains[e.domain] = (Object.hasOwn(day.domains, e.domain) ? day.domains[e.domain]! : 0) + 1;
-      const keys = Object.keys(day.domains);
-      if (keys.length > STATS_DOMAINS_PER_DAY * 2) {
-        day.domains = Object.fromEntries(
-          Object.entries(day.domains)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, STATS_DOMAINS_PER_DAY),
-        );
+    if (e.list) {
+      bump(day.lists, e.list);
+      day.lists = cap(day.lists, STATS_DOMAINS_PER_DAY);
+    }
+    if (e.domain !== null) {
+      bump(day.domains, e.domain);
+      day.domains = cap(day.domains, STATS_DOMAINS_PER_DAY);
+      if (e.category === 'trackers') {
+        bump(day.trackerDomains, e.domain);
+        day.trackerDomains = cap(day.trackerDomains, STATS_DOMAINS_PER_DAY);
+      }
+      if (this.#siteBreakdown && e.site && e.site !== '__proto__') {
+        const per = Object.hasOwn(day.sites, e.site) ? day.sites[e.site]! : {};
+        bump(per, e.domain);
+        day.sites[e.site] = cap(per, STATS_DOMAINS_PER_SITE);
+        day.sites = pruneSites(day.sites);
       }
     }
     this.#dirtyLocal = true;
@@ -272,24 +434,34 @@ export class StatsRecorder {
     const existing = store.days.find((d) => d.date === date);
     if (existing) return existing;
     const newest = last && last.date > date ? last.date : date;
-    const cutoff = addDays(newest, -STATS_RETENTION_DAYS);
+    const cutoff = addDays(newest, -this.#retention);
     if (date <= cutoff) return null;
-    const day: StatsDay = { date, ...zeroCounts(), domains: {} };
+    const day: StatsDay = { date, ...zeroCounts(), domains: {}, lists: {}, trackerDomains: {}, sites: {} };
     store.days = [...store.days.filter((d) => d.date > cutoff), day].sort((a, b) =>
       a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
     );
     return day;
   }
 
-  /** Drops per-domain detail, oldest day first, until the store fits STATS_MAX_BYTES. */
+  /** Drops detail, oldest day first (per-site first, then per-domain), until the store fits STATS_MAX_BYTES. */
   #fitBudget(store: StatsStore): StatsStore {
     let size = JSON.stringify(store).length;
-    for (const day of store.days) {
-      if (size <= STATS_MAX_BYTES) break;
-      const before = JSON.stringify(day.domains).length;
-      day.domains = {};
-      size -= before - 2;
+    for (const key of ['sites', 'trackerDomains', 'domains'] as const) {
+      for (const day of store.days) {
+        if (size <= STATS_MAX_BYTES) return store;
+        const before = JSON.stringify(day[key]).length;
+        day[key] = {};
+        size -= before - 2;
+      }
     }
     return store;
   }
+}
+
+/** Keeps the STATS_SITES_PER_DAY sites with the most blocks once a day holds twice that many. */
+function pruneSites(sites: Record<string, Record<string, number>>): Record<string, Record<string, number>> {
+  const entries = Object.entries(sites);
+  if (entries.length <= STATS_SITES_PER_DAY * 2) return sites;
+  const total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(entries.sort((a, b) => total(b[1]) - total(a[1])).slice(0, STATS_SITES_PER_DAY));
 }

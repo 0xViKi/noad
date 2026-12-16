@@ -435,20 +435,36 @@ function Popup() {
       )}
 
       {tab?.hostname && tab.id !== null && (
-        <Button
-          variant="secondary"
-          disabled={busy}
-          data-testid="start-picker"
-          title="Click an element on this page to hide it from now on"
-          onClick={() =>
-            void rpc.call('picker.start', { tabId: tab.id! }).then(
-              () => window.close(),
-              (e: unknown) => setError(errorText(e)),
-            )
-          }
-        >
-          Hide an element
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            data-testid="reader-toggle"
+            title="Show this article without clutter (Alt+Shift+M)"
+            onClick={() =>
+              void rpc.call('reader.toggle', { tabId: tab.id! }).then(
+                () => window.close(), // a page that is not an article shows its own message
+                (e: unknown) => setError(errorText(e)),
+              )
+            }
+          >
+            Reader view
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            data-testid="start-picker"
+            title="Click an element on this page to hide it from now on"
+            onClick={() =>
+              void rpc.call('picker.start', { tabId: tab.id! }).then(
+                () => window.close(),
+                (e: unknown) => setError(errorText(e)),
+              )
+            }
+          >
+            Hide an element
+          </Button>
+        </div>
       )}
 
       <div className="grid grid-cols-2 gap-2">

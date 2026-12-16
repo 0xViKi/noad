@@ -39,6 +39,32 @@ describe('StatsRecorder', () => {
     expect((await rec.summary()).page).toBeNull();
   });
 
+  it('follows the retention setting: longer keeps more days, shorter deletes older ones', async () => {
+    const { rec, local, advance } = setup();
+    await rec.setRetention(90);
+    rec.record({ tabId: 1, category: 'ads', domain: 'a.example' });
+    advance(60 * DAY);
+    rec.record({ tabId: 1, category: 'ads', domain: 'b.example' });
+    let o = await rec.overview();
+    expect(o.retentionDays).toBe(90);
+    expect(o.days).toHaveLength(90);
+    expect(
+      sumCounts(
+        o.days.reduce((a, d) => ({ ads: a.ads + d.ads, trackers: 0, threats: 0, other: 0 }), {
+          ads: 0,
+          trackers: 0,
+          threats: 0,
+          other: 0,
+        }),
+      ),
+    ).toBe(2);
+    await rec.setRetention(7);
+    o = await rec.overview();
+    expect(o.days).toHaveLength(7);
+    expect(((await local.get(STATS_KEY)) as { days: unknown[] }).days).toHaveLength(1);
+    expect(sumCounts(o.total)).toBe(2); // the running total stays
+  });
+
   it('resets a page counter on navigation and clears the badge', async () => {
     const { rec, badges } = setup();
     rec.record({ tabId: 7, category: 'ads', domain: 'a.example' });
@@ -120,5 +146,64 @@ describe('StatsRecorder', () => {
   it('does calendar arithmetic across month ends', () => {
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('counts blocks per list and tracker domains', async () => {
+    const { rec } = setup();
+    rec.record({ tabId: 1, category: 'ads', domain: 'ads.example', list: 'easylist' });
+    rec.record({ tabId: 1, category: 'trackers', domain: 'track.example', list: 'easyprivacy' });
+    rec.record({ tabId: 1, category: 'trackers', domain: 'track.example', list: 'easyprivacy' });
+    rec.record({ tabId: 1, category: 'other', domain: null, list: '__proto__' });
+    const d = await rec.details();
+    expect(d.lists).toEqual([
+      { list: 'easyprivacy', count: 2 },
+      { list: 'easylist', count: 1 },
+    ]);
+    expect(d.topTrackers).toEqual([{ domain: 'track.example', count: 2 }]);
+    expect(d.siteBreakdown).toBe(false);
+  });
+
+  it('keeps sites only while the per-site breakdown is on, and deletes them when it is turned off', async () => {
+    const { rec, local } = setup();
+    rec.record({ tabId: 1, category: 'trackers', domain: 't.example', site: 'news.example' });
+    expect((await rec.graph()).nodes).toEqual([]);
+    await rec.setSiteBreakdown(true);
+    for (const site of ['a.example', 'b.example', 'c.example']) {
+      rec.record({ tabId: 1, category: 'trackers', domain: 't1.example', site });
+      rec.record({ tabId: 1, category: 'trackers', domain: 't2.example', site });
+    }
+    rec.record({ tabId: 1, category: 'ads', domain: 'a.example', site: 'a.example' }); // first party: no edge
+    const g = await rec.graph();
+    expect(g.siteBreakdown).toBe(true);
+    expect(
+      g.nodes
+        .filter((n) => n.kind === 'site')
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(['a.example', 'b.example', 'c.example']);
+    expect(g.edges.filter((e) => e.kind === 'observed')).toHaveLength(6);
+    expect(g.edges.filter((e) => e.kind === 'inferred')).toEqual([
+      { source: 't1.example', target: 't2.example', count: 3, kind: 'inferred' },
+    ]);
+    await rec.flush();
+    expect(JSON.stringify(await local.get(STATS_KEY))).toContain('b.example');
+    await rec.setSiteBreakdown(false);
+    expect((await rec.graph()).nodes).toEqual([]);
+    expect(JSON.stringify(await local.get(STATS_KEY))).not.toContain('b.example');
+  });
+
+  it('reads stores written before Phase 8', async () => {
+    const date = localDate(T0);
+    const { rec } = setup({
+      [STATS_KEY]: {
+        schemaVersion: 1,
+        since: T0,
+        total: { ads: 1, trackers: 0, threats: 0, other: 0 },
+        days: [{ date, ads: 1, trackers: 0, threats: 0, other: 0, domains: { 'x.example': 1 } }],
+      },
+    });
+    const d = await rec.details();
+    expect(d.lists).toEqual([]);
+    expect(d.topDomains).toEqual([{ domain: 'x.example', count: 1 }]);
   });
 });

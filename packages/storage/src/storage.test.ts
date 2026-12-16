@@ -81,12 +81,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 7, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 9, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 7, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 9, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -103,7 +103,8 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 7,
+      schemaVersion: 9,
+      notifications: { security: true, listFailures: true },
       protection: {
         enabled: true,
         mode: 'medium',
@@ -116,8 +117,40 @@ describe('ConfigRepository', () => {
       lists: { autoUpdate: true, disabled: [], custom: [] },
       profiles: { protection: [], active: null, site: [] },
       privacy: { blockNotificationPrompts: false, fingerprintGuard: false },
+      reader: {
+        defaults: {
+          theme: 'auto',
+          fontSize: 19,
+          fontFamily: 'serif',
+          lineHeight: 1.6,
+          width: 'medium',
+          images: 'full',
+        },
+        sites: [],
+      },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
+  });
+
+  it('updates Reader view defaults and per-site settings', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    expect((await repo.updateReaderDefaults({ theme: 'dark', fontSize: 22 })).reader.defaults).toMatchObject({
+      theme: 'dark',
+      fontSize: 22,
+      fontFamily: 'serif',
+    });
+    await repo.updateReaderSite('b.example', { auto: true });
+    await repo.updateReaderSite('a.example', { selector: 'article.post', prefs: { width: 'wide' } });
+    let sites = (await repo.updateReaderSite('a.example', { prefs: { theme: 'sepia' } })).reader.sites;
+    expect(sites).toEqual([
+      { host: 'a.example', auto: false, selector: 'article.post', prefs: { width: 'wide', theme: 'sepia' } },
+      { host: 'b.example', auto: true },
+    ]);
+    // Clearing everything drops the entry.
+    sites = (await repo.updateReaderSite('a.example', { selector: null, prefs: null })).reader.sites;
+    expect(sites.map((s) => s.host)).toEqual(['b.example']);
+    sites = (await repo.resetReaderSite('b.example')).reader.sites;
+    expect(sites).toEqual([]);
   });
 
   it('updates the privacy guards', async () => {

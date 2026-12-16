@@ -458,7 +458,7 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Popup first render | < 150 ms | Playwright trace | not measured |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
 | Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅, Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
-| Reader Mode activation (typical article) | < 250 ms | fixture corpus | n/a |
+| Reader Mode activation (typical article) | < 250 ms | fixture corpus (32 articles), in the browser | Chromium: median 6 ms, p95 14 ms ✅; Firefox: median 13–14 ms, p95 18–20 ms ✅ (extraction and first render in the page) |
 
 The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
 
@@ -470,10 +470,11 @@ The numbers are initial targets and will be revised after the first measurements
 
 The decision ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)) is to use Mozilla Readability (Apache-2.0) as the extraction core, with our own layers, chosen for both quality and efficiency:
 
-- **On-demand only.** The reader code is injected with `scripting.executeScript` when the user activates it (`activeTab` covers this without broad host permissions). Nothing runs on pages where Reader Mode isn't used.
-- **Pre-pruned clone.** The document is cloned, nodes already hidden by cosmetic rules and obvious chrome (`nav`, `aside`, `[role=banner]`, hidden elements) are stripped from the clone, and then Readability runs. This reduces its work, and the clone is released afterwards.
-- **Our layers.** Metadata (JSON-LD, OpenGraph, `<time>`), table preservation, per-site extraction overrides, failure detection (too little text or link-dense output) with a clear message.
-- **Reversible presentation.** A full-viewport host element with a **closed shadow root** renders the article. The original page is made `inert` and hidden by one attribute on `<html>`. The DOM is not otherwise touched, so deactivation removes the host and the attribute and restores the scroll position with no reload.
+- **On-demand only.** `reader.js` (Readability and the overlay, 67 KB minified) is injected with `scripting.executeScript` into the top frame when the user activates it: the popup button or the `toggle-reader` command (`Alt+Shift+M`), both of which grant `activeTab`. Auto-activation runs on `webNavigation.onCompleted` (top frame) for sites the user chose, only where NoAd has site access, and opens only if `isProbablyReaderable` says the page is an article. Nothing runs on other pages.
+- **Pre-pruned clone.** The document is cloned and the live tree and the clone are walked together: elements the live page hides (computed style, so NoAd's cosmetic filters count), page chrome (`nav`, `aside`, `form`, dialogs, banner/navigation/complementary roles, `[hidden]`, `[aria-hidden]`) and in-text ad slots are removed from the clone. AMP images become plain images. Then Readability runs on the clone (its serializer returns the element, so no HTML string is built). The live page is only read.
+- **Our layers.** Metadata (JSON-LD, also in `@graph`; OpenGraph and `<meta>`; `rel=author`; `<time>`), the lead image Readability drops, the "Headline | Site" title fix, per-site article selectors, and failure detection (too little text, mostly links, a list of short items) with a clear message. The result is rebuilt in the page from an allowlist with `createElement`: no scripts, handlers, styles, frames, forms or SVG; links and images only http(s), `mailto:` and `#` (small raster `data:` images allowed); lazy images use their real source.
+- **Reversible presentation.** A host element appended to `<html>`, with inline `!important` styles and a **closed shadow root**, is raised to the top layer as a manual popover. Styles go in through a constructed stylesheet (not subject to the page's CSP), with a `<style>` fallback. `<body>` gets `inert` while it is open. Closing removes the host, removes `inert` (unless the page had set it), returns focus and the scroll position. Nothing else in the page changes: tests compare `documentElement.outerHTML` before and after on every corpus page.
+- **Preferences.** Config v8 `reader`: defaults and per-site entries (auto-open, selector, own preferences). The overlay saves changes through `reader.savePrefs`, a content-script method that changes only preferences, for the site of the sender's top frame as the browser reports it.
 - No paywall or auth bypass: we extract only what is already in the DOM.
 
 ---

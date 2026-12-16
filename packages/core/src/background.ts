@@ -1,6 +1,13 @@
 import type { PageReports } from './page-reports.ts';
-import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
+  type BuildTarget,
+  type ProtectionState,
+  resolveSitePolicies,
+  topConfidence,
+} from '@noad/shared-types';
+import { CATALOG, listCategory } from '@noad/catalog';
+import {
+  browserStorageArea,
   getHostAccess,
   isSitePaused,
   listenForRpc,
@@ -11,6 +18,8 @@ import {
   type UserAgentEnv,
 } from '@noad/browser-adapters';
 import type { ListSelection } from '@noad/catalog';
+
+const listTitle = (id: string) => CATALOG.find((e) => e.id === id)?.title ?? id;
 import type { ListManager } from '@noad/filter-list-manager';
 import type { Config, DnsCheck } from '@noad/shared-types';
 import type { BlockedPageService } from './blocked.ts';
@@ -18,12 +27,15 @@ import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
-import { checkLoggerFilter, observeRequests } from './logger.ts';
+import { checkLoggerFilter, checkUserRule, observeRequests } from './logger.ts';
 import { PrivacyService } from './privacy.ts';
 import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
+import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
+import { ActivityLog, Notifier } from './activity.ts';
+import { runCommand } from './commands.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
 
@@ -51,6 +63,8 @@ export interface BackgroundDeps {
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
   /** The security (threat) list that blocks this host as a page, if any (download checks). */
   threatList?(host: string): Promise<string | null>;
+  /** When the background script started: `performance.now()` and epoch ms (Performance section). */
+  startedAt?: { perf: number; epoch: number };
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -82,6 +96,8 @@ export class ProtectionController {
   selection: ((config: Config) => Promise<ListSelection>) | null = null;
   /** Run after each sync with the configuration it applied (page guards follow pauses). */
   readonly afterSync: ((config: Config) => Promise<void>)[] = [];
+  /** `performance.now()` when the first sync finished with filtering ready. */
+  readyAt: number | null = null;
 
   constructor(deps: Pick<BackgroundDeps, 'config' | 'backend'>) {
     this.#deps = deps;
@@ -95,6 +111,7 @@ export class ProtectionController {
       const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
       await this.#deps.backend.apply({ ...config.protection, sites }, lists);
       for (const after of this.afterSync) await after(config).catch(() => undefined);
+      if (this.readyAt === null && this.#deps.backend.status().ready) this.readyAt = performance.now();
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -123,7 +140,10 @@ export function createRpcHandlers(
   picker: PickerService | null = null,
   privacy: PrivacyService | null = null,
   security: SecurityService | null = null,
+  reader: ReaderService | null = null,
+  extra: { activity?: ActivityLog; notifier?: Notifier } = {},
 ): RpcHandlers {
+  const log = (...a: Parameters<ActivityLog['add']>) => void extra.activity?.add(...a).catch(() => undefined);
   const profiles = new ProfileService({
     config: deps.config,
     sync: () => protection.sync(),
@@ -147,6 +167,10 @@ export function createRpcHandlers(
     if (!security) throw new Error('The security report is not available.');
     return security;
   };
+  const R = (): ReaderService => {
+    if (!reader) throw new Error('Reader view is not available.');
+    return reader;
+  };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
     return picker;
@@ -161,15 +185,37 @@ export function createRpcHandlers(
       const { config: current, diagnostics } = await config.load();
       return { config: current, diagnostics };
     },
-    'config.update': (patch) => config.update(patch),
+    'config.update': async (patch) => {
+      const next = await config.update(patch);
+      // Turning the per-site breakdown off deletes what it kept.
+      await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
+      await stats.setRetention(next.stats.retentionDays);
+      return next;
+    },
     'onboarding.complete': () => config.markOnboardingComplete(),
     'protection.get': () => protection.state(),
-    'protection.update': (patch) => protection.change(() => config.updateProtection(patch)),
+    'protection.update': async (patch) => {
+      const state = await protection.change(() => config.updateProtection(patch));
+      if (patch.enabled !== undefined)
+        log(
+          'protection',
+          'info',
+          patch.enabled ? 'Protection turned on' : 'Protection turned off everywhere',
+        );
+      if (patch.mode !== undefined) log('protection', 'info', `Protection mode set to ${patch.mode}`);
+      return state;
+    },
     'protection.pauseSite': async ({ hostname, paused, minutes }) => {
       const state = await protection.change(() =>
         config.setSitePaused(hostname, paused, minutes === undefined ? undefined : now() + minutes * 60_000),
       );
       await schedulePauseExpiry(deps);
+      log(
+        'protection',
+        'info',
+        paused ? `Paused on ${hostname}` : `Resumed on ${hostname}`,
+        paused && minutes !== undefined ? `For ${minutes} minutes.` : '',
+      );
       return state;
     },
     'sites.set': ({ host, patch }) => protection.change(() => config.setSitePolicy(host, patch)),
@@ -191,6 +237,17 @@ export function createRpcHandlers(
     'security.site': ({ tabId }) => S().site(tabId),
     'security.check': ({ url }) => S().checkAddress(url),
     'security.downloads': () => S().downloads(),
+    'perf.get': async () => {
+      const started = deps.startedAt;
+      return {
+        startupMs:
+          started && protection.readyAt !== null ? Math.round(protection.readyAt - started.perf) : null,
+        startedAt: started?.epoch ?? 0,
+        engine: deps.backend.perf?.() ?? null,
+        contentScripts: deps.pages?.costSummary() ?? null,
+        storageBytes: await browserStorageArea(deps.api.storage.local).bytesInUse(),
+      };
+    },
     'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
@@ -198,6 +255,12 @@ export function createRpcHandlers(
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
     },
+    'reader.toggle': ({ tabId }) => R().run(tabId, 'toggle'),
+    'reader.state': ({ tabId }) => R().state(tabId),
+    'reader.savePrefs': ({ prefs, siteOnly }, ctx) => R().savePrefs(ctx, prefs, siteOnly),
+    'reader.get': () => R().settings(),
+    'reader.setDefaults': (patch) => R().setDefaults(patch),
+    'reader.setSite': ({ host, patch }) => R().setSite(host, patch),
     'privacy.get': () => V().view(),
     'privacy.update': (patch) => V().update(patch),
     'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
@@ -218,6 +281,8 @@ export function createRpcHandlers(
     },
     'stats.summary': (params) => stats.summary(params?.tabId),
     'stats.overview': () => stats.overview(),
+    'stats.details': () => stats.details(),
+    'stats.graph': () => stats.graph(),
     'stats.clear': () => stats.clear(),
     'lists.get': () => L().overview(),
     'lists.update': (p) => L().updateNow(p?.ids),
@@ -232,14 +297,49 @@ export function createRpcHandlers(
     'lists.budget': () => deps.backend.budget?.() ?? null,
     'lists.intelligence': () => L().intelligence(),
     'backup.preview': ({ text }) => L().previewBackup(text),
-    'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
+    'backup.apply': async ({ text, choose }) => {
+      const r = await L().applyBackup(text, choose);
+      log(
+        'settings',
+        'info',
+        'Imported a uBlock Origin or AdGuard backup',
+        'The previous settings were saved as a restore point.',
+      );
+      return r;
+    },
     'config.backups': () => config.backups(),
-    'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
+    'backup.export': () => L().exportBackup(),
+    'backup.import': async ({ text }) => {
+      const r = await L().importBackup(text);
+      log(
+        'settings',
+        r.problems.length ? 'warning' : 'info',
+        'Imported a NoAd backup',
+        r.problems.length ? r.problems.join(' ') : 'The previous settings were saved as a restore point.',
+      );
+      return r;
+    },
+    'config.restore': async ({ key }) => {
+      const state = await protection.change(() => config.restoreBackup(key));
+      log('settings', 'info', 'Settings restored from a restore point');
+      return state;
+    },
+    'activity.read': async () => (extra.activity ? extra.activity.read() : []),
+    'activity.clear': async () => {
+      await extra.activity?.clear();
+      return null;
+    },
+    'notifications.state': async () => extra.notifier?.permission() ?? 'unsupported',
     'picker.start': ({ tabId }) => P().start(tabId),
     'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
+    'myFilters.addRule': async ({ filter }) => {
+      const check = checkUserRule(filter);
+      if (!check.ok) throw new Error(check.error);
+      return { filters: await L().addMyFilter(check.filter) };
+    },
     'myFilters.add': async ({ filter }) => {
       const check = checkLoggerFilter(filter);
       if (!check.ok) throw new Error(check.error);
@@ -268,8 +368,42 @@ export function createRpcHandlers(
  */
 export function startBackground(deps: BackgroundDeps): ProtectionController {
   const protection = new ProtectionController(deps);
+  const notifier = new Notifier(
+    deps.api,
+    async () => (await deps.config.load()).config.notifications,
+    deps.now ?? Date.now,
+  );
+  notifier.listen();
+  deps.api.permissions.onAdded?.addListener(() => notifier.listen());
+  const activity = new ActivityLog({
+    local: deps.api.storage.local,
+    ...(deps.now ? { now: deps.now } : {}),
+    onEntry: (e) => void notifier.maybeNotify(e).catch(() => undefined),
+  });
+  // Settings repaired at load (damaged or unreadable data).
+  void deps.config
+    .load()
+    .then(({ diagnostics }) => {
+      for (const d of diagnostics)
+        if (d.code === 'NOAD-C001' || d.code === 'NOAD-C002')
+          void activity.add('settings', 'warning', 'Damaged settings were reset', d.message);
+    })
+    .catch(() => undefined);
+  if (deps.blocked) {
+    deps.blocked.onRecord = (info) => {
+      const id = info.reason?.listId;
+      if (id && listCategory(id) === 'security')
+        void activity.add(
+          'threat-blocked',
+          'critical',
+          `Dangerous page blocked: ${info.host}`,
+          `Listed by ${listTitle(id)}.`,
+        );
+    };
+  }
   const lists = deps.lists
     ? new ListService({
+        activity,
         api: deps.api,
         config: deps.config,
         backend: deps.backend,
@@ -294,10 +428,24 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
+  protection.afterSync.push(async (config) => {
+    await deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown);
+    await deps.stats.setRetention(config.stats.retentionDays);
+  });
   // All-sites access decides whether the guards can run.
   deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
   deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));
   const security = new SecurityService({
+    onDownloadCheck: (check) => {
+      const top = topConfidence(check.findings);
+      if (top === null || top === 'low') return;
+      void activity.add(
+        'download-warning',
+        top === 'high' ? 'critical' : 'warning',
+        `Risky download: ${check.filename}`,
+        check.findings.map((f) => f.message).join(' '),
+      );
+    },
     api: deps.api,
     target: deps.target,
     summary: (tabId) => deps.stats.summary(tabId),
@@ -311,7 +459,30 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     void security.downloads().catch(() => undefined);
   });
   deps.api.tabs.onRemoved?.addListener((tabId) => security.forgetTab(tabId));
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy, security));
+  const reader = deps.api.scripting ? new ReaderService({ api: deps.api, config: deps.config }) : null;
+  if (reader) {
+    deps.api.commands?.onCommand.addListener((command, tab) => reader.onCommand(command, tab));
+    deps.api.webNavigation?.onCompleted?.addListener((nav) => {
+      void reader.onCompleted(nav).catch(() => undefined); // no site access, or a restricted page
+    });
+  }
+  deps.api.commands?.onCommand.addListener((command, tab) => {
+    void runCommand(
+      {
+        api: deps.api,
+        config: deps.config,
+        change: (write) => protection.change(write),
+        ...(picker ? { startPicker: (tabId: number) => picker.start(tabId) } : {}),
+        log: (title) => void activity.add('protection', 'info', title).catch(() => undefined),
+      },
+      command,
+      tab,
+    ).catch(() => undefined);
+  });
+  listenForRpc(
+    deps.api,
+    createRpcHandlers(deps, protection, lists, picker, privacy, security, reader, { activity, notifier }),
+  );
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;
