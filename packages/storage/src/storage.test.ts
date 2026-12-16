@@ -81,12 +81,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 4, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 5, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 4, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 5, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -103,9 +103,17 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 4,
-      protection: { enabled: true, mode: 'medium', pausedSites: [], pauseUntil: {}, sites: [] },
+      schemaVersion: 5,
+      protection: {
+        enabled: true,
+        mode: 'medium',
+        pausedSites: [],
+        pauseUntil: {},
+        sites: [],
+        allowlistOnly: { enabled: false, hosts: [] },
+      },
       lists: { autoUpdate: true, disabled: [], custom: [] },
+      profiles: { protection: [], active: null, site: [] },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
   });
@@ -128,7 +136,7 @@ describe('ConfigRepository', () => {
     await expect(repo.setSitePaused('Bad Host', true)).rejects.toThrow();
   });
 
-  it('migrates v3 to v4, keeping paused sites', async () => {
+  it('migrates v3 to v5, keeping paused sites', async () => {
     const v3 = {
       ...defaultConfig(),
       schemaVersion: 3,
@@ -142,7 +150,9 @@ describe('ConfigRepository', () => {
       pausedSites: ['a.test'],
       pauseUntil: {},
       sites: [],
+      allowlistOnly: { enabled: false, hosts: [] },
     });
+    expect(loaded.config.profiles).toEqual({ protection: [], active: null, site: [] });
   });
 
   it('pauses a site for a time, and ends the pause when due', async () => {

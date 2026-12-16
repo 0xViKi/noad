@@ -5,3 +5,4 @@ export * from './cosmetics.ts';
 export * from './user-scripts.ts';
 export * from './picker.ts';
 export * from './logger.ts';
+export * from './profiles.ts';

@@ -5,6 +5,11 @@ import {
   CustomListSchema,
   HostnameSchema,
   SitePolicyPatchSchema,
+  AllowlistOnlySchema,
+  ProfileNameSchema,
+  ProtectionProfileIdSchema,
+  SiteProfileIdSchema,
+  SiteSettingsSchema,
   ListIdSchema,
   ListUrlSchema,
   ProtectionPatchSchema,
@@ -23,6 +28,9 @@ import type {
 } from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 import type { LoggerRead } from './logger.ts';
+import type { ProfilesView } from './profiles.ts';
+
+const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
 /**
  * Where an RPC request comes from. Determined by the *browser-provided*
@@ -85,6 +93,46 @@ export const RPC_METHODS = {
     allowedFrom: ['extension-page'],
   },
   'sites.reset': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  'protection.allowlistOnly': {
+    params: v.partial(AllowlistOnlySchema),
+    allowedFrom: ['extension-page'],
+  },
+  // Profiles (P5.5b).
+  'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'profiles.saveProtection': {
+    params: v.strictObject({ name: ProfileNameSchema, id: v.optional(ProtectionProfileIdSchema) }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.applyProtection': {
+    params: v.strictObject({ id: ProtectionProfileIdSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.saveSite': {
+    params: v.strictObject({
+      name: ProfileNameSchema,
+      settings: SiteSettingsSchema,
+      id: v.optional(SiteProfileIdSchema),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.rename': {
+    params: v.strictObject({ id: AnyProfileIdSchema, name: ProfileNameSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.duplicate': {
+    params: v.strictObject({ id: AnyProfileIdSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.delete': { params: v.strictObject({ id: AnyProfileIdSchema }), allowedFrom: ['extension-page'] },
+  'profiles.assign': {
+    params: v.strictObject({ host: HostnameSchema, id: v.nullable(SiteProfileIdSchema) }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  'profiles.import': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(1024 * 1024)) }),
+    allowedFrom: ['extension-page'],
+  },
   'stats.summary': {
     params: v.optional(v.strictObject({ tabId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) })),
     allowedFrom: ['extension-page'],
@@ -189,6 +237,17 @@ export interface RpcResults {
   'protection.pauseSite': ProtectionState;
   'sites.set': ProtectionState;
   'sites.reset': ProtectionState;
+  'protection.allowlistOnly': ProtectionState;
+  'profiles.get': ProfilesView;
+  'profiles.saveProtection': ProfilesView;
+  'profiles.applyProtection': ProfilesView;
+  'profiles.saveSite': ProfilesView;
+  'profiles.rename': ProfilesView;
+  'profiles.duplicate': ProfilesView;
+  'profiles.delete': ProfilesView;
+  'profiles.assign': ProfilesView;
+  'profiles.export': { text: string };
+  'profiles.import': ProfilesView & { imported: number };
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
   'stats.clear': StatsOverview;

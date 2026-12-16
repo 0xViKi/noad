@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   CapabilityReport,
   ProtectionMode,
+  ProfilesView,
   ProtectionState,
   SitePolicyPatch,
+  SiteProfile,
   StatsSummary,
 } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
@@ -19,7 +21,13 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
-import { SiteSwitches, effectivePolicy, scopeNote, untilText } from './shared/site-settings.tsx';
+import {
+  ProfilePicker,
+  SiteSwitches,
+  effectivePolicy,
+  scopeNote,
+  untilText,
+} from './shared/site-settings.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 interface ActiveTab {
@@ -63,10 +71,14 @@ function SiteRow({
   state,
   onPause,
   onSite,
+  onAssign,
+  siteProfiles,
   onReset,
   busy,
   needsReload,
 }: {
+  onAssign: (host: string, id: string | null) => void;
+  siteProfiles: SiteProfile[];
   tab: ActiveTab;
   state: ProtectionState;
   onPause: (paused: boolean, minutes?: number) => void;
@@ -83,6 +95,7 @@ function SiteRow({
   const pauseEntry = state.settings.pausedSites.find((h) => isSitePaused([h], tab.hostname!));
   const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
   const { policy, own } = effectivePolicy(state, tab.hostname);
+  const profile = siteProfiles.find((p) => p.id === policy.profile);
   const note = scopeNote(state.siteScope);
   return (
     <div className="flex flex-col gap-2">
@@ -123,7 +136,7 @@ function SiteRow({
       )}
       <details className="group" data-testid="site-settings">
         <summary className="text-muted cursor-pointer text-xs tracking-wider uppercase select-none">
-          Site settings{own ? ` · ${policy.host}` : ''}
+          Site settings{own ? ` · ${profile ? profile.name : policy.host}` : ''}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
           {own && policy.host !== tab.hostname && (
@@ -132,12 +145,24 @@ function SiteRow({
           {paused && (
             <p className="text-amber text-xs">NoAd is paused here: these settings wait until you resume.</p>
           )}
-          <SiteSwitches
+          <ProfilePicker
             policy={policy}
-            disabled={busy || !state.settings.enabled}
+            profiles={siteProfiles}
+            busy={busy || !state.settings.enabled}
+            testId="site-profile"
+            onAssign={(id) => onAssign(own ? policy.host : tab.hostname!, id)}
+          />
+          <SiteSwitches
+            policy={profile ? { ...policy, ...profile.settings } : policy}
+            disabled={busy || !state.settings.enabled || profile !== undefined}
             testPrefix="site"
             onChange={(patch) => onSite(own ? policy.host : tab.hostname!, patch)}
           />
+          {profile && (
+            <p className="text-muted text-xs">
+              From the site profile “{profile.name}”. Change it in Dashboard → Profiles.
+            </p>
+          )}
           {note && <p className="text-muted text-xs">{note}</p>}
           {(own || paused) && (
             <button
@@ -231,10 +256,12 @@ function Popup() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
+  const [profiles, setProfiles] = useState<ProfilesView | null>(null);
 
   useEffect(() => {
     void activeTab().then(setTab, () => setTab({ id: null, hostname: null }));
     rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
+    rpc.call('profiles.get').then(setProfiles, () => undefined);
     rpc.call('capabilities.get').then(setCaps, () => undefined);
   }, []);
 
@@ -258,10 +285,13 @@ function Popup() {
     return () => clearInterval(timer);
   }, [tab]);
 
-  const mutate = useCallback(async (run: () => Promise<ProtectionState>, reload: boolean) => {
+  const mutate = useCallback(async (run: () => Promise<unknown>, reload: boolean) => {
     setBusy(true);
     try {
-      setState(await run());
+      const result = await run();
+      setState(await rpc.call('protection.get'));
+      if (result !== null && typeof result === 'object' && 'site' in result)
+        setProfiles(result as ProfilesView);
       setError(null);
       if (reload) setNeedsReload(true);
     } catch (e) {
@@ -339,8 +369,19 @@ function Popup() {
                 )
               }
               onSite={(host, patch) => void mutate(() => rpc.call('sites.set', { host, patch }), true)}
+              siteProfiles={profiles?.site ?? []}
+              onAssign={(host, id) => void mutate(() => rpc.call('profiles.assign', { host, id }), true)}
               onReset={(host) => void mutate(() => rpc.call('sites.reset', { host }), true)}
             />
+            {profiles?.active && (
+              <p className="text-muted -mb-2 text-xs" data-testid="popup-profile">
+                Protection profile:{' '}
+                <span className="text-text">
+                  {profiles.protection.find((p) => p.id === profiles.active)?.name}
+                </span>
+                {profiles.modified && <span className="text-amber"> (changed)</span>}
+              </p>
+            )}
             <ModeSelector
               compact
               value={state.settings.mode}

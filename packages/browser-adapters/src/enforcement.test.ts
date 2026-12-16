@@ -698,6 +698,15 @@ describe('site settings in the backends', () => {
         .filter((r) => r.id >= SITE_RULE_ID_BASE)
         .map((r) => r.condition.requestDomains),
     ).toEqual([['bad.test']]);
+    // Allowlist-only adds one rule, owned by the backend.
+    await b.apply({
+      enabled: true,
+      mode: 'medium',
+      pausedSites: [],
+      allowlistOnly: { enabled: true, hosts: ['cdn.test'] },
+    });
+    expect(f.dynamic().map((r) => r.id)).toEqual([2]);
+    expect(b.siteRule(2)).toEqual({ site: '*', setting: 'allowlistOnly' });
     await b.apply({ enabled: false, mode: 'medium', pausedSites: [], sites });
     expect(f.dynamic()).toEqual([]);
 
@@ -734,6 +743,18 @@ describe('site settings in the backends', () => {
       responseHeaders: [],
     }) as { responseHeaders: { name: string; value: string }[] };
     expect(headers.responseHeaders).toEqual([{ name: 'Content-Security-Policy', value: SCRIPTS_OFF_CSP }]);
+    // Allowlist-only on the engine path.
+    await b.apply({
+      enabled: true,
+      mode: 'light',
+      pausedSites: [],
+      allowlistOnly: { enabled: true, hosts: ['cdn.test'] },
+    });
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://blog.test/' })).toBeUndefined();
+    expect(f.before({ url: 'https://other.test/a.js', documentUrl: 'https://blog.test/' })).toEqual({
+      cancel: true,
+    });
+    expect(blocks.at(-1)).toBe('*:allowlistOnly');
     // A paused page: no site settings either.
     await b.apply({ enabled: true, mode: 'light', pausedSites: ['news.test'], sites });
     expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toBeUndefined();

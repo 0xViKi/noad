@@ -55,10 +55,12 @@ import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
 import { getHostAccess } from './permissions.ts';
 import {
+  ALLOWLIST_ONLY_RULE_ID,
   SITE_RULE_ID_BASE,
   SITE_RULE_ID_END,
   SCRIPTS_OFF_CSP,
   type SiteBlock,
+  allowlistOnlyRule,
   scriptsOffFor,
   siteBlockFor,
   siteRuleInfo,
@@ -327,10 +329,13 @@ export class DnrBackend implements EnforcementBackend {
       const scope = await this.siteScope();
       const sites = settings.enabled ? siteRules(settings.sites, scope) : [];
       add.push(...sites);
+      const strict = settings.enabled ? allowlistOnlyRule(settings.allowlistOnly) : null;
+      if (strict) add.push(strict);
       add.push(...alloc.addRules);
       const ours = dynamic.filter(
         (r) =>
           r.id === PAUSE_RULE_ID ||
+          r.id === ALLOWLIST_ONLY_RULE_ID ||
           r.id >= DELTA_ID_BASE ||
           (r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END),
       );
@@ -365,6 +370,7 @@ export class DnrBackend implements EnforcementBackend {
       );
       this.#report = alloc.report;
       this.#siteOwner = new Map();
+      if (strict) this.#siteOwner.set(strict.id, { site: '*', setting: 'allowlistOnly' });
       for (const r of sites) {
         const info = r.action.type === 'block' ? siteRuleInfo(settings.sites, r.id, scope) : null;
         if (info) this.#siteOwner.set(r.id, info);
@@ -725,10 +731,14 @@ export class WebRequestBackend implements EnforcementBackend {
 
     // Tier 2: the site's own settings, before any list.
     const host = hostOf(d.url);
-    if (host !== null && settings.sites && settings.sites.length > 0) {
+    if (host !== null && ((settings.sites && settings.sites.length > 0) || settings.allowlistOnly?.enabled)) {
       const type = mapResourceType(d.type);
       const init = type === 'document' ? null : hostOf(d.documentUrl ?? d.initiator);
-      const block = siteBlockFor(settings.sites, { host, type, initiatorHost: init, topHost });
+      const block = siteBlockFor(
+        settings.sites,
+        { host, type, initiatorHost: init, topHost },
+        settings.allowlistOnly,
+      );
       if (block) {
         this.#opts.onSiteBlock?.(d, block, topHost);
         return { cancel: true };

@@ -1,4 +1,4 @@
-import type { ProtectionState, SitePolicy, SitePolicyPatch } from '@noad/shared-types';
+import type { ProtectionState, SitePolicy, SitePolicyPatch, SiteProfile } from '@noad/shared-types';
 import { defaultSitePolicy, sitePolicyFor } from '@noad/shared-types';
 import { PowerSwitch } from '@noad/ui-components';
 
@@ -92,5 +92,41 @@ export function SiteSwitches({
         );
       })}
     </ul>
+  );
+}
+
+/** Own settings, or one of the site profiles. */
+export function ProfilePicker({
+  policy,
+  profiles,
+  busy,
+  onAssign,
+  testId,
+}: {
+  policy: SitePolicy;
+  profiles: SiteProfile[];
+  busy: boolean;
+  onAssign: (id: string | null) => void;
+  testId: string;
+}) {
+  if (profiles.length === 0) return null;
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-muted">Site profile</span>
+      <select
+        className="bg-surface2 border-line text-text border px-2 py-1"
+        value={policy.profile ?? ''}
+        disabled={busy}
+        data-testid={testId}
+        onChange={(e) => onAssign(e.target.value === '' ? null : e.target.value)}
+      >
+        <option value="">Own settings</option>
+        {profiles.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

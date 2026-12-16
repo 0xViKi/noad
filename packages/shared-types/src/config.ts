@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 4;
+export const CONFIG_SCHEMA_VERSION = 5;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -109,7 +109,7 @@ export type SiteSwitch = (typeof SITE_SWITCHES)[number];
  * One site's own settings. A policy covers the site and its subdomains; for a
  * page, the policy of the most specific listed site applies, whole.
  */
-export const SitePolicySchema = v.strictObject({
+const SitePolicySchemaV4 = v.strictObject({
   host: HostnameSchema,
   /** Block every script (requests, and inline scripts by a page CSP). */
   scripts: v.boolean(),
@@ -124,9 +124,22 @@ export const SitePolicySchema = v.strictObject({
   /** Denylist: block the site itself, wherever it is loaded. */
   deny: v.boolean(),
 });
+
+/** Id of a site profile (`s-` and 8 letters or digits) or protection profile (`p-`…). */
+export const SiteProfileIdSchema = v.pipe(v.string(), v.regex(/^s-[a-z0-9]{8}$/));
+export const ProtectionProfileIdSchema = v.pipe(v.string(), v.regex(/^p-[a-z0-9]{8}$/));
+
+export const SitePolicySchema = v.strictObject({
+  ...SitePolicySchemaV4.entries,
+  /**
+   * A site profile: while set, its settings replace the switches above (they
+   * are kept for when the profile is removed). The denylist stays per site.
+   */
+  profile: v.optional(SiteProfileIdSchema),
+});
 export type SitePolicy = v.InferOutput<typeof SitePolicySchema>;
 
-const ProtectionSchema = v.strictObject({
+const ProtectionSchemaV4 = v.strictObject({
   ...ProtectionSchemaV2.entries,
   /** Expiry (ms since epoch) of paused sites that are paused for a time only. */
   pauseUntil: v.optional(
@@ -136,16 +149,99 @@ const ProtectionSchema = v.strictObject({
     ),
   ),
   /** Per-site settings (tier 2), sorted by host. */
-  sites: v.optional(v.pipe(v.array(SitePolicySchema), v.maxLength(MAX_SITE_POLICIES))),
+  sites: v.optional(v.pipe(v.array(SitePolicySchemaV4), v.maxLength(MAX_SITE_POLICIES))),
 });
 
 export const ConfigV4Schema = v.strictObject({
   ...ConfigV3Schema.entries,
   schemaVersion: v.literal(4),
-  protection: ProtectionSchema,
+  protection: ProtectionSchemaV4,
 });
 
-export type Config = v.InferOutput<typeof ConfigV4Schema>;
+export const MAX_TRUSTED_HOSTS = 1000;
+export const MAX_PROTECTION_PROFILES = 20;
+export const MAX_SITE_PROFILES = 50;
+export const ProfileNameSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.minLength(1, 'A profile needs a name.'),
+  v.maxLength(60, 'A profile name has at most 60 characters.'),
+);
+
+/**
+ * Allowlist-only: every third-party request is blocked, except to trusted
+ * hosts (and their subdomains). First-party requests follow the lists.
+ */
+export const AllowlistOnlySchema = v.strictObject({
+  enabled: v.boolean(),
+  hosts: v.pipe(v.array(HostnameSchema), v.maxLength(MAX_TRUSTED_HOSTS)),
+});
+export type AllowlistOnly = v.InferOutput<typeof AllowlistOnlySchema>;
+
+const ProtectionSchema = v.strictObject({
+  ...ProtectionSchemaV4.entries,
+  sites: v.optional(v.pipe(v.array(SitePolicySchema), v.maxLength(MAX_SITE_POLICIES))),
+  allowlistOnly: v.optional(AllowlistOnlySchema),
+});
+
+/** The switches a site profile sets. */
+export const SiteSettingsSchema = v.strictObject({
+  scripts: v.boolean(),
+  images: v.boolean(),
+  frames: v.boolean(),
+  thirdParty: v.boolean(),
+  cosmetic: v.boolean(),
+});
+export type SiteSettings = v.InferOutput<typeof SiteSettingsSchema>;
+
+export const SiteProfileSchema = v.strictObject({
+  id: SiteProfileIdSchema,
+  name: ProfileNameSchema,
+  settings: SiteSettingsSchema,
+});
+export type SiteProfile = v.InferOutput<typeof SiteProfileSchema>;
+
+/** What a protection profile restores: the global setup. */
+export const ProtectionSetupSchema = v.strictObject({
+  mode: ProtectionMode,
+  /** Catalogue lists turned off. */
+  disabledLists: v.pipe(v.array(ListIdSchema), v.maxLength(100)),
+  /** Custom lists turned on (others are turned off; unknown ids are ignored). */
+  customLists: v.pipe(
+    v.array(v.pipe(v.string(), v.regex(/^custom-[a-z0-9]{1,16}$/))),
+    v.maxLength(MAX_CUSTOM_LISTS),
+  ),
+  allowlistOnly: AllowlistOnlySchema,
+});
+export type ProtectionSetup = v.InferOutput<typeof ProtectionSetupSchema>;
+
+export const ProtectionProfileSchema = v.strictObject({
+  id: ProtectionProfileIdSchema,
+  name: ProfileNameSchema,
+  setup: ProtectionSetupSchema,
+});
+export type ProtectionProfile = v.InferOutput<typeof ProtectionProfileSchema>;
+
+const ProfilesSchema = v.strictObject({
+  protection: v.pipe(v.array(ProtectionProfileSchema), v.maxLength(MAX_PROTECTION_PROFILES)),
+  /** The protection profile applied last (null: none). */
+  active: v.nullable(ProtectionProfileIdSchema),
+  site: v.pipe(v.array(SiteProfileSchema), v.maxLength(MAX_SITE_PROFILES)),
+});
+export type ProfileSettings = v.InferOutput<typeof ProfilesSchema>;
+
+export const ConfigV5Schema = v.strictObject({
+  ...ConfigV4Schema.entries,
+  schemaVersion: v.literal(5),
+  protection: ProtectionSchema,
+  profiles: ProfilesSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV5Schema>;
+
+export function defaultProfiles(): ProfileSettings {
+  return { protection: [], active: null, site: [] };
+}
 export type CustomList = v.InferOutput<typeof CustomListSchema>;
 export type ListSettings = v.InferOutput<typeof ListsSchema>;
 
@@ -159,13 +255,21 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
-    protection: { enabled: true, mode: DEFAULT_MODE, pausedSites: [], pauseUntil: {}, sites: [] },
+    protection: {
+      enabled: true,
+      mode: DEFAULT_MODE,
+      pausedSites: [],
+      pauseUntil: {},
+      sites: [],
+      allowlistOnly: { enabled: false, hosts: [] },
+    },
     lists: defaultListSettings(),
+    profiles: defaultProfiles(),
   };
 }
 
@@ -236,7 +340,21 @@ export function sitePolicyFor(sites: readonly SitePolicy[] | undefined, hostname
 
 /** True if a policy changes nothing (it can be dropped). */
 export function isDefaultSitePolicy(p: SitePolicy): boolean {
-  return !p.scripts && !p.images && !p.frames && !p.thirdParty && p.cosmetic && !p.deny;
+  return (
+    !p.scripts && !p.images && !p.frames && !p.thirdParty && p.cosmetic && !p.deny && p.profile === undefined
+  );
+}
+
+/** Site policies with their site profiles applied (what the backends enforce). */
+export function resolveSitePolicies(
+  sites: readonly SitePolicy[] | undefined,
+  profiles: readonly SiteProfile[],
+): SitePolicy[] {
+  return (sites ?? []).map((p) => {
+    if (p.profile === undefined) return p;
+    const prof = profiles.find((x) => x.id === p.profile);
+    return prof ? { ...p, ...prof.settings } : p;
+  });
 }
 
 /** The denylist entry that covers `hostname`, if any (deny applies to the site wherever it loads). */

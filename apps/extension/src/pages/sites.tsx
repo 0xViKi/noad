@@ -6,15 +6,21 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   type ProtectionState,
   type SitePolicy,
+  type SiteProfile,
   type SitePolicyPatch,
   defaultSitePolicy,
   hostnameFromInput,
 } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
-import { SITE_SETTINGS, SiteSwitches, scopeNote, untilText } from './shared/site-settings.tsx';
+import { ProfilePicker, SITE_SETTINGS, SiteSwitches, scopeNote, untilText } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function profileName(profiles: SiteProfile[], p: SitePolicy): string | null {
+  const prof = profiles.find((x) => x.id === p.profile);
+  return prof ? `Site profile: ${prof.name}${p.deny ? ' · denylisted' : ''}` : null;
+}
 
 function summary(p: SitePolicy): string {
   const parts = SITE_SETTINGS.filter((s) => (s.blocks ? p[s.key] : !p[s.key])).map((s) =>
@@ -82,20 +88,37 @@ function AddSite({
 
 function SiteEditor({
   policy,
+  profiles,
   busy,
   onChange,
+  onAssign,
   onReset,
   onClose,
 }: {
   policy: SitePolicy;
+  profiles: SiteProfile[];
   busy: boolean;
   onChange: (patch: SitePolicyPatch) => void;
+  onAssign: (id: string | null) => void;
   onReset: () => void;
   onClose: () => void;
 }) {
+  const profile = profiles.find((p) => p.id === policy.profile);
   return (
     <div className="border-line mt-2 flex flex-col gap-3 border-t pt-3" data-testid="site-editor">
-      <SiteSwitches policy={policy} disabled={busy} onChange={onChange} testPrefix="dash-site" />
+      <ProfilePicker
+        policy={policy}
+        profiles={profiles}
+        busy={busy}
+        onAssign={onAssign}
+        testId="dash-site-profile"
+      />
+      <SiteSwitches
+        policy={profile ? { ...policy, ...profile.settings } : policy}
+        disabled={busy || profile !== undefined}
+        onChange={onChange}
+        testPrefix="dash-site"
+      />
       <div className="flex items-center justify-between gap-3" data-testid="dash-site-deny">
         <div>
           <p className="text-text text-sm">Denylist</p>
@@ -135,14 +158,20 @@ export function SitesPage() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [profiles, setProfiles] = useState<SiteProfile[]>([]);
 
   useEffect(() => {
     rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
+    rpc.call('profiles.get').then(
+      (v) => setProfiles(v.site),
+      (e: unknown) => setError(errorText(e)),
+    );
   }, []);
 
-  const change = useCallback((run: () => Promise<ProtectionState>) => {
+  const change = useCallback((run: () => Promise<unknown>) => {
     setBusy(true);
     run()
+      .then(() => rpc.call('protection.get'))
       .then(
         (s) => {
           setState(s);
@@ -220,7 +249,9 @@ export function SitesPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-text truncate font-mono text-sm">{p.host}</p>
-                    <p className="text-muted text-xs">{summary(p) || 'Defaults (nothing changed yet)'}</p>
+                    <p className="text-muted text-xs">
+                      {profileName(profiles, p) ?? (summary(p) || 'Defaults (nothing changed yet)')}
+                    </p>
                   </div>
                   {editing !== p.host && (
                     <button
@@ -235,7 +266,9 @@ export function SitesPage() {
                 {editing === p.host && (
                   <SiteEditor
                     policy={p}
+                    profiles={profiles}
                     busy={busy}
+                    onAssign={(id) => change(() => rpc.call('profiles.assign', { host: p.host, id }))}
                     onClose={() => setEditing(null)}
                     onChange={(patch) => change(() => rpc.call('sites.set', { host: p.host, patch }))}
                     onReset={() => {

@@ -9,3 +9,4 @@ export * from './protection.ts';
 export * from './rpc.ts';
 export * from './stats.ts';
 export * from './logger.ts';
+export * from './profiles.ts';

@@ -1,4 +1,4 @@
-import type { BuildTarget, ProtectionState } from '@noad/shared-types';
+import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
   getHostAccess,
   listenForRpc,
@@ -17,6 +17,7 @@ import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
 import { checkLoggerFilter, observeRequests } from './logger.ts';
 import { PickerService } from './picker.ts';
+import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
@@ -75,7 +76,9 @@ export class ProtectionController {
     const run = this.#queue.then(async () => {
       const { config } = await this.#deps.config.load();
       const lists = this.selection ? await this.selection(config) : undefined;
-      await this.#deps.backend.apply(config.protection, lists);
+      // Site profiles are resolved here: backends see plain site settings.
+      const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
+      await this.#deps.backend.apply({ ...config.protection, sites }, lists);
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -103,6 +106,11 @@ export function createRpcHandlers(
   lists: ListService | null = null,
   picker: PickerService | null = null,
 ): RpcHandlers {
+  const profiles = new ProfileService({
+    config: deps.config,
+    sync: () => protection.sync(),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   const { api, target, config, env, stats } = deps;
   const now = deps.now ?? Date.now;
   const L = (): ListService => {
@@ -139,6 +147,22 @@ export function createRpcHandlers(
       return state;
     },
     'sites.set': ({ host, patch }) => protection.change(() => config.setSitePolicy(host, patch)),
+    'protection.allowlistOnly': (patch) =>
+      protection.change(() =>
+        profiles.setAllowlistOnly(
+          Object.fromEntries(Object.entries(patch).filter(([, x]) => x !== undefined)),
+        ),
+      ),
+    'profiles.get': () => profiles.view(),
+    'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
+    'profiles.applyProtection': ({ id }) => profiles.applyProtection(id),
+    'profiles.saveSite': ({ name, settings, id }) => profiles.saveSite(name, settings, id),
+    'profiles.rename': ({ id, name }) => profiles.rename(id, name),
+    'profiles.duplicate': ({ id }) => profiles.duplicate(id),
+    'profiles.delete': ({ id }) => profiles.remove(id),
+    'profiles.assign': ({ host, id }) => profiles.assign(host, id),
+    'profiles.export': async () => ({ text: await profiles.exportJson() }),
+    'profiles.import': ({ text }) => profiles.importJson(text),
     'sites.reset': async ({ host }) => {
       const state = await protection.change(() => config.resetSite(host));
       await schedulePauseExpiry(deps);

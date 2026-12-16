@@ -48,6 +48,17 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'protection.pauseSite': () => state(),
     'sites.set': () => state(),
     'sites.reset': () => state(),
+    'protection.allowlistOnly': () => state(),
+    'profiles.get': notInTest,
+    'profiles.saveProtection': notInTest,
+    'profiles.applyProtection': notInTest,
+    'profiles.saveSite': notInTest,
+    'profiles.rename': notInTest,
+    'profiles.duplicate': notInTest,
+    'profiles.delete': notInTest,
+    'profiles.assign': notInTest,
+    'profiles.export': notInTest,
+    'profiles.import': notInTest,
     'stats.summary': () => {
       throw new Error('not in test');
     },

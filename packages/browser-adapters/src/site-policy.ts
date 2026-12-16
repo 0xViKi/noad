@@ -9,6 +9,7 @@
 import { isThirdParty } from '@noad/filter-engine';
 import { type DnrRule, type DnrResourceType, SITE_POLICY_PRIORITY } from '@noad/rule-compiler';
 import {
+  type AllowlistOnly,
   type ResourceType,
   type SitePolicy,
   type SiteSwitch,
@@ -27,7 +28,7 @@ export const SCRIPTS_OFF_CSP = "script-src 'none'";
 export interface SiteBlock {
   /** The listed site whose setting decided. */
   site: string;
-  setting: SiteSwitch | 'deny';
+  setting: SiteSwitch | 'deny' | 'allowlistOnly';
 }
 
 export const SITE_SETTING_LABEL: Readonly<Record<SiteBlock['setting'], string>> = {
@@ -36,12 +37,17 @@ export const SITE_SETTING_LABEL: Readonly<Record<SiteBlock['setting'], string>> 
   frames: 'block frames',
   thirdParty: 'block third-party requests',
   deny: 'denylist',
+  allowlistOnly: 'Allowlist-only (third-party host not trusted)',
 };
 
 /** Human-readable rule text for the logger. */
 export function describeSiteBlock(b: SiteBlock): string {
+  if (b.setting === 'allowlistOnly') return SITE_SETTING_LABEL.allowlistOnly;
   return `Site setting on ${b.site}: ${SITE_SETTING_LABEL[b.setting]}`;
 }
+
+/** Dynamic rule id of the Allowlist-only rule (backend-owned ids are below 1000). */
+export const ALLOWLIST_ONLY_RULE_ID = 2;
 
 export interface SiteRequest {
   /** Request hostname. */
@@ -54,7 +60,20 @@ export interface SiteRequest {
 }
 
 /** The engine path (Firefox, Chromium Full): the site setting that blocks this request, if any. */
-export function siteBlockFor(sites: readonly SitePolicy[] | undefined, req: SiteRequest): SiteBlock | null {
+export function siteBlockFor(
+  sites: readonly SitePolicy[] | undefined,
+  req: SiteRequest,
+  allowlistOnly?: AllowlistOnly,
+): SiteBlock | null {
+  if (
+    allowlistOnly?.enabled === true &&
+    req.type !== 'document' &&
+    req.initiatorHost !== null &&
+    isThirdParty(req.host, req.initiatorHost) &&
+    !allowlistOnly.hosts.some((h) => coversHost(h, req.host))
+  ) {
+    return { site: '*', setting: 'allowlistOnly' };
+  }
   if (!sites || sites.length === 0) return null;
   const denied = sitePolicyFor(sites, req.host);
   if (denied?.deny) return { site: denied.host, setting: 'deny' };
@@ -144,6 +163,21 @@ export function siteRules(sites: readonly SitePolicy[] | undefined, scope: 'top'
     }
   }
   return rules;
+}
+
+/** The DNR rule for Allowlist-only (Chromium Standard), or null when it is off. */
+export function allowlistOnlyRule(a: AllowlistOnly | undefined): DnrRule | null {
+  if (!a?.enabled) return null;
+  return {
+    id: ALLOWLIST_ONLY_RULE_ID,
+    priority: SITE_POLICY_PRIORITY,
+    action: { type: 'block' },
+    condition: {
+      domainType: 'thirdParty',
+      resourceTypes: SUBRESOURCES,
+      ...(a.hosts.length > 0 ? { excludedRequestDomains: [...a.hosts] } : {}),
+    },
+  };
 }
 
 /** The site setting that a matched DNR rule id stands for (the logger). */

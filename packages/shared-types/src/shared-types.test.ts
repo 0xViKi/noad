@@ -7,7 +7,7 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV4Schema,
+  ConfigV5Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
@@ -22,18 +22,18 @@ import {
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV4Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV5Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV4Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV5Schema, bad).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV4Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV5Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {

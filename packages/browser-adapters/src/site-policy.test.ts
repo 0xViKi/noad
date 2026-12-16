@@ -1,7 +1,9 @@
 import { defaultSitePolicy, type SitePolicy, sitePolicyFor } from '@noad/shared-types';
 import { describe, expect, it } from 'vitest';
 import {
+  ALLOWLIST_ONLY_RULE_ID,
   SCRIPTS_OFF_CSP,
+  allowlistOnlyRule,
   SITE_RULE_ID_BASE,
   describeSiteBlock,
   scriptsOffFor,
@@ -106,5 +108,30 @@ describe('site policies', () => {
     ]);
     expect(siteRuleInfo(sites, 5, 'top')).toBeNull();
     expect(siteRuleInfo(sites, SITE_RULE_ID_BASE + 99, 'top')).toBeNull();
+  });
+
+  it('Allowlist-only blocks third-party requests except to trusted hosts', () => {
+    const a = { enabled: true, hosts: ['cdn.test'] };
+    const req = (host: string, init: string, type: 'script' | 'document' = 'script') =>
+      siteBlockFor([], { host, type, initiatorHost: type === 'document' ? null : init, topHost: init }, a);
+    expect(req('ads.other', 'news.test')).toEqual({ site: '*', setting: 'allowlistOnly' });
+    expect(req('img.cdn.test', 'news.test')).toBeNull();
+    expect(req('static.news.test', 'news.test')).toBeNull();
+    expect(req('other.test', 'news.test', 'document')).toBeNull();
+    expect(
+      siteBlockFor(
+        [],
+        { host: 'x.test', type: 'script', initiatorHost: 'y.test', topHost: 'y.test' },
+        { enabled: false, hosts: [] },
+      ),
+    ).toBeNull();
+    expect(describeSiteBlock({ site: '*', setting: 'allowlistOnly' })).toMatch(/Allowlist-only/);
+    expect(allowlistOnlyRule({ enabled: false, hosts: [] })).toBeNull();
+    expect(allowlistOnlyRule(a)).toMatchObject({
+      id: ALLOWLIST_ONLY_RULE_ID,
+      priority: 7000,
+      action: { type: 'block' },
+      condition: { domainType: 'thirdParty', excludedRequestDomains: ['cdn.test'] },
+    });
   });
 });

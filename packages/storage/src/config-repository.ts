@@ -1,7 +1,8 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV4Schema,
+  ConfigV5Schema,
+  defaultProfiles,
   MAX_PAUSE_MS,
   MAX_SITE_POLICIES,
   coversHost,
@@ -51,6 +52,16 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       protection: { ...(input['protection'] as object), pauseUntil: {}, sites: [] },
     }),
   },
+  {
+    from: 4,
+    describe: 'Add profiles (none saved) and Allowlist-only (off, no trusted hosts).',
+    migrate: (input) => ({
+      ...input,
+      schemaVersion: 5,
+      protection: { ...(input['protection'] as object), allowlistOnly: { enabled: false, hosts: [] } },
+      profiles: defaultProfiles(),
+    }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -90,7 +101,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV4Schema,
+      schema: opts.schema ?? ConfigV5Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -269,6 +280,11 @@ export class ConfigRepository {
         },
       };
     });
+  }
+
+  /** Any change to the configuration; the result is validated like every write. */
+  transform(change: (current: Config) => Config): Promise<Config> {
+    return this.#mutate(change);
   }
 
   /** List settings; the result is validated like every write. */

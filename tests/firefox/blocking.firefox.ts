@@ -522,3 +522,32 @@ void test('site settings: block scripts (inline too), denylist, temporary pause,
     ['s1', 's4'],
   );
 });
+
+void test('profiles: Allowlist-only and a site profile in the engine', async () => {
+  const normal = await rpc<{ active: string }>('profiles.saveProtection', { name: 'Normal' });
+  await protect('protection.allowlistOnly', { enabled: true, hosts: ['thirdparty.test'] });
+  await site();
+  assert.equal(await loadScript(`${LIB()}?p1`), 'loaded'); // trusted (subdomain)
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?p2`), 'blocked');
+  await rpc('profiles.applyProtection', { id: normal.active });
+  await protect('protection.get', undefined);
+  await site();
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?p3`), 'loaded');
+
+  const view = await rpc<{ site: { id: string }[] }>('profiles.saveSite', {
+    name: 'No scripts',
+    settings: { scripts: true, images: false, frames: false, thirdParty: false, cosmetic: true },
+  });
+  await rpc('profiles.assign', { host: 'news.test', id: view.site[0]!.id });
+  await protect('protection.get', undefined);
+  await site('/inline');
+  assert.equal(await ff.run<string>('return document.title;'), 'news');
+  await rpc('profiles.delete', { id: view.site[0]!.id });
+  await protect('protection.get', undefined);
+  await site('/inline');
+  assert.equal(await ff.run<string>('return document.title;'), 'inline ran');
+  assert.deepEqual(
+    hits.filter((h) => h.includes('?p')).map((h) => h.split('?')[1]),
+    ['p1', 'p3'],
+  );
+});

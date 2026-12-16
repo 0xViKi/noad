@@ -59,6 +59,7 @@ describe('background', () => {
       pausedSites: [],
       pauseUntil: {},
       sites: [],
+      allowlistOnly: { enabled: false, hosts: [] },
     });
 
     await config.markOnboardingComplete();
@@ -102,6 +103,7 @@ describe('background', () => {
       pausedSites: ['news.example'],
       pauseUntil: {},
       sites: [],
+      allowlistOnly: { enabled: false, hosts: [] },
     });
     const site = await h['sites.set']({ host: 'news.example', patch: { images: true } }, ctx);
     expect(site.siteScope).toBe('engine');

@@ -16,6 +16,7 @@ import {
 } from '@noad/ui-components';
 import { ListsPage } from './lists.tsx';
 import { LoggerPage } from './logger.tsx';
+import { ProfilesPage } from './profiles.tsx';
 import { SitesPage } from './sites.tsx';
 import { mount } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
@@ -304,6 +305,7 @@ const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'lists', label: 'Filter lists' },
   { id: 'sites', label: 'Sites' },
+  { id: 'profiles', label: 'Profiles' },
   { id: 'logger', label: 'Logger' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
@@ -358,6 +360,8 @@ function Dashboard() {
             <ListsPage />
           ) : section === 'sites' ? (
             <SitesPage />
+          ) : section === 'profiles' ? (
+            <ProfilesPage />
           ) : section === 'logger' ? (
             <LoggerPage />
           ) : (
