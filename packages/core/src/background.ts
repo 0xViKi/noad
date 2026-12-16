@@ -19,6 +19,7 @@ import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
 import { checkLoggerFilter, observeRequests } from './logger.ts';
+import { PrivacyService } from './privacy.ts';
 import { PickerService } from './picker.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
@@ -76,6 +77,8 @@ export class ProtectionController {
   #queue: Promise<unknown> = Promise.resolve();
   /** The lists to enforce besides the mode's; set once list management is wired. */
   selection: ((config: Config) => Promise<ListSelection>) | null = null;
+  /** Run after each sync with the configuration it applied (page guards follow pauses). */
+  readonly afterSync: ((config: Config) => Promise<void>)[] = [];
 
   constructor(deps: Pick<BackgroundDeps, 'config' | 'backend'>) {
     this.#deps = deps;
@@ -88,6 +91,7 @@ export class ProtectionController {
       // Site profiles are resolved here: backends see plain site settings.
       const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
       await this.#deps.backend.apply({ ...config.protection, sites }, lists);
+      for (const after of this.afterSync) await after(config).catch(() => undefined);
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -114,6 +118,7 @@ export function createRpcHandlers(
   protection: ProtectionController,
   lists: ListService | null = null,
   picker: PickerService | null = null,
+  privacy: PrivacyService | null = null,
 ): RpcHandlers {
   const profiles = new ProfileService({
     config: deps.config,
@@ -129,6 +134,10 @@ export function createRpcHandlers(
   const G = (): RequestLogger => {
     if (!deps.logger) throw new Error('The request logger is not available.');
     return deps.logger;
+  };
+  const V = (): PrivacyService => {
+    if (!privacy) throw new Error('Privacy controls are not available.');
+    return privacy;
   };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
@@ -175,6 +184,9 @@ export function createRpcHandlers(
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
     },
+    'privacy.get': () => V().view(),
+    'privacy.update': (patch) => V().update(patch),
+    'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
     'profiles.get': () => profiles.view(),
     'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
     'profiles.applyProtection': ({ id }) => profiles.applyProtection(id),
@@ -255,7 +267,23 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   if (lists) protection.selection = (config) => lists.selection(config);
   const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker));
+  const privacy = new PrivacyService({
+    api: deps.api,
+    config: deps.config,
+    setListEnabled: async (id, enabled) => {
+      if (lists) return lists.setEnabled(id, enabled);
+      await deps.config.updateLists((l) => ({
+        ...l,
+        disabled: enabled ? l.disabled.filter((x) => x !== id) : [...new Set([...l.disabled, id])].sort(),
+      }));
+      return protection.sync();
+    },
+  });
+  protection.afterSync.push((config) => privacy.syncGuards(config));
+  // All-sites access decides whether the guards can run.
+  deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
+  deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;

@@ -32,6 +32,7 @@ import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
+import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -118,6 +119,24 @@ export const RPC_METHODS = {
   'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
   // DNS view: what NoAd would do with a domain.
   'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  // Privacy (P6.2).
+  'privacy.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'privacy.update': {
+    params: v.strictObject({
+      blockNotificationPrompts: v.optional(v.boolean()),
+      fingerprintGuard: v.optional(v.boolean()),
+      urlCleaning: v.optional(v.boolean()),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'privacy.setBrowser': {
+    params: v.strictObject({
+      id: v.picklist(BROWSER_PRIVACY_IDS),
+      /** The new value; null gives control back to the browser. */
+      value: v.nullable(v.union([v.boolean(), v.pipe(v.string(), v.maxLength(64))])),
+    }),
+    allowedFrom: ['extension-page'],
+  },
   // Profiles (P5.5b).
   'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'profiles.saveProtection': {
@@ -262,6 +281,9 @@ export interface RpcResults {
   'blocked.info': BlockedInfo | null;
   'blocked.proceed': { url: string };
   'dns.check': DnsCheck;
+  'privacy.get': PrivacyView;
+  'privacy.update': PrivacyView;
+  'privacy.setBrowser': PrivacyView;
   'profiles.get': ProfilesView;
   'profiles.saveProtection': ProfilesView;
   'profiles.applyProtection': ProfilesView;

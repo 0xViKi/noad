@@ -1,7 +1,9 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV6Schema,
+  ConfigV7Schema,
+  defaultPrivacySettings,
+  type PrivacyPatch,
   defaultProfiles,
   MAX_PAUSE_MS,
   MAX_SITE_POLICIES,
@@ -71,6 +73,11 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       protection: { ...(input['protection'] as object), cnameUncloak: false },
     }),
   },
+  {
+    from: 6,
+    describe: 'Add privacy guards (notification prompts, fingerprint guard): both off.',
+    migrate: (input) => ({ ...input, schemaVersion: 7, privacy: defaultPrivacySettings() }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -110,7 +117,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV6Schema,
+      schema: opts.schema ?? ConfigV7Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -174,6 +181,11 @@ export class ConfigRepository {
       stats: { ...current.stats, ...stripUndefined(patch.stats) },
       storage: { ...current.storage, ...stripUndefined(patch.storage) },
     }));
+  }
+
+  /** The privacy guards. */
+  updatePrivacy(patch: PrivacyPatch): Promise<Config> {
+    return this.#mutate((c) => ({ ...c, privacy: { ...c.privacy, ...stripUndefined(patch) } }));
   }
 
   /** Global switch and mode. */

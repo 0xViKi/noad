@@ -4,7 +4,7 @@
  * updates through the safe pipeline, rollback, held versions, local imports,
  * and the overview the UI shows.
  */
-import { CATALOG, type ListSelection, catalogIdsFor, isCatalogList } from '@noad/catalog';
+import { CATALOG, type ListSelection, catalogIdsFor, generatedList, isCatalogList } from '@noad/catalog';
 import type { EnforcementBackend, ExtensionApi } from '@noad/browser-adapters';
 import {
   type ListContext,
@@ -145,7 +145,7 @@ export class ListService {
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<ListsOverview> {
-    if (isCatalogList(id)) {
+    if (isCatalogList(id) || generatedList(id) !== undefined) {
       await this.#d.config.updateLists((l) => ({
         ...l,
         disabled: enabled ? l.disabled.filter((x) => x !== id) : [...new Set([...l.disabled, id])].sort(),

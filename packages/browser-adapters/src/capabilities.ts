@@ -427,7 +427,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
   }
 
   for (const [id, label, phase] of [
-    ['privacy', 'Browser privacy settings (WebRTC, cookies)', 'Phase 6'],
+    ['privacy', 'Browser privacy settings (WebRTC, cookies)', 'Dashboard → Privacy'],
     ['downloads', 'Download checks', 'Phase 6'],
     ['notifications', 'Notifications', 'Phase 8'],
   ] as const) {

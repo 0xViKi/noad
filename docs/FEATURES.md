@@ -128,11 +128,11 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Feature | Status |
 |---|---|
 | URL cleaning (remove utm_, fbclid, gclid…) | ✅ NoAd's built-in list (51 exact names, every mode, can be turned off) plus uBO Privacy's `$removeparam` rules; page and frame addresses. Chromium: needs all-sites access; parameters by pattern are not supported there |
-| WebRTC IP-leak setting | 🟡 P6: uses the browser's own setting; a mitigation, not a guarantee |
-| Third-party cookie setting | 🟡 P6: browser's own setting, shown as such |
-| Fingerprinting mitigation (Aggressive mode) | 🟡 P6: opt-in, partial, never claimed complete |
+| WebRTC IP-leak setting | ✅ Dashboard → Privacy: the browser's own setting (optional `privacy` permission), "Public address only" recommended; a mitigation, not a guarantee |
+| Third-party cookie setting | ✅ The browser's own setting, shown as such (Chromium: third-party cookies; Firefox: cookie policy). Also link-click pings, preloading, Chrome's Topics / Protected Audience / ad measurement, Firefox tracking protection and resist-fingerprinting. A setting another extension or a policy controls is shown as locked |
+| Fingerprinting mitigation | 🟡 Opt-in fingerprint guard (any mode): canvas readouts get per-page-load noise; WebGL renderer, CPU cores and device memory read as common values. Partial, never claimed complete: fonts, screen, time zone, audio and Web Workers are not covered. Firefox's resist-fingerprinting is offered too |
 | Camera / microphone / location / notification permission audit | 🟡 P6: full on Chromium; current site only on Firefox |
-| Block notification-permission spam | 🟡 P6 |
+| Block notification-permission spam | ✅ Opt-in: sites asking for notification permission get "denied" without a prompt (Notification, Push and Permissions APIs); sites already allowed keep working; paused sites are not affected |
 | Malware, phishing and cryptomining domain blocking (open threat lists such as URLhaus) | ✅ URLhaus and the phishing list (PhishTank, OpenPhish, IPThreat) in every mode, NoCoin from Medium; domain-level editions (single URLs on good hosts are not blocked); updated every 12 h; a blocked site shows a security warning; counted as "Threats" |
 | Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | 🔜 P6, with confidence level shown |
 | Fake login page warning | 🟡 P6: heuristic, with confidence level |

@@ -758,3 +758,64 @@ void test('Phase 6: a phishing site opens the blocked page with a security warni
   const o = await rpc<{ total: { threats: number } }>('stats.overview');
   assert.ok(o.total.threats >= 1, `threats: ${o.total.threats}`);
 });
+
+void test('Phase 6: page guards and the browser privacy settings', async () => {
+  await protect('privacy.update', { blockNotificationPrompts: true, fingerprintGuard: true });
+  const view = await rpc<{ guardStatus: { state: string } }>('privacy.get');
+  assert.equal(view.guardStatus.state, 'active');
+  const probe = () =>
+    ff.run<{ permission: string; cores: number; canvas: string[]; native: string }>(`
+      const w = window.wrappedJSObject ?? window;
+      const wc = w.document.createElement('canvas');
+      wc.width = 120; wc.height = 40;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#f60'; wctx.fillRect(0, 0, 120, 40);
+      wctx.fillStyle = '#069'; wctx.font = '16px sans-serif'; wctx.fillText('NoAd fingerprint', 4, 24);
+      return {
+        permission: w.Notification.permission,
+        cores: w.navigator.hardwareConcurrency,
+        canvas: [wc.toDataURL(), wc.toDataURL()],
+        native: w.Function.prototype.toString.call(w.HTMLCanvasElement.prototype.toDataURL),
+      };`);
+  let p = await (async () => {
+    for (let i = 0; i < 20; i++) {
+      await site(`/guard?${i}`);
+      const r = await probe();
+      if (r.cores === 4) return r;
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    throw new Error('the fingerprint guard did not run');
+  })();
+  assert.equal(p.permission, 'denied');
+  assert.equal(p.canvas[0], p.canvas[1]);
+  assert.match(p.native, /\[native code\]/);
+  const first = p.canvas[0];
+  await site('/guard?next');
+  p = await probe();
+  assert.notEqual(p.canvas[0], first);
+
+  // The browser's own settings, after the user allows the privacy permission.
+  await ff.switchTo(extTab);
+  await ff.run(`location.href = '${EXT}/dashboard.html#privacy';`);
+  for (let i = 0; i < 50; i++) {
+    if (
+      await ff.run<boolean>('return document.querySelector(\'[data-testid="privacy-permission"]\') !== null;')
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ff.click('[data-testid="privacy-permission"]');
+  let ids: string[] = [];
+  for (let i = 0; i < 50 && ids.length === 0; i++) {
+    ids = (await rpc<{ browser: { id: string }[] }>('privacy.get')).browser.map((s) => s.id);
+    if (ids.length === 0) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(ids.includes('webrtc') && ids.includes('resistFingerprinting'), ids.join(','));
+  await rpc('privacy.setBrowser', { id: 'webrtc', value: 'default_public_interface_only' });
+  assert.equal(
+    await ff.run<string>('return (await browser.privacy.network.webRTCIPHandlingPolicy.get({})).value;'),
+    'default_public_interface_only',
+  );
+  await rpc('privacy.setBrowser', { id: 'webrtc', value: null });
+  await protect('privacy.update', { blockNotificationPrompts: false, fingerprintGuard: false });
+});
