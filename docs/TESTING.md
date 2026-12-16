@@ -118,6 +118,8 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 
 ## Known gaps in automated coverage
 
+- The Firefox content-script budget (< 5 ms median) is enforced on local runs only. On GitHub Actions the same code measured a 3.1 ms median in one run and 5.8 ms in another, so CI fails only above 10 ms and logs the value. Chromium's 2 ms budget is enforced everywhere.
+
 - Reader view from the toolbar popup and from the keyboard shortcut: both depend on the `activeTab` grant that only a real click or key press gives, which test drivers cannot produce. The tests open Reader view over RPC with all-sites access instead, and check that an extension page without the grant is refused.
 
 - The "Grant access to all sites" button triggers a native browser permission prompt that Playwright cannot click. The probe logic for granted states is unit-tested with fakes instead.
