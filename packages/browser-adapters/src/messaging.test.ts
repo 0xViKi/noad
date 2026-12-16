@@ -26,6 +26,8 @@ const notInTest = (): never => {
 function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
   return {
     'system.ping': () => ({ pong: true, time: 1 }),
+    'cosmetic.page': () => null,
+    'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
       throw new Error('not in test');
     },

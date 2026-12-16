@@ -92,10 +92,10 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| Cosmetic filtering: hide leftover ad boxes and empty spaces | 🔜 P5 (needs site access) |
-| Site-specific and generic hiding rules, plus exceptions | 🔜 P5 |
-| Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | 🔜 P5 |
-| Works on dynamic pages and single-page apps | 🔜 P5 |
+| Cosmetic filtering: hide leftover ad boxes and empty spaces | ✅ P5.1, on sites NoAd has access to (all sites once granted at onboarding). Stylesheets are injected by the browser as user styles: the page cannot see, override or remove them |
+| Site-specific and generic hiding rules, plus exceptions | ✅ including `$generichide`, `$elemhide`, `$specifichide`; exceptions apply across lists |
+| Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | ✅ `:has`/`:not` with procedural arguments, `:has-text`, `:matches-css`, `:matches-attr`, `:matches-path`, `:matches-media`, `:min-text-length`, `:upward`, `:xpath`, `:watch-attr`, `:remove()`, `:style()`, `:remove-attr()`, `:remove-class()`. Not supported (rules dropped and counted): `:others()`, `:matches-prop()`, `:shadow-dom()`, `:-abp-properties()` |
+| Works on dynamic pages and single-page apps | ✅ one throttled observer per frame re-runs procedural filters and reports new class and id names; elements that stop matching are shown again. Frames included (`about:blank` frames not yet) |
 | Cookie-banner, newsletter-popup and sticky-overlay removal (Strong mode) | 🔜 P5 |
 | Restores scrolling when an overlay locked the page | 🔜 P5 |
 | Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |

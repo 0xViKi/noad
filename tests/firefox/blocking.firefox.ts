@@ -32,12 +32,23 @@ const HOSTS = [
 ];
 
 const hits: string[] = [];
+const COSMETIC_PAGE = `<!doctype html><title>cosmetic</title>
+<div id="specific" class="spec-ad">specific</div>
+<div id="easylist" class="ad--300x250">easylist generic</div>
+<div id="kept" class="keep-ad">excepted</div>
+<div class="card" id="sponsored">Sponsored post</div>
+<div class="card" id="normal">Ordinary post</div>
+<div class="gone" id="gone">removed</div>`;
 /** What the test list server answers for /lists/custom.txt. */
 let customList = { type: 'text/plain', body: '! Title: My rules\n||customads.test^\n' };
 const server = createServer((req, res) => {
   hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
   if (req.url === '/lists/custom.txt') {
     res.writeHead(200, { 'content-type': customList.type }).end(customList.body);
+    return;
+  }
+  if (req.url === '/cosmetic') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
   }
   if (new URL(req.url ?? '/', 'http://x').pathname.endsWith('.js')) {
@@ -267,4 +278,42 @@ void test('list analysis covers the bundled lists', async () => {
   assert.deepEqual(intel.notAnalysed, []);
   assert.equal(intel.lists.length, 11);
   assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
+});
+
+void test('cosmetic filtering: stylesheets, generic and procedural rules', async () => {
+  const imported = await rpc<{ overview: { lists: { id: string; kind: string }[] } }>('lists.importCustom', {
+    title: 'Cosmetic rules',
+    text: [
+      'news.test##.spec-ad',
+      '##.keep-ad',
+      'news.test#@#.keep-ad',
+      'news.test##.card:has-text(Sponsored)',
+      'news.test##.gone:remove()',
+    ].join('\n'),
+  });
+  await protect('protection.get', undefined);
+  await site('/cosmetic');
+  const display = (id: string) =>
+    ff.run<string | null>(
+      'const el = document.getElementById(args[0]); return el ? getComputedStyle(el).display : null;',
+      id,
+    );
+  const until = async (id: string, want: string | null) => {
+    let got: string | null = '';
+    for (let i = 0; i < 50; i++) {
+      got = await display(id);
+      if (got === want) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(got, want, id);
+  };
+  await until('specific', 'none');
+  await until('easylist', 'none'); // bundled EasyList, low-generic (surveyor)
+  await until('sponsored', 'none');
+  await until('gone', null);
+  assert.equal(await display('kept'), 'block');
+  assert.equal(await display('normal'), 'block');
+  assert.equal(await ff.run<number>('return document.styleSheets.length;'), 0);
+  const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
+  await rpc('lists.removeCustom', { id: custom.id });
 });

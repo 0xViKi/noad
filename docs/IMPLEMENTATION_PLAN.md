@@ -55,13 +55,19 @@ Exit: integration tests for subscribe, update, failed update and rollback. A mal
 Progress (2026-12-16):
 - P4.1 compact engine and P4.2 startup cache with the Chromium Full backstop: done.
 - P4.3 list manager: done. Safe update pipeline, custom lists (URL and file), rollback, Chromium DNR deltas with a reserved budget, `lists.*` RPC, hourly alarm. Exit criteria met for this part: browser tests for update, failed update, rollback and import on Chromium and Firefox; `hostile.test.ts`; the budget report is checked against the browser's own counts.
-- P4.4: done. Dashboard Lists section (search, category filter, toggles, update, rollback, held versions, add by address with a per-host request, file import, budget meter), list intelligence, uBO/AdGuard backup import with a compatibility report and undo, licence verification and `THIRD_PARTY_NOTICES`. Phase 4 is complete; Phase 5 (advanced blocking) is next.
+- P4.4: done. Dashboard Lists section (search, category filter, toggles, update, rollback, held versions, add by address with a per-host request, file import, budget meter), list intelligence, uBO/AdGuard backup import with a compatibility report and undo, licence verification and `THIRD_PARTY_NOTICES`. Phase 4 is complete.
 
 ## Phase 5: Advanced blocking
 
 Cosmetic engine (insertCSS, surveyor, procedural evaluator). Scriptlets library and injection backends. Redirect resources. HTML filtering (Firefox). Element picker. DNS filtering views and CNAME uncloaking (Firefox). Per-site policies. Profiles. Request logger (memory ring buffer, observed versus inferred attribution, export to JSON and CSV, rule creation).
 
 Exit: browser fixtures for banners, modals, sticky overlays, SPA navigation and false positives all pass on Chrome and Firefox. Content-script performance is within budget.
+
+Progress:
+
+- P5.1: done. Cosmetic engine (bundles, per-page lookup, cross-list exceptions, `$generichide` & co.), stylesheet safety checks, procedural filters, the surveyor, `scripting.insertCSS` from the background, content script; Chromium and Firefox browser tests.
+- P5.2 next: uBlock Origin's scriptlets and redirect resources (GPL-3.0), vendored at a pinned release with a hash check; MAIN-world injection at navigation commit; `$redirect` on both engines.
+- Then: P5.3 element picker; P5.4 request logger; P5.5 per-site controls and profiles, DNS view, CNAME uncloaking and HTML filtering (Firefox), banner and overlay fixtures, content-script performance budget.
 
 ## Phase 6: Privacy and security
 

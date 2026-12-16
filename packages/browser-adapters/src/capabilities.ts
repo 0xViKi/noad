@@ -274,6 +274,25 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     );
   }
 
+  // Cosmetic filtering: content scripts plus insertCSS, both need site access.
+  {
+    const g = gated(await perm('scripting'), has(api, 'scripting'), 'Requested with cosmetic filtering.');
+    entries.push(
+      g
+        ? entry('cosmetic', 'Cosmetic filtering (element hiding)', g.level, g.detail)
+        : hostAccess.allSites
+          ? entry('cosmetic', 'Cosmetic filtering (element hiding)', 'full', 'Runs on every site.')
+          : entry(
+              'cosmetic',
+              'Cosmetic filtering (element hiding)',
+              'needs-permission',
+              hostAccess.origins.length > 0
+                ? 'Runs only on the sites NoAd has access to. Grant all-sites access to hide ads everywhere.'
+                : 'Needs site access: grant all-sites access to hide ads on pages.',
+            ),
+    );
+  }
+
   // MAIN-world scripting (scriptlets)
   {
     const minVersion = isFirefox ? 128 : 111;

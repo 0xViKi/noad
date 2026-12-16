@@ -18,17 +18,25 @@ export const GECKO_ID = 'noad@noad-extension';
 
 /** Permissions per target. Each must be justified in docs/PERMISSIONS.md. */
 export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
-  chromium: ['storage', 'activeTab', 'alarms', 'declarativeNetRequest', 'declarativeNetRequestFeedback'],
+  chromium: [
+    'storage',
+    'activeTab',
+    'alarms',
+    'scripting',
+    'declarativeNetRequest',
+    'declarativeNetRequestFeedback',
+  ],
   'chromium-full': [
     'storage',
     'activeTab',
     'alarms',
+    'scripting',
     'webRequest',
     'webRequestBlocking',
     'declarativeNetRequest',
     'declarativeNetRequestFeedback',
   ],
-  firefox: ['storage', 'activeTab', 'alarms', 'webRequest', 'webRequestBlocking'],
+  firefox: ['storage', 'activeTab', 'alarms', 'scripting', 'webRequest', 'webRequestBlocking'],
 };
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
 
@@ -62,6 +70,15 @@ export function buildManifest(target: Target, version: string): Record<string, u
     icons: ICONS,
     action: { default_popup: 'popup.html', default_title: BRAND.name, default_icon: ICONS },
     permissions: [...PERMISSIONS[target]],
+    // Runs only where NoAd has host access (all sites once granted at onboarding).
+    content_scripts: [
+      {
+        matches: ['http://*/*', 'https://*/*'],
+        js: ['content.js'],
+        run_at: 'document_start',
+        all_frames: true,
+      },
+    ],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
   const options =

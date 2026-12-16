@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-16. Phase 4, Filter-list management, is **complete** (P4.1 compact engine, P4.2 startup cache with the Chromium Full DNR backstop, P4.3 runtime list updates, P4.4 Lists dashboard, list analysis, backup import and licences). Next: Phase 5, advanced blocking (cosmetic filtering, element picker, redirect resources)._
+_Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**. P5.1 cosmetic filtering is done. Next: P5.2, scriptlets and redirect resources (uBlock Origin's, vendored at a pinned release), then the element picker, the request logger and per-site controls. Phase 4 (filter-list management) is complete._
 
 ## What works today (verified)
 
@@ -31,6 +31,7 @@ _Last updated: 2026-12-16. Phase 4, Filter-list management, is **complete** (P4.
 | List analysis (`lists.intelligence`): distinct rules, rules per list and unique to it, overlap, near-duplicate, invalid-rule, stale, oversized and suspicious-source warnings; cached per list versions | 5 unit tests + service test; on the 11 bundled lists: 311,458 distinct rules, profiled in 1.3 s (Node); Firefox end-to-end; Chromium browser test (Chromium Standard analyses only lists it has downloaded) |
 | uBlock Origin / AdGuard backup import: preview with a compatibility report (imported / approximated / unsupported / skipped), lists mapped to the catalogue or subscribed by address, user rules, trusted sites; configuration saved first, undo restores it (`config.backups`, `config.restore`) | 10 parser tests (incl. hostile input) + service and storage tests; Chromium browser test: uBO backup preview, apply, undo |
 | Licences: bundled list headers checked against the catalogue (test and `lists:update`); `THIRD_PARTY_NOTICES.md`, `LICENSE` and dependency licence texts in every build | integration test |
+| Cosmetic filtering (`cosmetic-engine`, `CosmeticService`): per-list bundles (shipped for bundled versions, compiled and cached for downloads and custom lists), domain-scoped and generic hiding with a class/id surveyor, cross-list exceptions, `$generichide`/`$elemhide`/`$specifichide`, `:style()`, procedural filters re-run on DOM changes; stylesheets injected as user styles; capability report entry | 18 unit tests (stylesheet safety, procedural parser, index semantics, the bundled lists, service); Chromium browser test (specific, EasyList generic, low and high generic, exceptions, false positives, 7 procedural operators, a frame, content added later, un-hiding, pause, global switch); Firefox end-to-end |
 | Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
 | CI workflow: format, lint, typecheck, unit + integration + differential tests, prod dependency audit, build, package, web-ext lint, Chromium and Firefox end-to-end tests, artifact upload | GitHub Actions, with a manual SHA-256 checkout step |
 
@@ -41,7 +42,7 @@ _Last updated: 2026-12-16. Phase 4, Filter-list management, is **complete** (P4.
 | Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
 | Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
-| Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
+| Cosmetic filtering | Works on `http`/`https` frames NoAd has access to; `about:blank` and `srcdoc` frames get nothing yet. Stylesheets are injected when the content script asks at `document_start`, so a heavy page may show an ad for a moment before it is hidden; injecting at navigation commit comes with P5.2. Scriptlet rules are indexed but not run (P5.2). |
 | Dashboard | Overview and Filter lists; the other sections arrive with their features. |
 | Chromium Full list updates | Engine refresh and the `disable-only` backstop delta are unit-tested; not yet run in policy-installed Chrome. |
 | Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
@@ -50,7 +51,7 @@ _Last updated: 2026-12-16. Phase 4, Filter-list management, is **complete** (P4.
 
 ## Not started
 
-Phases 5–10: cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
+Phases 5 (rest)–10: scriptlets and redirect resources, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 

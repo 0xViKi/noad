@@ -18,6 +18,7 @@ import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.ts';
 import { CATALOG } from '../packages/catalog/src/index.ts';
+import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
 import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -60,7 +61,12 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
 
 async function engineBuildId(): Promise<string> {
   const h = createHash('sha256');
-  for (const dir of ['packages/rule-parser/src', 'packages/filter-engine/src', 'packages/shared-types/src']) {
+  for (const dir of [
+    'packages/rule-parser/src',
+    'packages/filter-engine/src',
+    'packages/shared-types/src',
+    'packages/cosmetic-engine/src',
+  ]) {
     const files = (await readdir(`${root}${dir}`))
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
       .sort();
@@ -125,6 +131,26 @@ for (const target of targets) {
     },
   });
 
+  // 2b. Content script (single file, isolated world).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/content/index.ts`,
+        formats: ['iife'],
+        name: 'noadContent',
+        fileName: () => 'content.js',
+      },
+    },
+  });
+
   // 3. Filtering data: static DNR rulesets (both Chromium builds) and list
   // snapshots for the in-memory engine (webRequest targets).
   if (target !== 'firefox') {
@@ -137,6 +163,13 @@ for (const target of targets) {
     for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
   }
   await copyFile(`${LISTS_DIR}/lists.lock.json`, `${outDir}/lists.lock.json`);
+  // Cosmetic bundles for the bundled list versions (every target: Chromium
+  // Standard ships no list text, and the others skip parsing at startup).
+  await mkdir(`${outDir}/cosmetics`, { recursive: true });
+  for (const e of CATALOG) {
+    const bundle = compileListCosmetics(e.id, await readFile(`${LISTS_DIR}/${e.id}.txt`, 'utf8'), target);
+    await writeFile(`${outDir}/cosmetics/${e.id}.json`, JSON.stringify(bundle));
+  }
 
   // Licences: NoAd's, the notices, and each shipped component's full text.
   await copyFile(`${root}LICENSE`, `${outDir}/LICENSE`);

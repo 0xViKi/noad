@@ -47,23 +47,25 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 
 ## Current results (2026-12-16, Linux container)
 
-- Unit and integration: 326 tests, all passing. New in P4.4: list analysis, backup import (uBO and AdGuard fixtures, hostile input), configuration backup and restore, and licence checks (`tests/integration/licenses.test.ts`). New in P4.3: the list update pipeline (fetch limits, sniffing, includes, gates, versions, rollback, held versions, schedule), a hostile-input suite (`filter-list-manager/src/hostile.test.ts`: insecure redirects, include traversal and loops, lying length headers, pathological lines, junk padding, hostile ids and URLs, binary/HTML imports), config v3 migration, the `lists.*` RPC service, DNR delta computation and allocation, the delta provider (regex checks, caching) and the DNR backend's delta handling. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
-- Chromium (bundled Chromium 158): 13 Playwright tests, all passing (also with `--repeat-each 2`). They cover the foundation smoke tests, popup and dashboard against live data, DNR blocking with the real lists, and list updates:
+- Unit and integration: 344 tests, all passing. New in P5.1: cosmetic stylesheet safety (hostile selectors and declarations), the procedural parser, cosmetic index semantics (exceptions across lists, `$generichide` & co., entities, exclusions), the bundled lists, and the background `CosmeticService`. New in P4.4: list analysis, backup import (uBO and AdGuard fixtures, hostile input), configuration backup and restore, and licence checks (`tests/integration/licenses.test.ts`). New in P4.3: the list update pipeline (fetch limits, sniffing, includes, gates, versions, rollback, held versions, schedule), a hostile-input suite (`filter-list-manager/src/hostile.test.ts`: insecure redirects, include traversal and loops, lying length headers, pathological lines, junk padding, hostile ids and URLs, binary/HTML imports), config v3 migration, the `lists.*` RPC service, DNR delta computation and allocation, the delta provider (regex checks, caching) and the DNR backend's delta handling. This includes the differential test: 213,114 requests over the 11 bundled lists, 99.987% agreement with Ghostery, and every disagreement explained (`docs/DIFFERENTIAL.md`).
+- Chromium (bundled Chromium 158): 14 Playwright tests, all passing. Tests that need content scripts load a copy of the build whose manifest grants all-sites access, because Playwright cannot click the browser's permission prompt (`allSites` fixture option). They cover the foundation smoke tests, popup and dashboard against live data, DNR blocking with the real lists, and list updates:
   - modes;
   - global switch and site pause;
   - statistics, counted from real DNR matches;
   - an EasyList update served through Playwright's router (the service worker's request is intercepted; nothing leaves the machine): the removed rule stops blocking, the added one blocks, the budget report equals the browser's own counts, an HTML download is refused with the version kept, and rollback restores the bundled rules with no dynamic or disabled rules left;
   - a custom list imported from text blocks, is counted in statistics and can be removed;
   - the Filter lists page: turning a list off, updating, rolling back, importing a file, analysing lists;
-  - a uBlock Origin backup: preview, apply (its custom list served by the router), undo.
-- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 7 tests, all passing. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
+  - a uBlock Origin backup: preview, apply (its custom list served by the router), undo;
+  - cosmetic filtering on a fixture page: specific, EasyList generic, low and high generic rules, an exception, a false positive, seven procedural operators, a frame, content added after load, un-hiding, site pause and the global switch.
+- Firefox 162 (conda-forge build, headless) with geckodriver 0.37.1: 8 tests, all passing. On GitHub Actions they also pass with the runner's Firefox 161. They cover:
   - onboarding grants all-sites access;
   - Medium blocks ads and trackers with the full engine and strips `gclid`, so the server sees the cleaned URL;
   - Light and Aggressive mode, including a blocked top-level navigation that never reaches the server;
   - site pause and the global switch;
   - statistics;
   - a custom list subscribed by URL from the local server (loopback HTTP), a refused bad update, and removal;
-  - list analysis over the 11 bundled lists.
+  - list analysis over the 11 bundled lists;
+  - cosmetic filtering: specific, EasyList generic (surveyor), procedural, `:remove()` and an exception.
 - `web-ext lint` (Firefox build): 0 errors, 4 expected warnings:
   - 2× `data_collection_permissions`: unknown to Firefox 128–139, which ignore the key; it is required for current AMO policy.
   - 2× `UNSAFE_VAR_ASSIGNMENT` inside React DOM's internal code. Our code cannot use `innerHTML`; ESLint forbids it.

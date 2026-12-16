@@ -11,6 +11,7 @@ import type { ListSelection } from '@noad/catalog';
 import type { ListManager } from '@noad/filter-list-manager';
 import type { Config } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
+import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { StatsRecorder } from './stats.ts';
 
@@ -24,6 +25,8 @@ export interface BackgroundDeps {
   /** Created synchronously by the caller (webRequest listeners must exist before any await). */
   backend: EnforcementBackend;
   stats: StatsRecorder;
+  /** Cosmetic filtering; without it content scripts get nothing. */
+  cosmetics?: CosmeticService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
 }
@@ -77,6 +80,8 @@ export function createRpcHandlers(
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
+    'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
+    'cosmetic.generic': ({ keys }, ctx) => deps.cosmetics?.generic(ctx, keys) ?? { injected: 0 },
     // Probed on every call: permissions can change at any time from browser UI.
     'capabilities.get': () => probeCapabilities({ api, target, env }),
     'config.get': async () => {

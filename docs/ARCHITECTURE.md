@@ -308,12 +308,19 @@ Deltas share a budget kept below the browser's limits, leaving room for user rul
 
 | Rule class | Mechanism | Timing |
 |---|---|---|
-| Specific hide (`example.com##.ad`) | background builds a per-hostname stylesheet, injected via `scripting.insertCSS` (user origin) on `webNavigation.onCommitted` | before first paint in most cases |
+| Specific hide (`example.com##.ad`) | background builds a per-hostname stylesheet, injected via `scripting.insertCSS` (user origin) when the frame's content script asks at `document_start` (P5.1; injecting on `webNavigation.onCommitted` comes with scriptlets) | before first paint in most cases |
 | Generic low-specificity (`##.ad`, `###banner`) | content-script *surveyor* collects the page's ids and classes (batched, idle-time) and asks for matching generic selectors | incremental |
 | Generic high-specificity (complex selectors) | one shared stylesheet, unless `#@#`, `$generichide` or `$elemhide` apply | at commit |
 | Procedural (`:has-text`, `:upward`, `:matches-css`, `:xpath`, `:min-text-length`, `:remove()`, `:style()`) | content-script evaluator with **one** throttled `MutationObserver` per frame (rAF-batched, budgeted per frame) | dynamic |
 | Scriptlets (`##+js(...)`) | bundled scriptlets run in the MAIN world (see the capability matrix for per-browser mechanisms) | `document_start` |
 | HTML filters (`##^`) | Firefox `filterResponseData` only | response stream |
+
+**Implementation (P5.1).** `packages/cosmetic-engine` compiles each list into a JSON bundle, shipped as `cosmetics/<id>.json` for the bundled list versions (Chromium Standard ships no list text) and compiled in the background, then cached per version, for downloaded and custom lists. The background's `CosmeticService` (`packages/core/src/cosmetics.ts`) merges the enabled lists and answers two content-script methods, always for the sender's own frame as the browser reports it:
+
+- `cosmetic.page`: injects the frame's stylesheet (domain-scoped hides, high-generic hides, `:style()` rules, and attribute rules for procedural hiding) and returns the procedural filters plus a random attribute token;
+- `cosmetic.generic`: given the class and id names the surveyor found, injects the matching low-generic selectors.
+
+Every selector becomes its own `selector{display:none!important}` rule, so an invalid one only loses itself. Selectors and declarations are checked first: no braces, comments, unbalanced strings or brackets, `url()`, `@import` or `image-set()`. Exceptions (`#@#`) apply across lists. `$elemhide`, `$generichide`, `$specifichide` and `$document` exceptions are matched by a small filter engine built from those rules alone. Scriptlet rules are indexed but not run until P5.2. Not yet handled: `about:blank` and `srcdoc` frames (no hostname of their own), `:others()`, `:matches-prop()`, `:shadow-dom()` and `:-abp-properties()` (dropped with a reason).
 
 Functional preservation:
 

@@ -1,0 +1,21 @@
+export {
+  BUNDLE_FORMAT,
+  compileBundle,
+  isBundle,
+  type CosmeticBundle,
+  type CosmeticEntry,
+  type EntryKind,
+} from './bundle.ts';
+export { compileListCosmetics, emptyBundle } from './compile-list.ts';
+export { CosmeticIndex, type CosmeticIndexStats, type PageCosmetics } from './cosmetic-index.ts';
+export { hideCss, isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
+export {
+  containsProcedural,
+  parseProcedural,
+  type ProceduralAction,
+  type ProceduralFilter,
+  type ProceduralParse,
+  type ProceduralSelector,
+  type ProceduralTask,
+  type TextPattern,
+} from './procedural.ts';

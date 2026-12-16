@@ -26,8 +26,8 @@
 | 14 | List intelligence (duplicates, overlap, invalid, stale, suspicious) | ✅ | ✅ | IR analysis | 4 | done |
 | 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | done |
 | **Advanced blocking** |
-| 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | planned |
-| 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | planned |
+| 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | done (P5.1) |
+| 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | done (P5.1) |
 | 18 | Scriptlet injection | 🔌 🟡 | 🔌 | MAIN world / userScripts | 5 | planned |
 | 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
 | 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | planned |

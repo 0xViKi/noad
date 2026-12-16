@@ -18,6 +18,8 @@ export interface RpcCallContext {
   frameId: number | undefined;
   /** Browser-provided URL of the calling document. */
   url: string | undefined;
+  /** Browser-provided URL of the sender's tab (its top-level page), for content scripts. */
+  tabUrl?: string | undefined;
 }
 
 export type RpcHandlers = {
@@ -83,6 +85,7 @@ export async function dispatchRpc(
     tabId: sender.tab?.id,
     frameId: sender.frameId,
     url: sender.url,
+    tabUrl: sender.tab?.url,
   };
   try {
     const handler = handlers[method] as (p: unknown, c: RpcCallContext) => unknown;

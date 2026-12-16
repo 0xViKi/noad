@@ -9,6 +9,7 @@ import {
   ProtectionPatchSchema,
   type Config,
 } from './config.ts';
+import type { FrameCosmetics } from './cosmetic.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
 import type {
@@ -40,9 +41,23 @@ const NoParams = v.optional(v.strictObject({}));
 /** Largest list text accepted from a file import (characters). */
 export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
 const ListIdParams = v.strictObject({ id: ListIdSchema });
+/** Classes and ids one `cosmetic.generic` call may report. */
+export const MAX_GENERIC_KEYS = 1000;
 
 export const RPC_METHODS = {
   'system.ping': { params: NoParams, allowedFrom: ['extension-page', 'content-script'] },
+  // Content scripts: page-scoped and read-only. The page is the sender's own frame
+  // (tab, frame and URL from the browser), never something the script names.
+  'cosmetic.page': { params: NoParams, allowedFrom: ['content-script'] },
+  'cosmetic.generic': {
+    params: v.strictObject({
+      keys: v.pipe(
+        v.array(v.pipe(v.string(), v.maxLength(256), v.regex(/^[.#][^\s]+$/))),
+        v.maxLength(MAX_GENERIC_KEYS),
+      ),
+    }),
+    allowedFrom: ['content-script'],
+  },
   'capabilities.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.update': { params: ConfigPatchSchema, allowedFrom: ['extension-page'] },
@@ -147,6 +162,8 @@ export interface RpcResults {
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
   'lists.intelligence': ListIntelligence;
+  'cosmetic.page': FrameCosmetics | null;
+  'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;
   'config.backups': { key: string; savedAt: number }[];
