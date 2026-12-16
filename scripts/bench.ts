@@ -12,11 +12,17 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
 import { listsForMode } from '../packages/catalog/src/index.ts';
-import { FilterEngine, type FilterRequest } from '../packages/filter-engine/src/index.ts';
+import {
+  compileSegment,
+  deserializeSegment,
+  FilterEngine,
+  type FilterRequest,
+  serializeSegment,
+} from '../packages/filter-engine/src/index.ts';
 import { compileDnr } from '../packages/rule-compiler/src/index.ts';
 import { defaultPreprocessorEnv, parseList } from '../packages/rule-parser/src/index.ts';
 import type { NetworkRule } from '../packages/shared-types/src/index.ts';
-import { buildCorpus, GHOSTERY_TYPE } from '../tests/differential/differential.ts';
+import { buildCorpus, GHOSTERY_TYPE, type Sample } from '../tests/differential/differential.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const ids = process.argv.slice(2);
@@ -64,27 +70,57 @@ console.log(`node ${process.version}, ${process.platform}/${process.arch}\n`);
 
 // --- NoAd -----------------------------------------------------------------
 const env = defaultPreprocessorEnv('chromium', 'webrequest');
-let base = heap();
-const [rules, tParse] = time(() =>
-  lists.flatMap(
-    (l) => parseList(l.text, { listId: l.id, layer: 'subscription', env, maxDiagnostics: 0 }).network,
-  ),
+/** Parses and compiles one list at a time, as the extension does; returns only the snapshots. */
+function compileAll(): {
+  snapshots: ArrayBuffer[];
+  corpus: Sample[];
+  ruleCount: number;
+  tParse: number;
+  tCompile: number;
+} {
+  const all: NetworkRule[] = [];
+  const snapshots: ArrayBuffer[] = [];
+  let tParse = 0;
+  let tCompile = 0;
+  for (const l of lists) {
+    const [network, tp] = time(
+      () => parseList(l.text, { listId: l.id, layer: 'subscription', env, maxDiagnostics: 0 }).network,
+    );
+    const [seg, tc] = time(() => compileSegment(l.id, 'subscription', network));
+    tParse += tp;
+    tCompile += tc;
+    snapshots.push(serializeSegment(seg));
+    all.push(...network);
+  }
+  return { snapshots, corpus: buildCorpus(all), ruleCount: all.length, tParse, tCompile };
+}
+const compiled = compileAll();
+const { corpus, ruleCount, tParse, tCompile } = compiled;
+let snapshots = compiled.snapshots;
+const base = heap();
+const [noad, tRestore] = time(
+  () =>
+    new FilterEngine(
+      snapshots.map((b) => deserializeSegment(b)),
+      true,
+    ),
 );
-const [noad, tBuild] = time(() => new FilterEngine(rules));
-const noadHeap = heap() - base;
+// The restored segments are views on the snapshot buffers, which stay alive with the engine.
+const snapshotBytes = snapshots.reduce((n, b) => n + b.byteLength, 0);
+const noadHeap = heap() - base + snapshotBytes;
+snapshots = [];
 
 // --- Ghostery -------------------------------------------------------------
 const ghosteryText = lists
   .map((l) => l.text.replace(/^(?:0\.0\.0\.0|127\.0\.0\.1)[ \t]+([^\s#]+)[ \t]*(?:#.*)?$/gm, '||$1^'))
   .join('\n');
-base = heap();
+const ghosteryBase = heap();
 const [ghostery, tGhostery] = time(() =>
   FiltersEngine.parse(ghosteryText, { loadCosmeticFilters: false, loadNetworkFilters: true }),
 );
-const ghosteryHeap = heap() - base;
+const ghosteryHeap = heap() - ghosteryBase;
 
 // --- Matching -------------------------------------------------------------
-const corpus = buildCorpus(rules);
 const noadReqs: FilterRequest[] = corpus.map((s) => ({
   url: s.url,
   type: s.type,
@@ -96,15 +132,20 @@ const ghosteryRaw = corpus.map((s) => ({
   ...(s.initiator ? { sourceUrl: s.initiator } : {}),
 }));
 
-function measure(match: (i: number) => void): ReturnType<typeof percentiles> {
+function measure(match: (i: number) => void): ReturnType<typeof percentiles> & { p99Best: number } {
   for (let i = 0; i < corpus.length; i++) match(i); // warm-up
   const out = new Float64Array(corpus.length);
-  for (let i = 0; i < corpus.length; i++) {
-    const t = performance.now();
-    match(i);
-    out[i] = performance.now() - t;
+  const best = new Float64Array(corpus.length).fill(Infinity);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < corpus.length; i++) {
+      const t = performance.now();
+      match(i);
+      const d = performance.now() - t;
+      if (pass === 0) out[i] = d;
+      best[i] = Math.min(best[i] as number, d);
+    }
   }
-  return percentiles(out);
+  return { ...percentiles(out), p99Best: percentiles(best).p99 };
 }
 // Request parsing (URL, hostname, party) is part of the cost for both engines.
 const mNoad = measure((i) => void noad.match(noadReqs[i]!));
@@ -131,13 +172,16 @@ for (const l of lists) {
 const row = (k: string, a: string, b: string) =>
   console.log(`${k.padEnd(26)}${a.padStart(14)}${b.padStart(14)}`);
 row('', 'NoAd', 'Ghostery');
-row('network rules', String(rules.length), '-');
+row('network rules', String(ruleCount), '-');
 row('parse', ms(tParse), '-');
-row('engine build', ms(tBuild), '-');
-row('parse + build', ms(tParse + tBuild), ms(tGhostery));
+row('compile segments', ms(tCompile), '-');
+row('parse + build', ms(tParse + tCompile), ms(tGhostery));
+row('snapshot size', mib(snapshotBytes), '-');
+row('restore from snapshot', ms(tRestore), '-');
 row('retained memory', mib(noadHeap), mib(ghosteryHeap));
 row(`match mean (${corpus.length})`, us(mNoad.mean), us(mGhostery.mean));
 row('match p50', us(mNoad.p50), us(mGhostery.p50));
 row('match p99', us(mNoad.p99), us(mGhostery.p99));
+row('match p99, best of 3 runs', us(mNoad.p99Best), us(mGhostery.p99Best));
 row('match max', ms(mNoad.max), ms(mGhostery.max));
 console.log(`\nDNR compile (per list, all lists): ${ms(tDnr)} for ${dnrRules} rules`);
