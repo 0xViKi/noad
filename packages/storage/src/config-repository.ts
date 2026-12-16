@@ -411,6 +411,28 @@ export class ConfigRepository {
     return (await this.changeWithBackup(() => restored)).config;
   }
 
+  /**
+   * Replaces the configuration with one from a NoAd backup file. It goes
+   * through the same migrations and validation as stored data; the current
+   * configuration is saved as a backup first. `keep` carries over what the
+   * file must not change (for example, onboarding state).
+   */
+  async importConfig(
+    data: unknown,
+    keep: (current: Config, imported: Config) => Config = (_c, i) => i,
+  ): Promise<{ config: Config; backupKey: string }> {
+    const outcome = migrate(data, this.#opts);
+    if (outcome.status !== 'ok') {
+      throw new Error(
+        outcome.status === 'newer'
+          ? 'The file was made by a newer version of NoAd.'
+          : `The file has no valid NoAd settings${'reason' in outcome ? `: ${outcome.reason}` : '.'}`,
+      );
+    }
+    const imported = outcome.value;
+    return this.changeWithBackup((current) => keep(current, imported));
+  }
+
   markOnboardingComplete(): Promise<Config> {
     return this.#mutate((current) => ({ ...current, onboarding: { completedAt: this.#now() } }));
   }

@@ -1,6 +1,7 @@
 import type { PageReports } from './page-reports.ts';
 import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
+  browserStorageArea,
   getHostAccess,
   isSitePaused,
   listenForRpc,
@@ -18,7 +19,7 @@ import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
-import { checkLoggerFilter, observeRequests } from './logger.ts';
+import { checkLoggerFilter, checkUserRule, observeRequests } from './logger.ts';
 import { PrivacyService } from './privacy.ts';
 import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
@@ -52,6 +53,8 @@ export interface BackgroundDeps {
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
   /** The security (threat) list that blocks this host as a page, if any (download checks). */
   threatList?(host: string): Promise<string | null>;
+  /** When the background script started: `performance.now()` and epoch ms (Performance section). */
+  startedAt?: { perf: number; epoch: number };
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -83,6 +86,8 @@ export class ProtectionController {
   selection: ((config: Config) => Promise<ListSelection>) | null = null;
   /** Run after each sync with the configuration it applied (page guards follow pauses). */
   readonly afterSync: ((config: Config) => Promise<void>)[] = [];
+  /** `performance.now()` when the first sync finished with filtering ready. */
+  readyAt: number | null = null;
 
   constructor(deps: Pick<BackgroundDeps, 'config' | 'backend'>) {
     this.#deps = deps;
@@ -96,6 +101,7 @@ export class ProtectionController {
       const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
       await this.#deps.backend.apply({ ...config.protection, sites }, lists);
       for (const after of this.afterSync) await after(config).catch(() => undefined);
+      if (this.readyAt === null && this.#deps.backend.status().ready) this.readyAt = performance.now();
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -171,6 +177,7 @@ export function createRpcHandlers(
       const next = await config.update(patch);
       // Turning the per-site breakdown off deletes what it kept.
       await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
+      await stats.setRetention(next.stats.retentionDays);
       return next;
     },
     'onboarding.complete': () => config.markOnboardingComplete(),
@@ -202,6 +209,17 @@ export function createRpcHandlers(
     'security.site': ({ tabId }) => S().site(tabId),
     'security.check': ({ url }) => S().checkAddress(url),
     'security.downloads': () => S().downloads(),
+    'perf.get': async () => {
+      const started = deps.startedAt;
+      return {
+        startupMs:
+          started && protection.readyAt !== null ? Math.round(protection.readyAt - started.perf) : null,
+        startedAt: started?.epoch ?? 0,
+        engine: deps.backend.perf?.() ?? null,
+        contentScripts: deps.pages?.costSummary() ?? null,
+        storageBytes: await browserStorageArea(deps.api.storage.local).bytesInUse(),
+      };
+    },
     'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
@@ -253,12 +271,19 @@ export function createRpcHandlers(
     'backup.preview': ({ text }) => L().previewBackup(text),
     'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
     'config.backups': () => config.backups(),
+    'backup.export': () => L().exportBackup(),
+    'backup.import': ({ text }) => L().importBackup(text),
     'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
     'picker.start': ({ tabId }) => P().start(tabId),
     'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
+    'myFilters.addRule': async ({ filter }) => {
+      const check = checkUserRule(filter);
+      if (!check.ok) throw new Error(check.error);
+      return { filters: await L().addMyFilter(check.filter) };
+    },
     'myFilters.add': async ({ filter }) => {
       const check = checkLoggerFilter(filter);
       if (!check.ok) throw new Error(check.error);
@@ -313,7 +338,10 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
-  protection.afterSync.push((config) => deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown));
+  protection.afterSync.push(async (config) => {
+    await deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown);
+    await deps.stats.setRetention(config.stats.retentionDays);
+  });
   // All-sites access decides whether the guards can run.
   deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
   deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));

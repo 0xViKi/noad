@@ -345,6 +345,10 @@ export function ReaderPage() {
   };
   return (
     <div className="flex flex-col gap-4" data-testid="reader-page">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Reader view</h1>
+        <p className="text-muted text-sm">How articles look in Reader view, by default and per site.</p>
+      </header>
       {error && (
         <p role="alert" className="text-crimson text-sm">
           {error}

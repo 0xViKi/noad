@@ -9,3 +9,4 @@ export * from './site-policy.ts';
 export * from './dnr-lookup.ts';
 export * from './response-filter.ts';
 export * from './browser-privacy.ts';
+export * from './timings.ts';

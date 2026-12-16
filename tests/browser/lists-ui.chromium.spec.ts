@@ -75,7 +75,7 @@ test.describe('Dashboard: filter lists', () => {
         body: `# Title: StevenBlack/hosts\n${Array.from({ length: 200 }, (_, i) => `0.0.0.0 ad${i}.test`).join('\n')}\n`,
       }),
     );
-    const page = await openExtensionPage('dashboard.html#lists');
+    const page = await openExtensionPage('dashboard.html#import-export');
     await waitReady(page);
     await page.getByTestId('backup-file').setInputFiles(UBO_BACKUP);
     const preview = page.getByTestId('import-preview');

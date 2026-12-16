@@ -1,3 +1,5 @@
+/** Start of this background run (Dashboard → Performance: start-up time). */
+const STARTED_AT = { perf: performance.now(), epoch: Date.now() };
 import {
   type BlockingIdIndex,
   DnrBackend,
@@ -540,6 +542,7 @@ if (target === 'chromium-full') {
 
 const configRepo = new ConfigRepository(browserStorageArea(api.storage.local));
 startBackground({
+  startedAt: STARTED_AT,
   api,
   target,
   config: configRepo,

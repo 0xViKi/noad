@@ -4,8 +4,8 @@
  * site marks the page as not free to read. Cleared when the tab loads a new
  * page or closes.
  */
-import type { RpcCallContext } from '@noad/browser-adapters';
-import type { ContentCost, PageInfo } from '@noad/shared-types';
+import { type RpcCallContext, summarize } from '@noad/browser-adapters';
+import type { ContentCost, PageInfo, TimingSummary } from '@noad/shared-types';
 
 const MAX_FRAMES = 50;
 const MAX_TABS = 500;
@@ -42,6 +42,13 @@ export class PageReports {
   info(tabId: number): PageInfo {
     const t = this.#tabs.get(tabId);
     return { paywall: t?.paywall ?? false, contentCost: t ? [...t.frames] : [] };
+  }
+
+  /** Main-thread cost per frame over every open tab NoAd has a report from. */
+  costSummary(): TimingSummary | null {
+    const ms: number[] = [];
+    for (const t of this.#tabs.values()) for (const f of t.frames) ms.push(f.ms);
+    return summarize(ms);
   }
 
   forgetTab(tabId: number): void {

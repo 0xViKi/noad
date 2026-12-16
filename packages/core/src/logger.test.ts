@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Decision } from '@noad/filter-engine';
-import { RequestLogger, checkLoggerFilter, describeDnrRule, type LoggedRequest } from './logger.ts';
+import {
+  RequestLogger,
+  checkLoggerFilter,
+  checkUserRule,
+  describeDnrRule,
+  type LoggedRequest,
+} from './logger.ts';
 
 const decision = (action: Decision['action'], raw = '||ads.example^', exception = false): Decision =>
   ({
@@ -214,5 +220,21 @@ describe('describeDnrRule', () => {
         condition: { urlFilter: '|http' },
       }),
     ).toBe('remove parameters: |http');
+  });
+});
+
+describe('checkUserRule (Dashboard → Rules)', () => {
+  it('accepts network and cosmetic rules, refuses scriptlets, comments and junk', () => {
+    expect(checkUserRule(' ||ads.example^ ')).toEqual({ ok: true, filter: '||ads.example^' });
+    expect(checkUserRule('example.com##.banner')).toEqual({ ok: true, filter: 'example.com##.banner' });
+    expect(checkUserRule('@@||cdn.example^$script')).toMatchObject({ ok: true });
+    expect(checkUserRule('example.com##+js(set-constant, a, 1)')).toEqual({
+      ok: false,
+      error: 'Scriptlet rules run only from trusted lists, not from My filters.',
+    });
+    expect(checkUserRule('! comment')).toMatchObject({ ok: false, error: /comment/ });
+    expect(checkUserRule('')).toMatchObject({ ok: false, error: /empty/ });
+    expect(checkUserRule('a\nb')).toMatchObject({ ok: false, error: /one rule/ });
+    expect(checkUserRule('||a.example^$unknownoption')).toMatchObject({ ok: false, error: /cannot read/ });
   });
 });

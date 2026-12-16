@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { ProtectionState, StatsOverview } from '@noad/shared-types';
+import { type ComponentType, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import type { Config, ProtectionState, StatsOverview, UiMode } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
 import {
   Button,
@@ -14,15 +14,6 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { DnsPage } from './dns.tsx';
-import { PrivacyPage } from './privacy.tsx';
-import { SecurityPage } from './security.tsx';
-import { ReaderPage } from './reader.tsx';
-import { ListsPage } from './lists.tsx';
-import { LoggerPage } from './logger.tsx';
-import { ProfilesPage } from './profiles.tsx';
-import { SitesPage } from './sites.tsx';
-import { StatisticsPage } from './statistics.tsx';
 import { mount } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -306,30 +297,105 @@ function Overview() {
   );
 }
 
+/** Each section is its own chunk, loaded when first opened. */
+const section = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+
 const SECTIONS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'statistics', label: 'Statistics' },
-  { id: 'lists', label: 'Filter lists' },
-  { id: 'sites', label: 'Sites' },
-  { id: 'profiles', label: 'Profiles' },
-  { id: 'privacy', label: 'Privacy' },
-  { id: 'security', label: 'Security' },
-  { id: 'reader', label: 'Reader view' },
-  { id: 'dns', label: 'DNS' },
-  { id: 'logger', label: 'Logger' },
+  { id: 'overview', label: 'Overview', advanced: false, Page: null },
+  {
+    id: 'statistics',
+    label: 'Statistics',
+    advanced: false,
+    Page: section(() => import('./statistics.tsx'), 'StatisticsPage'),
+  },
+  {
+    id: 'privacy',
+    label: 'Privacy',
+    advanced: false,
+    Page: section(() => import('./privacy.tsx'), 'PrivacyPage'),
+  },
+  {
+    id: 'logger',
+    label: 'Logger',
+    advanced: true,
+    Page: section(() => import('./logger.tsx'), 'LoggerPage'),
+  },
+  {
+    id: 'lists',
+    label: 'Filter lists',
+    advanced: false,
+    Page: section(() => import('./lists.tsx'), 'ListsPage'),
+  },
+  { id: 'rules', label: 'Rules', advanced: true, Page: section(() => import('./rules.tsx'), 'RulesPage') },
+  { id: 'sites', label: 'Sites', advanced: false, Page: section(() => import('./sites.tsx'), 'SitesPage') },
+  {
+    id: 'profiles',
+    label: 'Profiles',
+    advanced: true,
+    Page: section(() => import('./profiles.tsx'), 'ProfilesPage'),
+  },
+  {
+    id: 'security',
+    label: 'Security',
+    advanced: false,
+    Page: section(() => import('./security.tsx'), 'SecurityPage'),
+  },
+  { id: 'dns', label: 'DNS', advanced: true, Page: section(() => import('./dns.tsx'), 'DnsPage') },
+  {
+    id: 'reader',
+    label: 'Reader view',
+    advanced: false,
+    Page: section(() => import('./reader.tsx'), 'ReaderPage'),
+  },
+  {
+    id: 'performance',
+    label: 'Performance',
+    advanced: true,
+    Page: section(() => import('./performance.tsx'), 'PerformancePage'),
+  },
+  {
+    id: 'import-export',
+    label: 'Import/Export',
+    advanced: false,
+    Page: section(() => import('./import-export.tsx'), 'ImportExportPage'),
+  },
+  { id: 'settings', label: 'Settings', advanced: false, Page: null },
+  {
+    id: 'diagnostics',
+    label: 'Diagnostics',
+    advanced: true,
+    Page: section(() => import('./diagnostics.tsx'), 'DiagnosticsPage'),
+  },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
+
+const SettingsPage = lazy(() => import('./settings.tsx').then((m) => ({ default: m.SettingsPage })));
 
 const sectionFromHash = (): SectionId =>
   SECTIONS.find((x) => `#${x.id}` === window.location.hash)?.id ?? 'overview';
 
 function Dashboard() {
-  const [section, setSection] = useState<SectionId>(sectionFromHash);
+  const [current, setCurrent] = useState<SectionId>(sectionFromHash);
+  const [mode, setMode] = useState<UiMode>('simple');
   useEffect(() => {
-    const onHash = () => setSection(sectionFromHash());
+    const onHash = () => setCurrent(sectionFromHash());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  useEffect(() => {
+    rpc.call('config.get').then(
+      (s) => setMode(s.config.ui.mode),
+      () => undefined,
+    );
+  }, []);
+  const changeMode = (next: UiMode) => {
+    setMode(next);
+    void rpc.call('config.update', { ui: { mode: next } }).catch(() => undefined);
+  };
+  // An Advanced section opened by link stays listed while it is open.
+  const shown = SECTIONS.filter((x) => mode === 'advanced' || !x.advanced || x.id === current);
+  const active = SECTIONS.find((x) => x.id === current)!;
   return (
     <div className="bg-bg grid-backdrop min-h-screen">
       <div className="mx-auto flex max-w-6xl gap-8 px-6 py-8">
@@ -338,16 +404,16 @@ function Dashboard() {
             <Wordmark />
             <FullName />
           </div>
-          <ul className="flex flex-col gap-1 text-sm">
-            {SECTIONS.map((x) => (
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {shown.map((x) => (
               <li key={x.id}>
                 <a
-                  aria-current={section === x.id ? 'page' : undefined}
+                  aria-current={current === x.id ? 'page' : undefined}
                   href={`#${x.id}`}
                   className={
-                    section === x.id
-                      ? 'chamfer-sm bg-surface2 text-text border-volt block border-l-2 px-3 py-2 font-semibold'
-                      : 'text-muted hover:text-text block px-3 py-2'
+                    current === x.id
+                      ? 'chamfer-sm bg-surface2 text-text border-volt block border-l-2 px-3 py-1.5 font-semibold'
+                      : 'text-muted hover:text-text block px-3 py-1.5'
                   }
                 >
                   {x.label}
@@ -357,36 +423,35 @@ function Dashboard() {
             <li>
               <button
                 type="button"
-                className="text-muted hover:text-text w-full px-3 py-2 text-left"
+                className="text-muted hover:text-text w-full px-3 py-1.5 text-left"
                 onClick={() => void openExtensionPage(api, 'onboarding.html')}
               >
                 Setup &amp; capabilities
               </button>
             </li>
           </ul>
+          <div className="border-line flex items-center justify-between gap-2 border-t pt-4">
+            <span className="text-muted text-xs" id="advanced-label">
+              Advanced
+            </span>
+            <PowerSwitch
+              size="sm"
+              on={mode === 'advanced'}
+              label={mode === 'advanced' ? 'Show fewer sections (Simple)' : 'Show all sections (Advanced)'}
+              onChange={(on) => changeMode(on ? 'advanced' : 'simple')}
+            />
+          </div>
         </nav>
-        <main id={section} className="min-w-0 flex-1">
-          {section === 'statistics' ? (
-            <StatisticsPage />
-          ) : section === 'lists' ? (
-            <ListsPage />
-          ) : section === 'sites' ? (
-            <SitesPage />
-          ) : section === 'profiles' ? (
-            <ProfilesPage />
-          ) : section === 'privacy' ? (
-            <PrivacyPage />
-          ) : section === 'security' ? (
-            <SecurityPage />
-          ) : section === 'reader' ? (
-            <ReaderPage />
-          ) : section === 'dns' ? (
-            <DnsPage />
-          ) : section === 'logger' ? (
-            <LoggerPage />
-          ) : (
-            <Overview />
-          )}
+        <main id={current} className="min-w-0 flex-1">
+          <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
+            {current === 'overview' ? (
+              <Overview />
+            ) : current === 'settings' ? (
+              <SettingsPage onConfig={(c: Config) => setMode(c.ui.mode)} />
+            ) : active.Page ? (
+              <active.Page />
+            ) : null}
+          </Suspense>
         </main>
       </div>
     </div>

@@ -16,3 +16,5 @@ export * from './page.ts';
 export * from './privacy.ts';
 export * from './security.ts';
 export * from './reader.ts';
+export * from './perf.ts';
+export * from './noad-backup.ts';

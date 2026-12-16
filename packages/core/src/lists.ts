@@ -27,7 +27,15 @@ import type {
   ListUpdateSummary,
   ListsOverview,
 } from '@noad/shared-types';
-import { MAX_CUSTOM_LISTS, MAX_PAUSED_SITES } from '@noad/shared-types';
+import {
+  MAX_CUSTOM_LISTS,
+  MAX_PAUSED_SITES,
+  NOAD_BACKUP_FORMAT,
+  NOAD_BACKUP_VERSION,
+  type NoadBackup,
+  parseNoadBackup,
+  type NoadBackupImportResult,
+} from '@noad/shared-types';
 
 /** The custom list the element picker saves to. */
 export const MY_FILTERS_ID = 'custom-myfilters';
@@ -435,6 +443,88 @@ export class ListService {
     }
     await this.#d.sync();
     return { backupKey, items, overview: await this.overview() };
+  }
+
+  /** A full NoAd backup: settings plus the text of lists that cannot be downloaded again. */
+  async exportBackup(): Promise<NoadBackup> {
+    const { config } = await this.#d.config.load();
+    const localLists: NoadBackup['localLists'] = [];
+    for (const c of config.lists.custom) {
+      if (c.url !== null) continue;
+      const text = await this.#d.manager
+        .activeText({ id: c.id, url: null, bundled: false })
+        .catch(() => null);
+      if (text !== null) localLists.push({ id: c.id, text });
+    }
+    let app = '';
+    try {
+      app = this.#d.api.runtime.getManifest().version;
+    } catch {
+      // No manifest in tests.
+    }
+    return {
+      format: NOAD_BACKUP_FORMAT,
+      version: NOAD_BACKUP_VERSION,
+      exportedAt: this.#now(),
+      app,
+      config: structuredClone(config),
+      localLists,
+    };
+  }
+
+  /**
+   * Restores a NoAd backup file. Settings replace the current ones (saved
+   * first as a restore point); onboarding state stays. Local lists get their
+   * text back; downloadable lists are fetched where NoAd may. List problems
+   * are reported, not fatal.
+   */
+  async importBackup(text: string): Promise<NoadBackupImportResult> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new Error('This file is not a NoAd backup (not JSON).');
+    }
+    const file = parseNoadBackup(raw);
+    if (!file) throw new Error('This file is not a NoAd backup, or it is damaged.');
+    const { config: before } = await this.#d.config.load();
+    const { config, backupKey } = await this.#d.config.importConfig(file.config, (current, imported) => ({
+      ...imported,
+      onboarding: current.onboarding,
+    }));
+    const problems: string[] = [];
+    const kept = new Set(config.lists.custom.map((c) => c.id));
+    for (const c of before.lists.custom) {
+      if (!kept.has(c.id)) await this.#d.manager.remove(c.id).catch(() => undefined);
+    }
+    for (const c of config.lists.custom) {
+      if (c.url === null) {
+        const local = file.localLists.find((l) => l.id === c.id);
+        if (!local) {
+          problems.push(`${c.title}: the file has no text for this list.`);
+          continue;
+        }
+        try {
+          const r = await this.#d.manager.importText({ id: c.id, url: null, bundled: false }, local.text);
+          if (r.outcome === 'failed')
+            problems.push(`${c.title}: ${r.problems[0]?.message ?? 'not imported'}.`);
+        } catch (err) {
+          problems.push(`${c.title}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      } else if (!before.lists.custom.some((b) => b.id === c.id && b.url === c.url)) {
+        if (!(await this.#hostAllowed(c.url))) {
+          problems.push(`${c.title}: allow NoAd to access ${new URL(c.url).host}, then update it.`);
+          continue;
+        }
+        const r = await this.#d.manager.update({ id: c.id, url: c.url, bundled: false }, { force: true });
+        if (r.outcome !== 'updated' && r.outcome !== 'unchanged' && r.outcome !== 'not-modified')
+          problems.push(
+            `${c.title}: download failed (${r.problems[0]?.message ?? r.outcome}). It will be retried.`,
+          );
+      }
+    }
+    await this.#d.sync();
+    return { backupKey, problems };
   }
 
   /**

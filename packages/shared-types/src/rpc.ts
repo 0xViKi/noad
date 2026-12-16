@@ -22,6 +22,8 @@ import type { FrameCosmetics } from './cosmetic.ts';
 import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './stats.ts';
+import type { PerfReport } from './perf.ts';
+import { MAX_NOAD_BACKUP_CHARS, type NoadBackup, type NoadBackupImportResult } from './noad-backup.ts';
 import type {
   BackupImportPlan,
   BackupImportResult,
@@ -216,6 +218,7 @@ export const RPC_METHODS = {
   'stats.overview': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.details': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.graph': { params: NoParams, allowedFrom: ['extension-page'] },
+  'perf.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -281,6 +284,7 @@ export const RPC_METHODS = {
   'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // Request logger. Reading keeps capture on for a short while; nothing is stored.
   'logger.read': {
     params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -288,6 +292,11 @@ export const RPC_METHODS = {
   },
   'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.import': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
   'config.restore': {
     params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
     allowedFrom: ['extension-page'],
@@ -363,6 +372,7 @@ export interface RpcResults {
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
   'myFilters.get': { filters: string[] };
+  'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
   'logger.read': LoggerRead;
@@ -370,10 +380,13 @@ export interface RpcResults {
   'cosmetic.page': FrameCosmetics | null;
   'page.report': null;
   'page.info': PageInfo;
+  'perf.get': PerfReport;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;
   'config.backups': { key: string; savedAt: number }[];
+  'backup.export': NoadBackup;
+  'backup.import': NoadBackupImportResult;
   'config.restore': ProtectionState;
 }
 

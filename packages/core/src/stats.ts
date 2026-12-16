@@ -122,6 +122,7 @@ export class StatsRecorder {
   #dirtyLocal = false;
   #dirtySession = false;
   #siteBreakdown = false;
+  #retention = STATS_RETENTION_DAYS;
 
   constructor(deps: StatsRecorderDeps) {
     this.#deps = deps;
@@ -216,8 +217,8 @@ export class StatsRecorder {
     const store = this.#current();
     const today = localDate(this.#now());
     const byDate = new Map(store.days.map((d) => [d.date, d]));
-    const days = Array.from({ length: STATS_RETENTION_DAYS }, (_, i) => {
-      const date = addDays(today, i - (STATS_RETENTION_DAYS - 1));
+    const days = Array.from({ length: this.#retention }, (_, i) => {
+      const date = addDays(today, i - (this.#retention - 1));
       const day = byDate.get(date);
       return {
         date,
@@ -232,7 +233,7 @@ export class StatsRecorder {
       total: { ...store.total },
       since: store.since,
       topDomains: topDomains(store.days, 10),
-      retentionDays: STATS_RETENTION_DAYS,
+      retentionDays: this.#retention,
       bytes: JSON.stringify(store).length,
     };
   }
@@ -241,6 +242,23 @@ export class StatsRecorder {
    * Turns the per-site breakdown on or off. Off deletes what was kept, so no
    * record of visited sites stays behind.
    */
+  /** Days of statistics kept (Settings). Shortening it deletes the older days at once. */
+  async setRetention(days: number): Promise<void> {
+    const next = Math.max(1, Math.min(365, Math.floor(days)));
+    if (next === this.#retention) return;
+    const shorter = next < this.#retention;
+    this.#retention = next;
+    if (!shorter) return;
+    await this.#ready;
+    const store = this.#current();
+    const cutoff = addDays(localDate(this.#now()), -next);
+    const kept = store.days.filter((d) => d.date > cutoff);
+    if (kept.length === store.days.length) return;
+    store.days = kept;
+    this.#dirtyLocal = true;
+    await this.flush();
+  }
+
   async setSiteBreakdown(on: boolean): Promise<void> {
     this.#siteBreakdown = on;
     if (on) return;
@@ -416,7 +434,7 @@ export class StatsRecorder {
     const existing = store.days.find((d) => d.date === date);
     if (existing) return existing;
     const newest = last && last.date > date ? last.date : date;
-    const cutoff = addDays(newest, -STATS_RETENTION_DAYS);
+    const cutoff = addDays(newest, -this.#retention);
     if (date <= cutoff) return null;
     const day: StatsDay = { date, ...zeroCounts(), domains: {}, lists: {}, trackerDomains: {}, sites: {} };
     store.days = [...store.days.filter((d) => d.date > cutoff), day].sort((a, b) =>

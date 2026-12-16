@@ -374,6 +374,12 @@ export function SecurityPage() {
   const tabId = tabFromQuery();
   return (
     <div className="flex flex-col gap-4" data-testid="security-page">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Security</h1>
+        <p className="text-muted text-sm">
+          Threat lists, suspicious downloads and a security report per site.
+        </p>
+      </header>
       {tabId === null ? (
         <Panel title="Site report">
           <p className="text-muted text-sm">

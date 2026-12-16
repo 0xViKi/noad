@@ -39,6 +39,32 @@ describe('StatsRecorder', () => {
     expect((await rec.summary()).page).toBeNull();
   });
 
+  it('follows the retention setting: longer keeps more days, shorter deletes older ones', async () => {
+    const { rec, local, advance } = setup();
+    await rec.setRetention(90);
+    rec.record({ tabId: 1, category: 'ads', domain: 'a.example' });
+    advance(60 * DAY);
+    rec.record({ tabId: 1, category: 'ads', domain: 'b.example' });
+    let o = await rec.overview();
+    expect(o.retentionDays).toBe(90);
+    expect(o.days).toHaveLength(90);
+    expect(
+      sumCounts(
+        o.days.reduce((a, d) => ({ ads: a.ads + d.ads, trackers: 0, threats: 0, other: 0 }), {
+          ads: 0,
+          trackers: 0,
+          threats: 0,
+          other: 0,
+        }),
+      ),
+    ).toBe(2);
+    await rec.setRetention(7);
+    o = await rec.overview();
+    expect(o.days).toHaveLength(7);
+    expect(((await local.get(STATS_KEY)) as { days: unknown[] }).days).toHaveLength(1);
+    expect(sumCounts(o.total)).toBe(2); // the running total stays
+  });
+
   it('resets a page counter on navigation and clears the badge', async () => {
     const { rec, badges } = setup();
     rec.record({ tabId: 7, category: 'ads', domain: 'a.example' });
