@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { pngPixel } from '../fixtures/png.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, pageErrors, test } from './fixtures.ts';
 import { rpc, waitReady } from './helpers.ts';
 
 /**
@@ -168,6 +168,31 @@ test.describe('with all-sites access', () => {
     const px = pngPixel(await page.screenshot(), 10, 590);
     expect(px).toEqual({ r: 0xf4, g: 0xec, b: 0xd8 });
   });
+});
+
+test('dashboard: defaults and per-site settings', async ({ openExtensionPage }) => {
+  const page = await openExtensionPage('dashboard.html#reader');
+  await expect(page.getByTestId('reader-sites-empty')).toBeVisible();
+  await page.getByTestId('reader-theme').selectOption('dark');
+  await page.getByTestId('reader-images').selectOption('none');
+  await expect
+    .poll(async () => ((await rpc(page, 'reader.get')) as { defaults: object }).defaults)
+    .toMatchObject({ theme: 'dark', images: 'none' });
+  // An invalid site name cannot be added.
+  await page.getByTestId('reader-site-input').fill('not a site');
+  await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
+  await page.getByTestId('reader-site-input').fill('https://www.Example.com/news');
+  await page.getByRole('button', { name: 'Add' }).click();
+  const row = page.getByTestId('reader-site-example.com');
+  await expect(row).toBeVisible();
+  await row.getByTestId('reader-site-selector').fill('main article');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect
+    .poll(async () => ((await rpc(page, 'reader.get')) as { sites: object[] }).sites)
+    .toEqual([{ host: 'example.com', auto: true, selector: 'main article' }]);
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByTestId('reader-sites-empty')).toBeVisible();
+  expect(pageErrors(page)).toEqual([]);
 });
 
 test('without site access, the popup button is the way in (activeTab)', async ({

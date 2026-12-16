@@ -17,6 +17,7 @@ import {
 import { DnsPage } from './dns.tsx';
 import { PrivacyPage } from './privacy.tsx';
 import { SecurityPage } from './security.tsx';
+import { ReaderPage } from './reader.tsx';
 import { ListsPage } from './lists.tsx';
 import { LoggerPage } from './logger.tsx';
 import { ProfilesPage } from './profiles.tsx';
@@ -311,6 +312,7 @@ const SECTIONS = [
   { id: 'profiles', label: 'Profiles' },
   { id: 'privacy', label: 'Privacy' },
   { id: 'security', label: 'Security' },
+  { id: 'reader', label: 'Reader view' },
   { id: 'dns', label: 'DNS' },
   { id: 'logger', label: 'Logger' },
 ] as const;
@@ -372,6 +374,8 @@ function Dashboard() {
             <PrivacyPage />
           ) : section === 'security' ? (
             <SecurityPage />
+          ) : section === 'reader' ? (
+            <ReaderPage />
           ) : section === 'dns' ? (
             <DnsPage />
           ) : section === 'logger' ? (
