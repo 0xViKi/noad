@@ -7,5 +7,12 @@
   "description": "Article extraction (Mozilla Readability + noad layers) and reversible shadow-DOM reader overlay.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "jsdom": "^31.3.0"
   }
 }
