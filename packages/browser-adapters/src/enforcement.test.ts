@@ -1,4 +1,5 @@
 import { rulesetIdsForMode } from '@noad/catalog';
+import { DELTA_ID_BASE, type DnrDelta, type DnrRule, computeDnrDelta } from '@noad/rule-compiler';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DnrBackend,
@@ -37,9 +38,11 @@ describe('helpers', () => {
   });
 });
 
-function fakeDnr(rulesets: string[]) {
+function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
   let enabled: string[] = [];
-  let dynamic: { id: number }[] = [];
+  let dynamic: DnrRule[] = [];
+  const disabled = new Map<string, Set<number>>();
+  const calls = { dynamic: 0 };
   const api = createFakeApi({
     manifest: {
       version: '1',
@@ -55,19 +58,139 @@ function fakeDnr(rulesets: string[]) {
           ];
           return Promise.resolve();
         },
+        MAX_NUMBER_OF_DYNAMIC_RULES: 30_000,
+        MAX_NUMBER_OF_DISABLED_STATIC_RULES: 5000,
         getDynamicRules: () => Promise.resolve([...dynamic]),
-        updateDynamicRules: (o: { addRules?: { id: number }[]; removeRuleIds?: number[] }) => {
-          dynamic = [...dynamic.filter((r) => !o.removeRuleIds?.includes(r.id)), ...(o.addRules ?? [])];
+        updateDynamicRules: (o: { addRules?: DnrRule[]; removeRuleIds?: number[] }) => {
+          calls.dynamic++;
+          const next = [...dynamic.filter((r) => !o.removeRuleIds?.includes(r.id)), ...(o.addRules ?? [])];
+          // Chromium rejects the whole batch and keeps the previous rules.
+          if (opts.maxDynamic !== undefined && next.length > opts.maxDynamic) {
+            return Promise.reject(new Error('Dynamic rule count exceeded.'));
+          }
+          dynamic = next;
+          return Promise.resolve();
+        },
+        getDisabledRuleIds: (o: { rulesetId: string }) =>
+          Promise.resolve([...(disabled.get(o.rulesetId) ?? [])]),
+        updateStaticRules: (o: {
+          rulesetId: string;
+          disableRuleIds?: number[];
+          enableRuleIds?: number[];
+        }) => {
+          const set = disabled.get(o.rulesetId) ?? new Set<number>();
+          for (const id of o.enableRuleIds ?? []) set.delete(id);
+          for (const id of o.disableRuleIds ?? []) set.add(id);
+          disabled.set(o.rulesetId, set);
           return Promise.resolve();
         },
       },
     },
   });
-  return { api, enabled: () => enabled, dynamic: () => dynamic };
+  return {
+    api,
+    enabled: () => enabled,
+    dynamic: () => dynamic,
+    disabled: (id: string) => [...(disabled.get(id) ?? [])].sort((a, b) => a - b),
+    calls,
+  };
 }
 
 describe('DnrBackend', () => {
   const all = rulesetIdsForMode('aggressive');
+  const rule = (id: number, url: string): DnrRule => ({
+    id,
+    priority: 1000,
+    action: { type: 'block' },
+    condition: { urlFilter: url },
+  });
+  const on = { enabled: true, mode: 'medium' as const, pausedSites: [] };
+
+  it('installs list deltas: new rules as dynamic, dropped rules disabled', async () => {
+    const f = fakeDnr(all);
+    const deltas: Record<string, DnrDelta | null> = {
+      easylist: computeDnrDelta(
+        'easylist',
+        [rule(1, '||a^'), rule(2, '||b^')],
+        [rule(1, '||a^'), rule(9, '||new^')],
+      ),
+      'custom-1': computeDnrDelta('custom-1', [], [rule(1, '||mine^')]),
+    };
+    const b = new DnrBackend(f.api, { delta: (id) => Promise.resolve(deltas[id] ?? null) });
+    await b.apply({ ...on, pausedSites: ['p.test'] }, { disabled: [], custom: ['custom-1'] });
+    expect(f.dynamic().map((r) => r.condition.urlFilter ?? 'pause')).toEqual(['pause', '||new^', '||mine^']);
+    expect(f.disabled('easylist')).toEqual([2]);
+    expect(b.status().active).toContain('custom-1');
+    expect(b.dynamicRuleList(DELTA_ID_BASE)).toBe('easylist');
+    expect(b.dynamicRuleList(DELTA_ID_BASE + 1)).toBe('custom-1');
+    expect(b.dynamicRuleList(PAUSE_RULE_ID)).toBeNull();
+
+    // Unchanged: no dynamic-rule write.
+    const writes = f.calls.dynamic;
+    await b.apply({ ...on, pausedSites: ['p.test'] }, { disabled: [], custom: ['custom-1'] });
+    expect(f.calls.dynamic).toBe(writes);
+
+    // EasyList back to its bundled version: its delta goes, the static rule comes back.
+    deltas.easylist = null;
+    await b.refresh(['easylist']);
+    expect(f.dynamic().map((r) => r.condition.urlFilter ?? 'pause')).toEqual(['pause', '||mine^']);
+    expect(f.disabled('easylist')).toEqual([]);
+
+    // A list outside the mode carries no delta.
+    await b.apply({ ...on, mode: 'light' }, { disabled: ['easylist'], custom: [] });
+    expect(f.dynamic()).toEqual([]);
+  });
+
+  it('only disables dropped rules in disable-only mode (Chromium Full)', async () => {
+    const f = fakeDnr(all);
+    const delta = computeDnrDelta(
+      'easylist',
+      [rule(1, '||a^'), rule(2, '||b^')],
+      [rule(1, '||a^'), rule(9, '||new^')],
+    );
+    const b = new DnrBackend(f.api, {
+      delta: (id) => Promise.resolve(id === 'easylist' ? delta : null),
+      deltaMode: 'disable-only',
+    });
+    await b.apply(on, { disabled: [], custom: ['custom-1'] });
+    expect(f.dynamic()).toEqual([]);
+    expect(f.disabled('easylist')).toEqual([2]);
+  });
+
+  it('rejects a delta the browser refuses and keeps the previous rules', async () => {
+    const f = fakeDnr(all, { maxDynamic: 1 });
+    let delta: DnrDelta = computeDnrDelta('easylist', [], [rule(1, '||one^')]);
+    const b = new DnrBackend(f.api, { delta: (id) => Promise.resolve(id === 'easylist' ? delta : null) });
+    await b.apply(on);
+    expect(f.dynamic()).toHaveLength(1);
+    delta = computeDnrDelta('easylist', [], [rule(1, '||one^'), rule(2, '||two^')]);
+    await expect(b.refresh(['easylist'])).rejects.toThrow('exceeded');
+    expect(f.dynamic().map((r) => r.condition.urlFilter)).toEqual(['||one^']);
+  });
+
+  it('reports the rule budget from live counts', async () => {
+    const f = fakeDnr(all);
+    const delta = computeDnrDelta('easylist', [rule(1, '||a^')], [rule(1, '||b^'), rule(2, '||c^')]);
+    const b = new DnrBackend(f.api, {
+      delta: (id) => Promise.resolve(id === 'easylist' ? delta : null),
+      budget: { rules: 1, unsafe: 1, regex: 1, disabledStatic: 10 },
+    });
+    await b.apply(on);
+    expect(await b.budget()).toEqual({
+      limits: { dynamic: 30_000, unsafe: null, regex: null, disabledStatic: 5000 },
+      reserved: { dynamic: 1, unsafe: 1, regex: 1, disabledStatic: 10 },
+      used: { dynamic: 1, unsafe: 0, regex: 0, disabledStatic: 1 },
+      lists: [{ listId: 'easylist', added: 1, dropped: 1, disabled: 1, notDisabled: 0 }],
+    });
+  });
+
+  it('leaves out catalogue lists the user turned off', async () => {
+    const f = fakeDnr(all);
+    await new DnrBackend(f.api).apply(on, { disabled: ['easyprivacy'], custom: [] });
+    expect(f.enabled()).not.toContain('easyprivacy');
+    expect(f.enabled()).toContain('easylist');
+  });
+
   it('enables the rulesets of the mode and switches them off globally', async () => {
     const f = fakeDnr(all);
     const b = new DnrBackend(f.api);
@@ -176,6 +299,41 @@ describe('WebRequestBackend', () => {
     expect(decisions).toContain('block');
   });
 
+  it('applies the list selection and picks up new list versions on refresh', async () => {
+    const texts: Record<string, string> = { easylist: '||ads.example^\n', 'custom-a': '||mine.example^\n' };
+    const f = fakeWebRequest(texts);
+    const b = new WebRequestBackend({ api: f.api, target: 'chromium-full', loadList: f.loadList });
+    const req = (host: string) => f.before({ url: `https://${host}/x.js`, initiator: 'https://news.test' });
+    const on = { enabled: true, mode: 'light' as const, pausedSites: [] };
+
+    await b.apply(on, { disabled: ['easylist'], custom: ['custom-a'] });
+    expect(b.status().active).toEqual(['ubo-unbreak', 'ubo-quick-fixes', 'ubo-filters', 'custom-a']);
+    expect(req('ads.example')).toBeUndefined();
+    expect(req('mine.example')).toEqual({ cancel: true });
+
+    await b.apply(on);
+    expect(req('ads.example')).toEqual({ cancel: true });
+    expect(req('mine.example')).toBeUndefined();
+
+    // A list the engine does not use: nothing to rebuild.
+    const loads = f.loadList.mock.calls.length;
+    await b.refresh(['ubo-annoyances']);
+    expect(f.loadList.mock.calls.length).toBe(loads);
+
+    texts.easylist = '||ads2.example^\n';
+    await b.refresh(['easylist']);
+    expect(req('ads.example')).toBeUndefined();
+    expect(req('ads2.example')).toEqual({ cancel: true });
+
+    // A version that cannot be loaded: refresh rejects, the engine in use keeps working.
+    f.loadList.mockImplementation((id: string) =>
+      id === 'easylist' ? Promise.reject(new Error('gone')) : Promise.resolve(texts[id] ?? ''),
+    );
+    await expect(b.refresh(['easylist'])).rejects.toThrow('gone');
+    expect(req('ads2.example')).toEqual({ cancel: true });
+    expect(b.status()).toMatchObject({ ready: true, error: 'gone' });
+  });
+
   it('answers synchronously on Chromium Full and lets requests pass while loading', async () => {
     const f = fakeWebRequest(lists);
     const b = new WebRequestBackend({ api: f.api, target: 'chromium-full', loadList: f.loadList });
@@ -281,6 +439,7 @@ describe('watchDnrBlocks', () => {
         api,
         () => loading,
         (r) => blocked.push(`${r.listId}:${r.url}`),
+        (ruleId) => (ruleId === 1_000_001 ? 'custom-x' : null),
       ),
     ).toBe(true);
     const fire = (rulesetId: string, ruleId: number, url: string) => {
@@ -294,7 +453,12 @@ describe('watchDnrBlocks', () => {
     fire('easylist', 2, 'https://allow.test/');
     fire('easylist', 6, 'https://late.test/');
     fire('_dynamic', 1, 'https://paused.test/');
-    expect(blocked).toEqual(['easylist:https://early.test/', 'easylist:https://late.test/']);
+    fire('_dynamic', 1_000_001, 'https://update.test/');
+    expect(blocked).toEqual([
+      'easylist:https://early.test/',
+      'easylist:https://late.test/',
+      'custom-x:https://update.test/',
+    ]);
   });
 
   it('says so when the browser has no match feed', () => {

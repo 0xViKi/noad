@@ -1,8 +1,17 @@
 import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
-import { ConfigPatchSchema, HostnameSchema, ProtectionPatchSchema, type Config } from './config.ts';
+import {
+  ConfigPatchSchema,
+  CustomListSchema,
+  HostnameSchema,
+  ListIdSchema,
+  ListUrlSchema,
+  ProtectionPatchSchema,
+  type Config,
+} from './config.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
+import type { ListUpdateSummary, ListsOverview, RuleBudget } from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 
 /**
@@ -21,6 +30,10 @@ const NoParams = v.optional(v.strictObject({}));
  * The RPC contract. Every method declares its parameter schema (validated at
  * runtime by the server) and which sender contexts may call it.
  */
+/** Largest list text accepted from a file import (characters). */
+export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
+const ListIdParams = v.strictObject({ id: ListIdSchema });
+
 export const RPC_METHODS = {
   'system.ping': { params: NoParams, allowedFrom: ['extension-page', 'content-script'] },
   'capabilities.get': { params: NoParams, allowedFrom: ['extension-page'] },
@@ -39,6 +52,35 @@ export const RPC_METHODS = {
   },
   'stats.overview': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'lists.update': {
+    params: v.optional(v.strictObject({ ids: v.optional(v.pipe(v.array(ListIdSchema), v.maxLength(100))) })),
+    allowedFrom: ['extension-page'],
+  },
+  'lists.rollback': { params: ListIdParams, allowedFrom: ['extension-page'] },
+  'lists.acceptHeld': { params: ListIdParams, allowedFrom: ['extension-page'] },
+  'lists.discardHeld': { params: ListIdParams, allowedFrom: ['extension-page'] },
+  'lists.setEnabled': {
+    params: v.strictObject({ id: ListIdSchema, enabled: v.boolean() }),
+    allowedFrom: ['extension-page'],
+  },
+  'lists.setAutoUpdate': {
+    params: v.strictObject({ enabled: v.boolean() }),
+    allowedFrom: ['extension-page'],
+  },
+  'lists.addCustom': {
+    params: v.strictObject({ title: CustomListSchema.entries.title, url: ListUrlSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'lists.importCustom': {
+    params: v.strictObject({
+      title: CustomListSchema.entries.title,
+      text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'lists.removeCustom': { params: ListIdParams, allowedFrom: ['extension-page'] },
+  'lists.budget': { params: NoParams, allowedFrom: ['extension-page'] },
 } as const satisfies Record<string, { params: v.GenericSchema; allowedFrom: readonly SenderContext[] }>;
 
 export type RpcMethod = keyof typeof RPC_METHODS;
@@ -63,6 +105,18 @@ export interface RpcResults {
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
   'stats.clear': StatsOverview;
+  'lists.get': ListsOverview;
+  'lists.update': ListUpdateSummary;
+  'lists.rollback': ListsOverview;
+  'lists.acceptHeld': ListUpdateSummary;
+  'lists.discardHeld': ListsOverview;
+  'lists.setEnabled': ListsOverview;
+  'lists.setAutoUpdate': ListsOverview;
+  'lists.addCustom': ListUpdateSummary;
+  'lists.importCustom': ListUpdateSummary;
+  'lists.removeCustom': ListsOverview;
+  /** Null where enforcement does not use DNR deltas (Firefox). */
+  'lists.budget': RuleBudget | null;
 }
 
 export type RpcResult<M extends RpcMethod> = RpcResults[M];

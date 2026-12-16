@@ -75,13 +75,13 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Built-in catalogue of lists (10 categories) | 🔜 P4 |
 | Per list: name, description, source, maintainer, licence, rule count, last update, recommendation | 🔜 P4 |
 | Catalogue search, category filter, sorting | 🔜 P4 |
-| Subscribe / unsubscribe / enable / disable / pause | 🔜 P4 |
-| Add a custom list by URL (incl. GitHub/GitLab raw files) | 🟡 P4: on Chromium, counts against the 30,000 dynamic-rule limit |
-| Import local files (.txt .list .hosts .dat, JSON) | 🔜 P4 |
-| Automatic updates (configurable interval), update on startup, manual update | 🔜 P4 |
-| Update status, last-updated time, failure reports, automatic retry | 🔜 P4 |
-| Safe updates: size limits, validation, previous versions kept, one-click rollback | 🔜 P4 |
-| A failed update never breaks the working setup | 🔜 P4 |
+| Subscribe / unsubscribe / enable / disable / pause | 🟡 Engine and RPC done (turn catalogue lists off, add/remove custom lists); dashboard UI in P4.4 |
+| Add a custom list by URL (incl. GitHub/GitLab raw files) | 🟡 Engine and RPC done (HTTPS, or HTTP to localhost; the host must be granted; up to 20); dashboard UI in P4.4. On Chromium Standard it shares a reserved 25,000-rule dynamic budget |
+| Import local files (.txt .list .hosts .dat, JSON) | 🟡 Text lists and hosts files import (RPC); file picker in P4.4; JSON backups with the uBO/AdGuard import |
+| Automatic updates (configurable interval), update on startup, manual update | 🟡 Hourly check following each list's `! Expires:` (12 h–14 d), first check 5 min after start, manual update, auto-update switch; the interval is the list's, not user-set |
+| Update status, last-updated time, failure reports, automatic retry | ✅ Engine and RPC (`lists.get`); retry backs off 1 h → 24 h. Shown in the dashboard from P4.4 |
+| Safe updates: size limits, validation, previous versions kept, one-click rollback | ✅ 25 MiB cap, format and UTF-8 checks, sanity gates with held versions, 3 versions kept, rollback (button in P4.4) |
+| A failed update never breaks the working setup | ✅ The version in use stays; failed activation rolls back automatically (browser-tested) |
 | Warnings: duplicate lists, overlap, invalid rules, outdated, oversized, suspicious sources | 🔜 P4 |
 | "Which lists contribute the most rules" | 🔜 P4 |
 | Import uBlock Origin / AdGuard backups, with a compatibility report | 🟡 P4: unsupported parts are listed, not silently dropped |

@@ -93,6 +93,12 @@ importers:
       '@noad/filter-engine':
         specifier: workspace:*
         version: link:../../packages/filter-engine
+      '@noad/filter-list-manager':
+        specifier: workspace:*
+        version: link:../../packages/filter-list-manager
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../../packages/rule-compiler
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -144,6 +150,12 @@ importers:
       '@noad/browser-adapters':
         specifier: workspace:*
         version: link:../browser-adapters
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@noad/filter-list-manager':
+        specifier: workspace:*
+        version: link:../filter-list-manager
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -167,7 +179,20 @@ importers:
         specifier: ^7.6.8
         version: 7.6.8
 
-  packages/filter-list-manager: {}
+  packages/filter-list-manager:
+    dependencies:
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@noad/storage':
+        specifier: workspace:*
+        version: link:../storage
+      valibot:
+        specifier: ^1.6.0
+        version: 1.6.0(typescript@5.9.3)
 
   packages/reader-mode: {}
 

@@ -19,6 +19,10 @@ const state = () => ({
   backend: { kind: 'dnr' as const, ready: true, active: [], rules: null, error: null },
 });
 
+const notInTest = (): never => {
+  throw new Error('not in test');
+};
+
 function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
   return {
     'system.ping': () => ({ pong: true, time: 1 }),
@@ -40,6 +44,17 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'stats.clear': () => {
       throw new Error('not in test');
     },
+    'lists.get': notInTest,
+    'lists.update': notInTest,
+    'lists.rollback': notInTest,
+    'lists.acceptHeld': notInTest,
+    'lists.discardHeld': notInTest,
+    'lists.setEnabled': notInTest,
+    'lists.setAutoUpdate': notInTest,
+    'lists.addCustom': notInTest,
+    'lists.importCustom': notInTest,
+    'lists.removeCustom': notInTest,
+    'lists.budget': notInTest,
     ...overrides,
   };
 }

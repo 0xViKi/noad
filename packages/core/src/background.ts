@@ -7,7 +7,11 @@ import {
   type RpcHandlers,
   type UserAgentEnv,
 } from '@noad/browser-adapters';
+import type { ListSelection } from '@noad/catalog';
+import type { ListManager } from '@noad/filter-list-manager';
+import type { Config } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
+import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { StatsRecorder } from './stats.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
@@ -20,12 +24,19 @@ export interface BackgroundDeps {
   /** Created synchronously by the caller (webRequest listeners must exist before any await). */
   backend: EnforcementBackend;
   stats: StatsRecorder;
+  /** Filter-list management; without it the list methods report that they are unavailable. */
+  lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
 }
+
+/** Minutes between checks for due list updates. Each list has its own schedule. */
+export const LIST_CHECK_PERIOD_MINUTES = 60;
 
 /** Applies stored protection settings to the backend; serialised so the last change wins. */
 export class ProtectionController {
   readonly #deps: Pick<BackgroundDeps, 'config' | 'backend'>;
   #queue: Promise<unknown> = Promise.resolve();
+  /** The lists to enforce besides the mode's; set once list management is wired. */
+  selection: ((config: Config) => Promise<ListSelection>) | null = null;
 
   constructor(deps: Pick<BackgroundDeps, 'config' | 'backend'>) {
     this.#deps = deps;
@@ -34,7 +45,8 @@ export class ProtectionController {
   sync(): Promise<void> {
     const run = this.#queue.then(async () => {
       const { config } = await this.#deps.config.load();
-      await this.#deps.backend.apply(config.protection);
+      const lists = this.selection ? await this.selection(config) : undefined;
+      await this.#deps.backend.apply(config.protection, lists);
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -53,8 +65,16 @@ export class ProtectionController {
   }
 }
 
-export function createRpcHandlers(deps: BackgroundDeps, protection: ProtectionController): RpcHandlers {
+export function createRpcHandlers(
+  deps: BackgroundDeps,
+  protection: ProtectionController,
+  lists: ListService | null = null,
+): RpcHandlers {
   const { api, target, config, env, stats } = deps;
+  const L = (): ListService => {
+    if (!lists) throw new Error('List management is not available.');
+    return lists;
+  };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     // Probed on every call: permissions can change at any time from browser UI.
@@ -72,6 +92,17 @@ export function createRpcHandlers(deps: BackgroundDeps, protection: ProtectionCo
     'stats.summary': (params) => stats.summary(params?.tabId),
     'stats.overview': () => stats.overview(),
     'stats.clear': () => stats.clear(),
+    'lists.get': () => L().overview(),
+    'lists.update': (p) => L().updateNow(p?.ids),
+    'lists.rollback': ({ id }) => L().rollback(id),
+    'lists.acceptHeld': ({ id }) => L().acceptHeld(id),
+    'lists.discardHeld': ({ id }) => L().discardHeld(id),
+    'lists.setEnabled': ({ id, enabled }) => L().setEnabled(id, enabled),
+    'lists.setAutoUpdate': ({ enabled }) => L().setAutoUpdate(enabled),
+    'lists.addCustom': ({ title, url }) => L().addCustom(title, url),
+    'lists.importCustom': ({ title, text }) => L().importCustom(title, text),
+    'lists.removeCustom': ({ id }) => L().removeCustom(id),
+    'lists.budget': () => deps.backend.budget?.() ?? null,
   };
 }
 
@@ -82,7 +113,33 @@ export function createRpcHandlers(deps: BackgroundDeps, protection: ProtectionCo
  */
 export function startBackground(deps: BackgroundDeps): ProtectionController {
   const protection = new ProtectionController(deps);
-  listenForRpc(deps.api, createRpcHandlers(deps, protection));
+  const lists = deps.lists
+    ? new ListService({
+        api: deps.api,
+        config: deps.config,
+        backend: deps.backend,
+        manager: deps.lists.manager,
+        bundledInfo: (id) => deps.lists!.bundledInfo(id),
+        sync: () => protection.sync(),
+      })
+    : null;
+  if (lists) protection.selection = (config) => lists.selection(config);
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists));
+  // Scheduled list updates: one alarm checks which lists are due.
+  if (lists && deps.api.alarms) {
+    const alarms = deps.api.alarms;
+    alarms.onAlarm.addListener((alarm) => {
+      if (alarm.name === LIST_UPDATE_ALARM) void lists.updateDue().catch(() => undefined);
+    });
+    void (async () => {
+      if (!(await alarms.get(LIST_UPDATE_ALARM))) {
+        await alarms.create(LIST_UPDATE_ALARM, {
+          delayInMinutes: 5,
+          periodInMinutes: LIST_CHECK_PERIOD_MINUTES,
+        });
+      }
+    })().catch(() => undefined);
+  }
   deps.api.runtime.onInstalled.addListener((details) => {
     if (details.reason !== 'install') return;
     void deps.config.load().then(({ config }) => {

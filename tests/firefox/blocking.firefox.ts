@@ -22,11 +22,24 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const GECKO_ID = 'noad@noad-extension';
 const UUID = '4e0ad000-0000-4000-8000-00000000e2e0';
 const EXT = `moz-extension://${UUID}`;
-const HOSTS = ['news.test', 'adserver.test', 'stats.test', 'cdn.thirdparty.test', 'doubleclick.net'];
+const HOSTS = [
+  'news.test',
+  'adserver.test',
+  'stats.test',
+  'cdn.thirdparty.test',
+  'doubleclick.net',
+  'customads.test',
+];
 
 const hits: string[] = [];
+/** What the test list server answers for /lists/custom.txt. */
+let customList = { type: 'text/plain', body: '! Title: My rules\n||customads.test^\n' };
 const server = createServer((req, res) => {
   hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
+  if (req.url === '/lists/custom.txt') {
+    res.writeHead(200, { 'content-type': customList.type }).end(customList.body);
+    return;
+  }
   if (new URL(req.url ?? '/', 'http://x').pathname.endsWith('.js')) {
     res.writeHead(200, { 'content-type': 'text/javascript' }).end('/* ok */');
   } else {
@@ -209,4 +222,38 @@ void test('statistics count the blocks', async () => {
   assert.equal(o.total.ads, 4);
   assert.equal(o.total.trackers, 1);
   assert.deepEqual(o.topDomains[0], { domain: 'adserver.test', count: 4 });
+});
+
+void test('a custom list subscribed by URL is downloaded, enforced, kept on a bad update and removable', async () => {
+  type Summary = {
+    results: { id: string; outcome: string; problems: { code: string }[] }[];
+    overview: { lists: { id: string; kind: string; active: { sha256: string } | null }[] };
+  };
+  const CUSTOM = () => `http://customads.test:${port}/x.js`;
+  await site();
+  assert.equal(await loadScript(CUSTOM()), 'loaded');
+
+  // Loopback HTTP is the one non-HTTPS source allowed (local list servers).
+  const added = await rpc<Summary>('lists.addCustom', {
+    title: 'My rules',
+    url: `http://127.0.0.1:${port}/lists/custom.txt`,
+  });
+  assert.equal(added.results[0]?.outcome, 'updated', JSON.stringify(added.results));
+  const row = added.overview.lists.find((l) => l.kind === 'custom')!;
+  await protect('protection.get', undefined);
+  await site();
+  assert.equal(await loadScript(`${CUSTOM()}?2`), 'blocked');
+
+  // The server now answers with an HTML page: refused, the downloaded version stays.
+  customList = { type: 'text/html', body: '<!doctype html><html><body>Oops</body></html>' };
+  const failed = await rpc<Summary>('lists.update', { ids: [row.id] });
+  assert.equal(failed.results[0]?.outcome, 'failed');
+  assert.equal(failed.overview.lists.find((l) => l.id === row.id)?.active?.sha256, row.active?.sha256);
+  await site();
+  assert.equal(await loadScript(`${CUSTOM()}?3`), 'blocked');
+
+  await rpc('lists.removeCustom', { id: row.id });
+  await protect('protection.get', undefined);
+  await site();
+  assert.equal(await loadScript(`${CUSTOM()}?4`), 'loaded');
 });

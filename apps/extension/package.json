@@ -17,7 +17,9 @@
     "@noad/core": "workspace:*",
     "@noad/catalog": "workspace:*",
     "@noad/filter-engine": "workspace:*",
-    "@noad/ui-components": "workspace:*"
+    "@noad/ui-components": "workspace:*",
+    "@noad/filter-list-manager": "workspace:*",
+    "@noad/rule-compiler": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

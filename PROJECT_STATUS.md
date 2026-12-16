@@ -1,13 +1,13 @@
 # Project Status
 
-_Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progress** (P4.1 compact engine and P4.2 startup cache with the Chromium Full DNR backstop are done). Next: P4.3, the list manager with runtime updates._
+_Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progress** (P4.1 compact engine, P4.2 startup cache with the Chromium Full DNR backstop, and P4.3 runtime list updates are done). Next: P4.4, the dashboard Lists section, backup import and list licences._
 
 ## What works today (verified)
 
 | Item | Verification |
 |---|---|
 | Monorepo: pnpm workspace, strict TypeScript, ESLint (with architecture and security rules), Prettier, Vitest, Playwright | `pnpm check` passes |
-| `shared-types`: config schema v1, RPC contract with per-method sender permissions, diagnostic code registry | unit tests |
+| `shared-types`: config schema v3 (custom lists, auto-update, turned-off lists), RPC contract with per-method sender permissions, diagnostic code registry | unit tests |
 | `browser-adapters`: typed API facade, capability probe (reads DNR limits, permissions and API presence live), RPC server/client with sender classification and schema validation, storage drivers, permission helpers | unit tests + Chromium browser test |
 | `storage`: config repository with migration runner, corruption backup and reset, newer-version read-only protection, serialised writes, bounded backups | unit tests |
 | `core`: background wiring (RPC handlers, onboarding on first install) | unit tests + browser test |
@@ -19,6 +19,8 @@ _Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progre
 | `rule-compiler`: DNR static rulesets with hostname packing, budgets and regex acceptance checked against Chromium | unit tests + Chromium acceptance |
 | Bundled lists (11 open lists, snapshots + lock file) and four modes: Light, Medium (default), Strong, Aggressive | Chromium browser test |
 | Chromium Standard: blocking through static DNR rulesets; mode switch, global on/off, per-site pause | Chromium browser test (real lists, local server) |
+| Runtime list updates (`filter-list-manager`): hourly alarm, `! Expires:` schedule with backoff, conditional HTTPS downloads with size cap and timeout, format sniffing, same-directory `!#include`, sanity gates with held versions (accept / discard), three versions per list, rollback (automatic when activation fails), custom lists by URL or file import (up to 20), turning catalogue lists off. RPC `lists.*` | 23 pipeline tests + 18 hostile-input tests + 8 service tests; Chromium browser test: update through the real pipeline (served by the test router), a refused HTML download, rollback, file import, statistics for updated rules; Firefox end-to-end: custom list subscribed over loopback HTTP, refused bad update, removal |
+| Chromium list updates as DNR deltas: removed rules disabled in the static ruleset, new rules added as dynamic rules (compiled like the build, regexes checked with the browser, cached per version), allocated within a reserved budget with drops reported; live budget report (`lists.budget`). Chromium Full disables only (its engine enforces the update) | unit tests; Chromium browser test checks the rules work and that the budget report matches `getDynamicRules` / `getDisabledRuleIds` |
 | Chromium Full: signed CRX3, policy installers for Linux/Windows/macOS, `docs/INSTALL_FULL.md`; DNR rulesets always on as a backstop next to the engine, DNR matches polled and de-duplicated against the engine's own blocks | Linux: installed by policy on Chrome for Testing 158 (2026-12-16 build): `webRequestBlocking` and DNR granted, engine ready alongside the rulesets, ads and trackers blocked, `gclid` stripped, each block counted once after a worker restart and a DNR poll. Windows/macOS scripts unverified. |
 | Firefox / Chromium Full: blocking webRequest with the full engine (block, `$removeparam`, `$csp`, pause) | Firefox 162 end-to-end tests (WebDriver): onboarding, modes, `gclid` stripping, pause, global switch, statistics; Chromium Full verified as above |
 | Statistics: per-page counter + toolbar badge, daily aggregates (ads / trackers / other, top domains) kept 30 days with a size budget, clear on demand | unit tests + Chromium browser test (real DNR matches) |
@@ -34,17 +36,17 @@ _Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progre
 |---|---|
 | Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
-| Storage drivers | `storage.local`/`session` key-value drivers and an IndexedDB blob store (engine segment cache). Lists are still bundled files until runtime updates (P4.3). |
 | Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
 | Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
-| Dashboard | Overview only; the other sections arrive with their features. |
+| Dashboard | Overview only; the other sections arrive with their features. List management works over RPC but has no dashboard section until P4.4: today there is no UI to update, roll back or add lists, or to grant a custom list's host. |
+| Chromium Full list updates | Engine refresh and the `disable-only` backstop delta are unit-tested; not yet run in policy-installed Chrome. |
 | Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
 | Chromium Full statistics | Blocks made by the DNR backstop alone (worker asleep or loading) are counted up to ~30 s late, without a domain, and usually not for the page (ADR-0012). The backstop-only path is covered by unit tests; it was not forced in the real-Chrome check. |
 | Page counter reset | Resets when the tab starts loading a page; single-page apps that report a load on in-page navigation may reset it early. |
 
 ## Not started
 
-Phases 4 (rest)–10: runtime list updates and the list manager, cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
+Phases 4 (rest)–10: the dashboard Lists section, backup import and list intelligence (P4.4), cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 
@@ -59,9 +61,9 @@ Phases 4 (rest)–10: runtime list updates and the list manager, cosmetic filter
 
 ## Known limitations
 
-- Lists are build-time snapshots (December 2026). URLhaus and phishing lists aren't bundled yet.
+- Bundled lists are December 2026 snapshots; installs update them from their publishers (hourly check, per-list interval). URLhaus and phishing lists aren't bundled yet.
 - Chromium Standard enforces 24,725 DNR rules out of the bundled lists; the rest are listed per code in `docs/FILTER_SYNTAX.md`.
-- Chromium runtime list updates will be bound by the DNR dynamic budget (30,000; 5,000 unsafe; 1,000 regex). This was confirmed live in Chromium 158.
+- Chromium Standard list updates are bound by the share of the DNR dynamic budget NoAd reserves for them (25,000 rules; 4,000 unsafe; 800 regex; 5,000 disabled static rules). An update far from the bundled snapshot may not fit; what is dropped is reported per list. A changed hostname replaces its whole packed rule.
 - Release Firefox cannot permanently install the unsigned build. Use a temporary add-on, or Developer Edition, Nightly or ESR.
 - Bundle size is 688 KB per target, of which ~420 KB is fonts. Subsetting is a Phase 8 task.
 
@@ -71,7 +73,7 @@ None known. The differential test found three parser bugs, all now fixed: `host>
 
 ## Test coverage
 
-204 unit and integration tests (including the differential test, parser fuzzing and the ReDoS guard), 9 Chromium browser tests and 5 Firefox end-to-end tests, all passing (`pnpm check`, `pnpm test:browser`, `pnpm test:firefox`). See `docs/TESTING.md`.
+296 unit and integration tests (including the differential test, parser fuzzing, the ReDoS guard and hostile list input), 11 Chromium browser tests and 6 Firefox end-to-end tests, all passing (`pnpm check`, `pnpm test:browser`, `pnpm test:firefox`). See `docs/TESTING.md`.
 
 ## Product-owner decisions after Phase 2 review (2026-12-15)
 

@@ -152,6 +152,33 @@ export function rulesetIdsForMode(mode: ProtectionMode): string[] {
   return ids;
 }
 
+/** The user's choices on top of the mode: catalogue lists turned off, custom lists turned on. */
+export interface ListSelection {
+  disabled: readonly string[];
+  /** Enabled custom list ids. */
+  custom: readonly string[];
+}
+
+export const DEFAULT_SELECTION: ListSelection = { disabled: [], custom: [] };
+
+/** Catalogue lists a mode uses, without those the user turned off. */
+export function catalogIdsFor(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {
+  return listsForMode(mode)
+    .map((e) => e.id)
+    .filter((id) => !sel.disabled.includes(id));
+}
+
+/** Every list the full engine loads: catalogue lists, custom lists, then generated rules. */
+export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {
+  const ids = [...catalogIdsFor(mode, sel), ...sel.custom];
+  if (mode === 'aggressive') ids.push(AGGRESSIVE_RULES.id);
+  return ids;
+}
+
+export function isCatalogList(id: string): boolean {
+  return CATALOG.some((e) => e.id === id);
+}
+
 const CATEGORY_BY_LIST = new Map(CATALOG.map((e) => [e.id, e.category]));
 
 /** Which statistics bucket a block decided by a rule from `listId` counts in. */

@@ -10,7 +10,9 @@ export async function getHostAccess(api: ExtensionApi): Promise<HostAccessState>
     api.permissions.contains({ origins: [ALL_SITES_ORIGIN] }),
     api.permissions.getAll(),
   ]);
-  const origins = (all.origins ?? []).filter((o) => !ALL_SITES_EQUIVALENTS.has(o)).sort();
+  // Hosts the manifest requires (filter-list servers) are not access to the sites the user visits.
+  const required = new Set(api.runtime.getManifest().host_permissions ?? []);
+  const origins = (all.origins ?? []).filter((o) => !ALL_SITES_EQUIVALENTS.has(o) && !required.has(o)).sort();
   return { allSites, origins };
 }
 

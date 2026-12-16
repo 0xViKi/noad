@@ -52,6 +52,11 @@ Catalogue manifest and schema (with a licence field). Subscriptions. The safe up
 
 Exit: integration tests for subscribe, update, failed update and rollback. A malicious-input test suite. Budget-meter accuracy on Chromium.
 
+Progress (2026-12-16):
+- P4.1 compact engine and P4.2 startup cache with the Chromium Full backstop: done.
+- P4.3 list manager: done. Safe update pipeline, custom lists (URL and file), rollback, Chromium DNR deltas with a reserved budget, `lists.*` RPC, hourly alarm. Exit criteria met for this part: browser tests for update, failed update, rollback and import on Chromium and Firefox; `hostile.test.ts`; the budget report is checked against the browser's own counts.
+- P4.4 next: dashboard Lists section, uBO/AdGuard backup import with a compatibility report, list intelligence, licence verification, `THIRD_PARTY_NOTICES`.
+
 ## Phase 5: Advanced blocking
 
 Cosmetic engine (insertCSS, surveyor, procedural evaluator). Scriptlets library and injection backends. Redirect resources. HTML filtering (Firefox). Element picker. DNS filtering views and CNAME uncloaking (Firefox). Per-site policies. Profiles. Request logger (memory ring buffer, observed versus inferred attribution, export to JSON and CSV, rule creation).
