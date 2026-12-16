@@ -148,16 +148,16 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| One-click Reader Mode toggle (popup) and keyboard shortcut | 🔜 P7 |
-| Extracts title, author, date, text, headings, lists, images, captions, tables, quotes, links | 🔜 P7 |
-| Removes ads, nav bars, sidebars, popups, social widgets | 🔜 P7 |
-| Themes: light, dark, sepia | 🔜 P7 |
-| Font size, font family, line spacing, content width | 🔜 P7 |
-| Text-only mode, image controls, reading progress bar | 🔜 P7 |
-| Turns off instantly without reloading the page | 🔜 P7 |
-| Per-site preferences; auto-open on chosen sites | 🔜 P7 |
-| Clear message when a page can't be converted | 🔜 P7 |
-| No paywall or login bypass | 🔜 P7 (by design) |
+| One-click Reader Mode toggle (popup) and keyboard shortcut | ✅ Popup "Reader view" button; `Alt+Shift+R` (change it in the browser's extension shortcut settings). Both give NoAd access to that tab only (`activeTab`) |
+| Extracts title, author, date, text, headings, lists, images, captions, tables, quotes, links | ✅ Mozilla Readability on a pruned copy of the page, plus NoAd's metadata (JSON-LD, OpenGraph, `<time>`), lead-image and title layers; measured on a 38-page corpus (`docs/TESTING.md`) |
+| Removes ads, nav bars, sidebars, popups, social widgets | ✅ Elements the page hides (also by NoAd's cosmetic filters), page chrome and in-text ad slots are removed before extraction; the result is rebuilt from an allowlist (no scripts, handlers, styles, frames or forms) |
+| Themes: light, dark, sepia | ✅ Plus "follow the system" |
+| Font size, font family, line spacing, content width | ✅ 12–32 px; serif, sans-serif, monospace, system font (local fonts only); spacing 1.2–2.4; narrow, medium, wide |
+| Text-only mode, image controls, reading progress bar | ✅ Images full, small or none (text only); progress bar at the top |
+| Turns off instantly without reloading the page | ✅ Esc, the × button, the popup or the shortcut; the page's DOM is restored exactly (tested by a snapshot diff on every corpus page in Chromium and Firefox) |
+| Per-site preferences; auto-open on chosen sites | ✅ "This site only" in Reader view; Dashboard → Reader view for defaults, auto-open sites and per-site article selectors. Auto-open needs NoAd's access to the site |
+| Clear message when a page can't be converted | ✅ A short message in the page: no article, too little text, mostly links, or a list of short items |
+| No paywall or login bypass | ✅ By design: only what is already in the page is used |
 
 ## 7. Dashboard & UX: Phase 8
 
