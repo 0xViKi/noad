@@ -15,6 +15,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { ListsPage } from './lists.tsx';
+import { LoggerPage } from './logger.tsx';
 import { mount } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -301,6 +302,7 @@ function Overview() {
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'lists', label: 'Filter lists' },
+  { id: 'logger', label: 'Logger' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -350,7 +352,7 @@ function Dashboard() {
           </ul>
         </nav>
         <main id={section} className="min-w-0 flex-1">
-          {section === 'lists' ? <ListsPage /> : <Overview />}
+          {section === 'lists' ? <ListsPage /> : section === 'logger' ? <LoggerPage /> : <Overview />}
         </main>
       </div>
     </div>

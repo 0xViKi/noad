@@ -31,6 +31,9 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'picker.undo': notInTest,
     'myFilters.get': notInTest,
     'myFilters.remove': notInTest,
+    'myFilters.add': notInTest,
+    'logger.read': notInTest,
+    'logger.clear': notInTest,
     'cosmetic.page': () => null,
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {

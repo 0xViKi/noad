@@ -1,6 +1,11 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
+  LOG_CSV_COLUMNS,
+  type LogEntry,
+  csvCell,
+  logEntriesToCsv,
+  logEntriesToJson,
   ConfigPatchSchema,
   ConfigV3Schema,
   CustomListSchema,
@@ -78,5 +83,46 @@ describe('rpc contract', () => {
     expect(isRpcMethod('toString')).toBe(false);
     expect(isRpcMethod('__proto__')).toBe(false);
     expect(isRpcMethod('config.get')).toBe(true);
+  });
+});
+
+describe('request log export', () => {
+  const entry: LogEntry = {
+    id: 1,
+    rev: 4,
+    time: Date.UTC(2026, 11, 16, 10, 0, 0, 5),
+    tabId: 3,
+    page: 'news.example',
+    url: 'https://ads.example/a.js?x=1,2',
+    type: 'script',
+    method: 'GET',
+    thirdParty: true,
+    outcome: 'blocked',
+    rule: { text: '||ads.example^$script', listId: 'easylist', line: 12, exception: false },
+    attribution: 'observed',
+    note: null,
+  };
+  it('writes CSV with quoting and no spreadsheet formulas', () => {
+    expect(csvCell('plain')).toBe('plain');
+    expect(csvCell('a,"b"')).toBe('"a,""b"""');
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvCell('-1+1')).toBe(`"'-1+1"`);
+    expect(csvCell('@SUM(A1)')).toBe(`"'@SUM(A1)"`);
+    expect(csvCell(null)).toBe('');
+    const csv = logEntriesToCsv([entry]).split('\r\n');
+    expect(csv[0]).toBe(LOG_CSV_COLUMNS.join(','));
+    expect(csv[1]).toBe(
+      '2026-12-16T10:00:00.005Z,3,news.example,blocked,script,GET,"https://ads.example/a.js?x=1,2",true,||ads.example^$script,easylist,12,observed,',
+    );
+    expect(csv[2]).toBe('');
+  });
+  it('writes JSON with a format header and no internal fields', () => {
+    const doc = JSON.parse(logEntriesToJson([entry], Date.UTC(2026, 11, 16))) as {
+      format: string;
+      requests: Record<string, unknown>[];
+    };
+    expect(doc.format).toBe('noad-request-log');
+    expect(doc.requests[0]).not.toHaveProperty('rev');
+    expect(doc.requests[0]).toMatchObject({ time: '2026-12-16T10:00:00.005Z', outcome: 'blocked' });
   });
 });

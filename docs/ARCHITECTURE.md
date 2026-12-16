@@ -430,7 +430,7 @@ sequenceDiagram
 | Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
 | Backups | IndexedDB `backups` | automatic before imports, profile deletion and major migrations; capped at 10 |
 | Temporary overrides, per-tab state | `storage.session` | cleared on browser restart |
-| Request logger | **memory only** (ring buffer, 5,000 entries) | streamed while the logger is open; nothing persisted |
+| Request logger | **memory only** (ring buffer, 5,000 entries) | recorded only while a logger view reads (capture stops 15 s after the last read and the buffer is emptied); nothing persisted. Exports are files the user saves. |
 
 Migrations are pure `vN → vN+1` functions with fixture tests. **Storage budget:** when total usage exceeds a configurable threshold (default 200 MB), statistics and activity are pruned oldest-first and the user is notified. Lists and configuration are never pruned. "Clear statistics" is always one click away.
 

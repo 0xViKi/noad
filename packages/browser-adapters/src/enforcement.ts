@@ -629,6 +629,21 @@ export class WebRequestBackend implements EnforcementBackend {
     return undefined;
   }
 
+  /**
+   * The engine's decision for a request it did not see (the logger, for
+   * requests the DNR backstop blocked first). Null while no engine is ready.
+   */
+  explain(d: Pick<WebRequestDetails, 'url' | 'type'> & Partial<WebRequestDetails>): Decision | null {
+    const settings = this.#settings;
+    const engine = settings && this.#engineMode === settings.mode ? this.#engine : null;
+    if (!engine) return null;
+    const req: FilterRequest = { url: d.url, type: mapResourceType(d.type) };
+    if (d.method !== undefined) req.method = d.method;
+    const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
+    if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
+    return engine.match(req);
+  }
+
   #onBeforeRequest(d: WebRequestDetails): BlockingResponse | Promise<BlockingResponse> | undefined {
     if (d.type === 'main_frame' && d.tabId >= 0) {
       const h = hostOf(d.url);
@@ -680,8 +695,15 @@ export interface BlockedRequest {
 /** Per ruleset, the inclusive id ranges of its blocking rules (`rulesets/blocking-ids.json`). */
 export type BlockingIdIndex = Record<string, [number, number][]>;
 
-interface RuleMatchedInfo {
-  request: { tabId: number; url: string };
+export interface RuleMatchedInfo {
+  request: {
+    tabId: number;
+    url: string;
+    requestId?: string;
+    type?: string;
+    method?: string;
+    frameId?: number;
+  };
   rule: { ruleId: number; rulesetId: string };
 }
 
@@ -697,6 +719,8 @@ export function watchDnrBlocks(
   onBlocked: (req: BlockedRequest) => void,
   /** The list a dynamic (list-update delta) rule was added for, if it blocks. */
   dynamicOwner?: (ruleId: number) => string | null,
+  /** Every match, blocking or not (the request logger). */
+  onMatch?: (info: RuleMatchedInfo, blocking: boolean) => void,
 ): boolean {
   const event = (
     api.declarativeNetRequest as
@@ -709,10 +733,13 @@ export function watchDnrBlocks(
     if (info.rule.rulesetId === '_dynamic') {
       const listId = dynamicOwner?.(info.rule.ruleId);
       if (listId) onBlocked({ tabId: info.request.tabId, url: info.request.url, listId });
+      onMatch?.(info, !!listId);
       return;
     }
     const ranges = Object.hasOwn(index!, info.rule.rulesetId) ? index![info.rule.rulesetId] : undefined;
-    if (ranges && inIdRanges(ranges, info.rule.ruleId)) {
+    const blocking = ranges !== undefined && inIdRanges(ranges, info.rule.ruleId);
+    onMatch?.(info, blocking);
+    if (blocking) {
       onBlocked({
         tabId: info.request.tabId,
         url: info.request.url,

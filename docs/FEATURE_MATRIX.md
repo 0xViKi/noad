@@ -37,7 +37,7 @@
 | 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | planned |
 | 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | planned |
 | 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | rules + activity log | 5 | planned |
-| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | planned |
+| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | done (temporary overrides: P8) |
 | **Privacy and security** |
 | 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | planned |
 | 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | planned |

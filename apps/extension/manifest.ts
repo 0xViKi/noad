@@ -132,6 +132,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       host_permissions: listHostPermissions(),
       optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
+      // The request logger observes requests (never blocks them); asked for when the logger is first opened.
+      optional_permissions: ['webRequest'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },

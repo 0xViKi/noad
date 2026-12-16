@@ -5,7 +5,7 @@ import type { ListSelection } from '@noad/catalog';
 import { ListManager, ListStore, sha256Hex } from '@noad/filter-list-manager';
 import type { BackendStatus, ProtectionSettings } from '@noad/shared-types';
 import { ConfigRepository, MemoryBlobStore } from '@noad/storage';
-import { LIST_UPDATE_ALARM, startBackground } from './index.ts';
+import { LIST_UPDATE_ALARM, RequestLogger, startBackground } from './index.ts';
 import { StatsRecorder } from './stats.ts';
 
 const EASYLIST_URL = 'https://raw.githubusercontent.com/easylist/easylist/gh-pages/easylist.txt';
@@ -80,8 +80,10 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
       return Promise.resolve();
     },
   };
+  const logger = new RequestLogger({ isOwnUrl: () => false });
   const config = new ConfigRepository(memoryStorageArea());
   startBackground({
+    logger,
     api,
     target: 'firefox',
     config,
@@ -109,7 +111,7 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
       );
     });
   };
-  return { api, call, applied, refreshed, created, alarmListeners, config, fetch, injected };
+  return { api, call, applied, refreshed, created, alarmListeners, config, fetch, injected, logger };
 }
 
 const text = (body: string) => () => new Response(body, { headers: { 'content-type': 'text/plain' } });
@@ -387,5 +389,35 @@ describe('list management (background)', () => {
     expect(((await h.call('lists.get')) as Overview).lists.some((r) => r.id === 'custom-myfilters')).toBe(
       false,
     );
+  });
+
+  it('serves the request logger and saves logger rules to My filters', async () => {
+    const h = harness({});
+    await h.call('lists.get');
+    const first = (await h.call('logger.read', { since: 0 })) as {
+      entries: unknown[];
+      rev: number;
+      source: string;
+      allSites: boolean;
+    };
+    expect(first).toMatchObject({ entries: [], source: 'engine', allSites: false, capacity: 5000 });
+    h.logger.request({ requestId: '1', url: 'https://ads.example/a.js', type: 'script', tabId: 2 });
+    const next = (await h.call('logger.read', { since: first.rev })) as { entries: { url: string }[] };
+    expect(next.entries.map((e) => e.url)).toEqual(['https://ads.example/a.js']);
+    expect(await h.call('logger.clear')).toEqual({ cleared: true });
+    expect(((await h.call('logger.read', { since: 0 })) as { entries: unknown[] }).entries).toEqual([]);
+
+    expect(await h.call('myFilters.add', { filter: '@@||cdn.example^$domain=news.example' })).toEqual({
+      filters: ['@@||cdn.example^$domain=news.example'],
+    });
+    await expect(h.call('myFilters.add', { filter: 'news.example##.ad' })).rejects.toThrow(/element picker/);
+    // Only NoAd's own pages may add rules.
+    await expect(
+      h.call(
+        'myFilters.add',
+        { filter: '||x.example^' },
+        { id: 'x', url: 'https://evil.example/', tab: { id: 1 } },
+      ),
+    ).rejects.toThrow();
   });
 });

@@ -8,3 +8,4 @@ export * from './lists.ts';
 export * from './protection.ts';
 export * from './rpc.ts';
 export * from './stats.ts';
+export * from './logger.ts';

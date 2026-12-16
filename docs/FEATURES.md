@@ -115,11 +115,12 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Custom and Allowlist-only modes | 🔜 P5 |
 | Multiple custom profiles: duplicate, rename, import/export, per-site assignment | 🔜 P5 |
 | Automatic profile choice by site rule (always visible, never silent) | 🔜 P5 |
-| **Network request logger**: live list, filter, search, sort | 🔜 P5 (needs site access) |
-| Logger: why blocked/allowed, which rule, which list | 🟡 exact on Firefox and unpacked Chromium; inferred and labelled otherwise |
-| Logger: create a block or allow rule from a request, temporary allow/block | 🔜 P5 |
-| Logger: export to JSON and CSV | 🔜 P5 |
-| Logger is memory-only (nothing saved to disk) | 🔜 P5 |
+| **Network request logger**: live list, filter, search, sort | ✅ Dashboard → Logger: every tab's requests while the view is open, newest first; filter by outcome, tab and text; details per request. Needs site access; on Chromium Standard also the optional `webRequest` permission (asked for in the section) |
+| Logger: why blocked/allowed, which rule, which list | ✅ Firefox and Chromium Full: the engine's rule text, list and line (*observed*); DNR backstop blocks on Chromium Full: the engine's rule, labelled *inferred*. Chromium Standard (unpacked): the DNR rule that matched, in words, with its list (*observed*); blocks with no NoAd rule reported are labelled as such |
+| Logger: create a block or allow rule from a request | ✅ Suggested `||host^` or `@@||host^$domain=page`, editable, saved to "My filters" |
+| Logger: temporary allow/block (session only) | 🔜 P8, with the popup's temporary overrides |
+| Logger: export to JSON and CSV | ✅ The filtered requests; CSV cells that a spreadsheet would read as formulas are neutralised |
+| Logger is memory-only (nothing saved to disk) | ✅ Records only while the Logger view is open; emptied 15 s after it closes |
 
 ## 5. Privacy & security: Phase 6
 

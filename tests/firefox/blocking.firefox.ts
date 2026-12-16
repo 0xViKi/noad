@@ -444,3 +444,39 @@ void test('element picker: pick, save to My filters, hide', async () => {
   assert.equal(display, 'none');
   await rpc('myFilters.remove', { filter: 'news.test###normal' });
 });
+
+void test('request logger: engine decisions with their rules', async () => {
+  await ff.switchTo(extTab);
+  await ff.run('location.href = args[0];', `${EXT}/dashboard.html#logger`);
+  await ff.text('[data-testid="logger-table"]');
+  await site('/');
+  assert.equal(await loadScript(AD()), 'blocked');
+  assert.equal(await loadScript(LIB()), 'loaded');
+  await ff.switchTo(extTab);
+  type Row = { outcome: string; text: string };
+  let rows: Row[] = [];
+  for (let i = 0; i < 50; i++) {
+    rows = await ff.run<Row[]>(
+      `return [...document.querySelectorAll('[data-testid="logger-table"] tbody tr[data-outcome]')]
+        .map((r) => ({ outcome: r.dataset.outcome, text: r.textContent }));`,
+    );
+    if (rows.some((r) => r.text.includes('/ads.js')) && rows.some((r) => r.text.includes('/lib.js'))) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const ad = rows.find((r) => r.text.includes('/ads.js'));
+  assert.equal(ad?.outcome, 'blocked', JSON.stringify(rows));
+  assert.equal(rows.find((r) => r.text.includes('/lib.js'))?.outcome, 'passed');
+  type Entry = {
+    url: string;
+    outcome: string;
+    attribution: string | null;
+    rule: { listId: string; line: number | null } | null;
+    page: string | null;
+  };
+  const { entries } = await rpc<{ entries: Entry[] }>('logger.read', { since: 0 });
+  const e = entries.find((x) => x.url === AD())!;
+  assert.equal(e.attribution, 'observed');
+  assert.equal(e.rule?.listId, 'easylist');
+  assert.ok((e.rule?.line ?? 0) > 0);
+  assert.equal(e.page, 'news.test');
+});

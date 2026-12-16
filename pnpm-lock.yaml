@@ -162,9 +162,15 @@ importers:
       '@noad/cosmetic-engine':
         specifier: workspace:*
         version: link:../cosmetic-engine
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
       '@noad/filter-list-manager':
         specifier: workspace:*
         version: link:../filter-list-manager
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
       '@noad/scriptlets':
         specifier: workspace:*
         version: link:../scriptlets

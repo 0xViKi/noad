@@ -12,8 +12,22 @@ import {
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { AGGRESSIVE_RULES, blockCategory, isCatalogList, trustsScriptlets } from '@noad/catalog';
-import { CosmeticService, StatsRecorder, WithCosmetics, startBackground } from '@noad/core';
+import {
+  AGGRESSIVE_RULES,
+  blockCategory,
+  isCatalogList,
+  listOfRuleset,
+  trustsScriptlets,
+} from '@noad/catalog';
+import {
+  CosmeticService,
+  type DnrRuleInfo,
+  RequestLogger,
+  StatsRecorder,
+  WithCosmetics,
+  describeDnrRule,
+  startBackground,
+} from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { registrableDomain } from '@noad/filter-engine';
 import { ListManager, ListStore } from '@noad/filter-list-manager';
@@ -151,20 +165,59 @@ function noteEngineBlock(tabId: number, timeStamp: number): void {
 
 // Created synchronously: webRequest listeners must exist before the first await.
 const target = __NOAD_TARGET__;
+
+// ---------------------------------------------------------- logger ----
+// DNR rules reported by onRuleMatchedDebug (Chromium Standard), looked up in
+// the ruleset files while the logger is open, then forgotten.
+const dnrRuleCache = new Map<string, Promise<Map<number, DnrRule>>>();
+async function describeDnr(rulesetId: string, ruleId: number): Promise<DnrRuleInfo | null> {
+  let rule: DnrRule | undefined;
+  let listId: string;
+  if (rulesetId === '_dynamic') {
+    const dnr = api.declarativeNetRequest as unknown as {
+      getDynamicRules(f?: { ruleIds?: number[] }): Promise<DnrRule[]>;
+    };
+    [rule] = await dnr.getDynamicRules({ ruleIds: [ruleId] });
+    listId = dnrBackend?.dynamicRuleList(ruleId) ?? (ruleId === 1 ? 'site pause' : 'NoAd (dynamic)');
+  } else {
+    let rules = dnrRuleCache.get(rulesetId);
+    if (!rules) {
+      rules = fetch(api.runtime.getURL(`rulesets/${rulesetId}.json`))
+        .then((r) => (r.ok ? (r.json() as Promise<DnrRule[]>) : []))
+        .then((all) => new Map(all.map((r) => [r.id, r])));
+      dnrRuleCache.set(rulesetId, rules);
+    }
+    rule = (await rules).get(ruleId);
+    listId = listOfRuleset(rulesetId);
+  }
+  if (!rule) return null;
+  return { text: describeDnrRule(rule), listId, action: rule.action.type };
+}
+const isOwnUrl = (url: string) => url.startsWith('chrome-extension:') || url.startsWith('moz-extension:');
+let engine: WebRequestBackend | null = null;
+const logger = new RequestLogger({
+  isOwnUrl,
+  describeDnr,
+  infer: (req) => engine?.explain(req) ?? null,
+  onIdle: () => dnrRuleCache.clear(),
+});
+
 function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
-  return new WebRequestBackend({
+  engine = new WebRequestBackend({
     api,
     target: t,
     loadList,
     listVersion,
     segmentCache: blobs,
-    onDecision: (details, decision) => {
+    onDecision: (details, decision, topHost) => {
       if ((decision.action === 'block' || decision.action === 'redirect') && decision.decidedBy) {
         recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
         noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
       }
+      if (logger.capturing) logger.decision(details, decision, topHost);
     },
   });
+  return engine;
 }
 const dnrBackend =
   target === 'chromium'
@@ -223,6 +276,15 @@ if (target === 'chromium') {
     loadBlockingIds,
     (r) => recordBlock(r.tabId, r.url, r.listId),
     (ruleId) => dnrBackend!.dynamicRuleList(ruleId),
+    (info, blocking) => {
+      if (!logger.capturing || info.request.requestId === undefined) return;
+      logger.dnrMatch(
+        { ...info.request, requestId: info.request.requestId, type: info.request.type ?? 'other' },
+        info.rule.rulesetId,
+        info.rule.ruleId,
+        blocking,
+      );
+    },
   );
 }
 if (target === 'chromium-full') {
@@ -277,4 +339,5 @@ startBackground({
   stats,
   cosmetics,
   lists: { manager: listManager, bundledInfo },
+  logger,
 });

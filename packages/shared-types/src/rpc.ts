@@ -21,6 +21,7 @@ import type {
   RuleBudget,
 } from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
+import type { LoggerRead } from './logger.ts';
 
 /**
  * Where an RPC request comes from. Determined by the *browser-provided*
@@ -141,6 +142,14 @@ export const RPC_METHODS = {
   },
   'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // A network rule made in the logger (block, or an exception).
+  'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // Request logger. Reading keeps capture on for a short while; nothing is stored.
+  'logger.read': {
+    params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.restore': {
     params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
@@ -188,6 +197,9 @@ export interface RpcResults {
   'picker.undo': { removed: boolean };
   'myFilters.get': { filters: string[] };
   'myFilters.remove': { filters: string[] };
+  'myFilters.add': { filters: string[] };
+  'logger.read': LoggerRead;
+  'logger.clear': { cleared: true };
   'cosmetic.page': FrameCosmetics | null;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;

@@ -1,5 +1,6 @@
 import type { BuildTarget, ProtectionState } from '@noad/shared-types';
 import {
+  getHostAccess,
   listenForRpc,
   probeCapabilities,
   type EnforcementBackend,
@@ -13,6 +14,8 @@ import type { Config } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
+import type { RequestLogger } from './logger.ts';
+import { checkLoggerFilter, observeRequests } from './logger.ts';
 import { PickerService } from './picker.ts';
 import type { StatsRecorder } from './stats.ts';
 
@@ -30,6 +33,8 @@ export interface BackgroundDeps {
   cosmetics?: CosmeticService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
+  /** The request logger; the engine (where there is one) reports its decisions to it. */
+  logger?: RequestLogger;
 }
 
 /** Minutes between checks for due list updates. Each list has its own schedule. */
@@ -80,6 +85,10 @@ export function createRpcHandlers(
     if (!lists) throw new Error('List management is not available.');
     return lists;
   };
+  const G = (): RequestLogger => {
+    if (!deps.logger) throw new Error('The request logger is not available.');
+    return deps.logger;
+  };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
     return picker;
@@ -124,6 +133,24 @@ export function createRpcHandlers(
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
+    'myFilters.add': async ({ filter }) => {
+      const check = checkLoggerFilter(filter);
+      if (!check.ok) throw new Error(check.error);
+      return { filters: await L().addMyFilter(check.filter) };
+    },
+    'logger.read': async ({ since }) => {
+      const logger = G();
+      // The engine sees every request on Firefox and Chromium Full; Chromium
+      // Standard observes with webRequest, an optional permission there.
+      const source =
+        target !== 'chromium' ? 'engine' : observeRequests(api, logger) ? 'dnr-debug' : 'needs-permission';
+      const { allSites } = await getHostAccess(api);
+      return { ...logger.read(since), capacity: logger.capacity, source, allSites };
+    },
+    'logger.clear': () => {
+      G().clear();
+      return { cleared: true };
+    },
   };
 }
 
@@ -179,6 +206,13 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       void cosmetics.onCommitted(nav).catch(() => undefined); // a closed or restricted frame
     });
     deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
+  }
+  // Request logger: observe-only listeners now, or once the optional permission is granted.
+  const logger = deps.logger;
+  if (logger) {
+    observeRequests(deps.api, logger);
+    deps.api.permissions.onAdded?.addListener(() => observeRequests(deps.api, logger));
+    deps.api.tabs.onRemoved?.addListener((tabId) => logger.forgetTab(tabId));
   }
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
