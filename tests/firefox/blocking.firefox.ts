@@ -32,12 +32,34 @@ const HOSTS = [
 ];
 
 const hits: string[] = [];
+const COSMETIC_PAGE = `<!doctype html><title>cosmetic</title>
+<div id="specific" class="spec-ad">specific</div>
+<div id="easylist" class="ad--300x250">easylist generic</div>
+<div id="kept" class="keep-ad">excepted</div>
+<div class="card" id="sponsored">Sponsored post</div>
+<div class="card" id="normal">Ordinary post</div>
+<div class="gone" id="gone">removed</div>`;
+const SCRIPTLET_PAGE = `<!doctype html><title>scriptlet</title>
+<script>window.seen = String(window.noadProbe); window.adEvent = 'none';</script>
+<script src="/ad.js" onload="window.adEvent = 'load'" onerror="window.adEvent = 'error'"></script>`;
 /** What the test list server answers for /lists/custom.txt. */
 let customList = { type: 'text/plain', body: '! Title: My rules\n||customads.test^\n' };
 const server = createServer((req, res) => {
   hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
   if (req.url === '/lists/custom.txt') {
     res.writeHead(200, { 'content-type': customList.type }).end(customList.body);
+    return;
+  }
+  if (req.url === '/scriptlet') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(SCRIPTLET_PAGE);
+    return;
+  }
+  if (req.url === '/ad.js') {
+    res.writeHead(200, { 'content-type': 'text/javascript' }).end('window.servedByServer = true;');
+    return;
+  }
+  if (req.url === '/cosmetic') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
   }
   if (new URL(req.url ?? '/', 'http://x').pathname.endsWith('.js')) {
@@ -256,4 +278,109 @@ void test('a custom list subscribed by URL is downloaded, enforced, kept on a ba
   await protect('protection.get', undefined);
   await site();
   assert.equal(await loadScript(`${CUSTOM()}?4`), 'loaded');
+});
+
+void test('list analysis covers the bundled lists', async () => {
+  const intel = await rpc<{
+    lists: { id: string; rules: number }[];
+    notAnalysed: unknown[];
+    totalUnique: number;
+  }>('lists.intelligence');
+  assert.deepEqual(intel.notAnalysed, []);
+  assert.equal(intel.lists.length, 11);
+  assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
+});
+
+void test('cosmetic filtering: stylesheets, generic and procedural rules', async () => {
+  const imported = await rpc<{ overview: { lists: { id: string; kind: string }[] } }>('lists.importCustom', {
+    title: 'Cosmetic rules',
+    text: [
+      'news.test##.spec-ad',
+      '##.keep-ad',
+      'news.test#@#.keep-ad',
+      'news.test##.card:has-text(Sponsored)',
+      'news.test##.gone:remove()',
+    ].join('\n'),
+  });
+  await protect('protection.get', undefined);
+  await site('/cosmetic');
+  const display = (id: string) =>
+    ff.run<string | null>(
+      'const el = document.getElementById(args[0]); return el ? getComputedStyle(el).display : null;',
+      id,
+    );
+  const until = async (id: string, want: string | null) => {
+    let got: string | null = '';
+    for (let i = 0; i < 50; i++) {
+      got = await display(id);
+      if (got === want) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(got, want, id);
+  };
+  await until('specific', 'none');
+  await until('easylist', 'none'); // bundled EasyList, low-generic (surveyor)
+  await until('sponsored', 'none');
+  await until('gone', null);
+  assert.equal(await display('kept'), 'block');
+  assert.equal(await display('normal'), 'block');
+  assert.equal(await ff.run<number>('return document.styleSheets.length;'), 0);
+  const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
+  await rpc('lists.removeCustom', { id: custom.id });
+});
+
+void test('scriptlets and redirect resources (uBlock Origin 1.77.4)', async () => {
+  const imported = await rpc<{ overview: { lists: { id: string; kind: string }[] } }>('lists.importCustom', {
+    title: 'Scriptlet rules',
+    text: [
+      'news.test##+js(set-constant, noadProbe, 42)',
+      '/ad.js^$script,redirect=noop.js,domain=news.test',
+    ].join('\n'),
+  });
+  await protect('protection.get', undefined);
+  type PageState = { seen: string; probe: unknown; adEvent: string; served: boolean };
+  const load = async (): Promise<PageState> => {
+    await site('/scriptlet');
+    for (let i = 0; i < 50; i++) {
+      const s = await ff.run<PageState>(
+        'return { seen: window.seen, probe: window.noadProbe, adEvent: window.adEvent, served: window.servedByServer === true };',
+      );
+      if (s.adEvent !== 'none' && s.adEvent !== undefined) return s;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('page did not load');
+  };
+  const before = hits.filter((h) => h.startsWith('news.test/ad.js')).length;
+  // Without user scripts: injected when the page commits (it runs, maybe after the inline script).
+  let s = await load();
+  for (let i = 0; i < 20 && s.probe !== 42; i++) s = await load();
+  assert.equal(s.probe, 42);
+  // The webRequest engine serves noop.js in place of the server's file.
+  assert.equal(s.adEvent, 'load');
+  assert.equal(s.served, false);
+  assert.equal(hits.filter((h) => h.startsWith('news.test/ad.js')).length, before);
+
+  // With the user scripts permission (onboarding), before the page's own scripts.
+  await ff.switchTo(extTab);
+  await ff.click('[data-testid="allow-user-scripts"]');
+  for (let i = 0; i < 50; i++) {
+    if (await ff.run<boolean>("return await browser.permissions.contains({ permissions: ['userScripts'] });"))
+      break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  let early = '';
+  for (let i = 0; i < 100 && early !== '42'; i++) {
+    early = (await load()).seen;
+    if (early !== '42') await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.equal(early, '42');
+  for (let i = 0; i < 3; i++) assert.equal((await load()).seen, '42');
+  await ff.switchTo(extTab);
+  const ids = await ff.run<string[]>('return (await browser.userScripts.getScripts()).map((s) => s.id);');
+  assert.ok(
+    ids.some((id) => id.startsWith('noad-') && id.endsWith('-set-constant.js')),
+    ids.join(),
+  );
+  const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
+  await rpc('lists.removeCustom', { id: custom.id });
 });

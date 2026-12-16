@@ -1,3 +1,5 @@
 export * from './background.ts';
 export * from './stats.ts';
 export * from './lists.ts';
+export * from './cosmetics.ts';
+export * from './user-scripts.ts';

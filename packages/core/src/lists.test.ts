@@ -217,4 +217,89 @@ describe('list management (background)', () => {
     // Medium: six catalogue lists are due; only EasyList answers here.
     await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(6));
   });
+
+  it('reports list intelligence over every list with a version, cached per version', async () => {
+    const h = harness({ [CUSTOM_URL]: text(`! Title: Mine\n${BUNDLED}\n||extra.example^\n`) }, [
+      'https://lists.example/*',
+    ]);
+    await h.call('lists.addCustom', { title: 'Mine', url: CUSTOM_URL });
+    type Intel = {
+      lists: { id: string; unique: number }[];
+      warnings: { code: string; listIds: string[] }[];
+    };
+    const first = (await h.call('lists.intelligence')) as Intel;
+    // Every catalogue list is the same bundled text here: all near-duplicates of each other.
+    const custom = first.lists.find((l) => l.id.startsWith('custom-'))!;
+    expect(custom.unique).toBe(1);
+    expect(first.lists).toHaveLength(12);
+    expect(first.warnings.some((w) => w.code === 'duplicate-list' && w.listIds.includes(custom.id))).toBe(
+      true,
+    );
+    expect(await h.call('lists.intelligence')).toBe(first); // same versions: cached
+  });
+
+  it('previews and applies a uBlock Origin backup, and the previous configuration can be restored', async () => {
+    const h = harness({ [CUSTOM_URL]: text(`! Title: Mine\n${rules('mine', 120)}\n`) }, [
+      'https://lists.example/*',
+    ]);
+    const backup = JSON.stringify({
+      version: '1.67.0',
+      selectedFilterLists: [
+        'user-filters',
+        'easylist',
+        'ublock-badware',
+        CUSTOM_URL,
+        'https://other.example/x.txt',
+      ],
+      whitelist: ['chrome-extension-scheme', 'news.example'],
+      userFilters: '||mine.example^\n',
+    });
+    type Plan = { mode: string; turnOff: string[]; customLists: { url: string; allowed: boolean }[] };
+    const plan = (await h.call('backup.preview', { text: backup })) as Plan;
+    expect(plan.mode).toBe('strong');
+    expect(plan.customLists).toEqual([
+      { title: 'lists.example', url: CUSTOM_URL, allowed: true },
+      { title: 'other.example', url: 'https://other.example/x.txt', allowed: false },
+    ]);
+    // Previewing changes nothing.
+    expect((await h.config.load()).config.protection.mode).toBe('medium');
+
+    type Result = {
+      backupKey: string;
+      items: { source: string; status: string; detail: string }[];
+      overview: Overview;
+    };
+    const result = (await h.call('backup.apply', {
+      text: backup,
+      choose: {
+        lists: true,
+        customLists: plan.customLists.map((l) => l.url),
+        userRules: true,
+        pausedSites: true,
+      },
+    })) as Result;
+    const { config } = await h.config.load();
+    expect(config.protection.mode).toBe('strong');
+    expect(config.protection.pausedSites).toEqual(['news.example']);
+    expect(config.lists.disabled).toEqual([...plan.turnOff].sort());
+    expect(config.lists.custom.map((c) => c.title)).toEqual([
+      'lists.example',
+      'other.example',
+      'uBlock Origin – My filters',
+    ]);
+    const customRows = result.overview.lists.filter((r) => r.kind === 'custom');
+    expect(customRows.map((r) => r.active?.source ?? null)).toEqual(['download', null, 'file']);
+    expect(result.items.find((i) => i.source === 'other.example')?.detail).toMatch(
+      /allow NoAd to access other\.example/,
+    );
+
+    // Undo: the configuration from before the import comes back.
+    const backups = (await h.call('config.backups')) as { key: string }[];
+    expect(backups[0]?.key).toBe(result.backupKey);
+    const restored = (await h.call('config.restore', { key: result.backupKey })) as {
+      settings: { mode: string };
+    };
+    expect(restored.settings.mode).toBe('medium');
+    expect((await h.config.load()).config.lists.custom).toEqual([]);
+  });
 });

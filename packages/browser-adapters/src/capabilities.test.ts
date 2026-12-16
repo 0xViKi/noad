@@ -68,6 +68,7 @@ describe('probeCapabilities', () => {
     expect(e['dns.resolve']?.level).toBe('unsupported');
     expect(e['dnr.ruleMatchedDebug']?.level).toBe('not-requested');
     expect(e['scripting.mainWorld']?.level).toBe('not-requested');
+    expect(e['cosmetic']?.level).toBe('not-requested');
     expect(e['hostAccess']?.level).toBe('needs-permission');
   });
 

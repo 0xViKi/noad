@@ -11,11 +11,17 @@
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.ts';
-import { CATALOG } from '../packages/catalog/src/index.ts';
+import { CATALOG, trustsScriptlets } from '../packages/catalog/src/index.ts';
+import { WAR_DIR } from '../packages/scriptlets/src/catalog.ts';
+import { generate as generateScriptlets } from '../packages/scriptlets/src/generate.ts';
+import { randomBytes } from 'node:crypto';
+import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
 import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -35,9 +41,37 @@ const { version } = JSON.parse(await readFile(`${extDir}/package.json`, 'utf8'))
  * Changes whenever code that decides how lists compile changes, so compiled
  * segments cached by an older build are rebuilt instead of reused.
  */
+/** The directory of package `name` as seen from `fromDir` (node_modules lookup, symlinks followed). */
+function packageDir(name: string, fromDir: string): string {
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    const candidate = `${dir}/node_modules/${name}`;
+    if (existsSync(`${candidate}/package.json`)) return realpathSync(candidate);
+    if (dirname(dir) === dir) throw new Error(`Cannot find ${name} from ${fromDir}`);
+  }
+}
+
+/** Shipped third-party components and their licence files (see THIRD_PARTY_NOTICES.md). */
+const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
+  ['react', 'LICENSE'],
+  ['react-dom', 'LICENSE'],
+  ['scheduler', 'LICENSE', 'react-dom'],
+  ['valibot', 'LICENSE.md', '@noad/shared-types'],
+  ['@fontsource-variable/inter', 'LICENSE'],
+  ['@fontsource-variable/jetbrains-mono', 'LICENSE'],
+  ['@fontsource/chakra-petch', 'LICENSE'],
+  ['tailwindcss', 'LICENSE'],
+];
+
 async function engineBuildId(): Promise<string> {
   const h = createHash('sha256');
-  for (const dir of ['packages/rule-parser/src', 'packages/filter-engine/src', 'packages/shared-types/src']) {
+  for (const dir of [
+    'packages/rule-parser/src',
+    'packages/filter-engine/src',
+    'packages/shared-types/src',
+    'packages/cosmetic-engine/src',
+    'packages/rule-compiler/src',
+    'packages/scriptlets/src',
+  ]) {
     const files = (await readdir(`${root}${dir}`))
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
       .sort();
@@ -46,13 +80,21 @@ async function engineBuildId(): Promise<string> {
   return `${version}+${h.digest('hex').slice(0, 12)}`;
 }
 const buildId = await engineBuildId();
+// Property the scriptlet files register under in a page; differs per build.
+const scriptletKey = `__noad_${randomBytes(9).toString('base64url')}`;
+// uBlock Origin's scriptlets and redirect resources (vendor/ublock, hash-checked).
+const scriptlets = await generateScriptlets(scriptletKey);
 
 for (const target of targets) {
   const outDir = `${root}dist/${target}`;
   const shared: InlineConfig = {
     configFile: false,
     logLevel: 'warn',
-    define: { __NOAD_TARGET__: JSON.stringify(target), __NOAD_ENGINE_BUILD__: JSON.stringify(buildId) },
+    define: {
+      __NOAD_TARGET__: JSON.stringify(target),
+      __NOAD_ENGINE_BUILD__: JSON.stringify(buildId),
+      __NOAD_SCRIPTLET_KEY__: JSON.stringify(scriptletKey),
+    },
     mode: dev ? 'development' : 'production',
   };
   const esTarget = target === 'firefox' ? 'firefox128' : 'chrome128';
@@ -102,6 +144,26 @@ for (const target of targets) {
     },
   });
 
+  // 2b. Content script (single file, isolated world).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/content/index.ts`,
+        formats: ['iife'],
+        name: 'noadContent',
+        fileName: () => 'content.js',
+      },
+    },
+  });
+
   // 3. Filtering data: static DNR rulesets (both Chromium builds) and list
   // snapshots for the in-memory engine (webRequest targets).
   if (target !== 'firefox') {
@@ -114,6 +176,37 @@ for (const target of targets) {
     for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
   }
   await copyFile(`${LISTS_DIR}/lists.lock.json`, `${outDir}/lists.lock.json`);
+  // Cosmetic bundles for the bundled list versions (every target: Chromium
+  // Standard ships no list text, and the others skip parsing at startup).
+  await mkdir(`${outDir}/cosmetics`, { recursive: true });
+  for (const e of CATALOG) {
+    const bundle = compileListCosmetics(e.id, await readFile(`${LISTS_DIR}/${e.id}.txt`, 'utf8'), target, {
+      trustedScriptlets: trustsScriptlets(e.id),
+    });
+    await writeFile(`${outDir}/cosmetics/${e.id}.json`, JSON.stringify(bundle));
+  }
+
+  // Scriptlets (one file each) and redirect resources.
+  await mkdir(`${outDir}/scriptlets`, { recursive: true });
+  for (const [path, code] of scriptlets.files) await writeFile(`${outDir}/${path}`, code);
+  await mkdir(`${outDir}/${WAR_DIR}`, { recursive: true });
+  for (const r of scriptlets.redirects) {
+    await copyFile(
+      new URL(`src/web_accessible_resources/${r.name}`, new URL('../vendor/ublock/', import.meta.url)),
+      `${outDir}/${WAR_DIR}/${r.name}`,
+    );
+  }
+
+  // Licences: NoAd's, the notices, and each shipped component's full text.
+  await copyFile(`${root}LICENSE`, `${outDir}/LICENSE`);
+  await copyFile(`${root}THIRD_PARTY_NOTICES.md`, `${outDir}/THIRD_PARTY_NOTICES.md`);
+  await mkdir(`${outDir}/licenses`, { recursive: true });
+  for (const [name, file, via] of SHIPPED_LICENSES) {
+    // Found the way Node resolves it: from the package that imports it, up the tree.
+    const from = `${packageDir(name, via ? packageDir(via, `${root}apps/extension`) : `${root}apps/extension`)}/${file}`;
+    await copyFile(from, `${outDir}/licenses/${name.replace('/', '__')}.txt`);
+  }
+  await copyFile(`${root}vendor/ublock/LICENSE.txt`, `${outDir}/licenses/ublock-origin.txt`);
 
   // 4. Manifest.
   await writeFile(`${outDir}/manifest.json`, `${JSON.stringify(buildManifest(target, version), null, 2)}\n`);

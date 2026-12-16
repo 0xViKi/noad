@@ -274,47 +274,89 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     );
   }
 
-  // MAIN-world scripting (scriptlets)
+  // Cosmetic filtering: content scripts plus insertCSS, both need site access.
   {
-    const minVersion = isFirefox ? 128 : 111;
-    const versionOk = v !== null && v >= minVersion;
-    const g = gated(
-      await perm('scripting'),
-      has(api, 'scripting'),
-      `Requested with scriptlets (Phase 5). ${versionOk ? 'This browser version supports it.' : ''}`.trim(),
-    );
+    const g = gated(await perm('scripting'), has(api, 'scripting'), 'Requested with cosmetic filtering.');
     entries.push(
       g
-        ? entry('scripting.mainWorld', 'Page-context scripts (scriptlets)', g.level, g.detail)
-        : versionOk
-          ? entry(
-              'scripting.mainWorld',
-              'Page-context scripts (scriptlets)',
-              'full',
-              `world: 'MAIN' supported (v${minVersion}+).`,
-            )
+        ? entry('cosmetic', 'Cosmetic filtering (element hiding)', g.level, g.detail)
+        : hostAccess.allSites
+          ? entry('cosmetic', 'Cosmetic filtering (element hiding)', 'full', 'Runs on every site.')
           : entry(
-              'scripting.mainWorld',
-              'Page-context scripts (scriptlets)',
-              'unknown',
-              'Browser version could not be confirmed.',
+              'cosmetic',
+              'Cosmetic filtering (element hiding)',
+              'needs-permission',
+              hostAccess.origins.length > 0
+                ? 'Runs only on the sites NoAd has access to. Grant all-sites access to hide ads everywhere.'
+                : 'Needs site access: grant all-sites access to hide ads on pages.',
             ),
     );
   }
 
-  // userScripts
+  // Scriptlets: uBlock Origin's, injected into the page's MAIN world when a
+  // frame commits (scripting + webNavigation + site access).
   {
-    const g = gated(
-      await perm('userScripts'),
-      has(api, 'userScripts'),
-      isFirefox
-        ? 'Requested with dynamic scriptlets (Phase 5).'
-        : 'Requested with dynamic scriptlets (Phase 5). Chromium also requires the user\'s "Allow User Scripts" toggle.',
-    );
+    const minVersion = isFirefox ? 128 : 111;
+    const versionOk = v !== null && v >= minVersion;
+    const name = 'Scriptlets (page-context scripts)';
+    const g =
+      gated(await perm('scripting'), has(api, 'scripting'), 'Requested with scriptlets.') ??
+      gated(await perm('webNavigation'), has(api, 'webNavigation'), 'Requested with scriptlets.');
     entries.push(
       g
-        ? entry('userScripts', 'Dynamic scriptlets (userScripts)', g.level, g.detail)
-        : entry('userScripts', 'Dynamic scriptlets (userScripts)', 'full', 'userScripts available.'),
+        ? entry('scripting.mainWorld', name, g.level, g.detail)
+        : !versionOk
+          ? entry(
+              'scripting.mainWorld',
+              name,
+              'unknown',
+              `Needs world: 'MAIN' (v${minVersion}+); browser version could not be confirmed.`,
+            )
+          : hostAccess.allSites
+            ? entry('scripting.mainWorld', name, 'full', "Runs on every site, in the page's own context.")
+            : entry(
+                'scripting.mainWorld',
+                name,
+                'needs-permission',
+                hostAccess.origins.length > 0
+                  ? 'Runs only on the sites NoAd has access to.'
+                  : 'Needs site access: grant all-sites access to run scriptlets.',
+              ),
+    );
+  }
+
+  // userScripts: scriptlets registered ahead of navigation, run at document start.
+  {
+    const name = 'Scriptlets at document start (userScripts)';
+    const minVersion = isFirefox ? 136 : 120;
+    const state = await perm('userScripts');
+    const available = ((): boolean => {
+      try {
+        // Chromium hides the namespace until the user allows user scripts.
+        return (
+          (api as unknown as { userScripts?: { getScripts?: unknown } }).userScripts?.getScripts !== undefined
+        );
+      } catch {
+        return false;
+      }
+    })();
+    const fallback =
+      'Until then, scriptlets are injected when a page commits and can miss its first scripts.';
+    entries.push(
+      state === 'not-declared'
+        ? entry('userScripts', name, 'not-requested', 'Not requested by this build.')
+        : v !== null && v < minVersion
+          ? entry('userScripts', name, 'unsupported', `Needs version ${minVersion} or later. ${fallback}`)
+          : state === 'optional-not-granted'
+            ? entry('userScripts', name, 'needs-permission', `Grant the user scripts permission. ${fallback}`)
+            : available
+              ? entry('userScripts', name, 'full', "Scriptlets run before the page's own scripts.")
+              : entry(
+                  'userScripts',
+                  name,
+                  'needs-permission',
+                  `Turn on "Allow User Scripts" on NoAd's details page in the browser's extension settings. ${fallback}`,
+                ),
     );
   }
 

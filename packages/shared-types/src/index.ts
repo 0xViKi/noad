@@ -2,6 +2,7 @@ export * from './brand.ts';
 export * from './ir.ts';
 export * from './capabilities.ts';
 export * from './config.ts';
+export * from './cosmetic.ts';
 export * from './diagnostics.ts';
 export * from './lists.ts';
 export * from './protection.ts';

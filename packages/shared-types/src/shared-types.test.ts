@@ -67,11 +67,11 @@ describe('diagnostic registry', () => {
 });
 
 describe('rpc contract', () => {
-  it('only exposes system.ping to content scripts', () => {
+  it('exposes only page-scoped, read-only methods to content scripts', () => {
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
-    expect(csMethods).toEqual(['system.ping']);
+    expect(csMethods).toEqual(['system.ping', 'cosmetic.page', 'cosmetic.generic']);
   });
 
   it('does not treat prototype keys as methods', () => {

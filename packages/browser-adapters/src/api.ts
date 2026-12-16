@@ -7,8 +7,16 @@
 export interface MessageSender {
   id?: string;
   url?: string;
-  tab?: { id?: number };
+  tab?: { id?: number; url?: string };
   frameId?: number;
+}
+
+export interface NavigationCommit {
+  tabId: number;
+  frameId: number;
+  url: string;
+  /** Chromium only. */
+  documentId?: string;
 }
 
 export interface EventLike<F extends (...args: never[]) => unknown> {
@@ -67,6 +75,11 @@ export interface ExtensionApi {
     onUpdated?: EventLike<(tabId: number, change: { status?: string; url?: string }) => void>;
     onRemoved?: EventLike<(tabId: number) => void>;
     reload?(tabId: number): Promise<void>;
+    get?(tabId: number): Promise<{ id?: number; url?: string }>;
+  };
+  /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
+  webNavigation?: {
+    onCommitted: EventLike<(details: NavigationCommit) => void>;
   };
   /** The toolbar button (MV3 `action`). */
   action?: {

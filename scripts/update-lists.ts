@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CATALOG } from '../packages/catalog/src/index.ts';
+import { CATALOG, checkListLicense } from '../packages/catalog/src/index.ts';
 import { resolveIncludes } from '../packages/filter-list-manager/src/includes.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -54,6 +54,9 @@ async function main(): Promise<void> {
     const raw = await fetchText(entry.url);
     const { text: inlined, urls: used } = await resolveIncludes(entry.url, raw, fetchText, MAX_BYTES);
     const text = `${inlined.replace(/\s+$/, '')}\n`;
+    // A licence change must be reviewed before the list is redistributed again.
+    const licenseProblem = checkListLicense(entry, text);
+    if (licenseProblem) throw new Error(licenseProblem);
     await writeFile(`${LISTS_DIR}/${entry.id}.txt`, text);
     const item: LockEntry = {
       id: entry.id,

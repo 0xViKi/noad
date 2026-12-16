@@ -1,0 +1,102 @@
+import { createFakeApi } from '@noad/browser-adapters/testing';
+import { compileListCosmetics, type CosmeticBundle } from '@noad/cosmetic-engine';
+import { defaultConfig, type ProtectionSettings } from '@noad/shared-types';
+import { describe, expect, it } from 'vitest';
+import { CosmeticService } from './cosmetics.ts';
+
+function setup() {
+  const inserted: { tabId: number; frameIds?: number[]; css: string; origin?: string | undefined }[] = [];
+  const api = createFakeApi({
+    extra: {
+      scripting: {
+        insertCSS: (d: { target: { tabId: number; frameIds?: number[] }; css: string; origin?: string }) => {
+          inserted.push({ ...d.target, css: d.css, origin: d.origin });
+          return Promise.resolve();
+        },
+      },
+    },
+  });
+  const loads: string[] = [];
+  const texts: Record<string, string> = {
+    easylist:
+      'example.com##.site-ad\n##.ad-box\n##div[id^="ad-"]\nexample.com##.card:has-text(Ad):style(opacity: 0)',
+  };
+  const service = new CosmeticService({
+    api,
+    loadBundle: (id): Promise<CosmeticBundle> => {
+      loads.push(id);
+      return Promise.resolve(compileListCosmetics(id, texts[id] ?? '', 'chromium'));
+    },
+  });
+  const settings: ProtectionSettings = { ...defaultConfig().protection, mode: 'light' };
+  return { service, inserted, loads, settings, texts };
+}
+
+const ctx = (url: string, tabUrl = url, frameId = 0) =>
+  ({ sender: 'content-script', tabId: 7, frameId, url, tabUrl }) as const;
+
+describe('CosmeticService', () => {
+  it('injects the frame stylesheet with user origin and returns procedural work', async () => {
+    const { service, inserted, settings } = setup();
+    service.configure(settings);
+    const r = await service.frame(ctx('https://www.example.com/a'));
+    expect(r?.procedural).toHaveLength(1);
+    expect(r?.generic).toBe(true);
+    expect(r?.token).toMatch(/^noad-[a-z]{8}$/);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ tabId: 7, frameIds: [0], origin: 'USER' });
+    expect(inserted[0]?.css).toContain('.site-ad{display:none!important}');
+    expect(inserted[0]?.css).toContain('div[id^="ad-"]{display:none!important}');
+    expect(inserted[0]?.css).toContain(`[${r?.token}-0]{opacity: 0}`);
+
+    const g = await service.generic(ctx('https://www.example.com/a', undefined, 3), ['.ad-box', '.nothing']);
+    expect(g.injected).toBe(1);
+    expect(inserted[1]).toMatchObject({ frameIds: [3], css: '.ad-box{display:none!important}\n' });
+  });
+
+  it('does nothing when protection is off, the site is paused, or the page is not a web page', async () => {
+    const { service, inserted, settings } = setup();
+    service.configure({ ...settings, pausedSites: ['example.com'] });
+    // Paused by the top-level page, also for its frames on other hosts.
+    expect(await service.frame(ctx('https://ads.test/f', 'https://www.example.com/', 2))).toBeNull();
+    expect(await service.frame(ctx('chrome-extension://x/popup.html'))).toBeNull();
+    service.configure({ ...settings, enabled: false });
+    expect(await service.frame(ctx('https://other.test/'))).toBeNull();
+    expect(await service.generic(ctx('https://other.test/'), ['.ad-box'])).toEqual({ injected: 0 });
+    expect(inserted).toEqual([]);
+  });
+
+  it('reloads bundles after a list update and when the lists change', async () => {
+    const { service, inserted, loads, settings, texts } = setup();
+    service.configure(settings);
+    await service.frame(ctx('https://example.com/'));
+    const first = loads.length;
+    await service.frame(ctx('https://example.com/'));
+    expect(loads).toHaveLength(first);
+    const light = [...loads];
+    expect(light).toContain('easylist');
+    expect(light).not.toContain('easyprivacy'); // light mode
+    texts['easylist'] = 'example.com##.new-ad';
+    service.invalidate(['easylist']);
+    await service.frame(ctx('https://example.com/'));
+    expect(inserted.at(-1)?.css).toBe('.new-ad{display:none!important}\n');
+    service.configure({ ...settings, mode: 'medium' });
+    await service.frame(ctx('https://example.com/'));
+    expect(loads).toContain('easyprivacy');
+  });
+
+  it('reports a list whose bundle cannot be loaded and serves the others', async () => {
+    const { service, settings } = setup();
+    const broken = new CosmeticService({
+      api: createFakeApi({ extra: { scripting: { insertCSS: () => Promise.resolve() } } }),
+      loadBundle: (id) =>
+        id === 'easyprivacy'
+          ? Promise.reject(new Error('missing'))
+          : Promise.resolve(compileListCosmetics(id, 'example.com##.x', 'chromium')),
+    });
+    broken.configure({ ...settings, mode: 'medium' });
+    expect(await broken.frame(ctx('https://example.com/'))).not.toBeNull();
+    expect(broken.status().error).toContain('easyprivacy');
+    expect(service.status().error).toBeNull();
+  });
+});

@@ -68,3 +68,101 @@ export interface RuleBudget {
   /** Per updated list: rules added, dropped for lack of room, static rules disabled. */
   lists: { listId: string; added: number; dropped: number; disabled: number; notDisabled: number }[];
 }
+
+/** What one list contributes (list intelligence). Rules are compared after normalisation. */
+export interface ListInsight {
+  id: string;
+  rules: number;
+  network: number;
+  cosmetic: number;
+  exceptions: number;
+  /** Lines the parser could not use. */
+  dropped: number;
+  /** Rules repeating one earlier in the same list. */
+  duplicatesWithin: number;
+  /** Distinct rules that at least one other analysed list also has. */
+  sharedWithOthers: number;
+  /** Distinct rules no other analysed list has. */
+  unique: number;
+  /** The list's share of all distinct rules across the analysed lists, 0–1. */
+  share: number;
+}
+
+export interface ListOverlap {
+  a: string;
+  b: string;
+  shared: number;
+  /** Shared rules over the union, 0–1. */
+  jaccard: number;
+  /** Shared rules over the smaller list, 0–1. */
+  contained: number;
+}
+
+export type ListWarningCode =
+  | 'duplicate-list'
+  | 'overlap'
+  | 'invalid-rules'
+  | 'internal-duplicates'
+  | 'stale'
+  | 'oversized'
+  | 'suspicious-source';
+
+/** Explained, never acted on automatically. */
+export interface ListWarning {
+  code: ListWarningCode;
+  severity: 'info' | 'warning';
+  listIds: string[];
+  message: string;
+}
+
+export interface ListIntelligence {
+  computedAt: number;
+  /** Distinct rules across the analysed lists. */
+  totalUnique: number;
+  /** Largest first ("which lists contribute the most rules"). */
+  lists: ListInsight[];
+  overlaps: ListOverlap[];
+  warnings: ListWarning[];
+  /** Lists left out, with the reason (e.g. no text on this device yet). */
+  notAnalysed: { id: string; reason: string }[];
+}
+
+/** One line of a backup's compatibility report. */
+export interface BackupImportItem {
+  area: 'lists' | 'custom-lists' | 'rules' | 'trusted-sites' | 'settings' | 'dynamic-filtering' | 'switches';
+  /** What the backup contained, as it named it. */
+  source: string;
+  /**
+   * imported: carried over as is. approximated: carried over with a stated
+   * difference. unsupported: NoAd cannot do it (yet). skipped: not needed.
+   */
+  status: 'imported' | 'approximated' | 'unsupported' | 'skipped';
+  detail: string;
+}
+
+/** What importing a uBlock Origin or AdGuard backup would change (shown before anything is applied). */
+export interface BackupImportPlan {
+  format: 'ublock-origin' | 'adguard';
+  /** The exporting extension's version, if the backup states it. */
+  sourceVersion: string | null;
+  exportedAt: number | null;
+  /** Catalogue lists the backup has turned on. */
+  catalogLists: string[];
+  /** The protection mode that covers them (never Aggressive). */
+  mode: 'light' | 'medium' | 'strong';
+  /** Catalogue lists of that mode the backup did not have, to be turned off. */
+  turnOff: string[];
+  /** Lists to subscribe to by address. `allowed`: NoAd may already download from that host. */
+  customLists: { title: string; url: string; allowed: boolean }[];
+  /** The user's own rules, imported as a custom list. */
+  userRules: { title: string; text: string; rules: number } | null;
+  pausedSites: string[];
+  items: BackupImportItem[];
+}
+
+export interface BackupImportResult {
+  /** Configuration saved before the import (restorable). */
+  backupKey: string;
+  items: BackupImportItem[];
+  overview: ListsOverview;
+}

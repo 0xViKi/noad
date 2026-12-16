@@ -90,6 +90,9 @@ importers:
       '@noad/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@noad/cosmetic-engine':
+        specifier: workspace:*
+        version: link:../../packages/cosmetic-engine
       '@noad/filter-engine':
         specifier: workspace:*
         version: link:../../packages/filter-engine
@@ -136,6 +139,9 @@ importers:
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -153,9 +159,15 @@ importers:
       '@noad/catalog':
         specifier: workspace:*
         version: link:../catalog
+      '@noad/cosmetic-engine':
+        specifier: workspace:*
+        version: link:../cosmetic-engine
       '@noad/filter-list-manager':
         specifier: workspace:*
         version: link:../filter-list-manager
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
@@ -163,7 +175,20 @@ importers:
         specifier: workspace:*
         version: link:../storage
 
-  packages/cosmetic-engine: {}
+  packages/cosmetic-engine:
+    dependencies:
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
   packages/dns-filtering: {}
 
@@ -181,6 +206,9 @@ importers:
 
   packages/filter-list-manager:
     dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser

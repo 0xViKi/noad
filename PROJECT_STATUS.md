@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progress** (P4.1 compact engine, P4.2 startup cache with the Chromium Full DNR backstop, and P4.3 runtime list updates are done). Next: P4.4, the dashboard Lists section, backup import and list licences._
+_Last updated: 2026-12-16. Current phase: **5, Advanced blocking: in progress**. P5.1 cosmetic filtering and P5.2 scriptlets and redirect resources are done. Next: the element picker, the request logger and per-site controls. Phase 4 (filter-list management) is complete._
 
 ## What works today (verified)
 
@@ -27,6 +27,12 @@ _Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progre
 | Popup: global switch, pause/resume this site, mode selector, blocked on this page (ads/trackers/other), today, total, 7-day sparkline, top blocked domain | Chromium browser test |
 | Dashboard Overview: protection controls, totals, 30-day stacked chart with table view, top domains, paused sites, clear statistics | Chromium browser test |
 | Onboarding page: grant all-sites access, theme choice (persisted), finish setup (persisted), full capability report with live DNR budget | Chromium browser test (except the native permission prompt) |
+| Dashboard Filter lists: lists by category with search and filter, on/off, status, version, licence link, update all / one, rollback, held versions (use anyway / discard), auto-update switch, update report, rule budget meter (Chromium), add a list by address (asks for that host only), file import | Chromium browser test |
+| List analysis (`lists.intelligence`): distinct rules, rules per list and unique to it, overlap, near-duplicate, invalid-rule, stale, oversized and suspicious-source warnings; cached per list versions | 5 unit tests + service test; on the 11 bundled lists: 311,458 distinct rules, profiled in 1.3 s (Node); Firefox end-to-end; Chromium browser test (Chromium Standard analyses only lists it has downloaded) |
+| uBlock Origin / AdGuard backup import: preview with a compatibility report (imported / approximated / unsupported / skipped), lists mapped to the catalogue or subscribed by address, user rules, trusted sites; configuration saved first, undo restores it (`config.backups`, `config.restore`) | 10 parser tests (incl. hostile input) + service and storage tests; Chromium browser test: uBO backup preview, apply, undo |
+| Licences: bundled list headers checked against the catalogue (test and `lists:update`); `THIRD_PARTY_NOTICES.md`, `LICENSE` and dependency licence texts in every build | integration test |
+| Cosmetic filtering (`cosmetic-engine`, `CosmeticService`): per-list bundles (shipped for bundled versions, compiled and cached for downloads and custom lists), domain-scoped and generic hiding with a class/id surveyor, cross-list exceptions, `$generichide`/`$elemhide`/`$specifichide`, `:style()`, procedural filters re-run on DOM changes; stylesheets injected as user styles; capability report entry | 18 unit tests (stylesheet safety, procedural parser, index semantics, the bundled lists, service); Chromium browser test (specific, EasyList generic, low and high generic, exceptions, false positives, 7 procedural operators, a frame, content added later, un-hiding, pause, global switch); Firefox end-to-end |
+| Scriptlets and redirect resources (ADR-0013): uBlock Origin 1.77.4's 99 scriptlets and 48 resources, vendored with a SHA-256 lock checked by every build; `trusted-*` only from uBO's lists. Scriptlets registered as user scripts (document start, sites named by the rules, sharded tables) when the user allows them, else injected at navigation commit; no call runs twice. Redirects: `war/` files via webRequest; on Chromium Standard per-list `-redirects` rulesets enabled only with all-sites access (blocks otherwise). Onboarding step and capability entry for user scripts | 15 scriptlet unit tests (vendor lock, catalogue, injection protocol and dispatcher in `node:vm`, sharding), cosmetic, compiler, DNR-backend and user-script sync tests; Chromium browser test: scriptlet before the page's first inline script on 5 of 5 loads with user scripts, runs without them, `noop.js` served with no server hit, redirect rule blocks without site access (Chromium was measured to neither redirect nor fall back to a block there); Firefox 162 end-to-end: commit-time and user-script paths, redirect via webRequest |
 | Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
 | CI workflow: format, lint, typecheck, unit + integration + differential tests, prod dependency audit, build, package, web-ext lint, Chromium and Firefox end-to-end tests, artifact upload | GitHub Actions, with a manual SHA-256 checkout step |
 
@@ -36,9 +42,10 @@ _Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progre
 |---|---|
 | Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
 | Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
-| Redirect resources | `$redirect` rules block instead of redirecting (resources come in Phase 5). |
-| Cosmetic filtering | Parsed and classified; not applied to pages yet (Phase 5). |
-| Dashboard | Overview only; the other sections arrive with their features. List management works over RPC but has no dashboard section until P4.4: today there is no UI to update, roll back or add lists, or to grant a custom list's host. |
+| Scriptlets | Before the page's own scripts only once the user allows user scripts; otherwise at commit, which can be too late for a page's first inline scripts. Entity rules (`example.*`) and resource scriptlets (`nofab.js`) always use commit time. `about:blank` frames get none. `$document` exceptions in lists do not stop user-script scriptlets (pause does). Custom lists cannot use `trusted-*` scriptlets yet. On a list change, the new rules start a moment later (index rebuild, then registration). |
+| Redirect resources | Chromium Standard redirects only with all-sites access; without it, those requests are blocked. `$redirect-rule` is not enforced on Chromium Standard (NOAD-K001). |
+| Cosmetic filtering | Works on `http`/`https` frames NoAd has access to; `about:blank` and `srcdoc` frames get nothing yet. Stylesheets are injected when the content script asks at `document_start`, so a heavy page may show an ad for a moment before it is hidden. |
+| Dashboard | Overview and Filter lists; the other sections arrive with their features. |
 | Chromium Full list updates | Engine refresh and the `disable-only` backstop delta are unit-tested; not yet run in policy-installed Chrome. |
 | Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
 | Chromium Full statistics | Blocks made by the DNR backstop alone (worker asleep or loading) are counted up to ~30 s late, without a domain, and usually not for the page (ADR-0012). The backstop-only path is covered by unit tests; it was not forced in the real-Chrome check. |
@@ -46,7 +53,7 @@ _Last updated: 2026-12-16. Current phase: **4, Filter-list management: in progre
 
 ## Not started
 
-Phases 4 (rest)–10: the dashboard Lists section, backup import and list intelligence (P4.4), cosmetic filtering, element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
+Phases 5 (rest)–10: element picker, logger, rule editor and simulator, per-site profiles, privacy and security layer, Reader Mode, CLI, backup and restore. Fingerprinting mitigation (planned for Aggressive) is not built; the Aggressive mode does not claim it.
 
 ## Unsupported / deferred (by decision or platform limit)
 

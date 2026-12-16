@@ -72,34 +72,36 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| Built-in catalogue of lists (10 categories) | 🔜 P4 |
-| Per list: name, description, source, maintainer, licence, rule count, last update, recommendation | 🔜 P4 |
-| Catalogue search, category filter, sorting | 🔜 P4 |
-| Subscribe / unsubscribe / enable / disable / pause | 🟡 Engine and RPC done (turn catalogue lists off, add/remove custom lists); dashboard UI in P4.4 |
-| Add a custom list by URL (incl. GitHub/GitLab raw files) | 🟡 Engine and RPC done (HTTPS, or HTTP to localhost; the host must be granted; up to 20); dashboard UI in P4.4. On Chromium Standard it shares a reserved 25,000-rule dynamic budget |
-| Import local files (.txt .list .hosts .dat, JSON) | 🟡 Text lists and hosts files import (RPC); file picker in P4.4; JSON backups with the uBO/AdGuard import |
+| Built-in catalogue of lists | ✅ 11 open lists in 6 categories (fixes, ads, privacy, security, annoyances, hosts); more categories (regional, threat feeds) come with their lists |
+| Per list: name, description, source, maintainer, licence, rule count, last update, recommendation | 🟡 Dashboard shows name, source host, licence (linked), version and date, rule count (after a download), last and next check, errors; which mode uses it. No per-list description or recommendation text yet |
+| Catalogue search, category filter, sorting | 🟡 Search and category filter; lists are grouped by category (no other sort) |
+| Subscribe / unsubscribe / enable / disable / pause | ✅ Dashboard → Filter lists: turn any list on or off, add and remove your own lists |
+| Add a custom list by URL (incl. GitHub/GitLab raw files) | 🟡 HTTPS (or HTTP to this computer), up to 20; NoAd asks for access to that one host. On Chromium Standard it shares a reserved 25,000-rule dynamic budget |
+| Import local files (.txt .list .hosts .dat, JSON) | ✅ Text lists and hosts files (file picker); JSON settings backups through the uBO/AdGuard import |
 | Automatic updates (configurable interval), update on startup, manual update | 🟡 Hourly check following each list's `! Expires:` (12 h–14 d), first check 5 min after start, manual update, auto-update switch; the interval is the list's, not user-set |
-| Update status, last-updated time, failure reports, automatic retry | ✅ Engine and RPC (`lists.get`); retry backs off 1 h → 24 h. Shown in the dashboard from P4.4 |
-| Safe updates: size limits, validation, previous versions kept, one-click rollback | ✅ 25 MiB cap, format and UTF-8 checks, sanity gates with held versions, 3 versions kept, rollback (button in P4.4) |
+| Update status, last-updated time, failure reports, automatic retry | ✅ Shown per list in the dashboard, plus a report after each update; retry backs off 1 h → 24 h |
+| Safe updates: size limits, validation, previous versions kept, one-click rollback | ✅ 25 MiB cap, format and UTF-8 checks, sanity gates with held versions (use it anyway / discard), 3 versions kept, one-click rollback |
 | A failed update never breaks the working setup | ✅ The version in use stays; failed activation rolls back automatically (browser-tested) |
-| Warnings: duplicate lists, overlap, invalid rules, outdated, oversized, suspicious sources | 🔜 P4 |
-| "Which lists contribute the most rules" | 🔜 P4 |
-| Import uBlock Origin / AdGuard backups, with a compatibility report | 🟡 P4: unsupported parts are listed, not silently dropped |
+| Warnings: duplicate lists, overlap, invalid rules, outdated, oversized, suspicious sources | ✅ "Analyse lists" in the dashboard; explained, never acted on. On Chromium Standard, lists still on their bundled version are left out (that build carries only compiled rules) until their first update |
+| "Which lists contribute the most rules" | ✅ Rules per list, rules only in that list, rules shared with others, ignored lines |
+| Import uBlock Origin / AdGuard backups, with a compatibility report | ✅ Preview first; lists (mapped to the catalogue, else subscribed by address), your rules, trusted sites. Dynamic filtering, per-site switches and other settings are reported as not supported. Undo restores the previous setup |
+| Rule budget meter (Chromium) | ✅ Live counts from the browser against the share reserved for list updates, per-list additions and drops |
+| Licence of every bundled list checked against its header; notices and licence texts shipped | ✅ `THIRD_PARTY_NOTICES.md`, `licenses/` in every build |
 
 ## 4. Advanced blocking: Phase 5
 
 | Feature | Status |
 |---|---|
-| Cosmetic filtering: hide leftover ad boxes and empty spaces | 🔜 P5 (needs site access) |
-| Site-specific and generic hiding rules, plus exceptions | 🔜 P5 |
-| Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | 🔜 P5 |
-| Works on dynamic pages and single-page apps | 🔜 P5 |
+| Cosmetic filtering: hide leftover ad boxes and empty spaces | ✅ P5.1, on sites NoAd has access to (all sites once granted at onboarding). Stylesheets are injected by the browser as user styles: the page cannot see, override or remove them |
+| Site-specific and generic hiding rules, plus exceptions | ✅ including `$generichide`, `$elemhide`, `$specifichide`; exceptions apply across lists |
+| Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | ✅ `:has`/`:not` with procedural arguments, `:has-text`, `:matches-css`, `:matches-attr`, `:matches-path`, `:matches-media`, `:min-text-length`, `:upward`, `:xpath`, `:watch-attr`, `:remove()`, `:style()`, `:remove-attr()`, `:remove-class()`. Not supported (rules dropped and counted): `:others()`, `:matches-prop()`, `:shadow-dom()`, `:-abp-properties()` |
+| Works on dynamic pages and single-page apps | ✅ one throttled observer per frame re-runs procedural filters and reports new class and id names; elements that stop matching are shown again. Frames included (`about:blank` frames not yet) |
 | Cookie-banner, newsletter-popup and sticky-overlay removal (Strong mode) | 🔜 P5 |
 | Restores scrolling when an overlay locked the page | 🔜 P5 |
 | Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |
 | Explains when content is locked server-side (no paywall bypass) | 🔜 P5 |
-| Scriptlets (neutralise anti-adblock and ad scripts), reusing uBlock Origin / AdGuard scriptlets (ADR-0011) | 🟡 P5: full on Firefox; Chromium needs you to enable "Allow User Scripts" for list updates to apply |
-| Redirect resources (harmless stand-ins for blocked scripts), reused from uBlock Origin | 🔜 P5 |
+| Scriptlets (neutralise anti-adblock and ad scripts): uBlock Origin 1.77.4's, all 99 (ADR-0013) | ✅ P5.2, on sites NoAd has access to. Before the page's own scripts once you allow user scripts (Chromium: "Allow User Scripts" switch on NoAd's details page; Firefox: a permission, offered at onboarding). Without that they still run, but can be too late for a page's first scripts; onboarding and the capability report say so. Rules for entity domains (`example.*`) always use the later path. `trusted-*` scriptlets only from uBO's own lists |
+| Redirect resources (harmless stand-ins for blocked scripts): uBlock Origin's 48 | ✅ P5.2. Chromium Standard redirects only with all-sites access; without it those requests are blocked. Firefox and Chromium Full: always |
 | HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
 | **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
 | Picker warns when a rule is too broad or would hide main content | 🔜 P5 |

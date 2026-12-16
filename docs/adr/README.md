@@ -14,3 +14,4 @@
 | [0010](0010-brand-modes-toggle-popup-stats.md) | Brand, protection modes, on/off controls, popup analytics |
 | [0011](0011-relicense-gpl-3.md) | Relicense under GPL-3.0-or-later (supersedes 0001) |
 | [0012](0012-chromium-two-flavours.md) | Two Chromium flavours: Standard and Full-engine |
+| [0013](0013-scriptlets-user-scripts-redirects.md) | uBlock Origin's scriptlets and redirect resources; user scripts for early injection; redirect rulesets need all-sites access |

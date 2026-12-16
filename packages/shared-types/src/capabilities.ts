@@ -26,6 +26,7 @@ export type CapabilityId =
   | 'webRequest.filterResponseData'
   | 'webRequest.securityInfo'
   | 'dns.resolve'
+  | 'cosmetic'
   | 'scripting.mainWorld'
   | 'userScripts'
   | 'contentSettings'

@@ -12,23 +12,23 @@
 | 1 | Network filtering (URL, domain, party, type) | ✅ | ✅ | DNR / webRequest + engine | 3 | planned |
 | 2 | Exceptions, `$important`, documented precedence | ✅ | ✅ | priority bands / engine tiers | 3 | planned |
 | 3 | Regex rules | 🟡 budget 1k, RE2 | ✅ | compiler rewrite where possible | 3 | planned |
-| 4 | Redirect rules (bundled resources) | 🟡 | ✅ | `scriptlets` package resources | 5 | planned |
+| 4 | Redirect rules (bundled resources) | 🟡 needs all-sites access, else blocks | ✅ | uBO resources in `war/`; `<list>-redirects` rulesets | 5 | done (P5.2) |
 | 5 | WebSocket filtering | ✅ | ✅ | resource type | 3 | planned |
 | 6 | Syntax: ABP/EasyList, uBO, AdGuard subset, hosts, DNS lists | ✅ parse | ✅ parse | `rule-parser` | 3 | planned |
 | 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | planned |
 | 8 | Atomic ruleset activation | ✅ | ✅ | single DNR update / pointer flip | 3–4 | planned |
 | **Filter lists** |
-| 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | engine + RPC done; UI P4.4 |
-| 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | engine + RPC done; picker P4.4 |
-| 11 | uBO / AdGuard backup import, with compatibility report | 🟡 | 🟡 | importer + preview | 4 | planned |
-| 12 | Catalogue (search, categories, metadata, overlap) | ✅ | ✅ | `catalog` manifest | 4 | planned |
-| 13 | Scheduled, manual and startup updates; retry; pause | ✅ | ✅ | `alarms` | 4 | done (UI P4.4) |
-| 14 | List intelligence (duplicates, overlap, invalid, stale, suspicious) | ✅ | ✅ | IR analysis | 4 | planned |
-| 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | done (UI P4.4) |
+| 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | done |
+| 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | done |
+| 11 | uBO / AdGuard backup import, with compatibility report | 🟡 | 🟡 | importer + preview | 4 | done |
+| 12 | Catalogue (search, categories, metadata, overlap) | ✅ | ✅ | `catalog` manifest | 4 | done |
+| 13 | Scheduled, manual and startup updates; retry; pause | ✅ | ✅ | `alarms` | 4 | done |
+| 14 | List intelligence (duplicates, overlap, invalid, stale, suspicious) | ✅ | ✅ | IR analysis | 4 | done |
+| 15 | Safe update, version retention, rollback | ✅ | ✅ | pipeline §8 | 4 | done |
 | **Advanced blocking** |
-| 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | planned |
-| 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | planned |
-| 18 | Scriptlet injection | 🔌 🟡 | 🔌 | MAIN world / userScripts | 5 | planned |
+| 16 | Cosmetic filtering (specific, generic, exceptions) | 🔌 | 🔌 | insertCSS + surveyor | 5 | done (P5.1) |
+| 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | done (P5.1) |
+| 18 | Scriptlet injection | 🔌 🟡 early only with "Allow User Scripts" | 🔌 🟡 early with the userScripts permission | userScripts at `document_start`; `executeScript` at commit otherwise | 5 | done (P5.2) |
 | 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
 | 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | planned |
 | 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |

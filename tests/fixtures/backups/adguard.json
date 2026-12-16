@@ -1,0 +1,43 @@
+{
+  "protocol-version": "2.0",
+  "general-settings": {
+    "app-language": "en",
+    "allow-acceptable-ads": true,
+    "show-blocked-ads-count": true,
+    "autodetect-filters": true,
+    "safebrowsing-enabled": false,
+    "filters-update-period": -1,
+    "appearance-theme": "system"
+  },
+  "extension-specific-settings": { "use-optimized-filters": false },
+  "filters": {
+    "enabled-groups": [1, 2, 3, 4],
+    "enabled-filters": [2, 3, 4, 14, 101, 118, 123, 999, 1000],
+    "custom-filters": [
+      {
+        "customUrl": "https://lists.example/custom.txt",
+        "enabled": true,
+        "title": "My custom",
+        "trusted": false
+      },
+      {
+        "customUrl": "https://lists.example/off.txt",
+        "enabled": false,
+        "title": "Off list",
+        "trusted": false
+      }
+    ],
+    "user-filter": {
+      "rules": "||ads.example^\n||keep.example^\nexample.org##.promo",
+      "disabled-rules": "||keep.example^",
+      "enabled": true
+    },
+    "whitelist": {
+      "inverted": false,
+      "domains": ["trusted.example", "BÜCHER.example"],
+      "inverted-domains": [],
+      "enabled": true
+    }
+  },
+  "stealth": { "stealth-disable-stealth-mode": true }
+}

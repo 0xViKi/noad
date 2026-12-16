@@ -9,9 +9,17 @@ import {
   ProtectionPatchSchema,
   type Config,
 } from './config.ts';
+import type { FrameCosmetics } from './cosmetic.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
-import type { ListUpdateSummary, ListsOverview, RuleBudget } from './lists.ts';
+import type {
+  BackupImportPlan,
+  BackupImportResult,
+  ListIntelligence,
+  ListUpdateSummary,
+  ListsOverview,
+  RuleBudget,
+} from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 
 /**
@@ -33,9 +41,23 @@ const NoParams = v.optional(v.strictObject({}));
 /** Largest list text accepted from a file import (characters). */
 export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
 const ListIdParams = v.strictObject({ id: ListIdSchema });
+/** Classes and ids one `cosmetic.generic` call may report. */
+export const MAX_GENERIC_KEYS = 1000;
 
 export const RPC_METHODS = {
   'system.ping': { params: NoParams, allowedFrom: ['extension-page', 'content-script'] },
+  // Content scripts: page-scoped and read-only. The page is the sender's own frame
+  // (tab, frame and URL from the browser), never something the script names.
+  'cosmetic.page': { params: NoParams, allowedFrom: ['content-script'] },
+  'cosmetic.generic': {
+    params: v.strictObject({
+      keys: v.pipe(
+        v.array(v.pipe(v.string(), v.maxLength(256), v.regex(/^[.#][^\s]+$/))),
+        v.maxLength(MAX_GENERIC_KEYS),
+      ),
+    }),
+    allowedFrom: ['content-script'],
+  },
   'capabilities.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.update': { params: ConfigPatchSchema, allowedFrom: ['extension-page'] },
@@ -81,6 +103,28 @@ export const RPC_METHODS = {
   },
   'lists.removeCustom': { params: ListIdParams, allowedFrom: ['extension-page'] },
   'lists.budget': { params: NoParams, allowedFrom: ['extension-page'] },
+  'lists.intelligence': { params: NoParams, allowedFrom: ['extension-page'] },
+  'backup.preview': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'backup.apply': {
+    params: v.strictObject({
+      text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)),
+      choose: v.strictObject({
+        lists: v.boolean(),
+        customLists: v.pipe(v.array(v.pipe(v.string(), v.maxLength(2048))), v.maxLength(200)),
+        userRules: v.boolean(),
+        pausedSites: v.boolean(),
+      }),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
+  'config.restore': {
+    params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
+    allowedFrom: ['extension-page'],
+  },
 } as const satisfies Record<string, { params: v.GenericSchema; allowedFrom: readonly SenderContext[] }>;
 
 export type RpcMethod = keyof typeof RPC_METHODS;
@@ -117,6 +161,13 @@ export interface RpcResults {
   'lists.removeCustom': ListsOverview;
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
+  'lists.intelligence': ListIntelligence;
+  'cosmetic.page': FrameCosmetics | null;
+  'cosmetic.generic': { injected: number };
+  'backup.preview': BackupImportPlan;
+  'backup.apply': BackupImportResult;
+  'config.backups': { key: string; savedAt: number }[];
+  'config.restore': ProtectionState;
 }
 
 export type RpcResult<M extends RpcMethod> = RpcResults[M];

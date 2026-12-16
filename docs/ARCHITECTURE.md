@@ -123,7 +123,7 @@ flowchart TB
 | `filter-engine` | In-memory matcher: token index, hostname tables, precedence resolution, explanation traces. Binary snapshot (de)serialisation. Used by Firefox enforcement, the Chromium logger and stats attribution, the simulator and the CLI. | No |
 | `rule-compiler` | IR to target artefacts: Chromium DNR rulesets (static and dynamic), engine snapshots, cosmetic bundles. Dedupe, `$badfilter`, optimisation, budget allocation, compile diagnostics. | No |
 | `cosmetic-engine` | Cosmetic IR to per-hostname stylesheets, the generic selector index, procedural operators (run in the content script) and scriptlet invocation plans. | DOM only |
-| `scriptlets` | Clean-room library of scriptlets and redirect resources, bundled. Lists can only reference them by name and pass JSON-safe arguments. | DOM only |
+| `scriptlets` | uBlock Origin's scriptlets and redirect resources, vendored at a pinned release with a hash lock (ADR-0013); the catalogue, the injection protocol and the user-script builder. Lists can only reference them by name and pass string arguments. | DOM only |
 | `dns-filtering` | Compact hostname sets (hosts files, DNS blocklists, wildcard domains), allowlists, CNAME uncloaking orchestration (Firefox), DNS view models. | No (adapter for `dns.resolve`) |
 | `filter-list-manager` | Subscriptions, the safe update pipeline, version retention, rollback, list intelligence (overlap, duplicates, staleness). | Via `storage` / `fetch` |
 | `catalog` | Auditable JSON catalogue of known lists, with its schema and validation. Data only. | No |
@@ -168,7 +168,7 @@ Rules:
 1. **Only the background mutates configuration.** Every RPC message is validated against a schema (`shared-types`), and the sender is checked (`sender.id === runtime.id`). The sender's context class decides which methods it may call.
 2. **Content scripts are treated as potentially compromised**, since a compromised renderer can forge their messages. They get a restricted method set: fetch cosmetic data for *their own* frame's hostname, report page-audit observations, and request picker or reader activation. They can never save rules or change settings.
 3. **The element picker's privileged UI runs in an extension-origin iframe**, so saving a rule is an extension-origin call. The page-side picker script only highlights and measures.
-4. **Lists, feeds, imports and page content are data.** No `eval`, `new Function`, or remote script. A scriptlet is referenced by name from the bundled library. Arguments are strings passed as JSON. `trusted-*` scriptlets are accepted only from user-authored rules.
+4. **Lists, feeds, imports and page content are data.** No `eval`, `new Function`, or remote script. A scriptlet is referenced by name from the bundled library (uBlock Origin's, vendored and hash-checked). Arguments are strings passed as JSON. `trusted-*` scriptlets are accepted only from uBlock Origin's own lists, as in uBO (custom lists and user rules may not use them yet). User scripts contain only packaged files and NoAd's generated dispatcher, whose rule tables are JSON.
 5. **CSP:** extension pages use `script-src 'self'; object-src 'self'`, with no `unsafe-eval`. `wasm-unsafe-eval` is not requested ([ADR-0002](adr/0002-typescript-engine-no-wasm.md)).
 
 ---
@@ -308,12 +308,41 @@ Deltas share a budget kept below the browser's limits, leaving room for user rul
 
 | Rule class | Mechanism | Timing |
 |---|---|---|
-| Specific hide (`example.com##.ad`) | background builds a per-hostname stylesheet, injected via `scripting.insertCSS` (user origin) on `webNavigation.onCommitted` | before first paint in most cases |
+| Specific hide (`example.com##.ad`) | background builds a per-hostname stylesheet, injected via `scripting.insertCSS` (user origin) when the frame's content script asks at `document_start` (P5.1; injecting on `webNavigation.onCommitted` comes with scriptlets) | before first paint in most cases |
 | Generic low-specificity (`##.ad`, `###banner`) | content-script *surveyor* collects the page's ids and classes (batched, idle-time) and asks for matching generic selectors | incremental |
 | Generic high-specificity (complex selectors) | one shared stylesheet, unless `#@#`, `$generichide` or `$elemhide` apply | at commit |
 | Procedural (`:has-text`, `:upward`, `:matches-css`, `:xpath`, `:min-text-length`, `:remove()`, `:style()`) | content-script evaluator with **one** throttled `MutationObserver` per frame (rAF-batched, budgeted per frame) | dynamic |
-| Scriptlets (`##+js(...)`) | bundled scriptlets run in the MAIN world (see the capability matrix for per-browser mechanisms) | `document_start` |
+| Scriptlets (`##+js(...)`) | uBlock Origin's scriptlets (vendored, ADR-0013) in the MAIN world: registered as user scripts when the user allows them, otherwise injected when the frame commits | `document_start` with user scripts; at commit otherwise |
 | HTML filters (`##^`) | Firefox `filterResponseData` only | response stream |
+
+**Implementation (P5.1).** `packages/cosmetic-engine` compiles each list into a JSON bundle, shipped as `cosmetics/<id>.json` for the bundled list versions (Chromium Standard ships no list text) and compiled in the background, then cached per version, for downloaded and custom lists. The background's `CosmeticService` (`packages/core/src/cosmetics.ts`) merges the enabled lists and answers two content-script methods, always for the sender's own frame as the browser reports it:
+
+- `cosmetic.page`: injects the frame's stylesheet (domain-scoped hides, high-generic hides, `:style()` rules, and attribute rules for procedural hiding) and returns the procedural filters plus a random attribute token;
+- `cosmetic.generic`: given the class and id names the surveyor found, injects the matching low-generic selectors.
+
+Every selector becomes its own `selector{display:none!important}` rule, so an invalid one only loses itself. Selectors and declarations are checked first: no braces, comments, unbalanced strings or brackets, `url()`, `@import` or `image-set()`. Exceptions (`#@#`) apply across lists. `$elemhide`, `$generichide`, `$specifichide` and `$document` exceptions are matched by a small filter engine built from those rules alone. Not yet handled: `about:blank` and `srcdoc` frames (no hostname of their own), `:others()`, `:matches-prop()`, `:shadow-dom()` and `:-abp-properties()` (dropped with a reason).
+
+**Scriptlets and redirect resources (P5.2, [ADR-0013](adr/0013-scriptlets-user-scripts-redirects.md)).**
+
+Packaging:
+
+- uBlock Origin 1.77.4's scriptlets and resources are vendored unmodified under `vendor/ublock/`, with a SHA-256 lock checked by every build.
+- `packages/scriptlets` generates one file per scriptlet (`scriptlets/<name>.js`). Each registers uBO's function under `<per-build key>:<name>`.
+- Resources go in `war/` (web-accessible; per-session address on Chromium).
+- Lists name scriptlets and pass string arguments. Aliases and the `.js` suffix are normalised on both sides, so exceptions match any spelling.
+- `trusted-*` scriptlets and resources are accepted only from uBO's own lists.
+
+Injection:
+
+- **User scripts.** When the user has allowed them, `UserScriptSync` (`packages/core/src/user-scripts.ts`) registers each scriptlet with the sites its rules name. The registration is the packaged file plus a dispatcher with the rules; it runs at `document_start` in the MAIN world, in every frame, and excludes paused sites. The dispatcher re-checks includes, excludes and exceptions in the page.
+- **Commit time.** On `webNavigation.onCommitted`, the background injects the rest with two `executeScript` calls that do not wait for each other (files, then the calls). Whichever runs second performs the calls, once each. This covers entity rules, resource scriptlets, and everything when user scripts are not allowed.
+- No call runs twice: the background subtracts what the user scripts cover for that host.
+- In both paths, the registry key is removed once the calls have run.
+
+Redirects:
+
+- On Chromium Standard, redirect rules live in per-list `<list>-redirects` rulesets, enabled only with all-sites access. Chromium neither redirects nor falls back to a block without host access, so each list's own ruleset blocks the same requests.
+- The webRequest engine redirects to `war/<name>` directly.
 
 Functional preservation:
 
@@ -373,7 +402,15 @@ sequenceDiagram
 - **Schedule.** The next check follows the list's `! Expires:` header, clamped to 12 h–14 d (4 d without one). Failures back off 1 h, doubling, up to 24 h. Unchanged downloads (304, or the same hash) cost nothing more.
 - **Activation.** Firefox and Chromium Full rebuild the engine with the new version off to the side; the old engine serves until the swap (segments of unchanged lists come from the cache). Chromium Standard enforces the version as a DNR delta (§5.5).
 - **Custom lists.** Up to 20, subscribed by URL (the host must be granted first) or imported from a file. Only lists with a downloaded version are enforced. Their rules are always "added" rules on Chromium Standard.
-- **Intelligence** (Phase 4.4) will be computed from the IR: duplicates and overlap across lists, invalid and unsupported counts, staleness, size outliers and suspicious sources. Warnings are explained and never acted on automatically.
+- **Intelligence** (`filter-list-manager/src/intelligence.ts`, RPC `lists.intelligence`, run on demand). Each list is parsed once. Every rule is normalised (the parsed rule without its source text, so option order and letter case don't matter) and hashed to 53 bits. The sorted hashes give rules per list, rules only in that list, rules shared with others, duplicates within a list, and pairwise overlap (Jaccard, and how much of the smaller list is inside the larger).
+  - Warnings: near-duplicate lists (≥ 90 %); overlap (≥ 30 %, or ≥ 80 % contained); ≥ 10 % ignored lines; internal duplicates; staleness (older than 3× its update interval and a week); oversized lists (> 200,000 rules or 10 MiB); plain-HTTP sources; and, for non-catalogue lists, broad "allow everything" exceptions or lists that are mostly exceptions.
+  - Results are cached per set of list versions and per day. Warnings are explained and never acted on automatically.
+  - Chromium Standard ships only compiled rulesets, so lists still on their bundled version are reported as not analysed until their first update.
+- **Backup import** (`filter-list-manager/src/backup-import.ts`, RPC `backup.preview` / `backup.apply`). uBlock Origin and AdGuard (browser extension) JSON backups are untrusted input: type-checked field by field, with own-property lookups only.
+  - List ids map through tables generated from uBO's `assets.json` and AdGuard's FiltersRegistry (`scripts/update-import-sources.ts`). Catalogue equivalents are turned on, with the smallest mode that covers them (never Aggressive). Other lists are subscribed by their published HTTPS address.
+  - "My filters" / user rules become a custom list. Trusted sites given as whole hostnames become paused sites.
+  - Everything else appears in the compatibility report as approximated, unsupported or skipped.
+  - The plan is recomputed from the file on apply. The configuration is saved first (`config.backups`, `config.restore`), so the import can be undone.
 
 ---
 

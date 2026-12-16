@@ -11,6 +11,7 @@ import type { ListSelection } from '@noad/catalog';
 import type { ListManager } from '@noad/filter-list-manager';
 import type { Config } from '@noad/shared-types';
 import type { ConfigRepository } from '@noad/storage';
+import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { StatsRecorder } from './stats.ts';
 
@@ -24,6 +25,8 @@ export interface BackgroundDeps {
   /** Created synchronously by the caller (webRequest listeners must exist before any await). */
   backend: EnforcementBackend;
   stats: StatsRecorder;
+  /** Cosmetic filtering; without it content scripts get nothing. */
+  cosmetics?: CosmeticService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
 }
@@ -77,6 +80,8 @@ export function createRpcHandlers(
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
+    'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
+    'cosmetic.generic': ({ keys }, ctx) => deps.cosmetics?.generic(ctx, keys) ?? { injected: 0 },
     // Probed on every call: permissions can change at any time from browser UI.
     'capabilities.get': () => probeCapabilities({ api, target, env }),
     'config.get': async () => {
@@ -103,6 +108,11 @@ export function createRpcHandlers(
     'lists.importCustom': ({ title, text }) => L().importCustom(title, text),
     'lists.removeCustom': ({ id }) => L().removeCustom(id),
     'lists.budget': () => deps.backend.budget?.() ?? null,
+    'lists.intelligence': () => L().intelligence(),
+    'backup.preview': ({ text }) => L().previewBackup(text),
+    'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
+    'config.backups': () => config.backups(),
+    'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
   };
 }
 
@@ -149,6 +159,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       return undefined;
     });
   });
+  // Scriptlets go in when a frame commits, before the page's own scripts run.
+  const cosmetics = deps.cosmetics;
+  if (cosmetics && deps.api.webNavigation) {
+    deps.api.webNavigation.onCommitted.addListener((nav) => {
+      void cosmetics.onCommitted(nav).catch(() => undefined); // a closed or restricted frame
+    });
+    deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
+  }
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
     if (change.status === 'loading') deps.stats.resetTab(tabId);

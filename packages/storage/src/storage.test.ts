@@ -141,6 +141,26 @@ describe('ConfigRepository', () => {
     expect((await repo.load()).config.lists.custom).toEqual([]);
   });
 
+  it('saves the configuration before a bulk change and can restore it', async () => {
+    let t = 1000;
+    const area = memoryStorageArea();
+    const repo = new ConfigRepository(area, { now: () => t++ });
+    await repo.updateProtection({ mode: 'light' });
+    const { config, backupKey } = await repo.changeWithBackup((c) => ({
+      ...c,
+      protection: { ...c.protection, mode: 'strong', pausedSites: ['a.example'] },
+    }));
+    expect(config.protection.mode).toBe('strong');
+    expect((await repo.backups()).map((b) => b.key)).toEqual([backupKey]);
+    const restored = await repo.restoreBackup(backupKey);
+    expect(restored.protection).toMatchObject({ mode: 'light', pausedSites: [] });
+    // Restoring saved the replaced configuration too.
+    expect(await repo.backups()).toHaveLength(2);
+    await expect(repo.restoreBackup('config')).rejects.toThrow(/Not a configuration backup/);
+    await area.set('config.backup.5', { savedAt: 5, data: { schemaVersion: 3, junk: true } });
+    await expect(repo.restoreBackup('config.backup.5')).rejects.toThrow(/cannot be restored/);
+  });
+
   it('never overwrites data from a newer version', async () => {
     const future = { schemaVersion: 99, something: true };
     const area = memoryStorageArea({ [CONFIG_KEY]: future });

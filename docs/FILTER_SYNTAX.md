@@ -163,4 +163,4 @@ Measured in Chromium 158 (Chrome for Testing, Linux), December 2026 list snapsho
 | AdGuard Base | 14,141 | 65,012 | 53 | 98 | yes |
 | StevenBlack hosts | 10 | 90,754 | 0 | 0 | yes |
 
-Redirect resources are not bundled yet, so redirect rules currently block (NOAD-K007).
+Redirect resources are uBlock Origin 1.77.4's (ADR-0013). A redirect naming an unknown resource, or a `trusted-*` one outside uBO's own lists, blocks instead (NOAD-K007). On Chromium Standard, redirects take effect only with all-sites access; without it the same requests are blocked.

@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@noad/catalog": "workspace:*",
     "@noad/rule-parser": "workspace:*",
     "@noad/shared-types": "workspace:*",
     "@noad/storage": "workspace:*",

@@ -12,8 +12,9 @@ import {
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { AGGRESSIVE_RULES, blockCategory, isCatalogList } from '@noad/catalog';
-import { StatsRecorder, startBackground } from '@noad/core';
+import { AGGRESSIVE_RULES, blockCategory, isCatalogList, trustsScriptlets } from '@noad/catalog';
+import { CosmeticService, StatsRecorder, WithCosmetics, startBackground } from '@noad/core';
+import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { registrableDomain } from '@noad/filter-engine';
 import { ListManager, ListStore } from '@noad/filter-list-manager';
 import type { DnrRule } from '@noad/rule-compiler';
@@ -172,12 +173,49 @@ const dnrBackend =
       ? // The engine enforces updates in full; the backstop only drops what lists removed.
         new DnrBackend(api, { delta: dnrDelta, deltaMode: 'disable-only' })
       : null;
-const backend: EnforcementBackend =
+// Cosmetic bundles: built with the extension for bundled list versions;
+// compiled here (and cached per version) for downloaded and custom lists.
+const COSMETIC_PREFIX = 'cosmetic/';
+async function loadBundle(id: string): Promise<CosmeticBundle> {
+  if (id === AGGRESSIVE_RULES.id) return emptyBundle(id);
+  const st = await listManager.state(id);
+  if (st.active === null) {
+    if (!isCatalogList(id)) return emptyBundle(id); // custom list not downloaded yet
+    const res = await fetch(api.runtime.getURL(`cosmetics/${id}.json`));
+    if (!res.ok) throw new Error(`cosmetics/${id}.json is missing (HTTP ${res.status}).`);
+    const b: unknown = await res.json();
+    if (!isBundle(b)) throw new Error(`cosmetics/${id}.json is not a cosmetic bundle.`);
+    return b;
+  }
+  const key = `${COSMETIC_PREFIX}${id}/${await listVersion(id)}/${target}`;
+  const cached = await blobs.get(key).catch(() => undefined);
+  if (cached) {
+    try {
+      const b: unknown = JSON.parse(new TextDecoder().decode(cached));
+      if (isBundle(b)) return b;
+    } catch {
+      // Corrupt cache entry: compile again.
+    }
+  }
+  const bundle = compileListCosmetics(id, await loadList(id), target, {
+    trustedScriptlets: trustsScriptlets(id),
+  });
+  void (async () => {
+    for (const old of await blobs.keys(`${COSMETIC_PREFIX}${id}/`)) if (old !== key) await blobs.delete(old);
+    await blobs.put(key, new TextEncoder().encode(JSON.stringify(bundle)).buffer);
+  })().catch(() => undefined); // the cache is an optimisation only
+  return bundle;
+}
+const cosmetics = new CosmeticService({ api, loadBundle, scriptletKey: __NOAD_SCRIPTLET_KEY__ });
+
+const backend: EnforcementBackend = new WithCosmetics(
   target === 'chromium'
     ? dnrBackend!
     : target === 'chromium-full'
       ? new LayeredBackend(dnrBackend!, engineBackend(target))
-      : engineBackend(target);
+      : engineBackend(target),
+  cosmetics,
+);
 
 if (target === 'chromium') {
   watchDnrBlocks(
@@ -237,5 +275,6 @@ startBackground({
   env,
   backend,
   stats,
+  cosmetics,
   lists: { manager: listManager, bundledInfo },
 });

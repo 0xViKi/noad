@@ -19,8 +19,28 @@ export interface CatalogEntry {
   minMode: ProtectionMode;
   url: string;
   homepage: string;
+  /** SPDX expression. */
   license: string;
+  /** Where the licence is stated. */
+  licenseUrl: string;
+  /**
+   * The licence line the list's own header carries (checked against every
+   * snapshot by `licenses.test.ts` and `pnpm lists:update`), or null when the
+   * list does not state one and the licence comes from its repository.
+   */
+  licenseHeader: string | null;
 }
+
+const UASSETS_LICENSE = {
+  license: 'GPL-3.0',
+  licenseUrl: 'https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE',
+  licenseHeader: 'https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE',
+} as const;
+const EASYLIST_LICENSE = {
+  license: 'GPL-3.0 OR CC-BY-SA-3.0',
+  licenseUrl: 'https://easylist.to/pages/licence.html',
+  licenseHeader: 'https://easylist.to/pages/licence.html',
+} as const;
 
 const UASSETS = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters';
 const EASYLIST = 'https://raw.githubusercontent.com/easylist/easylist/gh-pages';
@@ -33,7 +53,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'light',
     url: `${UASSETS}/unbreak.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'ubo-quick-fixes',
@@ -42,7 +62,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'light',
     url: `${UASSETS}/quick-fixes.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'easylist',
@@ -51,7 +71,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'light',
     url: `${EASYLIST}/easylist.txt`,
     homepage: 'https://easylist.to/',
-    license: 'GPL-3.0 OR CC-BY-SA-3.0',
+    ...EASYLIST_LICENSE,
   },
   {
     id: 'ubo-filters',
@@ -60,7 +80,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'light',
     url: `${UASSETS}/filters.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'easyprivacy',
@@ -69,7 +89,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'medium',
     url: `${EASYLIST}/easyprivacy.txt`,
     homepage: 'https://easylist.to/',
-    license: 'GPL-3.0 OR CC-BY-SA-3.0',
+    ...EASYLIST_LICENSE,
   },
   {
     id: 'ubo-privacy',
@@ -78,7 +98,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'medium',
     url: `${UASSETS}/privacy.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'ubo-badware',
@@ -87,7 +107,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'strong',
     url: `${UASSETS}/badware.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'ubo-cookies',
@@ -96,7 +116,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'strong',
     url: `${UASSETS}/annoyances-cookies.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'ubo-annoyances',
@@ -105,7 +125,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'strong',
     url: `${UASSETS}/annoyances-others.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
-    license: 'GPL-3.0',
+    ...UASSETS_LICENSE,
   },
   {
     id: 'fanboy-annoyance',
@@ -114,7 +134,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     minMode: 'strong',
     url: `${EASYLIST}/fanboy-annoyance.txt`,
     homepage: 'https://easylist.to/',
-    license: 'GPL-3.0 OR CC-BY-SA-3.0',
+    ...EASYLIST_LICENSE,
   },
   {
     id: 'stevenblack-hosts',
@@ -124,6 +144,8 @@ export const CATALOG: readonly CatalogEntry[] = [
     url: 'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts',
     homepage: 'https://github.com/StevenBlack/hosts',
     license: 'MIT',
+    licenseUrl: 'https://github.com/StevenBlack/hosts/blob/master/license.txt',
+    licenseHeader: null,
   },
 ];
 
@@ -152,6 +174,24 @@ export function rulesetIdsForMode(mode: ProtectionMode): string[] {
   return ids;
 }
 
+/**
+ * Redirect rules (`$redirect=`) live in a ruleset of their own per list,
+ * enabled only with all-sites access: Chromium ignores a redirect it has no
+ * host access for and does not fall back to a lower-priority block, so
+ * without access the list's own ruleset blocks those requests instead.
+ */
+export const REDIRECT_RULESET_SUFFIX = '-redirects';
+
+export const redirectRulesetId = (listId: string): string => `${listId}${REDIRECT_RULESET_SUFFIX}`;
+
+/** The list a DNR ruleset belongs to. */
+export function listOfRuleset(rulesetId: string): string {
+  return rulesetId.endsWith(REDIRECT_RULESET_SUFFIX) &&
+    isCatalogList(rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length))
+    ? rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length)
+    : rulesetId;
+}
+
 /** The user's choices on top of the mode: catalogue lists turned off, custom lists turned on. */
 export interface ListSelection {
   disabled: readonly string[];
@@ -175,6 +215,14 @@ export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT
   return ids;
 }
 
+/**
+ * Lists allowed to use the scriptlets uBlock Origin reserves for trusted
+ * sources: uBO's own lists, as in uBO.
+ */
+export function trustsScriptlets(id: string): boolean {
+  return id.startsWith('ubo-') && isCatalogList(id);
+}
+
 export function isCatalogList(id: string): boolean {
   return CATALOG.some((e) => e.id === id);
 }
@@ -187,4 +235,22 @@ export function blockCategory(listId: string): BlockCategory {
   if (category === 'ads') return 'ads';
   if (category === 'privacy') return 'trackers';
   return 'other';
+}
+
+/** The licence a list's header states (`! License:` / `! Licence:`), from its first 50 lines. */
+export function licenseHeaderOf(text: string): string | null {
+  for (const line of text.split(/\r?\n/, 50)) {
+    const m = /^[!#]\s*Licen[cs]e:\s*(\S.*?)\s*$/i.exec(line);
+    if (m) return m[1] ?? null;
+  }
+  return null;
+}
+
+/** Null when the header agrees with the catalogue, else what is wrong. */
+export function checkListLicense(entry: CatalogEntry, text: string): string | null {
+  const found = licenseHeaderOf(text);
+  if (found === entry.licenseHeader) return null;
+  return entry.licenseHeader === null
+    ? `${entry.id}: the list now states a licence (${found}); review it and update the catalogue.`
+    : `${entry.id}: expected licence "${entry.licenseHeader}", found ${found === null ? 'none' : `"${found}"`}.`;
 }

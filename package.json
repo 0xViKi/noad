@@ -27,7 +27,9 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "build:chromium-full": "node scripts/build-extension.ts chromium-full",
     "package:full": "pnpm build:chromium-full && node scripts/package-full.ts",
-    "lists:update": "node scripts/update-lists.ts && node scripts/check-regexes.ts"
+    "lists:update": "node scripts/update-lists.ts && node scripts/check-regexes.ts",
+    "ubo:update": "node scripts/update-ubo-resources.ts",
+    "scriptlets:generate": "node scripts/build-scriptlets.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

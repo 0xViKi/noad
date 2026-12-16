@@ -1,0 +1,42 @@
+# Third-party notices
+
+NoAd is licensed under GPL-3.0-or-later (`LICENSE`). It ships the third-party components below, each under its own licence. Every build copies this file, NoAd's `LICENSE` and the full licence text of each component into the extension (`licenses/`). `tests/integration/licenses.test.ts` checks that every bundled list and every runtime dependency is listed here with its licence.
+
+## Filter lists
+
+Bundled as data snapshots in `lists/` (Firefox and Chromium Full) and compiled into DNR rulesets in `rulesets/` (Chromium). Each snapshot keeps its original header. Installs update them from the same sources. Licences are checked against each list's own header when snapshots are refreshed (`pnpm lists:update` refuses a changed licence until the catalogue is reviewed).
+
+| List | Authors | Licence | Licence statement | Source |
+|---|---|---|---|---|
+| EasyList | The EasyList authors | GPL-3.0 OR CC-BY-SA-3.0 | https://easylist.to/pages/licence.html | https://easylist.to/ |
+| EasyPrivacy | The EasyList authors | GPL-3.0 OR CC-BY-SA-3.0 | https://easylist.to/pages/licence.html | https://easylist.to/ |
+| Fanboy's Annoyance List | The EasyList authors | GPL-3.0 OR CC-BY-SA-3.0 | https://easylist.to/pages/licence.html | https://easylist.to/ |
+| uBlock filters – Unbreak | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Quick fixes | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Ads | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Privacy | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Badware risks | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Cookie notices | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| uBlock filters – Other annoyances | uBlock Origin contributors (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE | https://github.com/uBlockOrigin/uAssets |
+| StevenBlack unified hosts | Steven Black and the sources it merges | MIT | https://github.com/StevenBlack/hosts/blob/master/license.txt | https://github.com/StevenBlack/hosts |
+
+The StevenBlack list states no licence in its header; its repository licence (MIT, checked 2026-12-16) applies. It merges hosts from other projects, which the repository credits in its readme.
+
+## Software and fonts
+
+| Component | Version | Licence | Copyright |
+|---|---|---|---|
+| `react` | 19.3 | MIT | Meta Platforms, Inc. and affiliates |
+| `react-dom` | 19.3 | MIT | Meta Platforms, Inc. and affiliates |
+| `scheduler` (used by React DOM) | 0.28 | MIT | Meta Platforms, Inc. and affiliates |
+| `valibot` | 1.6 | MIT | Fabian Hiller |
+| `@fontsource-variable/inter` (Inter) | 5.3 | OFL-1.1 | 2016 The Inter Project Authors |
+| `@fontsource-variable/jetbrains-mono` (JetBrains Mono) | 5.3 | OFL-1.1 | 2020 The JetBrains Mono Project Authors |
+| `@fontsource/chakra-petch` (Chakra Petch) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
+| `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |
+
+## Scriptlets and redirect resources
+
+NoAd's scriptlets (`+js(...)` filters) and redirect resources (`$redirect=`, `$redirect-rule=`) are uBlock Origin's, vendored unmodified from a pinned release: uBlock Origin 1.77.4, Copyright (C) Raymond Hill and contributors, licensed GPL-3.0 (https://github.com/gorhill/uBlock/blob/master/LICENSE.txt). The files are in `vendor/ublock/`, with a SHA-256 for each in `vendor/ublock/ublock.lock.json`; the build checks every hash before it generates `scriptlets/` and `war/` in the extension, and fails if one differs. Its licence text ships as `licenses/ublock-origin.txt`. `pnpm ubo:update` refreshes the vendored files from a release tag.
+
+Tools used only to build or test NoAd (TypeScript, Vite, ESLint, Vitest, Playwright, Ghostery's adblocker as a test oracle, and others) are not shipped and are not listed.

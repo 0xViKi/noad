@@ -54,8 +54,9 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 |---|---|---|---|
 | Specific and generic CSS hiding | 🔌 needs site access | 🔌 needs site access | Onboarding asks for all-sites or per-site access |
 | Procedural cosmetic filters | 🔌 | 🔌 | Content-script evaluation |
-| Scriptlets with static arguments | 🔌 `scripting.registerContentScripts({world:'MAIN'})` | 🔌 same ⚑ (Firefox 128+) | |
-| Scriptlets with runtime-updated arguments | 🔌 `userScripts` API (Chrome needs the user's per-extension "Allow User Scripts" toggle) | 🔌 `userScripts` (MV3) ⚑ | Without the toggle, Chromium falls back to best-effort `executeScript` at commit (may run late) |
+| Scriptlets at `document_start` | 🔌 `userScripts` (Chromium 120+; the user's per-extension "Allow User Scripts" switch) | 🔌 `userScripts` (Firefox 136+, optional permission) | Verified: Chromium 158 and Firefox 162. ADR-0013 |
+| Scriptlets without user scripts | 🔌 🟡 `executeScript` at `webNavigation.onCommitted` | 🔌 🟡 same | Can run after a page's first inline scripts (measured on Chromium 158). Also used for entity rules (`example.*`) |
+| Redirect resources (`$redirect`) | 🟡 DNR `redirect` only with host access; NoAd enables redirect rulesets only with all-sites access, else the request is blocked | ✅ webRequest | Chromium neither redirects nor falls back to a lower-priority block without host access (measured on Chromium 158) |
 | HTML filtering `##^` | ❌ | ✅ `filterResponseData` | |
 | Element picker | ✅ (`activeTab` on demand) | ✅ | |
 | Shadow DOM (open roots) | 🟡 | 🟡 | Closed shadow roots are not reachable |

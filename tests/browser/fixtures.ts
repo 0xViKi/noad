@@ -1,10 +1,31 @@
 import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CHROMIUM_DIST = fileURLToPath(new URL('../../dist/chromium', import.meta.url));
 
+/**
+ * A copy of the build whose manifest grants access to all sites up front, as
+ * the onboarding prompt would. Playwright cannot click the browser's own
+ * permission prompt, so tests that need content scripts use this copy.
+ */
+function allSitesBuild(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'noad-allsites-'));
+  cpSync(CHROMIUM_DIST, dir, { recursive: true });
+  const manifest = JSON.parse(readFileSync(`${dir}/manifest.json`, 'utf8')) as Record<string, string[]>;
+  manifest['host_permissions'] = ['<all_urls>'];
+  delete manifest['optional_host_permissions'];
+  writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest));
+  return dir;
+}
+
 interface ExtensionFixtures {
+  /** Load a copy with all-sites access granted (see allSitesBuild). */
+  allSites: boolean;
+  /** Turn on "Allow User Scripts" for NoAd (chrome://extensions), as a user would. */
+  userScripts: boolean;
   context: BrowserContext;
   extensionId: string;
   openExtensionPage: (path: string) => Promise<Page>;
@@ -15,24 +36,34 @@ interface ExtensionFixtures {
  * by default; set NOAD_BROWSER_PATH to test Chrome, Edge, Brave, Opera or Vivaldi.
  */
 export const test = base.extend<ExtensionFixtures>({
-  // eslint-disable-next-line no-empty-pattern
-  context: async ({}, use) => {
+  allSites: [false, { option: true }],
+  userScripts: [false, { option: true }],
+  context: async ({ allSites, userScripts }, use) => {
     if (!existsSync(`${CHROMIUM_DIST}/manifest.json`)) {
       throw new Error('dist/chromium is missing: run `pnpm build:chromium` first.');
     }
+    const dist = allSites ? allSitesBuild() : CHROMIUM_DIST;
     const executablePath = process.env['NOAD_BROWSER_PATH'];
     const context = await chromium.launchPersistentContext('', {
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
       args: [
-        `--disable-extensions-except=${CHROMIUM_DIST}`,
-        `--load-extension=${CHROMIUM_DIST}`,
+        `--disable-extensions-except=${dist}`,
+        `--load-extension=${dist}`,
         // Every hostname resolves to the local test server: tests use real
         // filter-list hostnames without touching the network.
         '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',
       ],
     });
+    if (userScripts) {
+      const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+      const page = await context.newPage();
+      await page.goto(`chrome://extensions/?id=${new URL(worker.url()).host}`);
+      await page.locator('#allow-user-scripts').click();
+      await page.close();
+    }
     await use(context);
     await context.close();
+    if (dist !== CHROMIUM_DIST) rmSync(dist, { recursive: true, force: true });
   },
   extensionId: async ({ context }, use) => {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
