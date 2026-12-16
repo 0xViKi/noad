@@ -174,6 +174,7 @@ export function BackupImport({ onApplied }: { onApplied: () => void }) {
         <input
           type="file"
           accept=".json,.txt,application/json"
+          aria-label="uBlock Origin or AdGuard settings backup file"
           disabled={busy}
           data-testid="backup-file"
           className="text-muted text-xs"

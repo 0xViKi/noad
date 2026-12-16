@@ -436,7 +436,9 @@ sequenceDiagram
 | Compiled engine segments; Chromium DNR deltas | IndexedDB blob store, `seg/…` and `dnrdelta/<id>/<version>` | binary / JSON; caches, rebuilt when missing |
 | Catalogue cache | IndexedDB `catalog` | |
 | Statistics | IndexedDB `stats` | **daily aggregates only**: counts by category, list and blocked third-party domain; 30-day default retention |
-| Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
+| Activity history (list updates and failures, threats, risky downloads, settings and protection changes) | `storage.local` `activity` | newest first, at most 500 entries; one-click clear |
+| List-recommendation counts (opt-in) | `storage.local` `recommendations` | counts only (pages, pages with a consent banner, pages per language); deleted when the setting is turned off |
+| Per-tab page reports (content-script cost, paywall mark, breakage signs) | memory only | reset at each top-frame navigation; forgotten when the tab closes |
 | Backups | IndexedDB `backups` | automatic before imports, profile deletion and major migrations; capped at 10 |
 | Temporary overrides, per-tab state | `storage.session` | cleared on browser restart |
 | Request logger | **memory only** (ring buffer, 5,000 entries) | recorded only while a logger view reads (capture stops 15 s after the last read and the buffer is emptied); nothing persisted. Exports are files the user saves. |
@@ -455,9 +457,9 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Snapshot restore (background cold start) | < 50 ms | browser perf test | Node: 23 ms (Medium), 37 ms (Aggressive) ✅; not yet measured in a browser |
 | Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | steady state (best of 3): 0.034 ms (Medium) ✅; single cold run 0.06 ms ⚠ |
 | Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
-| Popup first render | < 150 ms | Playwright trace | not measured |
-| Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅, Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
+| Popup first render | < 150 ms | `budgets.chromium.spec.ts` (`noad-ready` mark: tab and state on screen) | Phase 8: 29 ms median ✅ |
+| Dashboard first meaningful render | < 600 ms (lazy panels) | `budgets.chromium.spec.ts` (Overview with state and statistics) | Phase 8: 40 ms median ✅; Statistics section content < 390 ms ✅ |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅ (Phase 8, with the breakage and recommendation checks: 1.6–1.7 ms ✅), Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus (32 articles), in the browser | Chromium: median 6 ms, p95 14 ms ✅; Firefox: median 13–14 ms, p95 18–20 ms ✅ (extraction and first render in the page) |
 
 The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.

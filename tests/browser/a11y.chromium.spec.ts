@@ -1,0 +1,87 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { rpc, waitReady } from './helpers.ts';
+
+/**
+ * Phase 8 exit: axe accessibility checks (WCAG 2.x A/AA rules) on the popup,
+ * onboarding, the blocked page and every dashboard section, in the dark and
+ * light themes. No serious or critical violations are allowed.
+ */
+const SECTIONS = [
+  'overview',
+  'statistics',
+  'privacy',
+  'logger',
+  'lists',
+  'rules',
+  'sites',
+  'profiles',
+  'security',
+  'dns',
+  'reader',
+  'performance',
+  'activity',
+  'import-export',
+  'settings',
+  'diagnostics',
+] as const;
+
+type Finding = { page: string; id: string; impact: string; help: string; targets: string[] };
+
+async function scan(page: Page, name: string): Promise<Finding[]> {
+  // No colour transitions mid-scan (a theme or selection change would read as low contrast).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return r.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => ({
+      page: name,
+      id: v.id,
+      impact: v.impact ?? '',
+      help: v.help,
+      targets: v.nodes.slice(0, 5).map((n) => n.target.join(' ')),
+    }));
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`no serious accessibility violations (${theme} theme)`, async ({ openExtensionPage }) => {
+    test.setTimeout(180_000);
+    const ui = await openExtensionPage('dashboard.html');
+    await waitReady(ui);
+    await rpc(ui, 'config.update', { ui: { theme, mode: 'advanced' } });
+    const findings: Finding[] = [];
+
+    for (const id of SECTIONS) {
+      await ui.goto(ui.url().replace(/#.*$/, '') + `#${id}`);
+      await expect(ui.locator(`main#${id}`)).toBeVisible();
+      // Lazy sections: wait for their content (a heading) before scanning.
+      await expect(ui.locator('main h1, main h2').first()).toBeVisible();
+      await ui.waitForTimeout(300);
+      findings.push(...(await scan(ui, `dashboard#${id}`)));
+    }
+    // The command palette, open.
+    await ui.keyboard.press('Control+k');
+    await expect(ui.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+    await ui.getByRole('option').first().waitFor();
+    findings.push(...(await scan(ui, 'command palette')));
+
+    const popup = await openExtensionPage('popup.html');
+    await expect(popup.getByRole('switch').first()).toBeVisible();
+    findings.push(...(await scan(popup, 'popup')));
+
+    const onboarding = await openExtensionPage('onboarding.html');
+    await expect(onboarding.locator('h1').first()).toBeVisible();
+    findings.push(...(await scan(onboarding, 'onboarding')));
+
+    const blocked = await openExtensionPage('blocked.html');
+    await expect(blocked.locator('h1').first()).toBeVisible();
+    findings.push(...(await scan(blocked, 'blocked page')));
+
+    if (findings.length > 0) console.log(JSON.stringify(findings, null, 1));
+    expect(findings).toEqual([]);
+  });
+}

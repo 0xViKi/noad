@@ -109,6 +109,14 @@ Design tokens and components (with a contrast test suite), popup, dashboard (15 
 
 Exit: Playwright UI tests. Accessibility checks (axe) with zero serious violations. Popup and dashboard budgets met.
 
+- P8.1: done. Dashboard → Statistics: category share, top domains and tracker domains, blocks per list, 30-day chart with table view; opt-in per-site breakdown and the tracker relationship graph (own force layout, observed solid and inferred dashed, legend, hover, table).
+- P8.2: done. Dashboard shell with 16 lazily loaded sections and Simple/Advanced; new Settings, Rules (My filters), Import/Export (NoAd backup format, preview, undo, restore points), Diagnostics (counts and codes only) and Performance sections.
+- P8.3: done. Activity log (500 entries), notifications with preferences (optional permission, throttled, security and list failures only), command palette and search, six commands with four suggested keys. Chromium refuses `Alt+Shift+R`, so Reader view moved to `Alt+Shift+M`.
+- P8.4: done. "This site may be broken" in the popup (first-party blocks, quick reloads, anti-adblock message) with one-click pause; anti-adblock message detection; opt-in local list recommendations (config v10, counts only); Latin-only woff2 fonts (6 files, 209 KB).
+- P8.5: done. axe checks, UI budget test, palette selection fix, link and label fixes from axe, Firefox Phase 8 test, docs. The logger's temporary allow/block moved to P9, where "Test rules without saving" brings the same session-only rules.
+
+Phase 8 exit check (2026-12-16): Playwright UI tests pass, 56 in Chromium 158 and 21 in Firefox 162 ✅. axe finds no serious or critical violation on the popup, onboarding, the blocked page, every dashboard section and the command palette, in both themes ✅. Popup first meaningful render 29 ms median (budget 150 ms) and dashboard 40 ms median (budget 600 ms) ✅. Chromium's content-script cost on the idle page stays within 2 ms (1.6–1.7 ms median) ✅. Phase 8 is complete.
+
 ## Phase 9: Developer tooling
 
 Rule editor (CodeMirror language mode, autocomplete, diagnostics, history), rule simulator (engine plus per-browser enforcement notes), CLI commands, developer diagnostics, backup and restore with preview and rollback.

@@ -24,7 +24,7 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { mount } from './shared/bootstrap.tsx';
+import { markReady, mount } from './shared/bootstrap.tsx';
 import { FindingList, ScoreBadge } from './security.tsx';
 import {
   ProfilePicker,
@@ -290,6 +290,11 @@ function Stats({ stats }: { stats: StatsSummary }) {
 function Popup() {
   const [tab, setTab] = useState<ActiveTab | null>(null);
   const [state, setState] = useState<ProtectionState | null>(null);
+  // First meaningful render: the tab and protection state are on screen.
+  const ready = state !== null && tab !== null;
+  useEffect(() => {
+    if (ready) markReady();
+  }, [ready]);
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [caps, setCaps] = useState<CapabilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);

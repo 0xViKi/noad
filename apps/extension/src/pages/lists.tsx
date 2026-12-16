@@ -207,7 +207,7 @@ function ListRowView({
                 Licence:{' '}
                 {row.homepage ? (
                   <a
-                    className="text-cyan hover:underline"
+                    className="text-cyan underline decoration-dotted underline-offset-2 hover:decoration-solid"
                     href={row.homepage}
                     target="_blank"
                     rel="noreferrer"

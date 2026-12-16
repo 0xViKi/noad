@@ -62,10 +62,23 @@ const SCRIPTLET_PAGE = `<!doctype html><title>scriptlet</title>
 <script src="/ad.js" onload="window.adEvent = 'load'" onerror="window.adEvent = 'error'"></script>`;
 /** What the test list server answers for /lists/custom.txt. */
 let customList = { type: 'text/plain', body: '! Title: My rules\n||customads.test^\n' };
+// Phase 8: an anti-adblock message with a consent banner; a page whose own requests are blocked.
+const WALL_PAGE = `<!doctype html><html lang="de"><title>wall</title>
+<div id="onetrust-banner-sdk">Wir verwenden Cookies.</div>
+<div><h2>Adblocker erkannt</h2><p>Please <b>disable your ad blocker</b> to continue.</p></div>`;
+const BROKEN_PAGE = `<!doctype html><title>broken</title>
+<img src="/adserver.png?1"><img src="/adserver.png?2"><img src="/adserver.png?3"><img src="/adserver.png?4">`;
+
 const server = createServer((req, res) => {
   hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
   if (req.url === '/lists/custom.txt') {
     res.writeHead(200, { 'content-type': customList.type }).end(customList.body);
+    return;
+  }
+  if (req.url?.startsWith('/wall') || req.url?.startsWith('/broken')) {
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end(req.url.startsWith('/wall') ? WALL_PAGE : BROKEN_PAGE);
     return;
   }
   if (req.url === '/scriptlet') {
@@ -1040,4 +1053,63 @@ void test('Phase 7: Reader view over the corpus, page restored exactly, keys, pr
   assert.deepEqual(pngPixel(png, 5, png.readUInt32BE(20) - 5), { r: 0xf4, g: 0xec, b: 0xd8 });
   await rpc('reader.toggle', { tabId: await tabOf('/reader-csp/01-news-bees.html') });
   await rpc('reader.setDefaults', { theme: 'auto', fontSize: 19 });
+});
+
+void test('Phase 8: shortcut keys, "may be broken" signs, list recommendations', async () => {
+  // The suggested keys Firefox accepted (Chromium refuses some Alt+Shift letters).
+  await ff.switchTo(extTab);
+  const commands = await ff.run<{ name: string; shortcut: string }[]>(
+    'return (await browser.commands.getAll()).map((c) => ({ name: c.name, shortcut: c.shortcut ?? "" }));',
+  );
+  const keys = Object.fromEntries(commands.map((c) => [c.name, c.shortcut]));
+  assert.equal(keys['toggle-reader'], 'Alt+Shift+M');
+  assert.equal(keys['open-dashboard'], 'Alt+Shift+D');
+  assert.equal(keys['pause-site'], 'Alt+Shift+O');
+  assert.equal(keys['start-picker'], 'Alt+Shift+E');
+
+  type Info = { breakage: string[]; firstPartyBlocks: number };
+  const tabOfUrl = async (prefix: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<number>(
+      'return (await browser.tabs.query({})).find((t) => t.url?.startsWith(args[0]))?.id ?? -1;',
+      prefix,
+    );
+  };
+  const info = async (path: string) =>
+    rpc<Info>('page.info', { tabId: await tabOfUrl(`http://news.test:${port}${path}`) });
+  const waitFor = async (check: () => Promise<boolean>, what: string) => {
+    for (let i = 0; i < 80; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.fail(what);
+  };
+
+  await site('/wall');
+  await waitFor(async () => (await info('/wall')).breakage.includes('anti-adblock'), 'anti-adblock message');
+  await site('/broken');
+  await waitFor(async () => (await info('/broken')).firstPartyBlocks >= 3, 'first-party blocks');
+  assert.ok((await info('/broken')).breakage.includes('first-party'));
+  await site('/broken');
+  await site('/broken');
+  await waitFor(async () => (await info('/broken')).breakage.includes('reloads'), 'quick reloads');
+
+  // Recommendations: nothing counted while off; counts with the setting on.
+  type View = { enabled: boolean; pages: number; consentPages: number; items: { id: string }[] };
+  await site('/wall?0');
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal((await rpc<View>('recommendations.get')).pages, 0);
+  await rpc('config.update', { recommendations: { enabled: true } });
+  for (let i = 1; i <= 5; i++) {
+    await site(`/wall?${i}`);
+    await waitFor(async () => (await rpc<View>('recommendations.get')).pages === i, `page ${i} counted`);
+  }
+  const view = await rpc<View>('recommendations.get');
+  assert.equal(view.consentPages, 5);
+  assert.deepEqual(
+    view.items.map((i) => i.id),
+    ['cookies'],
+  );
+  await rpc('config.update', { recommendations: { enabled: false } });
+  assert.equal((await rpc<View>('recommendations.get')).enabled, false);
 });

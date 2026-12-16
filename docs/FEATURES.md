@@ -33,40 +33,40 @@ Every feature, including the small ones, with its status. It is updated as each 
 | No telemetry, no account, no server | ✅ |
 | Release zips for Chromium and Firefox; CI on GitHub | ✅ |
 
-## 2. Core blocking: Phase 3 (next)
+## 2. Core blocking: Phase 3
 
 | Feature | Status |
 |---|---|
-| Block ads and trackers by URL and domain | 🔜 P3 |
-| Filter syntax: EasyList / ABP, uBlock Origin extensions, AdGuard subset | 🔜 P3 |
-| Hosts files and plain domain lists | 🔜 P3 |
-| Options: `$script $image $media $font $xhr $subdocument $websocket $ping $other`, `$third-party`/`$first-party`, `$domain=`, `$to=`, `$denyallow`, `$method`, `$important`, `$match-case`, `$badfilter`, `$document` | 🔜 P3 |
-| Exception rules (`@@`) and a documented precedence order | 🔜 P3 |
+| Block ads and trackers by URL and domain | ✅ P3 |
+| Filter syntax: EasyList / ABP, uBlock Origin extensions, AdGuard subset | ✅ P3 |
+| Hosts files and plain domain lists | ✅ P3 |
+| Options: `$script $image $media $font $xhr $subdocument $websocket $ping $other`, `$third-party`/`$first-party`, `$domain=`, `$to=`, `$denyallow`, `$method`, `$important`, `$match-case`, `$badfilter`, `$document` | ✅ P3 |
+| Exception rules (`@@`) and a documented precedence order | ✅ P3 |
 | Regex rules | 🟡 P3: Chromium allows at most 1,000 regex rules and only RE2 syntax; Firefox is unlimited |
 | Redirect rules (serve a harmless file instead of blocking) | 🟡 P3/P5: Chromium has a 5,000-rule limit |
 | `$removeparam` (strip tracking parameters) | 🟡 P3: Chromium supports exact parameter names only; Firefox supports regex too |
 | `$csp`, `$header=` | 🟡 P3: limited on Chromium |
 | `$popup` (block pop-up windows) | 🟡 Firefox only, best effort; ❌ Chromium |
-| A clear message for every rule NoAd can't support (never silently ignored) | 🔜 P3 |
-| Duplicate and redundant rule removal | 🔜 P3 |
-| Chromium **Standard** flavour: declarative rules, load unpacked (about uBlock Origin Lite level, extended) | 🔜 P3 |
+| A clear message for every rule NoAd can't support (never silently ignored) | ✅ P3 |
+| Duplicate and redundant rule removal | ✅ P3 |
+| Chromium **Standard** flavour: declarative rules, load unpacked (about uBlock Origin Lite level, extended) | ✅ P3 |
 | Chromium **Full-engine** flavour: full engine via policy install (about classic uBlock Origin level) | 🟡 P3: Linux, or domain/MDM-managed Windows/macOS; Vivaldi to be verified |
-| Per-OS install scripts for the Full-engine flavour (Linux, Windows, macOS) | 🔜 P3 |
-| Firefox enforcement via the full in-memory engine (more powerful) | 🔜 P3 |
-| Rule-budget meter, with an exact list of rules that didn't fit | 🔜 P3 (Chromium) |
-| **On/off switch** (popup + dashboard) | 🔜 P3 |
-| **Pause on this site** (popup) | 🔜 P3 |
-| **Modes: Light / Medium / Strong / Aggressive** (popup + dashboard) | 🔜 P3 (parts of Strong and Aggressive arrive in P5 and P6; the UI shows which) |
-| **Popup stats**: blocked on this page (ads vs trackers) | 🔜 P3 |
-| **Popup stats**: blocked today and in total | 🔜 P3 |
-| **Popup stats**: 7-day sparkline | 🔜 P3 |
-| **Popup stats**: top blocked domain on this page | 🔜 P3 |
-| Toolbar badge with the blocked count | 🔜 P3 |
-| Dashboard page: Overview (switch, mode, stats) + capability report | 🔜 P3 |
-| Bundled default lists (EasyList, EasyPrivacy), with licence attribution | 🔜 P3 |
-| Statistics stored as daily totals only, kept 30 days, one-click clear, automatic trimming | 🔜 P3 |
-| Correctness tests against Ghostery's engine on full real lists | 🔜 P3 |
-| Speed and memory benchmarks | 🔜 P3 |
+| Per-OS install scripts for the Full-engine flavour (Linux, Windows, macOS) | ✅ P3 |
+| Firefox enforcement via the full in-memory engine (more powerful) | ✅ P3 |
+| Rule-budget meter, with an exact list of rules that didn't fit | ✅ P3 (Chromium) |
+| **On/off switch** (popup + dashboard) | ✅ P3 |
+| **Pause on this site** (popup) | ✅ P3 |
+| **Modes: Light / Medium / Strong / Aggressive** (popup + dashboard) | ✅ P3 (parts of Strong and Aggressive arrive in P5 and P6; the UI shows which) |
+| **Popup stats**: blocked on this page (ads vs trackers) | ✅ P3 |
+| **Popup stats**: blocked today and in total | ✅ P3 |
+| **Popup stats**: 7-day sparkline | ✅ P3 |
+| **Popup stats**: top blocked domain on this page | ✅ P3 |
+| Toolbar badge with the blocked count | ✅ P3 |
+| Dashboard page: Overview (switch, mode, stats) + capability report | ✅ P3 |
+| Bundled default lists (EasyList, EasyPrivacy), with licence attribution | ✅ P3 |
+| Statistics stored as daily totals only, kept 30 days, one-click clear, automatic trimming | ✅ P3 |
+| Correctness tests against Ghostery's engine on full real lists | ✅ P3 |
+| Speed and memory benchmarks | ✅ P3 |
 
 ## 3. Filter lists: Phase 4
 
@@ -119,7 +119,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 | **Network request logger**: live list, filter, search, sort | ✅ Dashboard → Logger: every tab's requests while the view is open, newest first; filter by outcome, tab and text; details per request. Needs site access; on Chromium Standard also the optional `webRequest` permission (asked for in the section) |
 | Logger: why blocked/allowed, which rule, which list | ✅ Firefox and Chromium Full: the engine's rule text, list and line (*observed*); DNR backstop blocks on Chromium Full: the engine's rule, labelled *inferred*. Chromium Standard (unpacked): the DNR rule that matched, in words, with its list (*observed*); blocks with no NoAd rule reported are labelled as such |
 | Logger: create a block or allow rule from a request | ✅ Suggested `||host^` or `@@||host^$domain=page`, editable, saved to "My filters" |
-| Logger: temporary allow/block (session only) | 🔜 P8, with the popup's temporary overrides |
+| Logger: temporary allow/block (session only) | 🔜 P9, with "Test rules without saving" (the same session-only rule mechanism). Until then: a rule saved to "My filters", or a timed site pause |
 | Logger: export to JSON and CSV | ✅ The filtered requests; CSV cells that a spreadsheet would read as formulas are neutralised |
 | Logger is memory-only (nothing saved to disk) | ✅ Records only while the Logger view is open; emptied 15 s after it closes |
 
@@ -163,21 +163,22 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| Full dashboard with sidebar: Overview, Statistics, Privacy, Logger, Lists, Rules, Sites, Security, DNS, Reader, Performance, Activity, Import/Export, Settings, Diagnostics | 🔜 P8 (Overview in P3; each section lands with its feature) |
-| Simple / Advanced mode | 🔜 P8 |
-| Charts: blocked over time, categories, top domains, top trackers, list contribution | 🔜 P8 |
-| Interactive tracker relationship graph (observed vs inferred clearly marked) | 🔜 P8 |
-| Performance panel (NoAd's own overhead) | 🔜 P8 |
-| Activity history | 🔜 P8 |
-| Notifications: security events, update failures (no spam for ordinary blocks) | 🔜 P8 |
-| Notification preferences | 🔜 P8 |
-| Command palette | 🔜 P8 |
-| Search across lists, rules, domains, sites, logs | 🔜 P8 |
-| Keyboard shortcuts: toggle protection, reader, dashboard, logger, picker, pause | 🟡 P8: Chromium pre-assigns at most 4; the rest you set in the browser's shortcuts page |
-| Local filter-list recommendations from your browsing (opt-in, explained) | 🔜 P8 |
-| "This site may be broken by filtering" detection | 🔜 P8 |
-| Anti-adblock wall detection | 🟡 P8: best effort |
-| Font subsetting to shrink the extension | 🔜 P8 |
+| Full dashboard with sidebar: Overview, Statistics, Privacy, Logger, Lists, Rules, Sites, Profiles, Security, DNS, Reader, Performance, Activity, Import/Export, Settings, Diagnostics | ✅ P8: 16 sections, each loaded on first use. Overview's first meaningful render: 40 ms median (budget 600 ms) |
+| Simple / Advanced mode | ✅ Simple shows 10 sections; Advanced adds Logger, Rules, Profiles, DNS, Performance and Diagnostics. Switch in the sidebar and in Settings; a section opened by link stays listed while open |
+| Charts: blocked over time, categories, top domains, top trackers, list contribution | ✅ Dashboard → Statistics: 30-day stacked chart with a table view, category share, top domains, top tracker domains, blocks per list |
+| Interactive tracker relationship graph (observed vs inferred clearly marked) | ✅ Opt-in (it keeps which domains were blocked on which sites; turning it off deletes that data). Sites are squares, trackers circles; inferred links are dashed; hover readout, legend and a table view |
+| Performance panel (NoAd's own overhead) | ✅ Startup time, engine build and match timings (Firefox, Chromium Full), content-script cost per frame, storage used, DNR rule budget |
+| Activity history | ✅ Dashboard → Activity: list updates and failures, threats blocked, risky downloads, settings and protection changes; grouped by day, filter, clear. At most 500 entries |
+| Notifications: security events, update failures (no spam for ordinary blocks) | ✅ Optional `notifications` permission (asked in Settings). Risky downloads and failed or held list updates only; at most one per kind per 10 minutes; click opens Activity |
+| Notification preferences | ✅ Settings: security warnings and list failures, each on/off |
+| Command palette | ✅ `Ctrl+K` / `⌘K` or the Search button: open sections, turn protection on/off, change mode; an action says "Done" and the palette stays open |
+| Search across lists, rules, domains, sites, logs | ✅ In the palette: sections, lists, My filters rules, blocked domains, sites with settings, activity, logger hosts; accent- and case-insensitive, all words must match |
+| Keyboard shortcuts: toggle protection, reader, dashboard, logger, picker, pause | 🟡 Six commands. Suggested keys: Reader `Alt+Shift+M`, dashboard `Alt+Shift+D`, pause on this site `Alt+Shift+O`, hide an element `Alt+Shift+E`. Chromium pre-assigns at most 4, so logger and protection have no key until you set one in the browser's shortcuts page |
+| Local filter-list recommendations from your browsing (opt-in, explained) | ✅ Off by default (Lists and Settings). Counts only, on this device: pages with a cookie-consent banner and page languages. Suggests the cookie-notice list (when your mode does not use it) and a regional list for German, French, Spanish/Portuguese, Dutch, Russian/Ukrainian/Belarusian, Turkish, Japanese or Chinese pages; says when a common language has no known list. Subscribing adds it as one of your lists |
+| "This site may be broken by filtering" detection | 🟡 Best effort, in the popup: three or more blocked requests to the site itself, three loads of the same address within a minute, or an anti-adblock message. "Pause NoAd on this site" is one click away. NoAd never says it is sure |
+| Anti-adblock wall detection | 🟡 Best effort, top frame, once 2 s after load: short visible text such as "Ad blocker detected" or "disable your ad blocker" (English, German, French, Spanish, Italian). Messages drawn in images or added later are missed. NoAd only reports it; it does not defeat the wall |
+| Font subsetting to shrink the extension | ✅ Latin and Latin Extended only, woff2 only: 6 font files, 209 KB (was 18 files). Other scripts use the system fonts |
+| Accessibility | ✅ axe (WCAG 2.2 A/AA and best practice) on the popup, onboarding, the blocked page, every dashboard section and the command palette, in dark and light: no serious or critical violations. Reduced motion respected |
 
 ## 8. Developer tooling: Phase 9
 

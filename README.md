@@ -2,7 +2,7 @@
 
 A privacy-first content blocker, privacy and security platform for Chromium-based browsers and Firefox. It combines uBlock Origin-style filtering with filter-list management, DNS-style domain blocking, security protection, Reader Mode and developer tooling.
 
-> **Project status: Phases 1–7 complete.** Network and cosmetic filtering, list management, scriptlets, the element picker, the request logger, per-site settings and profiles, the blocked page and DNS section, (on Firefox) HTML filtering and CNAME uncloaking, threat lists, URL cleaning, browser privacy settings, page guards, the site security report with a documented privacy score, and Reader view work and are tested in Chromium and Firefox. Phases 8–10 (dashboard polish, developer tooling, release) are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
+> **Project status: Phases 1–8 complete.** Network and cosmetic filtering, list management, scriptlets, the element picker, the request logger, per-site settings and profiles, the blocked page and DNS section, (on Firefox) HTML filtering and CNAME uncloaking, threat lists, URL cleaning, browser privacy settings, page guards, the site security report with a documented privacy score, Reader view, and the full dashboard (16 sections, statistics and tracker graph, activity log, notifications, command palette, breakage hints, opt-in list recommendations) work and are tested in Chromium and Firefox. Phases 9–10 (developer tooling, release) are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
 > Build and load instructions: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for what actually exists.
 
 ## Principles
