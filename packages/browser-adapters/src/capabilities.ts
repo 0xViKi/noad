@@ -360,6 +360,44 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     );
   }
 
+  // Request logger
+  {
+    const name = 'Request logger';
+    if (target !== 'chromium') {
+      entries.push(
+        entry(
+          'logger',
+          name,
+          'full',
+          "Every request passes NoAd's engine: the logger shows the rule that decided.",
+        ),
+      );
+    } else {
+      const state = await perm('webRequest');
+      const exact = has(api.declarativeNetRequest, 'onRuleMatchedDebug');
+      const attribution = exact
+        ? "Rules come from Chromium's rule-match reports (unpacked install)."
+        : 'Packed install: blocks are shown without the rule.';
+      entries.push(
+        state === 'granted' && has(api, 'webRequest')
+          ? entry(
+              'logger',
+              name,
+              exact ? 'full' : 'partial',
+              `Observes requests (never changes them). ${attribution}`,
+            )
+          : state === 'optional-not-granted'
+            ? entry(
+                'logger',
+                name,
+                'needs-permission',
+                'Allow NoAd to observe requests: the Logger section asks.',
+              )
+            : entry('logger', name, 'not-requested', 'Not requested by this build.'),
+      );
+    }
+  }
+
   // Site permission audit
   if (isFirefox) {
     entries.push(

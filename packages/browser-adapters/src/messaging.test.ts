@@ -17,6 +17,7 @@ const CONTENT = { id: 'abc', url: 'https://example.com/', tab: { id: 7 }, frameI
 const state = () => ({
   settings: defaultConfig().protection,
   backend: { kind: 'dnr' as const, ready: true, active: [], rules: null, error: null },
+  siteScope: 'top' as const,
 });
 
 const notInTest = (): never => {
@@ -26,6 +27,14 @@ const notInTest = (): never => {
 function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
   return {
     'system.ping': () => ({ pong: true, time: 1 }),
+    'picker.start': notInTest,
+    'picker.save': notInTest,
+    'picker.undo': notInTest,
+    'myFilters.get': notInTest,
+    'myFilters.remove': notInTest,
+    'myFilters.add': notInTest,
+    'logger.read': notInTest,
+    'logger.clear': notInTest,
     'cosmetic.page': () => null,
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
@@ -37,6 +46,22 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'protection.get': () => state(),
     'protection.update': () => state(),
     'protection.pauseSite': () => state(),
+    'sites.set': () => state(),
+    'sites.reset': () => state(),
+    'protection.allowlistOnly': () => state(),
+    'blocked.info': () => null,
+    'blocked.proceed': notInTest,
+    'dns.check': notInTest,
+    'profiles.get': notInTest,
+    'profiles.saveProtection': notInTest,
+    'profiles.applyProtection': notInTest,
+    'profiles.saveSite': notInTest,
+    'profiles.rename': notInTest,
+    'profiles.duplicate': notInTest,
+    'profiles.delete': notInTest,
+    'profiles.assign': notInTest,
+    'profiles.export': notInTest,
+    'profiles.import': notInTest,
     'stats.summary': () => {
       throw new Error('not in test');
     },
@@ -70,6 +95,13 @@ describe('classifySender', () => {
   it('recognises extension pages by browser-provided URL', () => {
     expect(classifySender(api, EXT_PAGE)).toBe('extension-page');
     expect(classifySender(api, { ...EXT_PAGE, tab: { id: 3 } })).toBe('extension-page'); // dashboard in a tab
+  });
+  it('treats an extension page framed by a web page as embedded', () => {
+    const framed = { ...EXT_PAGE, frameId: 2, tab: { id: 3, url: 'https://news.example/' } };
+    expect(classifySender(api, framed)).toBe('embedded-page');
+    // Framed by one of NoAd's own pages, or the top frame: an extension page.
+    expect(classifySender(api, { ...framed, tab: { id: 3, url: EXT_PAGE.url } })).toBe('extension-page');
+    expect(classifySender(api, { ...framed, frameId: 0 })).toBe('extension-page');
   });
   it('treats tab-hosted senders on web origins as content scripts', () => {
     expect(classifySender(api, CONTENT)).toBe('content-script');

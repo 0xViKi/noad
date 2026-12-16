@@ -28,6 +28,10 @@ import type {
   ListsOverview,
 } from '@noad/shared-types';
 import { MAX_CUSTOM_LISTS, MAX_PAUSED_SITES } from '@noad/shared-types';
+
+/** The custom list the element picker saves to. */
+export const MY_FILTERS_ID = 'custom-myfilters';
+export const MY_FILTERS_TITLE = 'My filters';
 import type { ConfigRepository } from '@noad/storage';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
@@ -193,6 +197,81 @@ export class ListService {
     if (r.outcome === 'failed') await this.#removeEntry(entry.id);
     await this.#afterUpdates([r]);
     return this.#summary([r]);
+  }
+
+  /** The filters in "My filters" (made with the element picker), in order. */
+  async myFilters(): Promise<string[]> {
+    const { config } = await this.#d.config.load();
+    if (!config.lists.custom.some((c) => c.id === MY_FILTERS_ID)) return [];
+    const text = await this.#d.manager
+      .activeText({ id: MY_FILTERS_ID, url: null, bundled: false })
+      .catch(() => '');
+    return text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('!') && !l.startsWith('['));
+  }
+
+  /** Adds a filter to "My filters", creating the list on first use. Callers check the filter. */
+  addMyFilter(filter: string): Promise<string[]> {
+    return this.#myFiltersSerial(async () => {
+      const filters = await this.myFilters();
+      if (filters.includes(filter)) return filters;
+      const next = [...filters, filter];
+      const { config } = await this.#d.config.load();
+      const exists = config.lists.custom.some((c) => c.id === MY_FILTERS_ID);
+      if (!exists) {
+        await this.#d.config.updateLists((l) => {
+          if (l.custom.length >= MAX_CUSTOM_LISTS) {
+            throw new Error(`At most ${MAX_CUSTOM_LISTS} custom lists: remove one to save picked filters.`);
+          }
+          const entry: CustomList = {
+            id: MY_FILTERS_ID,
+            title: MY_FILTERS_TITLE,
+            url: null,
+            enabled: true,
+            addedAt: this.#now(),
+          };
+          return { ...l, custom: [...l.custom, entry] };
+        });
+      }
+      try {
+        await this.#writeMyFilters(next);
+      } catch (err) {
+        if (!exists) await this.#removeEntry(MY_FILTERS_ID);
+        throw err;
+      }
+      return next;
+    });
+  }
+
+  /** Removes a filter from "My filters"; the list goes when it is empty. */
+  removeMyFilter(filter: string): Promise<string[]> {
+    return this.#myFiltersSerial(async () => {
+      const filters = await this.myFilters();
+      if (!filters.includes(filter)) return filters;
+      const next = filters.filter((f) => f !== filter);
+      if (next.length === 0) await this.removeCustom(MY_FILTERS_ID);
+      else await this.#writeMyFilters(next);
+      return next;
+    });
+  }
+
+  #myFiltersQueue: Promise<unknown> = Promise.resolve();
+  #myFiltersSerial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.#myFiltersQueue.then(fn);
+    this.#myFiltersQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  async #writeMyFilters(filters: readonly string[]): Promise<void> {
+    const text = `! Title: ${MY_FILTERS_TITLE}\n! Made with NoAd's element picker.\n${filters.join('\n')}\n`;
+    const r = await this.#d.manager.importText({ id: MY_FILTERS_ID, url: null, bundled: false }, text);
+    if (r.outcome === 'failed' || r.outcome === 'held') {
+      throw new Error(`My filters could not be saved: ${r.problems.map((p) => p.message).join(' ')}`);
+    }
+    // A new list must enter the selection; an existing one is refreshed on activation.
+    await this.#d.sync();
   }
 
   async removeCustom(id: string): Promise<ListsOverview> {

@@ -55,6 +55,7 @@ export const PERMISSIONS: Readonly<Record<Target, readonly string[]>> = {
     'webNavigation',
     'webRequest',
     'webRequestBlocking',
+    'dns',
   ],
 };
 export const OPTIONAL_HOST_PERMISSIONS = ['<all_urls>'] as const;
@@ -113,6 +114,18 @@ export function buildManifest(target: Target, version: string): Record<string, u
         // Chromium: a per-session address, so pages cannot probe for NoAd.
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
+      {
+        // NoAd's blocked page: webRequest may redirect a blocked page only to a web-accessible one.
+        resources: ['blocked.html'],
+        matches: ['<all_urls>'],
+        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
+      },
+      {
+        // The element picker's panel, framed by its page script.
+        resources: ['picker.html'],
+        matches: ['<all_urls>'],
+        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
+      },
     ],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
@@ -126,6 +139,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       host_permissions: listHostPermissions(),
       optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
+      // The request logger observes requests (never blocks them); asked for when the logger is first opened.
+      optional_permissions: ['webRequest'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },

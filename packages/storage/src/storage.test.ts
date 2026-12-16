@@ -81,16 +81,16 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 3, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 6, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 3, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 6, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
-  it('migrates a released v1 config to v2, keeping settings and a backup', async () => {
+  it('migrates a released v1 config to the current version, keeping settings and a backup', async () => {
     const v1 = {
       schemaVersion: 1,
       onboarding: { completedAt: 5 },
@@ -103,9 +103,18 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 3,
-      protection: { enabled: true, mode: 'medium', pausedSites: [] },
+      schemaVersion: 6,
+      protection: {
+        enabled: true,
+        mode: 'medium',
+        pausedSites: [],
+        pauseUntil: {},
+        sites: [],
+        allowlistOnly: { enabled: false, hosts: [] },
+        cnameUncloak: false,
+      },
       lists: { autoUpdate: true, disabled: [], custom: [] },
+      profiles: { protection: [], active: null, site: [] },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
   });
@@ -126,6 +135,75 @@ describe('ConfigRepository', () => {
     // Resuming a subdomain removes the covering entry.
     expect((await repo.setSitePaused('www.example.com', false)).protection.pausedSites).toEqual(['a.test']);
     await expect(repo.setSitePaused('Bad Host', true)).rejects.toThrow();
+  });
+
+  it('migrates v3 to v6, keeping paused sites', async () => {
+    const v3 = {
+      ...defaultConfig(),
+      schemaVersion: 3,
+      protection: { enabled: true, mode: 'strong', pausedSites: ['a.test'] },
+    };
+    const area = memoryStorageArea({ [CONFIG_KEY]: v3 });
+    const loaded = await new ConfigRepository(area, { now: clock() }).load();
+    expect(loaded.config.protection).toEqual({
+      enabled: true,
+      mode: 'strong',
+      pausedSites: ['a.test'],
+      pauseUntil: {},
+      sites: [],
+      allowlistOnly: { enabled: false, hosts: [] },
+      cnameUncloak: false,
+    });
+    expect(loaded.config.profiles).toEqual({ protection: [], active: null, site: [] });
+  });
+
+  it('pauses a site for a time, and ends the pause when due', async () => {
+    let t = 1_000_000;
+    const repo = new ConfigRepository(memoryStorageArea(), { now: () => t });
+    await repo.setSitePaused('a.test', true, t + 60_000);
+    await repo.setSitePaused('b.test', true);
+    await expect(repo.setSitePaused('c.test', true, t - 1)).rejects.toThrow(/30 days/);
+    await expect(repo.setSitePaused('c.test', true, t + 31 * 86_400_000)).rejects.toThrow(/30 days/);
+    expect(await repo.expirePauses()).toBe(t + 60_000);
+    t += 60_000;
+    expect(await repo.expirePauses()).toBeNull();
+    const p = (await repo.load()).config.protection;
+    expect(p.pausedSites).toEqual(['b.test']);
+    expect(p.pauseUntil).toEqual({});
+    // Pausing again without a time makes a temporary pause permanent.
+    await repo.setSitePaused('d.test', true, t + 1000);
+    expect((await repo.setSitePaused('d.test', true)).protection.pauseUntil).toEqual({});
+    // Resuming clears the expiry.
+    await repo.setSitePaused('e.test', true, t + 1000);
+    expect((await repo.setSitePaused('e.test', false)).protection.pauseUntil).toEqual({});
+  });
+
+  it('keeps per-site settings: set, drop when default, deny ends a pause, reset', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    await repo.setSitePolicy('news.test', { scripts: true });
+    await repo.setSitePolicy('a.test', { images: true, cosmetic: false });
+    let sites = (await repo.load()).config.protection.sites ?? [];
+    expect(sites.map((p) => p.host)).toEqual(['a.test', 'news.test']);
+    expect(sites[1]).toEqual({
+      host: 'news.test',
+      scripts: true,
+      images: false,
+      frames: false,
+      thirdParty: false,
+      cosmetic: true,
+      deny: false,
+    });
+    sites = (await repo.setSitePolicy('news.test', { scripts: false })).protection.sites ?? [];
+    expect(sites.map((p) => p.host)).toEqual(['a.test']);
+    await repo.setSitePaused('bad.test', true);
+    const denied = await repo.setSitePolicy('bad.test', { deny: true });
+    expect(denied.protection.pausedSites).toEqual([]);
+    await repo.setSitePaused('a.test', true, Date.now() + 60_000);
+    const reset = await repo.resetSite('a.test');
+    expect(reset.protection.sites?.map((p) => p.host)).toEqual(['bad.test']);
+    expect(reset.protection.pausedSites).toEqual([]);
+    expect(reset.protection.pauseUntil).toEqual({});
+    await expect(repo.setSitePolicy('Bad Host', { scripts: true })).rejects.toThrow();
   });
 
   it('updates list settings through the schema', async () => {

@@ -3,19 +3,46 @@ import {
   DnrBackend,
   DnrBlockPoller,
   RecentEngineBlocks,
+  SITE_SETTINGS_LIST,
   type EnforcementBackend,
   LayeredBackend,
   type UserAgentEnv,
   WebRequestBackend,
   browserStorageArea,
   createDeltaProvider,
+  describeSiteBlock,
+  type DomainUse,
+  domainRuleFor,
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import { AGGRESSIVE_RULES, blockCategory, isCatalogList, trustsScriptlets } from '@noad/catalog';
-import { CosmeticService, StatsRecorder, WithCosmetics, startBackground } from '@noad/core';
+import {
+  AGGRESSIVE_RULES,
+  blockCategory,
+  isCatalogList,
+  listOfRuleset,
+  trustsScriptlets,
+} from '@noad/catalog';
+import {
+  BlockedPageService,
+  CosmeticService,
+  type DnrRuleInfo,
+  RequestLogger,
+  StatsRecorder,
+  WithCosmetics,
+  describeDnrRule,
+  startBackground,
+} from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
-import { registrableDomain } from '@noad/filter-engine';
+import { type Decision, registrableDomain } from '@noad/filter-engine';
+import {
+  type BlockReason,
+  type Config,
+  type DnsCheck,
+  type DnsVerdict,
+  deniedSiteFor,
+  resolveSitePolicies,
+} from '@noad/shared-types';
 import { ListManager, ListStore } from '@noad/filter-list-manager';
 import type { DnrRule } from '@noad/rule-compiler';
 import { ConfigRepository, IdbBlobStore } from '@noad/storage';
@@ -151,20 +178,87 @@ function noteEngineBlock(tabId: number, timeStamp: number): void {
 
 // Created synchronously: webRequest listeners must exist before the first await.
 const target = __NOAD_TARGET__;
+
+// ---------------------------------------------------------- logger ----
+// DNR rules reported by onRuleMatchedDebug (Chromium Standard), looked up in
+// the ruleset files while the logger is open, then forgotten.
+const dnrRuleCache = new Map<string, Promise<Map<number, DnrRule>>>();
+async function describeDnr(rulesetId: string, ruleId: number): Promise<DnrRuleInfo | null> {
+  let rule: DnrRule | undefined;
+  let listId: string;
+  if (rulesetId === '_dynamic') {
+    const dnr = api.declarativeNetRequest as unknown as {
+      getDynamicRules(f?: { ruleIds?: number[] }): Promise<DnrRule[]>;
+    };
+    [rule] = await dnr.getDynamicRules({ ruleIds: [ruleId] });
+    const site = dnrBackend?.siteRule(ruleId) ?? null;
+    if (site && rule) return { text: describeSiteBlock(site), listId: SITE_SETTINGS_LIST, action: 'block' };
+    listId = dnrBackend?.dynamicRuleList(ruleId) ?? (ruleId === 1 ? 'site pause' : 'NoAd (dynamic)');
+  } else {
+    rule = (await rulesetRules(rulesetId)).get(ruleId);
+    listId = listOfRuleset(rulesetId);
+  }
+  if (!rule) return null;
+  return { text: describeDnrRule(rule), listId, action: rule.action.type };
+}
+const isOwnUrl = (url: string) => url.startsWith('chrome-extension:') || url.startsWith('moz-extension:');
+let engine: WebRequestBackend | null = null;
+const logger = new RequestLogger({
+  isOwnUrl,
+  describeDnr,
+  infer: (req) => engine?.explain(req) ?? null,
+  onIdle: () => dnrRuleCache.clear(),
+});
+
+// NoAd's blocked page. "Proceed once" goes through the backend (set up below).
+let backendRef: EnforcementBackend | null = null;
+const blocked = new BlockedPageService({
+  api,
+  allowDocument: (tabId, host) => {
+    if (!backendRef?.allowDocument) return Promise.reject(new Error('Not available.'));
+    return backendRef.allowDocument(tabId, host);
+  },
+});
+
+/** Firefox `dns.resolve`: the canonical name of a host, for CNAME uncloaking. */
+type DnsApi = { resolve(host: string, flags: string[]): Promise<{ canonicalName?: string }> };
+const dnsApi = api.dns as unknown as DnsApi | undefined;
+const resolveCname = dnsApi
+  ? async (host: string): Promise<string | null> => {
+      const r = await dnsApi.resolve(host, ['canonical_name']);
+      const c = r.canonicalName?.toLowerCase().replace(/\.$/, '') ?? '';
+      return c === '' || c === host ? null : c;
+    }
+  : undefined;
+
 function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
-  return new WebRequestBackend({
+  engine = new WebRequestBackend({
+    onDocumentBlocked: (details, reason) =>
+      blocked.record(details.tabId, details.url, reason) ? blocked.pageUrl() : null,
     api,
     target: t,
     loadList,
     listVersion,
     segmentCache: blobs,
-    onDecision: (details, decision) => {
+    onDecision: (details, decision, topHost) => {
       if ((decision.action === 'block' || decision.action === 'redirect') && decision.decidedBy) {
         recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
         noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
       }
+      if (logger.capturing) logger.decision(details, decision, topHost);
+    },
+    ...(t === 'firefox' && resolveCname ? { resolveCname } : {}),
+    onCnameBlock: (details, decision, cname, topHost) => {
+      if (decision.decidedBy) recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
+      if (logger.capturing) logger.cnameBlock(details, decision, cname, topHost);
+    },
+    onSiteBlock: (details, block, topHost) => {
+      recordBlock(details.tabId, details.url, SITE_SETTINGS_LIST);
+      noteEngineBlock(details.tabId, details.timeStamp ?? Date.now());
+      if (logger.capturing) logger.siteBlock(details, describeSiteBlock(block), topHost);
     },
   });
+  return engine;
 }
 const dnrBackend =
   target === 'chromium'
@@ -216,6 +310,130 @@ const backend: EnforcementBackend = new WithCosmetics(
       : engineBackend(target),
   cosmetics,
 );
+backendRef = backend;
+
+/** A ruleset's rules by id, fetched once (until the logger goes idle). */
+function rulesetRules(rulesetId: string): Promise<Map<number, DnrRule>> {
+  let rules = dnrRuleCache.get(rulesetId);
+  if (!rules) {
+    rules = fetch(api.runtime.getURL(`rulesets/${rulesetId}.json`))
+      .then((r) => (r.ok ? (r.json() as Promise<DnrRule[]>) : []))
+      .then((all) => new Map(all.map((r) => [r.id, r])));
+    dnrRuleCache.set(rulesetId, rules);
+  }
+  return rules;
+}
+
+/** Every DNR rule in force (Chromium Standard): enabled rulesets minus disabled rules, plus dynamic ones. */
+async function activeDnrRules(): Promise<DnrRule[]> {
+  const dnr = api.declarativeNetRequest as unknown as {
+    getEnabledRulesets(): Promise<string[]>;
+    getDisabledRuleIds?(o: { rulesetId: string }): Promise<number[]>;
+    getDynamicRules(): Promise<DnrRule[]>;
+  };
+  const out: DnrRule[] = [];
+  for (const id of await dnr.getEnabledRulesets()) {
+    const off = new Set((await dnr.getDisabledRuleIds?.({ rulesetId: id })) ?? []);
+    for (const r of (await rulesetRules(id)).values())
+      if (!off.has(r.id)) out.push({ ...r, rulesetId: id } as DnrRule);
+  }
+  for (const r of await dnr.getDynamicRules()) out.push({ ...r, rulesetId: '_dynamic' } as DnrRule);
+  return out;
+}
+
+/** A blocked-page or DNS-view reason from a DNR rule. */
+async function dnrReason(rulesetId: string, ruleId: number, inferred: boolean): Promise<BlockReason | null> {
+  const info = await describeDnr(rulesetId, ruleId).catch(() => null);
+  if (!info) return null;
+  return {
+    kind: info.listId === SITE_SETTINGS_LIST ? 'site' : 'rule',
+    text: info.text,
+    listId: info.listId === SITE_SETTINGS_LIST ? null : info.listId,
+    line: null,
+    inferred,
+  };
+}
+
+function engineVerdict(decision: Decision | null): DnsVerdict {
+  if (!decision || decision.action === 'none' || !decision.decidedBy)
+    return { outcome: 'none', reason: null };
+  const r = decision.decidedBy.rule;
+  return {
+    outcome: decision.action === 'allow' ? 'allowed' : 'blocked',
+    reason: {
+      kind: 'rule',
+      text: r.raw,
+      listId: r.origin.listId,
+      line: r.origin.line > 0 ? r.origin.line : null,
+      inferred: false,
+    },
+  };
+}
+
+/** Dashboard → DNS: what NoAd would do with a domain. */
+async function dnsCheck(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>> {
+  const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
+  const denied = deniedSiteFor(sites, host);
+  const deny: DnsVerdict | null = denied
+    ? {
+        outcome: 'blocked',
+        reason: {
+          kind: 'site',
+          text: describeSiteBlock({ site: denied, setting: 'deny' }),
+          listId: null,
+          line: null,
+          inferred: false,
+        },
+      }
+    : null;
+  if (engine) {
+    const e = engine;
+    const page = engineVerdict(e.explain({ url: `https://${host}/`, type: 'main_frame' }));
+    const third = engineVerdict(
+      e.explain({ url: `https://${host}/`, type: 'script', documentUrl: 'https://noad-check.invalid/' }),
+    );
+    return { method: 'engine', page: deny ?? page, thirdParty: deny ?? third };
+  }
+  const rules = await activeDnrRules();
+  const verdict = async (use: DomainUse): Promise<DnsVerdict> => {
+    const r = domainRuleFor(rules, host, use);
+    if (!r) return { outcome: 'none', reason: null };
+    const rulesetId = (r as DnrRule & { rulesetId: string }).rulesetId;
+    return {
+      outcome: r.action.type === 'block' || r.action.type === 'redirect' ? 'blocked' : 'allowed',
+      reason: await dnrReason(rulesetId, r.id, false),
+    };
+  };
+  return { method: 'dnr', page: await verdict('page'), thirdParty: await verdict('thirdParty') };
+}
+
+// Chromium: a page blocked by DNR shows the browser's error page. NoAd swaps
+// in its blocked page when it knows its own rule did it (an
+// onRuleMatchedDebug match, or the engine's answer on Chromium Full).
+const lastPageMatch = new Map<number, { rulesetId: string; ruleId: number; time: number }>();
+if (target !== 'firefox') {
+  api.webNavigation?.onErrorOccurred?.addListener((nav) => {
+    if (nav.frameId !== 0 || nav.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
+    void (async () => {
+      let reason: BlockReason | null = null;
+      if (engine) {
+        const v = engineVerdict(engine.explain({ url: nav.url, type: 'main_frame' }));
+        if (v.outcome === 'blocked') reason = v.reason && { ...v.reason, inferred: true };
+      } else {
+        // The match report can come just after the error.
+        for (let i = 0; i < 5 && !lastPageMatch.has(nav.tabId); i++)
+          await new Promise((r) => setTimeout(r, 60));
+        const m = lastPageMatch.get(nav.tabId);
+        if (m && Date.now() - m.time < 10_000) reason = await dnrReason(m.rulesetId, m.ruleId, false);
+      }
+      lastPageMatch.delete(nav.tabId);
+      if (!reason) return; // not NoAd's block (another extension), or unknown
+      if (blocked.record(nav.tabId, nav.url, reason)) {
+        await api.tabs.update?.(nav.tabId, { url: blocked.pageUrl() });
+      }
+    })().catch(() => undefined);
+  });
+}
 
 if (target === 'chromium') {
   watchDnrBlocks(
@@ -223,6 +441,18 @@ if (target === 'chromium') {
     loadBlockingIds,
     (r) => recordBlock(r.tabId, r.url, r.listId),
     (ruleId) => dnrBackend!.dynamicRuleList(ruleId),
+    (info, blocking) => {
+      if (blocking && info.request.type === 'main_frame') {
+        lastPageMatch.set(info.request.tabId, { ...info.rule, time: Date.now() });
+      }
+      if (!logger.capturing || info.request.requestId === undefined) return;
+      logger.dnrMatch(
+        { ...info.request, requestId: info.request.requestId, type: info.request.type ?? 'other' },
+        info.rule.rulesetId,
+        info.rule.ruleId,
+        blocking,
+      );
+    },
   );
 }
 if (target === 'chromium-full') {
@@ -277,4 +507,7 @@ startBackground({
   stats,
   cosmetics,
   lists: { manager: listManager, bundledInfo },
+  logger,
+  blocked,
+  dnsCheck,
 });

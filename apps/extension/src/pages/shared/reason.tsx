@@ -1,0 +1,26 @@
+import { CATALOG } from '@noad/catalog';
+import type { BlockReason } from '@noad/shared-types';
+
+/** A list's title for people: catalogue title, "My filters", or the id. */
+export function listTitle(id: string | null): string | null {
+  if (id === null) return null;
+  if (id === 'custom-myfilters') return 'My filters';
+  return CATALOG.find((e) => e.id === id)?.title ?? id;
+}
+
+/** The rule (as written or described), its list and line, and how NoAd knows. */
+export function ReasonView({ reason, testId }: { reason: BlockReason; testId?: string }) {
+  const list = listTitle(reason.listId);
+  return (
+    <div className="flex flex-col gap-1" data-testid={testId}>
+      <code className="bg-surface2 text-text block overflow-x-auto px-2 py-1 font-mono text-sm break-all">
+        {reason.text}
+      </code>
+      <p className="text-muted text-xs">
+        {reason.kind === 'site' ? 'Your site settings' : list ? `List: ${list}` : 'A NoAd rule'}
+        {reason.line !== null && ` · line ${reason.line}`}
+        {reason.inferred && ' · worked out afterwards (inferred)'}
+      </p>
+    </div>
+  );
+}

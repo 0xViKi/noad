@@ -30,14 +30,14 @@
 | 17 | Procedural cosmetic filters | 🔌 | 🔌 | content script | 5 | done (P5.1) |
 | 18 | Scriptlet injection | 🔌 🟡 early only with "Allow User Scripts" | 🔌 🟡 early with the userScripts permission | userScripts at `document_start`; `executeScript` at commit otherwise | 5 | done (P5.2) |
 | 19 | HTML filtering | ❌ | ✅ | `filterResponseData` | 5 | planned |
-| 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | planned |
+| 20 | Element picker (preview, edit, breadth warnings, undo) | ✅ | ✅ | `activeTab` + iframe UI | 5 | done |
 | 21 | Website cleanup with functional preservation | 🔌 | 🔌 | reversible CSS, overlay unlock | 5 | planned |
-| 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | planned |
-| 23 | CNAME uncloaking | ❌ | ✅ | `dns.resolve` | 5 | planned |
-| 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | planned |
-| 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | planned |
-| 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | rules + activity log | 5 | planned |
-| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | planned |
+| 22 | DNS / hostname list filtering + DNS dashboard | ✅ | ✅ | hostname tables | 5 | done (P5.5c: domain rules, blocked page, DNS section) |
+| 23 | CNAME uncloaking | ❌ | ✅ | `dns.resolve` | 5 | done (P5.5c, opt-in) |
+| 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | done (P5.5a) |
+| 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | done (P5.5b: protection and site profiles, Allowlist-only) |
+| 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | site profile per site (subdomains included), shown in the popup | 5 | done (P5.5b); activity log in P8 |
+| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | done (temporary overrides: P8) |
 | **Privacy and security** |
 | 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | planned |
 | 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | planned |

@@ -15,4 +15,10 @@ export interface BackendStatus {
 export interface ProtectionState {
   settings: ProtectionSettings;
   backend: BackendStatus;
+  /**
+   * How site settings find a page's site: `engine` (exact: Firefox, Chromium
+   * Full), `top` (DNR top-level site) or `initiator` (DNR, older Chromium: the
+   * frame that made the request, so other sites' frames on the page are missed).
+   */
+  siteScope: 'engine' | 'top' | 'initiator';
 }

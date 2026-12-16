@@ -4,6 +4,12 @@ import {
   ConfigPatchSchema,
   CustomListSchema,
   HostnameSchema,
+  SitePolicyPatchSchema,
+  AllowlistOnlySchema,
+  ProfileNameSchema,
+  ProtectionProfileIdSchema,
+  SiteProfileIdSchema,
+  SiteSettingsSchema,
   ListIdSchema,
   ListUrlSchema,
   ProtectionPatchSchema,
@@ -21,16 +27,25 @@ import type {
   RuleBudget,
 } from './lists.ts';
 import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
+import type { LoggerRead } from './logger.ts';
+import type { ProfilesView } from './profiles.ts';
+import type { BlockedInfo } from './blocked.ts';
+import type { DnsCheck } from './dns.ts';
+
+const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
 /**
  * Where an RPC request comes from. Determined by the *browser-provided*
  * `sender.url`, never by anything in the message body (ARCHITECTURE §4).
  *
- * - `extension-page`: popup, dashboard, onboarding, picker UI iframe (extension origin).
+ * - `extension-page`: popup, dashboard, onboarding (extension origin, not framed by a web page).
  * - `content-script`: a script running in a web page's isolated world. Treated as
  *   potentially compromised: it only gets read-only, page-scoped methods.
+ * - `embedded-page`: an extension page in a frame of a web page (the element
+ *   picker's UI). Any web page can frame a web-accessible extension page, so
+ *   it only gets the picker's methods, which need the session's secret token.
  */
-export type SenderContext = 'extension-page' | 'content-script';
+export type SenderContext = 'extension-page' | 'content-script' | 'embedded-page';
 
 const NoParams = v.optional(v.strictObject({}));
 
@@ -41,6 +56,8 @@ const NoParams = v.optional(v.strictObject({}));
 /** Largest list text accepted from a file import (characters). */
 export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
 const ListIdParams = v.strictObject({ id: ListIdSchema });
+const PickerToken = v.pipe(v.string(), v.regex(/^[a-z0-9]{32}$/));
+const PickerFilter = v.pipe(v.string(), v.minLength(1), v.maxLength(2048));
 /** Classes and ids one `cosmetic.generic` call may report. */
 export const MAX_GENERIC_KEYS = 1000;
 
@@ -65,7 +82,62 @@ export const RPC_METHODS = {
   'protection.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'protection.update': { params: ProtectionPatchSchema, allowedFrom: ['extension-page'] },
   'protection.pauseSite': {
-    params: v.strictObject({ hostname: HostnameSchema, paused: v.boolean() }),
+    params: v.strictObject({
+      hostname: HostnameSchema,
+      paused: v.boolean(),
+      /** Pause for this long only (1 minute to 30 days); omitted: until resumed. */
+      minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(30 * 24 * 60))),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'sites.set': {
+    params: v.strictObject({ host: HostnameSchema, patch: SitePolicyPatchSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'sites.reset': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  'protection.allowlistOnly': {
+    params: v.partial(AllowlistOnlySchema),
+    allowedFrom: ['extension-page'],
+  },
+  // The blocked page reads and acts on its own tab's record only.
+  'blocked.info': { params: NoParams, allowedFrom: ['extension-page'] },
+  'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
+  // DNS view: what NoAd would do with a domain.
+  'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  // Profiles (P5.5b).
+  'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'profiles.saveProtection': {
+    params: v.strictObject({ name: ProfileNameSchema, id: v.optional(ProtectionProfileIdSchema) }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.applyProtection': {
+    params: v.strictObject({ id: ProtectionProfileIdSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.saveSite': {
+    params: v.strictObject({
+      name: ProfileNameSchema,
+      settings: SiteSettingsSchema,
+      id: v.optional(SiteProfileIdSchema),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.rename': {
+    params: v.strictObject({ id: AnyProfileIdSchema, name: ProfileNameSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.duplicate': {
+    params: v.strictObject({ id: AnyProfileIdSchema }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.delete': { params: v.strictObject({ id: AnyProfileIdSchema }), allowedFrom: ['extension-page'] },
+  'profiles.assign': {
+    params: v.strictObject({ host: HostnameSchema, id: v.nullable(SiteProfileIdSchema) }),
+    allowedFrom: ['extension-page'],
+  },
+  'profiles.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  'profiles.import': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(1024 * 1024)) }),
     allowedFrom: ['extension-page'],
   },
   'stats.summary': {
@@ -120,6 +192,30 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['extension-page'],
   },
+  // Element picker: started from the popup for the active tab; its UI frame
+  // (embedded in the page) saves with the session token.
+  'picker.start': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'picker.save': {
+    params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
+    allowedFrom: ['embedded-page'],
+  },
+  'picker.undo': {
+    params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
+    allowedFrom: ['embedded-page'],
+  },
+  'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // A network rule made in the logger (block, or an exception).
+  'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // Request logger. Reading keeps capture on for a short while; nothing is stored.
+  'logger.read': {
+    params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.restore': {
     params: v.strictObject({ key: v.pipe(v.string(), v.maxLength(100)) }),
@@ -146,6 +242,22 @@ export interface RpcResults {
   'protection.get': ProtectionState;
   'protection.update': ProtectionState;
   'protection.pauseSite': ProtectionState;
+  'sites.set': ProtectionState;
+  'sites.reset': ProtectionState;
+  'protection.allowlistOnly': ProtectionState;
+  'blocked.info': BlockedInfo | null;
+  'blocked.proceed': { url: string };
+  'dns.check': DnsCheck;
+  'profiles.get': ProfilesView;
+  'profiles.saveProtection': ProfilesView;
+  'profiles.applyProtection': ProfilesView;
+  'profiles.saveSite': ProfilesView;
+  'profiles.rename': ProfilesView;
+  'profiles.duplicate': ProfilesView;
+  'profiles.delete': ProfilesView;
+  'profiles.assign': ProfilesView;
+  'profiles.export': { text: string };
+  'profiles.import': ProfilesView & { imported: number };
   'stats.summary': StatsSummary;
   'stats.overview': StatsOverview;
   'stats.clear': StatsOverview;
@@ -162,6 +274,14 @@ export interface RpcResults {
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
   'lists.intelligence': ListIntelligence;
+  'picker.start': { started: true };
+  'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
+  'picker.undo': { removed: boolean };
+  'myFilters.get': { filters: string[] };
+  'myFilters.remove': { filters: string[] };
+  'myFilters.add': { filters: string[] };
+  'logger.read': LoggerRead;
+  'logger.clear': { cleared: true };
   'cosmetic.page': FrameCosmetics | null;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;

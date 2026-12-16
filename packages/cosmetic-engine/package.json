@@ -7,7 +7,8 @@
   "description": "Cosmetic rule bundles, per-page lookup, generic surveyor and procedural evaluation (content script).",
   "exports": {
     ".": "./src/index.ts",
-    "./content": "./src/content/index.ts"
+    "./content": "./src/content/index.ts",
+    "./picker-page": "./src/content/picker.ts"
   },
   "dependencies": {
     "@noad/filter-engine": "workspace:*",

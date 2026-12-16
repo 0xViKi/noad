@@ -5,7 +5,7 @@ import type { ListSelection } from '@noad/catalog';
 import { ListManager, ListStore, sha256Hex } from '@noad/filter-list-manager';
 import type { BackendStatus, ProtectionSettings } from '@noad/shared-types';
 import { ConfigRepository, MemoryBlobStore } from '@noad/storage';
-import { LIST_UPDATE_ALARM, startBackground } from './index.ts';
+import { LIST_UPDATE_ALARM, RequestLogger, startBackground } from './index.ts';
 import { StatsRecorder } from './stats.ts';
 
 const EASYLIST_URL = 'https://raw.githubusercontent.com/easylist/easylist/gh-pages/easylist.txt';
@@ -26,6 +26,7 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
       return Promise.resolve();
     },
     get: () => Promise.resolve(undefined),
+    clear: () => Promise.resolve(true),
     onAlarm: {
       addListener: (cb) => alarmListeners.push(cb),
       removeListener: () => undefined,
@@ -58,8 +59,32 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
     bundledSha: () => sha256Hex(BUNDLED),
     activate: (ids) => backend.refresh(ids),
   });
+  // The element picker: page scripts and stylesheets go to fake tabs.
+  const injected: { tabId: number; files?: string[]; args?: unknown[]; css?: string; removed?: true }[] = [];
+  api.tabs.get = (tabId) =>
+    Promise.resolve({ id: tabId, url: tabId === 7 ? 'https://www.news.example/a' : 'about:blank' });
+  api.scripting = {
+    executeScript: (d: { target: { tabId: number }; files?: string[]; args?: unknown[] }) => {
+      injected.push({
+        tabId: d.target.tabId,
+        ...(d.files ? { files: d.files } : {}),
+        ...(d.args ? { args: d.args } : {}),
+      });
+      return Promise.resolve([]);
+    },
+    insertCSS: (d: { target: { tabId: number }; css: string }) => {
+      injected.push({ tabId: d.target.tabId, css: d.css });
+      return Promise.resolve();
+    },
+    removeCSS: (d: { target: { tabId: number }; css: string }) => {
+      injected.push({ tabId: d.target.tabId, css: d.css, removed: true });
+      return Promise.resolve();
+    },
+  };
+  const logger = new RequestLogger({ isOwnUrl: () => false });
   const config = new ConfigRepository(memoryStorageArea());
   startBackground({
+    logger,
     api,
     target: 'firefox',
     config,
@@ -71,19 +96,23 @@ function harness(routes: Record<string, () => Response>, granted: string[] = [])
       bundledInfo: async () => ({ sha256: await sha256Hex(BUNDLED), fetchedAt: '2026-12-15T00:00:00Z' }),
     },
   });
-  const call = async (method: string, params?: unknown): Promise<unknown> => {
+  const call = async (
+    method: string,
+    params?: unknown,
+    sender: Record<string, unknown> = { id: 'x', url: api.runtime.getURL('dashboard.html') },
+  ): Promise<unknown> => {
     const listeners = (api.runtime.onMessage as unknown as { listeners: ((...a: unknown[]) => boolean)[] })
       .listeners;
     return new Promise((resolve, reject) => {
       listeners[0]!(
         { noad: 1, method, params },
-        { id: 'x', url: api.runtime.getURL('dashboard.html') },
+        sender,
         (res: { ok: boolean; result?: unknown; error?: { message: string } }) =>
           res.ok ? resolve(res.result) : reject(new Error(res.error?.message)),
       );
     });
   };
-  return { api, call, applied, refreshed, created, alarmListeners, config, fetch };
+  return { api, call, applied, refreshed, created, alarmListeners, config, fetch, injected, logger };
 }
 
 const text = (body: string) => () => new Response(body, { headers: { 'content-type': 'text/plain' } });
@@ -301,5 +330,95 @@ describe('list management (background)', () => {
     };
     expect(restored.settings.mode).toBe('medium');
     expect((await h.config.load()).config.lists.custom).toEqual([]);
+  });
+
+  it('saves element-picker filters to My filters with the session token only', async () => {
+    const h = harness({});
+    await h.call('lists.get');
+    expect(await h.call('myFilters.get')).toEqual({ filters: [] });
+    expect(await h.call('picker.start', { tabId: 7 })).toEqual({ started: true });
+    expect(h.injected[0]).toEqual({ tabId: 7, files: ['picker.js'] });
+    const [token, uiUrl, origin] = h.injected[1]!.args as [string, string, string];
+    expect(token).toMatch(/^[a-z0-9]{32}$/);
+    expect(uiUrl).toBe('chrome-extension://x/picker.html');
+    expect(origin).toBe('chrome-extension://x');
+    await expect(h.call('picker.start', { tabId: 8 })).rejects.toThrow(/web pages/);
+
+    const panel = {
+      id: 'x',
+      url: h.api.runtime.getURL('picker.html'),
+      frameId: 4,
+      tab: { id: 7, url: 'https://www.news.example/a' },
+    };
+    const save = (filter: string, t = token, sender: Record<string, unknown> = panel) =>
+      h.call('picker.save', { token: t, filter }, sender);
+    // Wrong token, another tab, another page, not the panel.
+    await expect(save('news.example##.ad', 'z'.repeat(32))).rejects.toThrow(/session has ended/);
+    await expect(
+      save('news.example##.ad', token, { ...panel, tab: { id: 9, url: panel.tab.url } }),
+    ).rejects.toThrow(/session has ended/);
+    await expect(
+      save('news.example##.ad', token, { ...panel, tab: { id: 7, url: 'https://evil.example/' } }),
+    ).rejects.toThrow(/page changed/);
+    await expect(save('news.example##.ad', token, { id: 'x', url: panel.url })).rejects.toThrow();
+    // Checked again here, whatever the panel allowed.
+    await expect(save('##.ad')).rejects.toThrow(/every site/);
+    await expect(save('other.example##.ad')).rejects.toThrow(/not this site/);
+    await expect(save('news.example#@#.ad')).rejects.toThrow(/exceptions/);
+    await expect(save('news.example##+js(set-constant, a, 1)')).rejects.toThrow(/hiding filters only/);
+    await expect(save('@@||ads.example^')).rejects.toThrow(/exceptions/);
+
+    expect(await save('news.example##.ad')).toEqual({ filter: 'news.example##.ad', kind: 'cosmetic' });
+    expect(h.injected.at(-1)).toEqual({ tabId: 7, css: '.ad{display:none!important}\n' });
+    expect(await save('||ads.example/banner.png')).toEqual({
+      filter: '||ads.example/banner.png',
+      kind: 'network',
+    });
+    expect(await save('news.example##.ad')).toEqual({ filter: 'news.example##.ad', kind: 'cosmetic' }); // no duplicate
+    expect(await h.call('myFilters.get')).toEqual({
+      filters: ['news.example##.ad', '||ads.example/banner.png'],
+    });
+    const overview = (await h.call('lists.get')) as Overview;
+    expect(row(overview, 'custom-myfilters')).toMatchObject({ enabled: true, active: { rules: 2 } });
+
+    expect(await h.call('picker.undo', { token, filter: 'news.example##.ad' }, panel)).toEqual({
+      removed: true,
+    });
+    expect(h.injected.at(-1)).toEqual({ tabId: 7, css: '.ad{display:none!important}\n', removed: true });
+    expect(await h.call('myFilters.remove', { filter: '||ads.example/banner.png' })).toEqual({ filters: [] });
+    // The empty list is gone.
+    expect(((await h.call('lists.get')) as Overview).lists.some((r) => r.id === 'custom-myfilters')).toBe(
+      false,
+    );
+  });
+
+  it('serves the request logger and saves logger rules to My filters', async () => {
+    const h = harness({});
+    await h.call('lists.get');
+    const first = (await h.call('logger.read', { since: 0 })) as {
+      entries: unknown[];
+      rev: number;
+      source: string;
+      allSites: boolean;
+    };
+    expect(first).toMatchObject({ entries: [], source: 'engine', allSites: false, capacity: 5000 });
+    h.logger.request({ requestId: '1', url: 'https://ads.example/a.js', type: 'script', tabId: 2 });
+    const next = (await h.call('logger.read', { since: first.rev })) as { entries: { url: string }[] };
+    expect(next.entries.map((e) => e.url)).toEqual(['https://ads.example/a.js']);
+    expect(await h.call('logger.clear')).toEqual({ cleared: true });
+    expect(((await h.call('logger.read', { since: 0 })) as { entries: unknown[] }).entries).toEqual([]);
+
+    expect(await h.call('myFilters.add', { filter: '@@||cdn.example^$domain=news.example' })).toEqual({
+      filters: ['@@||cdn.example^$domain=news.example'],
+    });
+    await expect(h.call('myFilters.add', { filter: 'news.example##.ad' })).rejects.toThrow(/element picker/);
+    // Only NoAd's own pages may add rules.
+    await expect(
+      h.call(
+        'myFilters.add',
+        { filter: '||x.example^' },
+        { id: 'x', url: 'https://evil.example/', tab: { id: 1 } },
+      ),
+    ).rejects.toThrow();
   });
 });

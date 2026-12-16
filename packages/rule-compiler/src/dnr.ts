@@ -31,6 +31,8 @@ export const REDIRECT_OFFSET = 100;
 export const MODIFIER_OFFSET = -100;
 /** `allowAllRequests` used for "site paused" and "protection off" (tier 0). */
 export const PAUSE_PRIORITY = 9000;
+/** Per-site settings (tier 2). */
+export const SITE_POLICY_PRIORITY = 7000;
 
 const TYPE_MAP: Readonly<Record<ResourceType, DnrResourceType[]>> = {
   document: ['main_frame'],

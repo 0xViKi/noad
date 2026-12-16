@@ -1,5 +1,7 @@
-import type { BuildTarget, ProtectionState } from '@noad/shared-types';
+import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
+  getHostAccess,
+  isSitePaused,
   listenForRpc,
   probeCapabilities,
   type EnforcementBackend,
@@ -9,10 +11,15 @@ import {
 } from '@noad/browser-adapters';
 import type { ListSelection } from '@noad/catalog';
 import type { ListManager } from '@noad/filter-list-manager';
-import type { Config } from '@noad/shared-types';
+import type { Config, DnsCheck } from '@noad/shared-types';
+import type { BlockedPageService } from './blocked.ts';
 import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
+import type { RequestLogger } from './logger.ts';
+import { checkLoggerFilter, observeRequests } from './logger.ts';
+import { PickerService } from './picker.ts';
+import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
@@ -29,6 +36,32 @@ export interface BackgroundDeps {
   cosmetics?: CosmeticService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
+  /** The request logger; the engine (where there is one) reports its decisions to it. */
+  logger?: RequestLogger;
+  /** Clock (tests). */
+  now?: () => number;
+  /** NoAd's blocked page; without it, blocked pages show the browser's error. */
+  blocked?: BlockedPageService;
+  /** What NoAd would do with a domain (Dashboard → DNS), per backend. */
+  dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
+}
+
+export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
+
+/**
+ * Ends temporary pauses that are due and sets the alarm for the next one.
+ * Returns true when a pause ended (protection must be re-applied).
+ */
+export async function schedulePauseExpiry(deps: Pick<BackgroundDeps, 'api' | 'config'>): Promise<boolean> {
+  const before = (await deps.config.load()).config.protection.pausedSites.length;
+  const next = await deps.config.expirePauses();
+  const after = (await deps.config.load()).config.protection.pausedSites.length;
+  const alarms = deps.api.alarms;
+  if (alarms) {
+    if (next === null) await alarms.clear(PAUSE_EXPIRY_ALARM);
+    else await alarms.create(PAUSE_EXPIRY_ALARM, { when: next });
+  }
+  return after !== before;
 }
 
 /** Minutes between checks for due list updates. Each list has its own schedule. */
@@ -49,7 +82,9 @@ export class ProtectionController {
     const run = this.#queue.then(async () => {
       const { config } = await this.#deps.config.load();
       const lists = this.selection ? await this.selection(config) : undefined;
-      await this.#deps.backend.apply(config.protection, lists);
+      // Site profiles are resolved here: backends see plain site settings.
+      const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
+      await this.#deps.backend.apply({ ...config.protection, sites }, lists);
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -57,7 +92,10 @@ export class ProtectionController {
 
   async state(): Promise<ProtectionState> {
     const { config } = await this.#deps.config.load();
-    return { settings: config.protection, backend: this.#deps.backend.status() };
+    const b = this.#deps.backend;
+    // A layered backend (Chromium Full) decides with its engine: no siteScope there.
+    const siteScope = b.siteScope ? await b.siteScope().catch(() => 'initiator' as const) : 'engine';
+    return { settings: config.protection, backend: b.status(), siteScope };
   }
 
   /** Persists a change, then enforces it. The state reflects any backend error. */
@@ -72,11 +110,26 @@ export function createRpcHandlers(
   deps: BackgroundDeps,
   protection: ProtectionController,
   lists: ListService | null = null,
+  picker: PickerService | null = null,
 ): RpcHandlers {
+  const profiles = new ProfileService({
+    config: deps.config,
+    sync: () => protection.sync(),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   const { api, target, config, env, stats } = deps;
+  const now = deps.now ?? Date.now;
   const L = (): ListService => {
     if (!lists) throw new Error('List management is not available.');
     return lists;
+  };
+  const G = (): RequestLogger => {
+    if (!deps.logger) throw new Error('The request logger is not available.');
+    return deps.logger;
+  };
+  const P = (): PickerService => {
+    if (!picker) throw new Error('The element picker is not available.');
+    return picker;
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
@@ -92,8 +145,46 @@ export function createRpcHandlers(
     'onboarding.complete': () => config.markOnboardingComplete(),
     'protection.get': () => protection.state(),
     'protection.update': (patch) => protection.change(() => config.updateProtection(patch)),
-    'protection.pauseSite': ({ hostname, paused }) =>
-      protection.change(() => config.setSitePaused(hostname, paused)),
+    'protection.pauseSite': async ({ hostname, paused, minutes }) => {
+      const state = await protection.change(() =>
+        config.setSitePaused(hostname, paused, minutes === undefined ? undefined : now() + minutes * 60_000),
+      );
+      await schedulePauseExpiry(deps);
+      return state;
+    },
+    'sites.set': ({ host, patch }) => protection.change(() => config.setSitePolicy(host, patch)),
+    'protection.allowlistOnly': (patch) =>
+      protection.change(() =>
+        profiles.setAllowlistOnly(
+          Object.fromEntries(Object.entries(patch).filter(([, x]) => x !== undefined)),
+        ),
+      ),
+    'blocked.info': (_p, ctx) => deps.blocked?.info(ctx) ?? null,
+    'blocked.proceed': (_p, ctx) => {
+      if (!deps.blocked) throw new Error('The blocked page is not available.');
+      return deps.blocked.proceed(ctx);
+    },
+    'dns.check': async ({ host }) => {
+      if (!deps.dnsCheck) throw new Error('The domain check is not available.');
+      const { config: current } = await config.load();
+      const paused = isSitePaused(current.protection.pausedSites, host);
+      return { host, paused, ...(await deps.dnsCheck(host, current)) };
+    },
+    'profiles.get': () => profiles.view(),
+    'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
+    'profiles.applyProtection': ({ id }) => profiles.applyProtection(id),
+    'profiles.saveSite': ({ name, settings, id }) => profiles.saveSite(name, settings, id),
+    'profiles.rename': ({ id, name }) => profiles.rename(id, name),
+    'profiles.duplicate': ({ id }) => profiles.duplicate(id),
+    'profiles.delete': ({ id }) => profiles.remove(id),
+    'profiles.assign': ({ host, id }) => profiles.assign(host, id),
+    'profiles.export': async () => ({ text: await profiles.exportJson() }),
+    'profiles.import': ({ text }) => profiles.importJson(text),
+    'sites.reset': async ({ host }) => {
+      const state = await protection.change(() => config.resetSite(host));
+      await schedulePauseExpiry(deps);
+      return state;
+    },
     'stats.summary': (params) => stats.summary(params?.tabId),
     'stats.overview': () => stats.overview(),
     'stats.clear': () => stats.clear(),
@@ -113,6 +204,29 @@ export function createRpcHandlers(
     'backup.apply': ({ text, choose }) => L().applyBackup(text, choose),
     'config.backups': () => config.backups(),
     'config.restore': ({ key }) => protection.change(() => config.restoreBackup(key)),
+    'picker.start': ({ tabId }) => P().start(tabId),
+    'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
+    'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
+    'myFilters.get': async () => ({ filters: await L().myFilters() }),
+    'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
+    'myFilters.add': async ({ filter }) => {
+      const check = checkLoggerFilter(filter);
+      if (!check.ok) throw new Error(check.error);
+      return { filters: await L().addMyFilter(check.filter) };
+    },
+    'logger.read': async ({ since }) => {
+      const logger = G();
+      // The engine sees every request on Firefox and Chromium Full; Chromium
+      // Standard observes with webRequest, an optional permission there.
+      const source =
+        target !== 'chromium' ? 'engine' : observeRequests(api, logger) ? 'dnr-debug' : 'needs-permission';
+      const { allSites } = await getHostAccess(api);
+      return { ...logger.read(since), capacity: logger.capacity, source, allSites };
+    },
+    'logger.clear': () => {
+      G().clear();
+      return { cleared: true };
+    },
   };
 }
 
@@ -134,7 +248,9 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       })
     : null;
   if (lists) protection.selection = (config) => lists.selection(config);
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists));
+  const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
+  if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;
@@ -150,6 +266,16 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       }
     })().catch(() => undefined);
   }
+  // Temporary pauses end on time, also across restarts.
+  deps.api.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name !== PAUSE_EXPIRY_ALARM) return;
+    void schedulePauseExpiry(deps)
+      .then((ended) => (ended ? protection.sync() : undefined))
+      .catch(() => undefined);
+  });
+  void schedulePauseExpiry(deps)
+    .then((ended) => (ended ? protection.sync() : undefined))
+    .catch(() => undefined);
   deps.api.runtime.onInstalled.addListener((details) => {
     if (details.reason !== 'install') return;
     void deps.config.load().then(({ config }) => {
@@ -167,6 +293,18 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     });
     deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
   }
+  // Request logger: observe-only listeners now, or once the optional permission is granted.
+  const logger = deps.logger;
+  if (logger) {
+    observeRequests(deps.api, logger);
+    deps.api.permissions.onAdded?.addListener(() => observeRequests(deps.api, logger));
+    deps.api.tabs.onRemoved?.addListener((tabId) => logger.forgetTab(tabId));
+  }
+  // Blocked page records and "proceed once" exceptions end with their tab.
+  deps.api.tabs.onRemoved?.addListener((tabId) => {
+    deps.blocked?.forgetTab(tabId);
+    deps.backend.forgetTab?.(tabId);
+  });
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
     if (change.status === 'loading') deps.stats.resetTab(tabId);

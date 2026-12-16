@@ -103,23 +103,25 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Scriptlets (neutralise anti-adblock and ad scripts): uBlock Origin 1.77.4's, all 99 (ADR-0013) | ✅ P5.2, on sites NoAd has access to. Before the page's own scripts once you allow user scripts (Chromium: "Allow User Scripts" switch on NoAd's details page; Firefox: a permission, offered at onboarding). Without that they still run, but can be too late for a page's first scripts; onboarding and the capability report say so. Rules for entity domains (`example.*`) always use the later path. `trusted-*` scriptlets only from uBO's own lists |
 | Redirect resources (harmless stand-ins for blocked scripts): uBlock Origin's 48 | ✅ P5.2. Chromium Standard redirects only with all-sites access; without it those requests are blocked. Firefox and Chromium Full: always |
 | HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
-| **Element picker**: hover, highlight, preview, edit selector, save, undo | 🔜 P5 |
-| Picker warns when a rule is too broad or would hide main content | 🔜 P5 |
-| **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | 🔜 P5 |
-| DNS page: blocked and allowed domains, source list, reason | 🔜 P5 |
-| CNAME uncloaking (catch trackers disguised as first-party) | 🟡 Firefox only; ❌ Chromium |
-| Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | 🔜 P5 |
-| Per-site allowlist and denylist | 🔜 P5 |
-| Temporary per-site exceptions with expiry | 🔜 P5 |
-| Reset a site to defaults | 🔜 P5 |
-| Custom and Allowlist-only modes | 🔜 P5 |
-| Multiple custom profiles: duplicate, rename, import/export, per-site assignment | 🔜 P5 |
-| Automatic profile choice by site rule (always visible, never silent) | 🔜 P5 |
-| **Network request logger**: live list, filter, search, sort | 🔜 P5 (needs site access) |
-| Logger: why blocked/allowed, which rule, which list | 🟡 exact on Firefox and unpacked Chromium; inferred and labelled otherwise |
-| Logger: create a block or allow rule from a request, temporary allow/block | 🔜 P5 |
-| Logger: export to JSON and CSV | 🔜 P5 |
-| Logger is memory-only (nothing saved to disk) | 🔜 P5 |
+| **Element picker**: hover, highlight, ↑/↓ to parent or child, selector candidates with match counts, block-the-request suggestions, edit, preview, save to "My filters", undo; "My filters" panel in Filter lists | ✅ Started from the popup ("Hide an element"); top frame only |
+| Picker warns when a rule is too broad or would hide main content | ✅ Shows the match count; refuses rules that hide the whole page; asks for confirmation before hiding the main content (`main`, `article`, `[role=main]` or the largest text block) |
+| **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | ✅ Hosts files and domain lists are parsed as domain rules (bundled StevenBlack hosts list, or your own file or address in Filter lists); a blocked domain is blocked with its subdomains, as a page too. Allowlist: paused sites and `@@` rules |
+| DNS page: blocked and allowed domains, source list, reason | ✅ P5.5c. Dashboard → DNS: where domains can be blocked (NoAd, the browser's secure DNS, a filtering DNS service, the operating system) and that NoAd never changes DNS settings; check a domain (as a page and as a third-party load: blocked, allowed or no rule, with the rule and list; exact on Firefox and Chromium Full, whole-domain rules only on Chromium Standard); most-blocked domains; hosts lists in use |
+| **Blocked page** with "Proceed once" | ✅ P5.5c. A page blocked by a rule or the denylist opens NoAd's blocked page: the address, the rule and its list (or "Your site settings"), Go back, Proceed once (that site in that tab, until the tab closes; its requests are still filtered) and Site settings. Chromium Standard: shown when the browser reports NoAd's rule (unpacked install); the browser's error page shows for a moment first |
+| CNAME uncloaking (catch trackers disguised as first-party) | ✅ Firefox, P5.5c: off by default; switch in Dashboard → DNS. A request no rule matched is matched again under its host's canonical name when that name is on another site; answers kept 10 minutes. The logger notes "CNAME: a → b". ❌ Chromium (no DNS API) |
+| Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | ✅ P5.5a. Popup ("Site settings") and Dashboard → Sites. A setting covers the site and its subdomains; the most specific listed site applies. "Block scripts" also stops inline scripts (a page CSP). Site settings come before every list and rule; a paused site gets nothing. Chromium Standard: DNR rules at the top-level site (`topDomains`); a Chromium too old for that uses the requesting frame instead, and NoAd says so |
+| Per-site allowlist and denylist | ✅ Allowlist = paused sites. Denylist blocks a site as a page and wherever other pages load it (a page opens NoAd's blocked page) |
+| Temporary per-site exceptions with expiry | ✅ "Pause for 1 hour" in the popup; any length from 1 minute to 30 days through RPC. An alarm ends the pause on time, also after a restart |
+| Reset a site to defaults | ✅ Removes the site's settings and its pause (subdomain entries stay) |
+| Custom and Allowlist-only modes | ✅ P5.5b. Custom: a protection profile with your own list choice. Allowlist-only (Dashboard → Profiles): blocks every third-party request except to trusted hosts you list (subdomains included); first-party requests follow your lists; paused sites are not affected. It comes before list exceptions, so trust a host instead of writing `@@` rules for it |
+| Multiple custom profiles: duplicate, rename, import/export, per-site assignment | ✅ Two kinds (Dashboard → Profiles). **Protection profiles** save the mode, the catalogue lists turned off, the custom lists turned on and Allowlist-only, for every site; apply one by hand, and NoAd shows when the setup changed since. **Site profiles** are named site settings, given to sites in the popup or Dashboard → Sites; changing a profile changes every site that uses it. Up to 20 and 50. Export to JSON (names and settings only) and import as copies |
+| Automatic profile choice by site rule (always visible, never silent) | ✅ A site profile given to a site applies to its subdomains too (the most specific listed site wins). The popup always names the site profile in use and the active protection profile; protection profiles never switch by themselves |
+| **Network request logger**: live list, filter, search, sort | ✅ Dashboard → Logger: every tab's requests while the view is open, newest first; filter by outcome, tab and text; details per request. Needs site access; on Chromium Standard also the optional `webRequest` permission (asked for in the section) |
+| Logger: why blocked/allowed, which rule, which list | ✅ Firefox and Chromium Full: the engine's rule text, list and line (*observed*); DNR backstop blocks on Chromium Full: the engine's rule, labelled *inferred*. Chromium Standard (unpacked): the DNR rule that matched, in words, with its list (*observed*); blocks with no NoAd rule reported are labelled as such |
+| Logger: create a block or allow rule from a request | ✅ Suggested `||host^` or `@@||host^$domain=page`, editable, saved to "My filters" |
+| Logger: temporary allow/block (session only) | 🔜 P8, with the popup's temporary overrides |
+| Logger: export to JSON and CSV | ✅ The filtered requests; CSV cells that a spreadsheet would read as formulas are neutralised |
+| Logger is memory-only (nothing saved to disk) | ✅ Records only while the Logger view is open; emptied 15 s after it closes |
 
 ## 5. Privacy & security: Phase 6
 

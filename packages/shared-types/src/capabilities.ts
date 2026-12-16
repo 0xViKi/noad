@@ -29,6 +29,7 @@ export type CapabilityId =
   | 'cosmetic'
   | 'scripting.mainWorld'
   | 'userScripts'
+  | 'logger'
   | 'contentSettings'
   | 'privacy'
   | 'downloads'

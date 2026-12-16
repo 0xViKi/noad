@@ -137,6 +137,11 @@ export class Firefox {
     await this.#cmd('POST', '/window', { handle });
   }
 
+  /** Switches into child frame number `index` of the current page (null: back to the top). */
+  async frame(index: number | null): Promise<void> {
+    await this.#cmd('POST', '/frame', { id: index });
+  }
+
   async url(): Promise<string> {
     return (await this.#cmd('GET', '/url')) as string;
   }

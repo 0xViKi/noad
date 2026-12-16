@@ -7,6 +7,7 @@ import {
   LayeredBackend,
   PAUSE_RULE_ID,
   RecentEngineBlocks,
+  SITE_SETTINGS_LIST,
   type PolledBlock,
   WebRequestBackend,
   type WebRequestDetails,
@@ -15,7 +16,9 @@ import {
   stripParams,
   watchDnrBlocks,
 } from './enforcement.ts';
+import { SCRIPTS_OFF_CSP, SITE_RULE_ID_BASE, SITE_RULE_ID_END } from './site-policy.ts';
 import { createFakeApi, fakeEvent } from './testing.ts';
+import { defaultSitePolicy } from '@noad/shared-types';
 
 describe('helpers', () => {
   it('matches paused sites and subdomains', () => {
@@ -38,7 +41,7 @@ describe('helpers', () => {
   });
 });
 
-function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
+function fakeDnr(rulesets: string[], opts: { maxDynamic?: number; topDomains?: boolean } = {}) {
   let enabled: string[] = [];
   let dynamic: DnrRule[] = [];
   const disabled = new Map<string, Set<number>>();
@@ -71,6 +74,10 @@ function fakeDnr(rulesets: string[], opts: { maxDynamic?: number } = {}) {
           dynamic = next;
           return Promise.resolve();
         },
+        updateSessionRules: (o: { addRules?: DnrRule[] }) =>
+          opts.topDomains === false && o.addRules?.some((r) => r.condition.topDomains)
+            ? Promise.reject(new Error('Unexpected property: "topDomains".'))
+            : Promise.resolve(),
         getDisabledRuleIds: (o: { rulesetId: string }) =>
           Promise.resolve([...(disabled.get(o.rulesetId) ?? [])]),
         updateStaticRules: (o: {
@@ -662,5 +669,223 @@ describe('RecentEngineBlocks persistence', () => {
       [4, [200]],
     ]);
     expect(b.consume(3, 150)).toBe(true);
+  });
+});
+
+describe('site settings in the backends', () => {
+  const sites = [
+    { ...defaultSitePolicy('news.test'), scripts: true },
+    { ...defaultSitePolicy('bad.test'), deny: true },
+  ];
+
+  it('DnrBackend installs site rules with topDomains, or initiatorDomains on older Chromium', async () => {
+    const f = fakeDnr(rulesetIdsForMode('medium'));
+    const b = new DnrBackend(f.api);
+    expect(await b.siteScope()).toBe('top');
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: ['p.test'], sites });
+    const site = f.dynamic().filter((r) => r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END);
+    expect(site).toHaveLength(3);
+    expect(site[0]?.condition.topDomains).toEqual(['news.test']);
+    expect(f.dynamic().some((r) => r.id === PAUSE_RULE_ID)).toBe(true);
+    expect(b.siteRule(site[0]!.id)).toEqual({ site: 'news.test', setting: 'scripts' });
+    expect(b.siteRule(site[1]!.id)).toBeNull(); // the page CSP rule blocks nothing
+    expect(b.dynamicRuleList(site[2]!.id)).toBe(SITE_SETTINGS_LIST);
+    // Removing the settings removes their rules; protection off removes them all.
+    await b.apply({ enabled: true, mode: 'medium', pausedSites: [], sites: sites.slice(1) });
+    expect(
+      f
+        .dynamic()
+        .filter((r) => r.id >= SITE_RULE_ID_BASE)
+        .map((r) => r.condition.requestDomains),
+    ).toEqual([['bad.test']]);
+    // Allowlist-only adds one rule, owned by the backend.
+    await b.apply({
+      enabled: true,
+      mode: 'medium',
+      pausedSites: [],
+      allowlistOnly: { enabled: true, hosts: ['cdn.test'] },
+    });
+    expect(f.dynamic().map((r) => r.id)).toEqual([2]);
+    expect(b.siteRule(2)).toEqual({ site: '*', setting: 'allowlistOnly' });
+    await b.apply({ enabled: false, mode: 'medium', pausedSites: [], sites });
+    expect(f.dynamic()).toEqual([]);
+
+    const old = fakeDnr(rulesetIdsForMode('medium'), { topDomains: false });
+    const ob = new DnrBackend(old.api);
+    await ob.apply({ enabled: true, mode: 'medium', pausedSites: [], sites });
+    expect(await ob.siteScope()).toBe('initiator');
+    expect(old.dynamic()[0]?.condition.initiatorDomains).toEqual(['news.test']);
+  });
+
+  it('WebRequestBackend blocks by site settings before the lists, and adds the no-scripts policy', async () => {
+    const f = fakeWebRequest({ easylist: '@@||cdn.test^\n' });
+    const blocks: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onSiteBlock: (_d, block) => blocks.push(`${block.site}:${block.setting}`),
+    });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], sites });
+    // Tier 2 beats a list exception.
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toEqual({
+      cancel: true,
+    });
+    expect(f.before({ url: 'https://bad.test/', type: 'main_frame', tabId: 4 })).toEqual({ cancel: true });
+    expect(blocks).toEqual(['news.test:scripts', 'bad.test:deny']);
+    const headers = f.onHeadersReceived.listeners[0]!({
+      requestId: '2',
+      method: 'GET',
+      tabId: 1,
+      frameId: 0,
+      type: 'main_frame',
+      url: 'https://news.test/',
+      responseHeaders: [],
+    }) as { responseHeaders: { name: string; value: string }[] };
+    expect(headers.responseHeaders).toEqual([{ name: 'Content-Security-Policy', value: SCRIPTS_OFF_CSP }]);
+    // Allowlist-only on the engine path.
+    await b.apply({
+      enabled: true,
+      mode: 'light',
+      pausedSites: [],
+      allowlistOnly: { enabled: true, hosts: ['cdn.test'] },
+    });
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://blog.test/' })).toBeUndefined();
+    expect(f.before({ url: 'https://other.test/a.js', documentUrl: 'https://blog.test/' })).toEqual({
+      cancel: true,
+    });
+    expect(blocks.at(-1)).toBe('*:allowlistOnly');
+    // A paused page: no site settings either.
+    await b.apply({ enabled: true, mode: 'light', pausedSites: ['news.test'], sites });
+    expect(f.before({ url: 'https://cdn.test/a.js', documentUrl: 'https://news.test/' })).toBeUndefined();
+  });
+});
+
+describe('blocked page and proceed once', () => {
+  it('DNR: allows one host as a page in one tab, then forgets it', async () => {
+    const f = fakeDnr([]);
+    const session: DnrRule[] = [];
+    const dnr = f.api.declarativeNetRequest as unknown as Record<string, unknown>;
+    dnr.updateSessionRules = (o: { addRules?: DnrRule[]; removeRuleIds?: number[] }) => {
+      for (const id of o.removeRuleIds ?? []) {
+        const i = session.findIndex((r) => r.id === id);
+        if (i >= 0) session.splice(i, 1);
+      }
+      session.push(...(o.addRules ?? []));
+      return Promise.resolve();
+    };
+    const b = new DnrBackend(f.api);
+    await b.allowDocument(7, 'ads.example');
+    expect(session).toHaveLength(1);
+    expect(session[0]).toMatchObject({
+      priority: 8000,
+      action: { type: 'allow' },
+      condition: { requestDomains: ['ads.example'], resourceTypes: ['main_frame'], tabIds: [7] },
+    });
+    // A second proceed in the same tab replaces the rule.
+    await b.allowDocument(7, 'other.example');
+    expect(session.map((r) => r.condition.requestDomains)).toEqual([['other.example']]);
+    b.forgetTab(7);
+    await vi.waitFor(() => expect(session).toHaveLength(0));
+  });
+
+  it('engine: sends a blocked page to NoAd and lets it through once', async () => {
+    const f = fakeWebRequest({ easylist: '||ads.example^\n' });
+    const reasons: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onDocumentBlocked: (_d, reason) => (reasons.push(reason.text), 'moz-extension://x/blocked.html'),
+    });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    const page = { url: 'https://ads.example/', type: 'main_frame', tabId: 3 };
+    expect(f.before(page)).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+    expect(reasons).toEqual(['||ads.example^']);
+    await b.allowDocument(3, 'ads.example');
+    expect(f.before(page)).toBeUndefined();
+    // Only that tab, and the page's own requests are still filtered.
+    expect(f.before({ ...page, tabId: 4 })).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+    expect(
+      f.before({ url: 'https://ads.example/a.js', tabId: 3, documentUrl: 'https://ads.example/' }),
+    ).toEqual({ cancel: true });
+    b.forgetTab(3);
+    expect(f.before(page)).toEqual({ redirectUrl: 'moz-extension://x/blocked.html' });
+  });
+
+  it('engine: cancels a blocked page when no blocked page is set', async () => {
+    const f = fakeWebRequest({ easylist: '||ads.example^\n' });
+    const b = new WebRequestBackend({ api: f.api, target: 'firefox', loadList: f.loadList });
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(f.before({ url: 'https://ads.example/', type: 'main_frame' })).toEqual({ cancel: true });
+  });
+
+  it('engine: a denylisted site gets the blocked page with the site reason', async () => {
+    const f = fakeWebRequest({});
+    const kinds: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      onDocumentBlocked: (_d, reason) => (kinds.push(reason.kind), 'moz-extension://x/blocked.html'),
+    });
+    await b.apply({
+      enabled: true,
+      mode: 'light',
+      pausedSites: [],
+      sites: [{ ...defaultSitePolicy('bad.example'), deny: true }],
+    });
+    expect(f.before({ url: 'https://bad.example/', type: 'main_frame' })).toEqual({
+      redirectUrl: 'moz-extension://x/blocked.html',
+    });
+    expect(kinds).toEqual(['site']);
+  });
+});
+
+describe('CNAME uncloaking', () => {
+  const lists = { easylist: '||tracker.example^\n' };
+  const make = (cname: (host: string) => Promise<string | null>) => {
+    const f = fakeWebRequest(lists);
+    const resolve = vi.fn(cname);
+    const blocks: string[] = [];
+    const b = new WebRequestBackend({
+      api: f.api,
+      target: 'firefox',
+      loadList: f.loadList,
+      resolveCname: resolve,
+      onCnameBlock: (d, _decision, c) => blocks.push(`${d.url} → ${c}`),
+    });
+    return { f, b, resolve, blocks };
+  };
+  const req = { url: 'https://metrics.news.test/p.js', documentUrl: 'https://news.test/' };
+
+  it('blocks a request whose canonical name matches a rule, and caches the answer', async () => {
+    const { f, b, resolve, blocks } = make(() => Promise.resolve('edge.tracker.example'));
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(await f.before(req)).toEqual({ cancel: true });
+    expect(blocks).toEqual(['https://metrics.news.test/p.js → edge.tracker.example']);
+    // Cached: the second answer is synchronous and no new lookup is made.
+    expect(f.before(req)).toEqual({ cancel: true });
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing while off, for pages, IPs, and same-site names', async () => {
+    const off = make(() => Promise.resolve('edge.tracker.example'));
+    await off.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
+    expect(off.f.before(req)).toBeUndefined();
+    expect(off.resolve).not.toHaveBeenCalled();
+
+    const on = make(() => Promise.resolve('cdn.news.test'));
+    await on.b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(on.f.before({ url: 'https://metrics.news.test/', type: 'main_frame' })).toBeUndefined();
+    expect(on.f.before({ url: 'https://192.0.2.1/x.js', documentUrl: 'https://news.test/' })).toBeUndefined();
+    expect(await on.f.before(req)).toEqual({});
+    expect(on.blocks).toEqual([]);
+  });
+
+  it('lets the request through when the lookup fails', async () => {
+    const { f, b } = make(() => Promise.reject(new Error('NXDOMAIN')));
+    await b.apply({ enabled: true, mode: 'light', pausedSites: [], cnameUncloak: true });
+    expect(await f.before(req)).toEqual({});
   });
 });

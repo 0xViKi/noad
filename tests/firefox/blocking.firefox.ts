@@ -58,6 +58,12 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/javascript' }).end('window.servedByServer = true;');
     return;
   }
+  if (req.url === '/inline') {
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end('<!doctype html><title>news</title><script>document.title = "inline ran"</script>');
+    return;
+  }
   if (req.url === '/cosmetic') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
@@ -383,4 +389,214 @@ void test('scriptlets and redirect resources (uBlock Origin 1.77.4)', async () =
   );
   const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
   await rpc('lists.removeCustom', { id: custom.id });
+});
+
+void test('element picker: pick, save to My filters, hide', async () => {
+  await site('/cosmetic');
+  await ff.switchTo(extTab);
+  const tabId = await ff.run<number>(
+    'return (await browser.tabs.query({})).find((t) => t.url.startsWith(args[0])).id;',
+    `http://news.test:${port}/cosmetic`,
+  );
+  await rpc('picker.start', { tabId });
+  // The panel is the page's only frame (inside a closed shadow root, still in window.frames).
+  const inPanel = async <T>(body: string): Promise<T> => {
+    await ff.switchTo(webTab);
+    await ff.frame(0);
+    try {
+      return await ff.run<T>(body);
+    } finally {
+      await ff.frame(null);
+    }
+  };
+  const until = async (body: string, what: string) => {
+    for (let i = 0; i < 50; i++) {
+      if (await inPanel<boolean>(body).catch(() => false)) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.fail(what);
+  };
+  await until(`return !!document.querySelector('[data-testid="picker-hint"]');`, 'panel connected');
+  assert.equal(await inPanel<string>('return location.href;'), `${EXT}/picker.html`);
+  // Hover #normal, then Enter (the keyboard path the page script offers).
+  await ff.switchTo(webTab);
+  await ff.run(`
+    const el = document.getElementById('normal');
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, composed: true, clientX: r.left + 2, clientY: r.top + 2 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));`);
+  await until(
+    `return document.querySelector('[data-testid="picker-filter"]')?.value === 'news.test###normal';`,
+    'proposed news.test###normal',
+  );
+  await until(
+    `const b = document.querySelector('[data-testid="picker-save"]');
+     if (b && !b.disabled) b.click();
+     return !!document.querySelector('[data-testid="picker-saved"]');`,
+    'saved',
+  );
+  await ff.switchTo(webTab);
+  assert.equal(
+    await ff.run<string>("return getComputedStyle(document.getElementById('normal')).display;"),
+    'none',
+  );
+  assert.deepEqual(await rpc('myFilters.get'), { filters: ['news.test###normal'] });
+  await site('/cosmetic');
+  let display = '';
+  for (let i = 0; i < 50 && display !== 'none'; i++) {
+    display = await ff.run<string>("return getComputedStyle(document.getElementById('normal')).display;");
+    if (display !== 'none') await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(display, 'none');
+  await rpc('myFilters.remove', { filter: 'news.test###normal' });
+});
+
+void test('request logger: engine decisions with their rules', async () => {
+  await ff.switchTo(extTab);
+  await ff.run('location.href = args[0];', `${EXT}/dashboard.html#logger`);
+  await ff.text('[data-testid="logger-table"]');
+  await site('/');
+  assert.equal(await loadScript(AD()), 'blocked');
+  assert.equal(await loadScript(LIB()), 'loaded');
+  await ff.switchTo(extTab);
+  type Row = { outcome: string; text: string };
+  let rows: Row[] = [];
+  for (let i = 0; i < 50; i++) {
+    rows = await ff.run<Row[]>(
+      `return [...document.querySelectorAll('[data-testid="logger-table"] tbody tr[data-outcome]')]
+        .map((r) => ({ outcome: r.dataset.outcome, text: r.textContent }));`,
+    );
+    if (rows.some((r) => r.text.includes('/ads.js')) && rows.some((r) => r.text.includes('/lib.js'))) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const ad = rows.find((r) => r.text.includes('/ads.js'));
+  assert.equal(ad?.outcome, 'blocked', JSON.stringify(rows));
+  assert.equal(rows.find((r) => r.text.includes('/lib.js'))?.outcome, 'passed');
+  type Entry = {
+    url: string;
+    outcome: string;
+    attribution: string | null;
+    rule: { listId: string; line: number | null } | null;
+    page: string | null;
+  };
+  const { entries } = await rpc<{ entries: Entry[] }>('logger.read', { since: 0 });
+  const e = entries.find((x) => x.url === AD())!;
+  assert.equal(e.attribution, 'observed');
+  assert.equal(e.rule?.listId, 'easylist');
+  assert.ok((e.rule?.line ?? 0) > 0);
+  assert.equal(e.page, 'news.test');
+});
+
+void test('site settings: block scripts (inline too), denylist, temporary pause, reset', async () => {
+  const title = () => ff.run<string>('return document.title;');
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+  assert.equal(await loadScript(`${LIB()}?s1`), 'loaded');
+
+  await protect('sites.set', { host: 'news.test', patch: { scripts: true } });
+  await site('/inline');
+  assert.equal(await title(), 'news');
+  assert.equal(await loadScript(`${LIB()}?s2`), 'blocked');
+
+  await protect('sites.set', { host: 'customads.test', patch: { deny: true } });
+  await site();
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?s3`), 'blocked');
+
+  const paused = await rpc<{ settings: { pauseUntil: Record<string, number> } }>('protection.pauseSite', {
+    hostname: 'news.test',
+    paused: true,
+    minutes: 5,
+  });
+  assert.ok((paused.settings.pauseUntil['news.test'] ?? 0) > Date.now());
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+
+  await protect('sites.reset', { host: 'news.test' });
+  await protect('sites.reset', { host: 'customads.test' });
+  await site('/inline');
+  assert.equal(await title(), 'inline ran');
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?s4`), 'loaded');
+  const s3 = hits.filter((h) => h.includes('?s'));
+  assert.deepEqual(
+    s3.map((h) => h.split('?')[1]),
+    ['s1', 's4'],
+  );
+});
+
+void test('profiles: Allowlist-only and a site profile in the engine', async () => {
+  const normal = await rpc<{ active: string }>('profiles.saveProtection', { name: 'Normal' });
+  await protect('protection.allowlistOnly', { enabled: true, hosts: ['thirdparty.test'] });
+  await site();
+  assert.equal(await loadScript(`${LIB()}?p1`), 'loaded'); // trusted (subdomain)
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?p2`), 'blocked');
+  await rpc('profiles.applyProtection', { id: normal.active });
+  await protect('protection.get', undefined);
+  await site();
+  assert.equal(await loadScript(`http://customads.test:${port}/x.js?p3`), 'loaded');
+
+  const view = await rpc<{ site: { id: string }[] }>('profiles.saveSite', {
+    name: 'No scripts',
+    settings: { scripts: true, images: false, frames: false, thirdParty: false, cosmetic: true },
+  });
+  await rpc('profiles.assign', { host: 'news.test', id: view.site[0]!.id });
+  await protect('protection.get', undefined);
+  await site('/inline');
+  assert.equal(await ff.run<string>('return document.title;'), 'news');
+  await rpc('profiles.delete', { id: view.site[0]!.id });
+  await protect('protection.get', undefined);
+  await site('/inline');
+  assert.equal(await ff.run<string>('return document.title;'), 'inline ran');
+  assert.deepEqual(
+    hits.filter((h) => h.includes('?p')).map((h) => h.split('?')[1]),
+    ['p1', 'p3'],
+  );
+});
+
+void test('blocked page: the reason, proceed once; domain check; CNAME setting', async () => {
+  await protect('sites.set', { host: 'customads.test', patch: { deny: true } });
+  await ff.switchTo(webTab);
+  await ff.goto(`http://customads.test:${port}/page?b1`).catch(() => undefined);
+  let url = '';
+  for (let i = 0; i < 50 && !url.includes('/blocked.html'); i++) {
+    url = await ff.url();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(url.startsWith(`${EXT}/blocked.html`), url);
+  const text = async (id: string) => {
+    for (let i = 0; i < 50; i++) {
+      const t = await ff.run<string | null>(
+        `return document.querySelector('[data-testid="${id}"]')?.textContent ?? null;`,
+      );
+      if (t !== null) return t;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`no ${id}`);
+  };
+  assert.equal(await text('blocked-host'), 'customads.test');
+  assert.match(await text('blocked-reason'), /Your site settings/);
+  await ff.click('[data-testid="blocked-proceed"]');
+  for (let i = 0; i < 50 && !(await ff.url()).startsWith('http://customads.test'); i++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await ff.url(), `http://customads.test:${port}/page?b1`);
+  assert.ok(hits.includes('customads.test/page?b1'));
+
+  const check = await rpc<{ method: string; page: { outcome: string; reason: { kind: string } | null } }>(
+    'dns.check',
+    { host: 'customads.test' },
+  );
+  assert.equal(check.method, 'engine');
+  assert.equal(check.page.outcome, 'blocked');
+  assert.equal(check.page.reason?.kind, 'site');
+  await protect('sites.reset', { host: 'customads.test' });
+
+  // CNAME uncloaking: the DNS API is there; turning it on keeps pages loading
+  // (local names have no canonical name to uncloak).
+  const caps = await rpc<{ entries: { id: string; level: string }[] }>('capabilities.get');
+  assert.equal(caps.entries.find((e) => e.id === 'dns.resolve')?.level, 'full');
+  const on = await protect('protection.update', { cnameUncloak: true });
+  assert.equal((on.settings as { cnameUncloak?: boolean }).cnameUncloak, true);
+  await site();
+  assert.equal(await loadScript(`${LIB()}?c1`), 'loaded');
+  assert.equal(await loadScript(`${AD()}?c2`), 'blocked');
+  await protect('protection.update', { cnameUncloak: false });
 });

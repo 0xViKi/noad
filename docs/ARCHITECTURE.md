@@ -166,8 +166,12 @@ flowchart LR
 Rules:
 
 1. **Only the background mutates configuration.** Every RPC message is validated against a schema (`shared-types`), and the sender is checked (`sender.id === runtime.id`). The sender's context class decides which methods it may call.
-2. **Content scripts are treated as potentially compromised**, since a compromised renderer can forge their messages. They get a restricted method set: fetch cosmetic data for *their own* frame's hostname, report page-audit observations, and request picker or reader activation. They can never save rules or change settings.
-3. **The element picker's privileged UI runs in an extension-origin iframe**, so saving a rule is an extension-origin call. The page-side picker script only highlights and measures.
+2. **Content scripts are treated as potentially compromised**, since a compromised renderer can forge their messages. They get a restricted method set: fetch cosmetic data for *their own* frame's hostname and report page-audit observations. They can never save rules or change settings.
+3. **The element picker's privileged UI runs in an extension-origin iframe**, so saving a rule is an extension-origin call. The page-side picker script only highlights and measures. In detail:
+   - Only the popup starts the picker (`picker.start`, extension pages only), for its tab. The background makes a session: a random 32-character token, the tab and its host. It injects `picker.js` into the top frame (isolated world; `activeTab` covers a site without host access) and gives it the token.
+   - The page script puts its highlight boxes and the UI frame (`picker.html`) in a closed shadow root. The token is in the frame's address (`#token`), which the page cannot read; the UI removes it at once. The page script sends a `MessageChannel` port with the token to the UI's origin only, and the UI accepts a port only with its own token.
+   - A web page can frame any web-accessible page, so the UI is a third sender class, `embedded-page` (an extension URL in a sub-frame of a web tab). It may call only `picker.save` and `picker.undo`. The background checks the token against the session of the sender's tab, checks that the tab is still on the same site, and checks the filter again (`checkPickerFilter`): one hiding rule for that site or a parent domain, or one network block rule. Exceptions, scriptlets, styles, HTML filters and generic rules are refused. Chromium serves `picker.html` with `use_dynamic_url`, so a page cannot frame it by its static address.
+   - Saved filters go to the "My filters" list (`custom-myfilters`), compiled and enforced like any custom list. A cosmetic filter is also inserted as a user stylesheet at once.
 4. **Lists, feeds, imports and page content are data.** No `eval`, `new Function`, or remote script. A scriptlet is referenced by name from the bundled library (uBlock Origin's, vendored and hash-checked). Arguments are strings passed as JSON. `trusted-*` scriptlets are accepted only from uBlock Origin's own lists, as in uBO (custom lists and user rules may not use them yet). User scripts contain only packaged files and NoAd's generated dispatcher, whose rule tables are JSON.
 5. **CSP:** extension pages use `script-src 'self'; object-src 'self'`, with no `unsafe-eval`. `wasm-unsafe-eval` is not requested ([ADR-0002](adr/0002-typescript-engine-no-wasm.md)).
 
@@ -259,6 +263,8 @@ Evaluated top-down; the first tier that produces a decision wins. The table is n
 
 Notes:
 
+- Tier 2 (P5.5a): a site's settings cover the site and its subdomains, and the most specific listed site's settings apply whole. They block scripts (requests, and inline scripts through an appended `Content-Security-Policy: script-src 'none'`), images, frames or third-party requests on pages of the site, and the denylist blocks the site itself wherever it loads. The engine checks them before the lists; Chromium Standard installs them as dynamic rules (ids 100,000–199,999, priority 7000). Those rules name the page's site with `topDomains` where the browser accepts it (probed once with a session rule), else with `initiatorDomains` (the requesting frame), and each excludes its more specific listed subdomains. Cosmetic filtering off removes hiding and scriptlets on the site.
+- Profiles (P5.5b): a site profile gives a site its settings by reference; the background resolves it before the backends see the settings, so tier 2 is unchanged. Allowlist-only is a global tier-2 rule: a third-party request (request site ≠ frame site) to a host not on the trusted list is blocked; on Chromium Standard it is one dynamic rule (id 2, priority 7000, `domainType: thirdParty`, `excludedRequestDomains`). A protection profile is a saved setup (mode, lists, Allowlist-only) written back into the configuration when applied; it has no tier of its own.
 - `$badfilter` and duplicates are resolved at compile time, before tiers apply.
 - `$redirect` is "block, but serve resource X". It sits in the redirect sub-band of its tier, so it beats a plain block in the same tier. This matches DNR's ordering at equal priority (allow > allowAllRequests > block > upgradeScheme > redirect).
 - `$removeparam` and `$csp` are *modifiers*. They apply only when the final decision is allow, and have their own exception semantics (`@@…$removeparam`).
@@ -359,8 +365,8 @@ Functional preservation:
 An extension cannot see or replace DNS resolution. NoAd's "DNS filtering" is **hostname-level request filtering driven by DNS-style lists**, implemented as:
 
 - hosts, DNS-blocklist and wildcard formats parsed into `HostRule`s, then compiled to DNR `requestDomains` blocks (Chromium) or engine hostname tables (Firefox);
-- `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button (which adds a session allow rule);
-- **CNAME uncloaking** (Firefox only, opt-in): `dns.resolve` on third-party hostnames, with the canonical name matched against the same tables.
+- `main_frame` navigations to blocked hosts redirect to an extension **blocked page** with source attribution and a "proceed once" button. The engine (Firefox, Chromium Full) redirects in `onBeforeRequest` and keeps a per-tab host it lets through. Chromium Standard cannot redirect a DNR block to an extension page without all-sites redirect rules, so the background swaps the page in on `webNavigation.onErrorOccurred` (`ERR_BLOCKED_BY_CLIENT`) when `onRuleMatchedDebug` reported NoAd's rule; proceed adds a session allow rule (priority 8000, `tabIds`, `requestDomains`, `main_frame`), removed when the tab closes. The page reads only its own tab's record (`blocked.info`), kept in `storage.session`;
+- **CNAME uncloaking** (Firefox only, opt-in, config v6 `cnameUncloak`): for a non-document request no rule decided, `dns.resolve(host, ['canonical_name'])` (cached 10 minutes, 5,000 hosts); when the canonical name is on another registrable domain, the URL is matched again with that host and blocked if a rule blocks it. IP hosts are skipped; a failed lookup lets the request through.
 
 The DNS dashboard explains the four layers (extension filtering, browser secure-DNS, external filtering resolver, OS DNS) and links to the browser's own secure-DNS settings. **NoAd never changes system or browser DNS settings.**
 
@@ -426,7 +432,7 @@ sequenceDiagram
 | Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
 | Backups | IndexedDB `backups` | automatic before imports, profile deletion and major migrations; capped at 10 |
 | Temporary overrides, per-tab state | `storage.session` | cleared on browser restart |
-| Request logger | **memory only** (ring buffer, 5,000 entries) | streamed while the logger is open; nothing persisted |
+| Request logger | **memory only** (ring buffer, 5,000 entries) | recorded only while a logger view reads (capture stops 15 s after the last read and the buffer is emptied); nothing persisted. Exports are files the user saves. |
 
 Migrations are pure `vN → vN+1` functions with fixture tests. **Storage budget:** when total usage exceeds a configurable threshold (default 200 MB), statistics and activity are pruned oldest-first and the user is notified. Lists and configuration are never pruned. "Clear statistics" is always one click away.
 

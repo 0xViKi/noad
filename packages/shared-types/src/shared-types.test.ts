@@ -1,29 +1,39 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
+  LOG_CSV_COLUMNS,
+  type LogEntry,
+  csvCell,
+  logEntriesToCsv,
+  logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV3Schema,
+  ConfigV6Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
+  coversHost,
   defaultConfig,
+  defaultSitePolicy,
+  deniedSiteFor,
+  hostnameFromInput,
+  isDefaultSitePolicy,
   isRpcMethod,
 } from './index.ts';
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV3Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV6Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV3Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV6Schema, bad).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV3Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV6Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {
@@ -78,5 +88,68 @@ describe('rpc contract', () => {
     expect(isRpcMethod('toString')).toBe(false);
     expect(isRpcMethod('__proto__')).toBe(false);
     expect(isRpcMethod('config.get')).toBe(true);
+  });
+});
+
+describe('request log export', () => {
+  const entry: LogEntry = {
+    id: 1,
+    rev: 4,
+    time: Date.UTC(2026, 11, 16, 10, 0, 0, 5),
+    tabId: 3,
+    page: 'news.example',
+    url: 'https://ads.example/a.js?x=1,2',
+    type: 'script',
+    method: 'GET',
+    thirdParty: true,
+    outcome: 'blocked',
+    rule: { text: '||ads.example^$script', listId: 'easylist', line: 12, exception: false },
+    attribution: 'observed',
+    note: null,
+  };
+  it('writes CSV with quoting and no spreadsheet formulas', () => {
+    expect(csvCell('plain')).toBe('plain');
+    expect(csvCell('a,"b"')).toBe('"a,""b"""');
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvCell('-1+1')).toBe(`"'-1+1"`);
+    expect(csvCell('@SUM(A1)')).toBe(`"'@SUM(A1)"`);
+    expect(csvCell(null)).toBe('');
+    const csv = logEntriesToCsv([entry]).split('\r\n');
+    expect(csv[0]).toBe(LOG_CSV_COLUMNS.join(','));
+    expect(csv[1]).toBe(
+      '2026-12-16T10:00:00.005Z,3,news.example,blocked,script,GET,"https://ads.example/a.js?x=1,2",true,||ads.example^$script,easylist,12,observed,',
+    );
+    expect(csv[2]).toBe('');
+  });
+  it('writes JSON with a format header and no internal fields', () => {
+    const doc = JSON.parse(logEntriesToJson([entry], Date.UTC(2026, 11, 16))) as {
+      format: string;
+      requests: Record<string, unknown>[];
+    };
+    expect(doc.format).toBe('noad-request-log');
+    expect(doc.requests[0]).not.toHaveProperty('rev');
+    expect(doc.requests[0]).toMatchObject({ time: '2026-12-16T10:00:00.005Z', outcome: 'blocked' });
+  });
+});
+
+describe('site helpers', () => {
+  it('reads a site name from user input', () => {
+    expect(hostnameFromInput(' https://www.Example.com/path ')).toBe('example.com');
+    expect(hostnameFromInput('news.example.co.uk')).toBe('news.example.co.uk');
+    expect(hostnameFromInput('localhost')).toBeNull();
+    expect(hostnameFromInput('not a host')).toBeNull();
+    expect(hostnameFromInput('')).toBeNull();
+  });
+
+  it('finds the denied site for a host', () => {
+    const sites = [
+      { ...defaultSitePolicy('bad.test'), deny: true },
+      { ...defaultSitePolicy('ok.bad.test'), images: true },
+    ];
+    expect(deniedSiteFor(sites, 'x.bad.test')).toBe('bad.test');
+    expect(deniedSiteFor(sites, 'ok.bad.test')).toBeNull();
+    expect(isDefaultSitePolicy(defaultSitePolicy('a.test'))).toBe(true);
+    expect(coversHost('a.test', 'b.a.test')).toBe(true);
+    expect(coversHost('a.test', 'ba.test')).toBe(false);
   });
 });

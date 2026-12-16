@@ -17,7 +17,13 @@ import { isSitePaused } from '@noad/browser-adapters';
 import { type ListSelection, DEFAULT_SELECTION, engineListIds } from '@noad/catalog';
 import { type CosmeticBundle, CosmeticIndex, hideCss } from '@noad/cosmetic-engine';
 import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
-import type { BackendStatus, FrameCosmetics, ProtectionSettings, RuleBudget } from '@noad/shared-types';
+import {
+  type BackendStatus,
+  type FrameCosmetics,
+  type ProtectionSettings,
+  type RuleBudget,
+  sitePolicyFor,
+} from '@noad/shared-types';
 import { USER_SCRIPT_PREFIX, type UserScriptStatus, UserScriptSync } from './user-scripts.ts';
 
 interface ScriptingApi {
@@ -110,7 +116,11 @@ export class CosmeticService {
       return;
     }
     const index = this.index();
-    const paused = s.pausedSites.join('\n');
+    // Sites with cosmetic filtering off get no scriptlets either. A subdomain
+    // listed with it back on is excluded with its parent here (an edge case:
+    // it still gets scriptlets through the later injection path).
+    const off = [...s.pausedSites, ...(s.sites ?? []).filter((p) => !p.cosmetic).map((p) => p.host)];
+    const paused = off.join('\n');
     const f = this.#userScriptsFor;
     if (f !== null && f.index === index && f.paused === paused) return;
     this.#userScriptsFor = { index, paused };
@@ -120,7 +130,7 @@ export class CosmeticService {
         const plan = buildUserScripts(ix.scriptletPlan(), {
           key,
           globals: { warOrigin: this.#deps.api.runtime.getURL(WAR_DIR) },
-          paused: s.pausedSites,
+          paused: off,
           idPrefix: USER_SCRIPT_PREFIX,
         });
         return this.#userScripts.sync(plan);
@@ -202,6 +212,7 @@ export class CosmeticService {
     }
     const top = hostnameOf(tabUrl) ?? (ctx.frameId === 0 ? host : null);
     if (top !== null && isSitePaused(s.pausedSites, top)) return null;
+    if (top !== null && sitePolicyFor(s.sites, top)?.cosmetic === false) return null;
     return { tabId: ctx.tabId, frameId: ctx.frameId ?? 0, url: ctx.url, host };
   }
 
@@ -312,11 +323,17 @@ export class WithCosmetics implements EnforcementBackend {
   readonly #inner: EnforcementBackend;
   readonly cosmetics: CosmeticService;
   readonly budget?: () => Promise<RuleBudget>;
+  readonly siteScope?: () => Promise<'top' | 'initiator'>;
+  readonly allowDocument?: (tabId: number, host: string) => Promise<void>;
+  readonly forgetTab?: (tabId: number) => void;
 
   constructor(inner: EnforcementBackend, cosmetics: CosmeticService) {
     this.#inner = inner;
     this.cosmetics = cosmetics;
     if (inner.budget) this.budget = () => inner.budget!();
+    if (inner.siteScope) this.siteScope = () => inner.siteScope!();
+    if (inner.allowDocument) this.allowDocument = (t, h) => inner.allowDocument!(t, h);
+    if (inner.forgetTab) this.forgetTab = (t) => inner.forgetTab!(t);
   }
 
   get kind(): BackendStatus['kind'] {
