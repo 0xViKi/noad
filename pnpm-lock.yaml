@@ -254,7 +254,14 @@ importers:
 
   packages/scriptlets: {}
 
-  packages/security-engine: {}
+  packages/security-engine:
+    dependencies:
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      tldts:
+        specifier: ^7.6.8
+        version: 7.6.8
 
   packages/shared-types:
     dependencies:

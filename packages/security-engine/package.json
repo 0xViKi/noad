@@ -7,5 +7,9 @@
   "description": "Threat feeds, phishing and lookalike heuristics, redirect analysis, download checks, privacy score.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/shared-types": "workspace:*",
+    "tldts": "^7.6.8"
   }
 }
