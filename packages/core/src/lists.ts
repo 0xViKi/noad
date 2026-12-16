@@ -41,6 +41,7 @@ import {
 export const MY_FILTERS_ID = 'custom-myfilters';
 export const MY_FILTERS_TITLE = 'My filters';
 import type { ConfigRepository } from '@noad/storage';
+import type { ActivityLog } from './activity.ts';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
 
@@ -59,6 +60,8 @@ export interface ListServiceDeps {
   /** Re-applies settings and the list selection to enforcement. */
   sync(): Promise<void>;
   now?: () => number;
+  /** Update outcomes are logged here (Dashboard → Activity). */
+  activity?: ActivityLog;
 }
 
 const DAY = 86_400_000;
@@ -132,6 +135,40 @@ export class ListService {
   /** A custom list that got its first version must enter the selection. */
   async #afterUpdates(results: readonly UpdateResult[]): Promise<void> {
     if (results.some((r) => r.outcome === 'updated' && !isCatalogList(r.id))) await this.#d.sync();
+    await this.#logUpdates(results).catch(() => undefined);
+  }
+
+  async #logUpdates(results: readonly UpdateResult[]): Promise<void> {
+    const a = this.#d.activity;
+    if (!a || results.length === 0) return;
+    const { config } = await this.#d.config.load();
+    const name = (id: string) =>
+      CATALOG.find((e) => e.id === id)?.title ?? config.lists.custom.find((c) => c.id === id)?.title ?? id;
+    const updated = results.filter((r) => r.outcome === 'updated');
+    const held = results.filter((r) => r.outcome === 'held');
+    const failed = results.filter((r) => r.outcome === 'failed' || r.outcome === 'activation-failed');
+    if (updated.length > 0)
+      await a.add(
+        'list-update',
+        'info',
+        updated.length === 1 ? `List updated: ${name(updated[0]!.id)}` : `${updated.length} lists updated`,
+        updated.map((r) => name(r.id)).join(', '),
+      );
+    const bad = [...failed, ...held];
+    if (bad.length > 0)
+      await a.add(
+        'list-failure',
+        'warning',
+        bad.length === 1
+          ? `List update ${held.length ? 'held for review' : 'failed'}: ${name(bad[0]!.id)}`
+          : `${bad.length} list updates failed or were held`,
+        bad
+          .map(
+            (r) =>
+              `${name(r.id)}: ${r.outcome === 'held' ? 'held for review' : (r.problems[0]?.message ?? 'failed')}.`,
+          )
+          .join(' '),
+      );
   }
 
   async rollback(id: string): Promise<ListsOverview> {

@@ -1,8 +1,9 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV8Schema,
+  ConfigV9Schema,
   defaultPrivacySettings,
+  defaultNotificationPrefs,
   defaultReaderSettings,
   isDefaultReaderSite,
   MAX_READER_SITES,
@@ -89,6 +90,12 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
     describe: 'Add Reader view settings: default preferences, no per-site settings.',
     migrate: (input) => ({ ...input, schemaVersion: 8, reader: defaultReaderSettings() }),
   },
+  {
+    from: 8,
+    describe:
+      'Add notification preferences: security warnings and list failures on (they need the permission).',
+    migrate: (input) => ({ ...input, schemaVersion: 9, notifications: defaultNotificationPrefs() }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -128,7 +135,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV8Schema,
+      schema: opts.schema ?? ConfigV9Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -191,6 +198,7 @@ export class ConfigRepository {
       ui: { ...current.ui, ...stripUndefined(patch.ui) },
       stats: { ...current.stats, ...stripUndefined(patch.stats) },
       storage: { ...current.storage, ...stripUndefined(patch.storage) },
+      notifications: { ...current.notifications, ...stripUndefined(patch.notifications) },
     }));
   }
 

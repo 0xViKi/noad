@@ -23,6 +23,7 @@ import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSe
 import type { ProtectionState } from './protection.ts';
 import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './stats.ts';
 import type { PerfReport } from './perf.ts';
+import type { ActivityEntry, NotificationPermission } from './activity.ts';
 import { MAX_NOAD_BACKUP_CHARS, type NoadBackup, type NoadBackupImportResult } from './noad-backup.ts';
 import type {
   BackupImportPlan,
@@ -219,6 +220,9 @@ export const RPC_METHODS = {
   'stats.details': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.graph': { params: NoParams, allowedFrom: ['extension-page'] },
   'perf.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'activity.read': { params: NoParams, allowedFrom: ['extension-page'] },
+  'activity.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  'notifications.state': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -381,6 +385,9 @@ export interface RpcResults {
   'page.report': null;
   'page.info': PageInfo;
   'perf.get': PerfReport;
+  'activity.read': ActivityEntry[];
+  'activity.clear': null;
+  'notifications.state': NotificationPermission;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;

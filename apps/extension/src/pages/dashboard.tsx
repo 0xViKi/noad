@@ -15,6 +15,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
+import { CommandPalette } from './shared/palette.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -355,6 +356,12 @@ const SECTIONS = [
     Page: section(() => import('./performance.tsx'), 'PerformancePage'),
   },
   {
+    id: 'activity',
+    label: 'Activity',
+    advanced: false,
+    Page: section(() => import('./activity.tsx'), 'ActivityPage'),
+  },
+  {
     id: 'import-export',
     label: 'Import/Export',
     advanced: false,
@@ -378,6 +385,17 @@ const sectionFromHash = (): SectionId =>
 function Dashboard() {
   const [current, setCurrent] = useState<SectionId>(sectionFromHash);
   const [mode, setMode] = useState<UiMode>('simple');
+  const [palette, setPalette] = useState(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((n) => n + 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     const onHash = () => setCurrent(sectionFromHash());
     window.addEventListener('hashchange', onHash);
@@ -404,6 +422,15 @@ function Dashboard() {
             <Wordmark />
             <FullName />
           </div>
+          <button
+            type="button"
+            onClick={() => setPalette((n) => n + 1)}
+            className="bg-surface2 border-line text-muted hover:text-text flex items-center justify-between border px-3 py-1.5 text-left text-sm"
+            aria-keyshortcuts="Control+K"
+          >
+            Search
+            <kbd className="font-mono text-[10px]">Ctrl K</kbd>
+          </button>
           <ul className="flex flex-col gap-0.5 text-sm">
             {shown.map((x) => (
               <li key={x.id}>
@@ -454,6 +481,7 @@ function Dashboard() {
           </Suspense>
         </main>
       </div>
+      <CommandPalette openSignal={palette} sections={SECTIONS} />
     </div>
   );
 }

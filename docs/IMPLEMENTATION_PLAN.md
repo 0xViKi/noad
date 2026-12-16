@@ -97,7 +97,7 @@ Readability integration with pre-pruning, the metadata layer, the shadow-DOM ove
 Exit: an extraction corpus of 30 or more article fixtures meets agreed quality thresholds. Activation stays within budget. Toggling restores the DOM with no reload (verified by a DOM snapshot diff).
 
 - P7.1: done. `reader-mode`: pruned clone (hidden elements, chrome, ad slots), Readability 0.6 with an element serializer, metadata layer, lead image, title fix, failure reasons, allowlist sanitizer. Corpus: 32 articles in 16 layouts (7 languages, one right to left) and 6 non-article pages, with thresholds in `docs/TESTING.md`.
-- P7.2: done. Overlay (closed shadow root, top-layer popover, `inert` body, themes, typography, width, images, progress, Esc and +/− keys), `reader.js` page script, background `ReaderService`, `reader.toggle` / `reader.state` RPCs, `toggle-reader` command (`Alt+Shift+R`), popup button.
+- P7.2: done. Overlay (closed shadow root, top-layer popover, `inert` body, themes, typography, width, images, progress, Esc and +/− keys), `reader.js` page script, background `ReaderService`, `reader.toggle` / `reader.state` RPCs, `toggle-reader` command (`Alt+Shift+M`), popup button.
 - P7.3: done. Config v8 `reader` (defaults, per-site auto-open, selector, own preferences); `reader.savePrefs` from the page (its own site only); auto-open on `webNavigation.onCompleted`, gated by `isProbablyReaderable`; Dashboard → Reader view.
 - P7.4: done. Chromium and Firefox tests, Readability licence in the build and notices, docs.
 

@@ -166,6 +166,9 @@ describe('list management (background)', () => {
     const back = (await h.call('lists.rollback', { id: 'easylist' })) as Overview;
     expect(row(back, 'easylist').active?.source).toBe('bundled');
     expect(h.refreshed).toHaveLength(2);
+    expect(await h.call('activity.read')).toEqual([
+      expect.objectContaining({ kind: 'list-update', level: 'info', title: 'List updated: EasyList' }),
+    ]);
   });
 
   it('turns catalogue lists off and on', async () => {
@@ -207,6 +210,9 @@ describe('list management (background)', () => {
     expect(s.results[0]).toMatchObject({ outcome: 'failed', problems: [{ code: 'not-a-list-html' }] });
     const custom = s.overview.lists.find((r) => r.kind === 'custom')!;
     expect(custom).toMatchObject({ inUse: false, active: null, lastError: { code: 'not-a-list-html' } });
+    const [entry] = (await h.call('activity.read')) as { kind: string; title: string; detail: string }[];
+    expect(entry).toMatchObject({ kind: 'list-failure', title: 'List update failed: Mine' });
+    expect(entry!.detail).toMatch(/^Mine: /);
   });
 
   it('imports a list from a file; rejects non-lists without keeping an entry', async () => {

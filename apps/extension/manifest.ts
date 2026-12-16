@@ -129,12 +129,25 @@ export function buildManifest(target: Target, version: string): Record<string, u
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
     ],
-    // Keyboard shortcut (changeable in the browser's shortcut settings); it also grants activeTab.
+    // Keyboard shortcuts (changeable in the browser's shortcut settings); a shortcut also grants activeTab.
+    // Chromium accepts suggested keys for at most four commands; the others start without one.
+    // Chromium refuses some Alt+Shift keys outright (R, P and N among them), so these were checked.
     commands: {
       'toggle-reader': {
-        suggested_key: { default: 'Alt+Shift+R' },
+        suggested_key: { default: 'Alt+Shift+M' },
         description: 'Open or close Reader view',
       },
+      'open-dashboard': { suggested_key: { default: 'Alt+Shift+D' }, description: 'Open the NoAd dashboard' },
+      'pause-site': {
+        suggested_key: { default: 'Alt+Shift+O' },
+        description: 'Pause or resume NoAd on this site',
+      },
+      'start-picker': {
+        suggested_key: { default: 'Alt+Shift+E' },
+        description: 'Hide an element on this page',
+      },
+      'open-logger': { description: 'Open the request logger' },
+      'toggle-protection': { description: 'Turn NoAd on or off everywhere' },
     },
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
@@ -151,7 +164,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       // The request logger observes requests (never blocks them); asked for when the logger is first opened.
       // Privacy: the browser's own privacy settings, asked for in Dashboard → Privacy.
       // Downloads: download checks, asked for in Dashboard → Security.
-      optional_permissions: ['webRequest', 'privacy', 'downloads'],
+      // Notifications: security warnings and list failures, asked for in Dashboard → Settings.
+      optional_permissions: ['webRequest', 'privacy', 'downloads', 'notifications'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },
@@ -164,7 +178,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       name: `${BRAND.name} Full · ${BRAND.fullName}`,
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-      optional_permissions: ['privacy', 'downloads'],
+      optional_permissions: ['privacy', 'downloads', 'notifications'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       // Always-on backstop next to the full engine (ADR-0012).
@@ -177,7 +191,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
     host_permissions: listHostPermissions(),
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     // Firefox offers userScripts only as an optional permission (scriptlets at document start).
-    optional_permissions: ['userScripts', 'privacy', 'downloads'],
+    optional_permissions: ['userScripts', 'privacy', 'downloads', 'notifications'],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
       gecko: {

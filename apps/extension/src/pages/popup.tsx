@@ -440,7 +440,7 @@ function Popup() {
             variant="secondary"
             disabled={busy}
             data-testid="reader-toggle"
-            title="Show this article without clutter (Alt+Shift+R)"
+            title="Show this article without clutter (Alt+Shift+M)"
             onClick={() =>
               void rpc.call('reader.toggle', { tabId: tab.id! }).then(
                 () => window.close(), // a page that is not an article shows its own message

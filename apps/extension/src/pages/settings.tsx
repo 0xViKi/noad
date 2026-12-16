@@ -3,10 +3,16 @@
  * keeps on this device. Every control here changes stored configuration.
  */
 import { useEffect, useState } from 'react';
-import type { Config, ConfigPatch, ThemePreference, UiMode } from '@noad/shared-types';
-import { Panel, PowerSwitch } from '@noad/ui-components';
+import type {
+  Config,
+  ConfigPatch,
+  NotificationPermission,
+  ThemePreference,
+  UiMode,
+} from '@noad/shared-types';
+import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { setTheme } from './shared/bootstrap.tsx';
-import { rpc } from './shared/rpc.ts';
+import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const field = 'bg-surface2 border-line text-text border px-2 py-1.5 text-sm';
@@ -29,13 +35,24 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission | null>(null);
 
   useEffect(() => {
     rpc.call('config.get').then(
       (s) => setConfig(s.config),
       (e: unknown) => setError(errorText(e)),
     );
+    rpc.call('notifications.state').then(setPermission, () => setPermission('unsupported'));
   }, []);
+
+  // Asked in the click: browsers show the permission prompt only for a user action.
+  const allow = () => {
+    void api.permissions
+      .request({ permissions: ['notifications'] })
+      .catch(() => false)
+      .then(() => rpc.call('notifications.state'))
+      .then(setPermission, () => undefined);
+  };
 
   const save = (patch: ConfigPatch) => {
     setBusy(true);
@@ -95,6 +112,50 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   <option value="simple">Simple</option>
                   <option value="advanced">Advanced</option>
                 </select>
+              </Row>
+            </div>
+          </Panel>
+          <Panel title="Notifications">
+            <div className="flex flex-col" data-testid="notification-settings">
+              <p className="text-muted pb-3 text-xs">
+                NoAd never notifies about ordinary blocks. At most one notification of each kind per 10
+                minutes. Everything also appears in Activity.
+              </p>
+              {permission === 'not-granted' && (
+                <div className="border-line flex items-center justify-between gap-4 border-t py-3">
+                  <span className="text-text text-sm">
+                    The browser does not let NoAd show notifications yet.
+                  </span>
+                  <Button onClick={allow}>Allow notifications</Button>
+                </div>
+              )}
+              {permission === 'unsupported' && (
+                <p className="text-muted border-line border-t py-3 text-sm">
+                  This browser build cannot show notifications.
+                </p>
+              )}
+              {permission === 'granted' && (
+                <p className="text-muted border-line border-t py-3 text-sm">
+                  Allowed. You can take this back in the browser&apos;s extension settings.
+                </p>
+              )}
+              <Row label="Security warnings" hint="Risky downloads.">
+                <PowerSwitch
+                  on={config.notifications.security}
+                  disabled={busy}
+                  size="sm"
+                  label="Notify about security warnings"
+                  onChange={(security) => save({ notifications: { security } })}
+                />
+              </Row>
+              <Row label="List problems" hint="Filter-list updates that failed or were held for review.">
+                <PowerSwitch
+                  on={config.notifications.listFailures}
+                  disabled={busy}
+                  size="sm"
+                  label="Notify about list problems"
+                  onChange={(listFailures) => save({ notifications: { listFailures } })}
+                />
               </Row>
             </div>
           </Panel>

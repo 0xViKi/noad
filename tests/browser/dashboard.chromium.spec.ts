@@ -20,6 +20,7 @@ const ALL = [
   ['dns', /DNS/],
   ['reader', /Reader/],
   ['performance', /Performance/],
+  ['activity', /Activity/],
   ['import-export', /Import\/Export/],
   ['settings', /Settings/],
   ['diagnostics', /Diagnostics/],

@@ -148,7 +148,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| One-click Reader Mode toggle (popup) and keyboard shortcut | ✅ Popup "Reader view" button; `Alt+Shift+R` (change it in the browser's extension shortcut settings). Both give NoAd access to that tab only (`activeTab`) |
+| One-click Reader Mode toggle (popup) and keyboard shortcut | ✅ Popup "Reader view" button; `Alt+Shift+M` (change it in the browser's extension shortcut settings). Both give NoAd access to that tab only (`activeTab`) |
 | Extracts title, author, date, text, headings, lists, images, captions, tables, quotes, links | ✅ Mozilla Readability on a pruned copy of the page, plus NoAd's metadata (JSON-LD, OpenGraph, `<time>`), lead-image and title layers; measured on a 38-page corpus (`docs/TESTING.md`) |
 | Removes ads, nav bars, sidebars, popups, social widgets | ✅ Elements the page hides (also by NoAd's cosmetic filters), page chrome and in-text ad slots are removed before extraction; the result is rebuilt from an allowlist (no scripts, handlers, styles, frames or forms) |
 | Themes: light, dark, sepia | ✅ Plus "follow the system" |

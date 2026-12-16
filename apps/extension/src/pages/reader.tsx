@@ -91,7 +91,7 @@ function Defaults({
       <div className="flex flex-col gap-4">
         <p className="text-muted text-xs">
           Used on every site that has no preferences of its own. Open Reader view from the NoAd button or with{' '}
-          <kbd className="font-mono">Alt+Shift+R</kbd> (change the shortcut in the browser&apos;s extension
+          <kbd className="font-mono">Alt+Shift+M</kbd> (change the shortcut in the browser&apos;s extension
           shortcut settings). In Reader view: <kbd className="font-mono">Esc</kbd> closes,{' '}
           <kbd className="font-mono">+</kbd> and <kbd className="font-mono">-</kbd> change the text size.
         </p>

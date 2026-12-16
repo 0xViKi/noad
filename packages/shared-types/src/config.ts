@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 8;
+export const CONFIG_SCHEMA_VERSION = 9;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -326,7 +326,29 @@ export const ConfigV8Schema = v.strictObject({
   reader: ReaderSettingsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV8Schema>;
+/**
+ * System notifications (optional `notifications` permission). Ordinary blocks
+ * never notify; these are the only kinds that may.
+ */
+export const NotificationPrefsSchema = v.strictObject({
+  /** Risky downloads and other security warnings. */
+  security: v.boolean(),
+  /** Filter-list updates that failed or were held for review. */
+  listFailures: v.boolean(),
+});
+export type NotificationPrefs = v.InferOutput<typeof NotificationPrefsSchema>;
+
+export function defaultNotificationPrefs(): NotificationPrefs {
+  return { security: true, listFailures: true };
+}
+
+export const ConfigV9Schema = v.strictObject({
+  ...ConfigV8Schema.entries,
+  schemaVersion: v.literal(9),
+  notifications: NotificationPrefsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV9Schema>;
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -380,7 +402,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -398,6 +420,7 @@ export function defaultConfig(): Config {
     profiles: defaultProfiles(),
     privacy: defaultPrivacySettings(),
     reader: defaultReaderSettings(),
+    notifications: defaultNotificationPrefs(),
   };
 }
 
@@ -417,6 +440,7 @@ export const ConfigPatchSchema = v.strictObject({
       v.strictObject({ budgetMB: v.pipe(v.number(), v.integer(), v.minValue(10), v.maxValue(4096)) }),
     ),
   ),
+  notifications: v.optional(v.partial(NotificationPrefsSchema)),
 });
 export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
 
