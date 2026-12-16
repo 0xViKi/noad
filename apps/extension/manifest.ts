@@ -6,7 +6,7 @@
  */
 import {
   CATALOG,
-  AGGRESSIVE_RULES,
+  GENERATED_LISTS,
   redirectRulesetId,
   rulesetIdsForMode,
 } from '../../packages/catalog/src/index.ts';
@@ -73,7 +73,7 @@ export function listHostPermissions(): string[] {
 /** Static rulesets declared by the Chromium builds; the default mode's are enabled at install. */
 export function ruleResources(): { id: string; enabled: boolean; path: string }[] {
   const enabled = new Set(rulesetIdsForMode(DEFAULT_MODE));
-  const lists = [...CATALOG.map((e) => e.id), AGGRESSIVE_RULES.id].map((id) => ({
+  const lists = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)].map((id) => ({
     id,
     enabled: enabled.has(id),
     path: `rulesets/${id}.json`,

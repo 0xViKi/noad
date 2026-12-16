@@ -74,6 +74,33 @@
     "fetchedAt": "2026-12-15T15:12:51.680Z"
   },
   {
+    "id": "urlhaus",
+    "url": "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt",
+    "includes": [],
+    "sha256": "91126de7e8a461ddce306821a5d04a8af34c98eee11cbde4663a7beb5cfd6c40",
+    "bytes": 42370,
+    "lines": 2213,
+    "fetchedAt": "2026-12-16T14:47:11.623Z"
+  },
+  {
+    "id": "phishing-filter",
+    "url": "https://malware-filter.gitlab.io/malware-filter/phishing-filter-agh.txt",
+    "includes": [],
+    "sha256": "635dd0a3392ce91489470f4370ad23caae36509a2cefc15b96c5df59c4dd5367",
+    "bytes": 473308,
+    "lines": 15795,
+    "fetchedAt": "2026-12-16T14:47:11.791Z"
+  },
+  {
+    "id": "nocoin",
+    "url": "https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt",
+    "includes": ["https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin-ublock.txt"],
+    "sha256": "e7610eeaab1677c226aca8d0c0dea48a1b7d7dbdb064bb399e4f8dc33c2c9186",
+    "bytes": 16419,
+    "lines": 370,
+    "fetchedAt": "2026-12-16T14:47:12.186Z"
+  },
+  {
     "id": "ubo-cookies",
     "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt",
     "includes": [],

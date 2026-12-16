@@ -1,4 +1,4 @@
-import { AGGRESSIVE_RULES, redirectRulesetId, rulesetIdsForMode } from '@noad/catalog';
+import { generatedList, redirectRulesetId, rulesetIdsForMode } from '@noad/catalog';
 import { DELTA_ID_BASE, type DnrDelta, type DnrRule, computeDnrDelta } from '@noad/rule-compiler';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -116,7 +116,10 @@ describe('DnrBackend', () => {
   it('installs redirect rules only with all-sites access', async () => {
     // Chromium ignores a redirect without host access and does not fall back
     // to the block under it, so redirects live apart.
-    const withRedirects = [...all, ...all.filter((id) => id !== AGGRESSIVE_RULES.id).map(redirectRulesetId)];
+    const withRedirects = [
+      ...all,
+      ...all.filter((id) => generatedList(id) === undefined).map(redirectRulesetId),
+    ];
     const f = fakeDnr(withRedirects);
     const redirect = {
       priority: 1100,
@@ -307,7 +310,15 @@ describe('WebRequestBackend', () => {
     await applied;
     expect(b.status()).toMatchObject({
       ready: true,
-      active: ['ubo-unbreak', 'ubo-quick-fixes', 'easylist', 'ubo-filters'],
+      active: [
+        'ubo-unbreak',
+        'ubo-quick-fixes',
+        'easylist',
+        'ubo-filters',
+        'urlhaus',
+        'phishing-filter',
+        'noad-url-cleaning',
+      ],
     });
 
     expect(
@@ -352,7 +363,15 @@ describe('WebRequestBackend', () => {
     const on = { enabled: true, mode: 'light' as const, pausedSites: [] };
 
     await b.apply(on, { disabled: ['easylist'], custom: ['custom-a'] });
-    expect(b.status().active).toEqual(['ubo-unbreak', 'ubo-quick-fixes', 'ubo-filters', 'custom-a']);
+    expect(b.status().active).toEqual([
+      'ubo-unbreak',
+      'ubo-quick-fixes',
+      'ubo-filters',
+      'urlhaus',
+      'phishing-filter',
+      'custom-a',
+      'noad-url-cleaning',
+    ]);
     expect(req('ads.example')).toBeUndefined();
     expect(req('mine.example')).toEqual({ cancel: true });
 
@@ -433,8 +452,9 @@ describe('WebRequestBackend', () => {
     };
     const first = make();
     await first.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
-    expect(first.f.loadList).toHaveBeenCalledTimes(4);
-    await vi.waitFor(() => expect(store.size).toBe(4));
+    // Light: six bundled lists, plus URL cleaning (generated, never loaded but cached too).
+    expect(first.f.loadList).toHaveBeenCalledTimes(6);
+    await vi.waitFor(() => expect(store.size).toBe(7));
     expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/1`);
 
     // A new start (or browser restart) restores every list from the cache.
@@ -449,7 +469,7 @@ describe('WebRequestBackend', () => {
     version = 'v2';
     const third = make();
     await third.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
-    expect(third.f.loadList).toHaveBeenCalledTimes(4);
+    expect(third.f.loadList).toHaveBeenCalledTimes(6);
     await vi.waitFor(() => expect([...store.keys()].every((k) => k.includes('/v2/'))).toBe(true));
 
     // A corrupt entry is rebuilt instead of failing.

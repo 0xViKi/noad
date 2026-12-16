@@ -8,7 +8,7 @@
  *    behind a blocking webRequest listener.
  */
 import {
-  AGGRESSIVE_RULES,
+  generatedList,
   DEFAULT_SELECTION,
   type ListSelection,
   engineListIds,
@@ -321,7 +321,7 @@ export class DnrBackend implements EnforcementBackend {
   #deltaCandidates(settings: ProtectionSettings, lists: ListSelection): string[] {
     if (!settings.enabled || !this.#opts.delta) return [];
     const rulesets = rulesetIdsForMode(settings.mode).filter(
-      (id) => this.#available.has(id) && !lists.disabled.includes(id) && id !== AGGRESSIVE_RULES.id,
+      (id) => this.#available.has(id) && !lists.disabled.includes(id) && generatedList(id) === undefined,
     );
     return this.#opts.deltaMode === 'disable-only' ? rulesets : [...rulesets, ...lists.custom];
   }
@@ -720,10 +720,8 @@ export class WebRequestBackend implements EnforcementBackend {
     try {
       const segments: Segment[] = [];
       for (const id of ids) {
-        const text =
-          id === AGGRESSIVE_RULES.id
-            ? () => Promise.resolve(AGGRESSIVE_RULES.text)
-            : () => this.#opts.loadList(id);
+        const generated = generatedList(id);
+        const text = generated ? () => Promise.resolve(generated.text) : () => this.#opts.loadList(id);
         segments.push(await this.#segment(id, text));
       }
       const engine = new FilterEngine(segments, true);

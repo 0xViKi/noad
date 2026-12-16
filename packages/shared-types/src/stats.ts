@@ -5,7 +5,7 @@ import * as v from 'valibot';
  * A day keeps counts per category plus the blocked *registrable domains*
  * (e.g. `doubleclick.net`), capped, so "top blocked domain" can be shown.
  */
-export const BLOCK_CATEGORIES = ['ads', 'trackers', 'other'] as const;
+export const BLOCK_CATEGORIES = ['ads', 'trackers', 'threats', 'other'] as const;
 export type BlockCategory = (typeof BLOCK_CATEGORIES)[number];
 export type Counts = Record<BlockCategory, number>;
 
@@ -16,13 +16,16 @@ export const STATS_DOMAINS_PER_DAY = 200;
 export const STATS_MAX_BYTES = 512 * 1024;
 
 const Count = v.pipe(v.number(), v.integer(), v.minValue(0));
+/** Added in Phase 6; stores written before it have none. */
+const ThreatCount = v.optional(Count, 0);
 
-export const CountsSchema = v.object({ ads: Count, trackers: Count, other: Count });
+export const CountsSchema = v.object({ ads: Count, trackers: Count, threats: ThreatCount, other: Count });
 
 export const StatsDaySchema = v.object({
   date: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)),
   ads: Count,
   trackers: Count,
+  threats: ThreatCount,
   other: Count,
   domains: v.record(v.pipe(v.string(), v.maxLength(253)), Count),
 });
@@ -70,8 +73,8 @@ export interface StatsOverview {
   bytes: number;
 }
 
-export const sumCounts = (c: Counts): number => c.ads + c.trackers + c.other;
-export const zeroCounts = (): Counts => ({ ads: 0, trackers: 0, other: 0 });
+export const sumCounts = (c: Counts): number => c.ads + c.trackers + c.threats + c.other;
+export const zeroCounts = (): Counts => ({ ads: 0, trackers: 0, threats: 0, other: 0 });
 
 /** Validates stored aggregates; null when absent or unreadable (stats then restart from zero). */
 export function parseStatsStore(raw: unknown): StatsStore | null {

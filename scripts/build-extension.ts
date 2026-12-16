@@ -229,6 +229,10 @@ for (const target of targets) {
     await copyFile(from, `${outDir}/licenses/${name.replace('/', '__')}.txt`);
   }
   await copyFile(`${root}vendor/ublock/LICENSE.txt`, `${outDir}/licenses/ublock-origin.txt`);
+  // Full texts of the list licences that ask for them (MIT, CC0).
+  for (const name of await readdir(`${LISTS_DIR}/licenses`)) {
+    await copyFile(`${LISTS_DIR}/licenses/${name}`, `${outDir}/licenses/list-${name}`);
+  }
 
   // 4. Manifest.
   await writeFile(`${outDir}/manifest.json`, `${JSON.stringify(buildManifest(target, version), null, 2)}\n`);

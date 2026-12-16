@@ -135,6 +135,17 @@ describe('compileDnr', () => {
     ]);
     expect(r.rules[0]?.condition.resourceTypes).toEqual(['main_frame', 'sub_frame']);
   });
+  it('merges $removeparam rules with the same condition (Chromium applies one redirect per request)', () => {
+    const r = compile(
+      '$removeparam=utm_source\n$removeparam=fbclid\n$removeparam=utm_source\n||a.example^$removeparam=x',
+    );
+    const removers = r.rules.map((x) =>
+      x.action.type === 'redirect' && 'transform' in x.action.redirect
+        ? x.action.redirect.transform.queryTransform?.removeParams
+        : null,
+    );
+    expect(removers).toEqual([['fbclid', 'utm_source'], ['x']]);
+  });
   it('reports what DNR cannot express', () => {
     const codes = (t: string) => compile(t).diagnostics.map((d) => d.code);
     expect(codes('/(?=ad)x/')).toEqual(['NOAD-K002']);

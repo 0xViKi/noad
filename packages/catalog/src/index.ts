@@ -42,6 +42,8 @@ const EASYLIST_LICENSE = {
   licenseHeader: 'https://easylist.to/pages/licence.html',
 } as const;
 
+const MALWARE_FILTER = 'https://malware-filter.gitlab.io/malware-filter';
+
 const UASSETS = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters';
 const EASYLIST = 'https://raw.githubusercontent.com/easylist/easylist/gh-pages';
 
@@ -110,6 +112,40 @@ export const CATALOG: readonly CatalogEntry[] = [
     ...UASSETS_LICENSE,
   },
   {
+    id: 'urlhaus',
+    title: 'Online Malicious URL Blocklist (URLhaus)',
+    category: 'security',
+    minMode: 'light',
+    // The domain-level edition: the full edition lists ~200,000 single URLs, too many for Chromium's rule budget.
+    url: `${MALWARE_FILTER}/urlhaus-filter-agh-online.txt`,
+    homepage: 'https://gitlab.com/malware-filter/urlhaus-filter',
+    license: 'CC0-1.0 AND MIT',
+    licenseUrl: 'https://gitlab.com/malware-filter/urlhaus-filter#license',
+    licenseHeader: 'https://gitlab.com/malware-filter/urlhaus-filter#license',
+  },
+  {
+    id: 'phishing-filter',
+    title: 'Phishing URL Blocklist (PhishTank, OpenPhish, IPThreat)',
+    category: 'security',
+    minMode: 'light',
+    url: `${MALWARE_FILTER}/phishing-filter-agh.txt`,
+    homepage: 'https://gitlab.com/malware-filter/phishing-filter',
+    license: 'CC0-1.0 AND MIT',
+    licenseUrl: 'https://gitlab.com/malware-filter/phishing-filter#license',
+    licenseHeader: 'https://gitlab.com/malware-filter/phishing-filter#license',
+  },
+  {
+    id: 'nocoin',
+    title: 'NoCoin (cryptomining scripts)',
+    category: 'security',
+    minMode: 'medium',
+    url: 'https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt',
+    homepage: 'https://github.com/hoshsadiq/adblock-nocoin-list',
+    license: 'MIT',
+    licenseUrl: 'https://github.com/hoshsadiq/adblock-nocoin-list/blob/master/LICENSE',
+    licenseHeader: 'https://mit-license.org/',
+  },
+  {
     id: 'ubo-cookies',
     title: 'uBlock filters – Cookie notices',
     category: 'annoyances',
@@ -149,29 +185,121 @@ export const CATALOG: readonly CatalogEntry[] = [
   },
 ];
 
+/** A list NoAd writes itself, built in (never downloaded). */
+export interface GeneratedList {
+  id: string;
+  title: string;
+  category: ListCategory;
+  /** Lowest mode that enables the list. */
+  minMode: ProtectionMode;
+  text: string;
+}
+
 /**
  * Rules NoAd generates for Aggressive mode: block third-party scripts and
  * frames everywhere (uBO's "medium mode"). User exceptions and site pauses
  * still win.
  */
-export const AGGRESSIVE_RULES = {
+export const AGGRESSIVE_RULES: GeneratedList = {
   id: 'noad-aggressive',
   title: 'NoAd – block third-party scripts and frames',
+  category: 'ads',
+  minMode: 'aggressive',
   text: '*$script,third-party\n*$subdocument,third-party\n',
-} as const;
+};
+
+/**
+ * Tracking parameters NoAd removes from page and frame addresses. Only names
+ * no site needs to work: campaign tags (`utm_*`) and click identifiers.
+ * uBO's privacy list removes more (gclid, fbclid, msclkid…). Exact names
+ * only, because Chromium cannot remove parameters by pattern.
+ */
+export const TRACKING_PARAMS: readonly string[] = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+  'utm_name',
+  'utm_cid',
+  'utm_reader',
+  'utm_referrer',
+  'utm_social',
+  'utm_social-type',
+  'utm_brand',
+  'utm_place',
+  'utm_pubreferrer',
+  'utm_swu',
+  'utm_viz_id',
+  'utm_source_platform',
+  'utm_creative_format',
+  'utm_marketing_tactic',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'dclid',
+  'fbclid',
+  'msclkid',
+  'ttclid',
+  'twclid',
+  'li_fat_id',
+  'igshid',
+  'igsh',
+  'mc_cid',
+  'mc_eid',
+  'mkt_tok',
+  '_hsenc',
+  '_hsmi',
+  '__hssc',
+  '__hstc',
+  '__hsfp',
+  'yclid',
+  'ysclid',
+  'epik',
+  'ref_src',
+  's_kwcid',
+  '_branch_match_id',
+  'oly_enc_id',
+  'oly_anon_id',
+  'vero_id',
+  'vero_conv',
+  'rb_clickid',
+  'wickedid',
+];
+
+/** URL cleaning: removes TRACKING_PARAMS from page and frame addresses (`$removeparam`). */
+export const URL_CLEANING_RULES: GeneratedList = {
+  id: 'noad-url-cleaning',
+  title: 'NoAd – remove tracking parameters from links',
+  category: 'privacy',
+  minMode: 'light',
+  text: TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join(''),
+};
+
+/** Built-in lists, in load order. */
+export const GENERATED_LISTS: readonly GeneratedList[] = [URL_CLEANING_RULES, AGGRESSIVE_RULES];
+
+export function generatedList(id: string): GeneratedList | undefined {
+  return GENERATED_LISTS.find((g) => g.id === id);
+}
 
 const RANK = new Map<ProtectionMode, number>(MODES.map((m, i) => [m, i]));
+const inMode = (minMode: ProtectionMode, mode: ProtectionMode): boolean =>
+  (RANK.get(minMode) ?? 0) <= (RANK.get(mode) ?? 0);
 
 export function listsForMode(mode: ProtectionMode): CatalogEntry[] {
-  const r = RANK.get(mode) ?? 0;
-  return CATALOG.filter((e) => (RANK.get(e.minMode) ?? 0) <= r);
+  return CATALOG.filter((e) => inMode(e.minMode, mode));
+}
+
+/** Generated lists a mode uses. */
+export function generatedForMode(mode: ProtectionMode): GeneratedList[] {
+  return GENERATED_LISTS.filter((g) => inMode(g.minMode, mode));
 }
 
 /** Ruleset ids (catalogue lists plus generated ones) enabled in a mode. */
 export function rulesetIdsForMode(mode: ProtectionMode): string[] {
-  const ids = listsForMode(mode).map((e) => e.id);
-  if (mode === 'aggressive') ids.push(AGGRESSIVE_RULES.id);
-  return ids;
+  return [...listsForMode(mode).map((e) => e.id), ...generatedForMode(mode).map((g) => g.id)];
 }
 
 /**
@@ -210,9 +338,10 @@ export function catalogIdsFor(mode: ProtectionMode, sel: ListSelection = DEFAULT
 
 /** Every list the full engine loads: catalogue lists, custom lists, then generated rules. */
 export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {
-  const ids = [...catalogIdsFor(mode, sel), ...sel.custom];
-  if (mode === 'aggressive') ids.push(AGGRESSIVE_RULES.id);
-  return ids;
+  const generated = generatedForMode(mode)
+    .map((g) => g.id)
+    .filter((id) => !sel.disabled.includes(id));
+  return [...catalogIdsFor(mode, sel), ...sel.custom, ...generated];
 }
 
 /**
@@ -227,13 +356,22 @@ export function isCatalogList(id: string): boolean {
   return CATALOG.some((e) => e.id === id);
 }
 
-const CATEGORY_BY_LIST = new Map(CATALOG.map((e) => [e.id, e.category]));
+const CATEGORY_BY_LIST = new Map<string, ListCategory>([
+  ...CATALOG.map((e) => [e.id, e.category] as const),
+  ...GENERATED_LISTS.map((g) => [g.id, g.category] as const),
+]);
+
+/** The category of a catalogue or generated list (undefined for custom lists). */
+export function listCategory(listId: string): ListCategory | undefined {
+  return CATEGORY_BY_LIST.get(listId);
+}
 
 /** Which statistics bucket a block decided by a rule from `listId` counts in. */
 export function blockCategory(listId: string): BlockCategory {
   const category = CATEGORY_BY_LIST.get(listId);
   if (category === 'ads') return 'ads';
   if (category === 'privacy') return 'trackers';
+  if (category === 'security') return 'threats';
   return 'other';
 }
 

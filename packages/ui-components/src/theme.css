@@ -18,6 +18,7 @@
   --color-crimson: var(--noad-crimson);
   --color-series-ads: var(--noad-seriesAds);
   --color-series-trackers: var(--noad-seriesTrackers);
+  --color-series-threats: var(--noad-seriesThreats);
   --color-series-other: var(--noad-seriesOther);
   --font-display: var(--noad-font-display);
   --font-sans: var(--noad-font-body);

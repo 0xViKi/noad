@@ -27,6 +27,7 @@ export interface Palette {
   /** Chart series (validated for CVD separation and lightness band per mode). Never text. */
   seriesAds: string;
   seriesTrackers: string;
+  seriesThreats: string;
   /** "Other": a neutral, deliberately outside the categorical hues. */
   seriesOther: string;
 }
@@ -48,6 +49,7 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     crimson: '#ff4d64',
     seriesAds: '#ff2a6d',
     seriesTrackers: '#00a3c4',
+    seriesThreats: '#e8a317',
     seriesOther: '#5b6275',
   },
   light: {
@@ -66,6 +68,7 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     crimson: '#b5112c',
     seriesAds: '#c2185b',
     seriesTrackers: '#00809a',
+    seriesThreats: '#a35f00',
     seriesOther: '#9aa0ab',
   },
 };

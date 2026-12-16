@@ -16,13 +16,7 @@ import {
   getExtensionApi,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
-import {
-  AGGRESSIVE_RULES,
-  blockCategory,
-  isCatalogList,
-  listOfRuleset,
-  trustsScriptlets,
-} from '@noad/catalog';
+import { generatedList, blockCategory, isCatalogList, listOfRuleset, trustsScriptlets } from '@noad/catalog';
 import { filterHtml } from '@noad/cosmetic-engine/html';
 import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
@@ -101,7 +95,7 @@ function loadList(id: string): Promise<string> {
 
 async function listVersion(id: string): Promise<string> {
   // The engine build id makes a parser or engine change invalidate every cached segment.
-  if (id === AGGRESSIVE_RULES.id) return __NOAD_ENGINE_BUILD__;
+  if (generatedList(id)) return __NOAD_ENGINE_BUILD__;
   return `${__NOAD_ENGINE_BUILD__}:${await listManager.activeSha(listSource(id))}`;
 }
 
@@ -293,7 +287,7 @@ const dnrBackend =
 // compiled here (and cached per version) for downloaded and custom lists.
 const COSMETIC_PREFIX = 'cosmetic/';
 async function loadBundle(id: string): Promise<CosmeticBundle> {
-  if (id === AGGRESSIVE_RULES.id) return emptyBundle(id);
+  if (generatedList(id)) return emptyBundle(id);
   const st = await listManager.state(id);
   if (st.active === null) {
     if (!isCatalogList(id)) return emptyBundle(id); // custom list not downloaded yet

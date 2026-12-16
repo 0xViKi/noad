@@ -104,7 +104,7 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     type Summary = { page: { ads: number; trackers: number }; today: { ads: number; trackers: number } };
     await expect
       .poll(async () => ((await rpc(ui, 'stats.summary', { tabId })) as Summary).page)
-      .toEqual({ ads: 2, trackers: 1, other: 0 });
+      .toEqual({ ads: 2, trackers: 1, threats: 0, other: 0 });
     const summary = (await rpc(ui, 'stats.summary', { tabId })) as Summary & {
       topDomain: { domain: string; count: number };
     };
@@ -116,7 +116,7 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     await page.reload();
     await expect
       .poll(async () => ((await rpc(ui, 'stats.summary', { tabId })) as Summary).page)
-      .toEqual({ ads: 0, trackers: 0, other: 0 });
+      .toEqual({ ads: 0, trackers: 0, threats: 0, other: 0 });
 
     const dash = await openExtensionPage('dashboard.html');
     await expect(dash.getByTestId('dash-today')).toHaveText('3');

@@ -8,6 +8,7 @@ import type {
   SiteProfile,
   StatsSummary,
 } from '@noad/shared-types';
+import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import {
   Button,
@@ -191,9 +192,9 @@ function SiteRow({
 }
 
 function Stats({ stats }: { stats: StatsSummary }) {
-  const page = stats.page ?? { ads: 0, trackers: 0, other: 0 };
-  const pageTotal = page.ads + page.trackers + page.other;
-  const sum = (c: StatsSummary['today']) => c.ads + c.trackers + c.other;
+  const page = stats.page ?? zeroCounts();
+  const pageTotal = sumCounts(page);
+  const sum = sumCounts;
   return (
     <div className="flex flex-col gap-3" data-testid="popup-stats">
       <div className="flex items-end justify-between gap-3">
@@ -204,7 +205,7 @@ function Stats({ stats }: { stats: StatsSummary }) {
           </p>
         </div>
         <ul className="flex flex-col gap-0.5 text-xs">
-          {(['ads', 'trackers', 'other'] as const).map((c) => (
+          {BLOCK_CATEGORIES.map((c) => (
             <li key={c} className="flex items-center justify-end gap-1.5">
               <span className="text-muted">{SERIES[c].label}</span>
               <span className="text-text min-w-6 text-right font-mono" data-testid={`page-${c}`}>

@@ -30,8 +30,8 @@ describe('StatsRecorder', () => {
     rec.record({ tabId: 2, category: 'other', domain: null });
     expect(badges.at(-2)).toEqual([1, 3]);
     const s = await rec.summary(1);
-    expect(s.page).toEqual({ ads: 2, trackers: 1, other: 0 });
-    expect(s.today).toEqual({ ads: 2, trackers: 1, other: 1 });
+    expect(s.page).toEqual({ ads: 2, trackers: 1, threats: 0, other: 0 });
+    expect(s.today).toEqual({ ads: 2, trackers: 1, threats: 0, other: 1 });
     expect(sumCounts(s.total)).toBe(4);
     expect(s.topDomain).toEqual({ domain: 'doubleclick.net', count: 2 });
     expect(s.last7).toHaveLength(7);
@@ -44,7 +44,7 @@ describe('StatsRecorder', () => {
     rec.record({ tabId: 7, category: 'ads', domain: 'a.example' });
     rec.resetTab(7);
     expect(badges.at(-1)).toEqual([7, 0]);
-    expect((await rec.summary(7)).page).toEqual({ ads: 0, trackers: 0, other: 0 });
+    expect((await rec.summary(7)).page).toEqual({ ads: 0, trackers: 0, threats: 0, other: 0 });
     expect((await rec.summary(7)).today.ads).toBe(1);
   });
 
@@ -59,7 +59,7 @@ describe('StatsRecorder', () => {
     expect(o.days).toHaveLength(STATS_RETENTION_DAYS);
     expect(o.days.at(-1)).toMatchObject({ ads: 1, trackers: 0 });
     expect(o.days.reduce((n, d) => n + d.trackers, 0)).toBe(STATS_RETENTION_DAYS - 1);
-    expect(o.total).toEqual({ ads: 1, trackers: 40, other: 0 });
+    expect(o.total).toEqual({ ads: 1, trackers: 40, threats: 0, other: 0 });
     expect(o.topDomains).toHaveLength(10);
   });
 
@@ -83,9 +83,21 @@ describe('StatsRecorder', () => {
     await rec.flush();
     const again = new StatsRecorder({ local, session, now: () => T0 });
     const s = await again.summary(3);
-    expect(s.page).toEqual({ ads: 1, trackers: 0, other: 0 });
+    expect(s.page).toEqual({ ads: 1, trackers: 0, threats: 0, other: 0 });
     expect(s.today.ads).toBe(1);
-    expect(await session.get(TAB_STATS_KEY)).toEqual({ 3: { ads: 1, trackers: 0, other: 0 } });
+    expect(await session.get(TAB_STATS_KEY)).toEqual({ 3: { ads: 1, trackers: 0, threats: 0, other: 0 } });
+  });
+
+  it('counts threats, and reads counts stored before the threats bucket existed', async () => {
+    const day = { date: localDate(T0), ads: 2, trackers: 1, other: 0, domains: {} };
+    const { rec } = setup({
+      [STATS_KEY]: { schemaVersion: 1, since: T0, total: { ads: 2, trackers: 1, other: 0 }, days: [day] },
+    });
+    rec.record({ tabId: 5, category: 'threats', domain: 'malware.example' });
+    const s = await rec.summary(5);
+    expect(s.page).toEqual({ ads: 0, trackers: 0, threats: 1, other: 0 });
+    expect(s.today).toEqual({ ads: 2, trackers: 1, threats: 1, other: 0 });
+    expect(s.total.threats).toBe(1);
   });
 
   it('starts over from unreadable data instead of failing', async () => {
@@ -102,7 +114,7 @@ describe('StatsRecorder', () => {
     const o = await rec.clear();
     expect(sumCounts(o.total)).toBe(0);
     expect(badges.at(-1)).toEqual([4, 0]);
-    expect((await rec.summary(4)).page).toEqual({ ads: 0, trackers: 0, other: 0 });
+    expect((await rec.summary(4)).page).toEqual({ ads: 0, trackers: 0, threats: 0, other: 0 });
   });
 
   it('does calendar arithmetic across month ends', () => {

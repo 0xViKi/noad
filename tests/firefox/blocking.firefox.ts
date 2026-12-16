@@ -22,7 +22,18 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const GECKO_ID = 'noad@noad-extension';
 const UUID = '4e0ad000-0000-4000-8000-00000000e2e0';
 const EXT = `moz-extension://${UUID}`;
+/** A domain the bundled phishing list blocks (resolved to the local server below). */
+const PHISHING_HOST = (() => {
+  const text = readFileSync(
+    new URL('../../apps/extension/lists/phishing-filter.txt', import.meta.url),
+    'utf8',
+  );
+  const m = /^\|\|([a-z0-9.-]+)\^$/m.exec(text);
+  if (!m?.[1]) throw new Error('no domain in the phishing list');
+  return m[1];
+})();
 const HOSTS = [
+  PHISHING_HOST,
   'news.test',
   'adserver.test',
   'stats.test',
@@ -221,10 +232,10 @@ void test('Medium blocks ads and trackers with the full engine and strips tracki
   assert.equal(await loadScript(TRACKER()), 'blocked');
   assert.equal(await loadScript(LIB()), 'loaded');
 
-  // uBO Privacy: $removeparam=gclid on the page request itself.
-  await site('/landing?gclid=abc&id=1');
+  // URL cleaning (NoAd's list and uBO Privacy): $removeparam on the page request itself.
+  await site('/landing?gclid=abc&utm_source=x&id=1&utm_medium=y');
   assert.ok(hits.includes('news.test/landing?id=1'), hits.join('\n'));
-  assert.ok(!hits.some((h) => h.includes('gclid')));
+  assert.ok(!hits.some((h) => h.includes('gclid') || h.includes('utm_')));
   assert.equal(await ff.url(), `http://news.test:${port}/landing?id=1`);
 });
 
@@ -269,8 +280,9 @@ void test('statistics count the blocks', async () => {
     topDomains: { domain: string; count: number }[];
   };
   const o = await rpc<Overview>('stats.overview');
-  // Blocked above: ads 1, 2, 5, 7 and the tracker once (the aggressive-mode lib counts as other).
-  assert.equal(o.total.ads, 4);
+  // Blocked above: ads 1, 2, 5, 7, the doubleclick.net page (EasyList) and the tracker once
+  // (the aggressive-mode lib counts as other).
+  assert.equal(o.total.ads, 5, JSON.stringify(o.total));
   assert.equal(o.total.trackers, 1);
   assert.deepEqual(o.topDomains[0], { domain: 'adserver.test', count: 4 });
 });
@@ -316,7 +328,7 @@ void test('list analysis covers the bundled lists', async () => {
     totalUnique: number;
   }>('lists.intelligence');
   assert.deepEqual(intel.notAnalysed, []);
-  assert.equal(intel.lists.length, 11);
+  assert.equal(intel.lists.length, 14);
   assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
 });
 
@@ -723,4 +735,26 @@ void test('Phase 5 fixtures: overlays, scrolling, consent, false positives, SPA,
   console.error(`[e2e] content-script cost, idle page (ms): first load ${cold}; then ${costs.join(', ')}`);
   // Firefox budget: < 5 ms (ARCHITECTURE §10; content scripts start cold on every page there).
   assert.ok(costs[2]! < 5, `median ${costs[2]} ms`);
+});
+
+void test('Phase 6: a phishing site opens the blocked page with a security warning', async () => {
+  await ff.switchTo(webTab);
+  await ff.goto(`http://${PHISHING_HOST}:${port}/login`).catch(() => undefined);
+  let url = '';
+  for (let i = 0; i < 50 && !url.includes('/blocked.html'); i++) {
+    url = await ff.url();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(url.startsWith(`${EXT}/blocked.html`), url);
+  let warning: string | null = null;
+  for (let i = 0; i < 50 && warning === null; i++) {
+    warning = await ff.run<string | null>(
+      `return document.querySelector('[data-testid="blocked-threat"]')?.textContent ?? null;`,
+    );
+    if (warning === null) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(warning ?? '', /Phishing URL Blocklist/);
+  assert.ok(!hits.some((h) => h.startsWith(PHISHING_HOST)), 'the phishing site was reached');
+  const o = await rpc<{ total: { threats: number } }>('stats.overview');
+  assert.ok(o.total.threats >= 1, `threats: ${o.total.threats}`);
 });

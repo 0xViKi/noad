@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { BLOCK_CATEGORIES, type BlockCategory, type Counts } from '@noad/shared-types';
+import { BLOCK_CATEGORIES, sumCounts, type BlockCategory, type Counts } from '@noad/shared-types';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
 export const SERIES: Record<BlockCategory, { label: string; className: string; color: string }> = {
   ads: { label: 'Ads', className: 'bg-series-ads', color: 'var(--noad-seriesAds)' },
   trackers: { label: 'Trackers', className: 'bg-series-trackers', color: 'var(--noad-seriesTrackers)' },
+  threats: { label: 'Threats', className: 'bg-series-threats', color: 'var(--noad-seriesThreats)' },
   other: { label: 'Other', className: 'bg-series-other', color: 'var(--noad-seriesOther)' },
 };
 
@@ -107,13 +108,13 @@ export function Legend({ className }: { className?: string }) {
 }
 
 /**
- * Stacked daily bars (ads, trackers, other) with a legend, per-day hover
+ * Stacked daily bars (ads, trackers, threats, other) with a legend, per-day hover
  * readout and a table view.
  */
 export function DailyBars({ days }: { days: ({ date: string } & Counts)[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
-  const total = (d: Counts) => d.ads + d.trackers + d.other;
+  const total = (d: Counts) => sumCounts(d);
   const max = Math.max(1, ...days.map(total));
   const focus = hover === null ? null : days[hover];
   return (

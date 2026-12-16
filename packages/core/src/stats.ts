@@ -107,6 +107,7 @@ export class StatsRecorder {
         ? {
             ads: live.ads + saved.ads,
             trackers: live.trackers + saved.trackers,
+            threats: live.threats + saved.threats,
             other: live.other + saved.other,
           }
         : { ...saved };
@@ -163,7 +164,7 @@ export class StatsRecorder {
     return {
       page: tabId === undefined ? null : this.page(tabId),
       today: todayDay
-        ? { ads: todayDay.ads, trackers: todayDay.trackers, other: todayDay.other }
+        ? { ads: todayDay.ads, trackers: todayDay.trackers, threats: todayDay.threats, other: todayDay.other }
         : zeroCounts(),
       total: { ...store.total },
       since: store.since,
@@ -180,7 +181,13 @@ export class StatsRecorder {
     const days = Array.from({ length: STATS_RETENTION_DAYS }, (_, i) => {
       const date = addDays(today, i - (STATS_RETENTION_DAYS - 1));
       const day = byDate.get(date);
-      return { date, ads: day?.ads ?? 0, trackers: day?.trackers ?? 0, other: day?.other ?? 0 };
+      return {
+        date,
+        ads: day?.ads ?? 0,
+        trackers: day?.trackers ?? 0,
+        threats: day?.threats ?? 0,
+        other: day?.other ?? 0,
+      };
     });
     return {
       days,
