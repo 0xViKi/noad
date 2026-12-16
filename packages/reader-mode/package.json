@@ -9,7 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mozilla/readability": "^0.6.0"
+    "@mozilla/readability": "^0.6.0",
+    "@noad/shared-types": "workspace:*"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",

@@ -22,6 +22,7 @@ import { checkLoggerFilter, observeRequests } from './logger.ts';
 import { PrivacyService } from './privacy.ts';
 import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
+import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 
@@ -123,6 +124,7 @@ export function createRpcHandlers(
   picker: PickerService | null = null,
   privacy: PrivacyService | null = null,
   security: SecurityService | null = null,
+  reader: ReaderService | null = null,
 ): RpcHandlers {
   const profiles = new ProfileService({
     config: deps.config,
@@ -146,6 +148,10 @@ export function createRpcHandlers(
   const S = (): SecurityService => {
     if (!security) throw new Error('The security report is not available.');
     return security;
+  };
+  const R = (): ReaderService => {
+    if (!reader) throw new Error('Reader view is not available.');
+    return reader;
   };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
@@ -198,6 +204,12 @@ export function createRpcHandlers(
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
     },
+    'reader.toggle': ({ tabId }) => R().run(tabId, 'toggle'),
+    'reader.state': ({ tabId }) => R().state(tabId),
+    'reader.savePrefs': ({ prefs, siteOnly }, ctx) => R().savePrefs(ctx, prefs, siteOnly),
+    'reader.get': () => R().settings(),
+    'reader.setDefaults': (patch) => R().setDefaults(patch),
+    'reader.setSite': ({ host, patch }) => R().setSite(host, patch),
     'privacy.get': () => V().view(),
     'privacy.update': (patch) => V().update(patch),
     'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
@@ -311,7 +323,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     void security.downloads().catch(() => undefined);
   });
   deps.api.tabs.onRemoved?.addListener((tabId) => security.forgetTab(tabId));
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy, security));
+  const reader = deps.api.scripting ? new ReaderService({ api: deps.api, config: deps.config }) : null;
+  if (reader) {
+    deps.api.commands?.onCommand.addListener((command, tab) => reader.onCommand(command, tab));
+    deps.api.webNavigation?.onCompleted?.addListener((nav) => {
+      void reader.onCompleted(nav).catch(() => undefined); // no site access, or a restricted page
+    });
+  }
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy, security, reader));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;

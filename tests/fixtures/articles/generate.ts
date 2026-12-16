@@ -73,7 +73,7 @@ const siteHeader = (
   site: string,
 ) => `<header class="site-header" role="banner"><a class="logo" href="/">${esc(site)}</a>
 <nav class="main-nav" aria-label="Sections"><ul><li><a href="/world">World</a></li><li><a href="/business">Business</a></li><li><a href="/culture">Culture</a></li><li><a href="/science">Science</a></li><li><a href="/sport">Sport</a></li></ul><span class="sr">${BP.menu}</span></nav></header>`;
-const adSlot = `<div class="ad-slot ad-container"><span class="ad-label">${BP.ad}</span><a href="https://ads.example/click?id=1"><img src="https://ads.example/banner.png" alt="ad"></a></div>`;
+const adSlot = `<div class="ad-slot ad-container"><span class="ad-label">${BP.ad}</span><a href="/ads/click?id=1"><img src="/ads/banner.png" alt="ad"></a></div>`;
 const footer = `<footer class="site-footer" role="contentinfo"><p>© 2026 ${'Example Media Group'}. ${BP.footer}</p><ul><li><a href="/about">About</a></li><li><a href="/jobs">Jobs</a></li><li><a href="/privacy">Privacy</a></li></ul></footer>`;
 const mostRead = `<aside class="sidebar most-read"><h3>${BP.mostRead}</h3><ol>${[1, 2, 3, 4, 5].map((i) => `<li><a href="/story/${i}">Story number ${i} that everyone is clicking on</a></li>`).join('')}</ol></aside>`;
 const shareBar = `<div class="share-bar social"><span>${BP.share}</span><a href="https://x.example/share">X</a><a href="https://fb.example/share">Facebook</a><a href="mailto:?subject=share">Email</a></div>`;

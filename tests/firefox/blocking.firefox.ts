@@ -12,11 +12,12 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { pngPixel } from '../fixtures/png.ts';
 import { Firefox } from './webdriver.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -111,6 +112,28 @@ const server = createServer((req, res) => {
       `<!doctype html><title>Log in</title><script src="http://cdn.other.test:${port}/lib.js"></script>
        <form action="http://collector.test:${port}/post"><input type="password"></form>`,
     );
+    return;
+  }
+  if (req.url?.startsWith('/reader/') || req.url?.startsWith('/reader-csp/')) {
+    // Reader view corpus (tests/fixtures/articles); /reader-csp/ adds a strict CSP.
+    const file = new URL(req.url, 'http://x').pathname.replace(/^\/reader(-csp)?\//, '');
+    if (!/^[\w-]+\.html$/.test(file)) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const body = readFileSync(new URL(`../fixtures/articles/pages/${file}`, import.meta.url));
+      res
+        .writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          ...(req.url.startsWith('/reader-csp/')
+            ? { 'content-security-policy': "default-src 'none'; img-src 'self'" }
+            : {}),
+        })
+        .end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
     return;
   }
   if (req.url === '/cosmetic') {
@@ -915,4 +938,103 @@ void test('Phase 6: site security report, redirects and TLS details', async () =
   assert.match(t.tls?.protocol ?? '', /^TLSv1\.[23]$/);
   assert.equal(t.tls?.subject, 'NoAd Test');
   assert.ok(['secure', 'weak', 'broken', 'insecure'].includes(t.tls?.state ?? ''));
+});
+
+void test('Phase 7: Reader view over the corpus, page restored exactly, keys, prefs, auto, CSP', async () => {
+  type ReaderState = {
+    active: boolean;
+    title: string | null;
+    ms: number;
+    error: string | null;
+    prefs: { fontSize: number; theme: string } | null;
+  };
+  const expected = JSON.parse(
+    readFileSync(new URL('../fixtures/articles/expected.json', import.meta.url), 'utf8'),
+  ) as Record<string, { article: boolean; title?: string }>;
+  const files = readdirSync(new URL('../fixtures/articles/pages/', import.meta.url))
+    .filter((f) => expected[f]?.article)
+    .sort();
+  const tabOf = async (path: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<number>(
+      'return (await browser.tabs.query({ url: args[0] }))[0]?.id ?? -1;',
+      `http://news.test${path}`,
+    );
+  };
+  const html = () => ff.run<string>('return document.documentElement.outerHTML;');
+  const times: number[] = [];
+  for (const file of files) {
+    await site(`/reader/${file}`);
+    // Cosmetic filtering may still shorten the page just after load: scroll a little and let it settle.
+    await ff.run('window.scrollTo(0, 120); await new Promise((r) => setTimeout(r, 50));');
+    const scroll = await ff.run<number>('return window.scrollY;');
+    const before = await html();
+    const tabId = await tabOf(`/reader/${file}`);
+    const on = await rpc<ReaderState>('reader.toggle', { tabId });
+    assert.equal(on.active, true, file);
+    assert.equal(on.title, expected[file]?.title, file);
+    times.push(on.ms);
+    await ff.switchTo(webTab);
+    assert.equal(await ff.run('return document.querySelector("noad-reader")?.shadowRoot ?? "none";'), 'none');
+    const off = await rpc<ReaderState>('reader.toggle', { tabId });
+    assert.equal(off.active, false);
+    await ff.switchTo(webTab);
+    assert.equal(await html(), before, `${file}: DOM restored`);
+    assert.equal(await ff.run<number>('return window.scrollY;'), scroll, `${file}: scroll restored`);
+  }
+  times.sort((a, b) => a - b);
+  const p95 = times[Math.ceil(times.length * 0.95) - 1]!;
+  console.log(
+    `reader activation (ms): median ${times[times.length >> 1]!.toFixed(1)}, p95 ${p95.toFixed(1)}, max ${times.at(-1)!.toFixed(1)}`,
+  );
+  assert.ok(p95 < 250, `p95 ${p95} ms`);
+
+  // Keys: "+" is saved as the default; Escape closes.
+  await site('/reader/04-blog-sourdough.html');
+  const tabId = await tabOf('/reader/04-blog-sourdough.html');
+  await rpc('reader.toggle', { tabId });
+  await ff.switchTo(webTab);
+  await ff.keys('+', '+');
+  let size = 0;
+  for (let i = 0; i < 30 && size !== 21; i++) {
+    size = (await rpc<{ defaults: { fontSize: number } }>('reader.get')).defaults.fontSize;
+    if (size !== 21) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(size, 21);
+  await ff.switchTo(webTab);
+  await ff.keys('\uE00C');
+  assert.equal((await rpc<ReaderState>('reader.state', { tabId })).active, false);
+
+  // Not an article: a message, nothing else changes.
+  await site('/reader/34-not-article-search.html');
+  const fail = await rpc<ReaderState>('reader.toggle', {
+    tabId: await tabOf('/reader/34-not-article-search.html'),
+  });
+  assert.equal(fail.active, false);
+  assert.match(fail.error ?? '', /not an article/);
+  await ff.switchTo(webTab);
+  assert.equal(await ff.run('return document.body.hasAttribute("inert");'), false);
+
+  // Auto-activation on the site's article pages.
+  await rpc('reader.setSite', { host: 'news.test', patch: { auto: true } });
+  await site('/reader/13-minimal-solar.html');
+  let active = false;
+  for (let i = 0; i < 50 && !active; i++) {
+    active = (await rpc<ReaderState>('reader.state', { tabId: await tabOf('/reader/13-minimal-solar.html') }))
+      .active;
+    if (!active) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(active, 'auto-activation');
+  await rpc('reader.setSite', { host: 'news.test', patch: { auto: false } });
+
+  // Strict CSP: the overlay's styles still apply (sepia background).
+  await rpc('reader.setDefaults', { theme: 'sepia' });
+  await site('/reader-csp/01-news-bees.html');
+  const on = await rpc<ReaderState>('reader.toggle', { tabId: await tabOf('/reader-csp/01-news-bees.html') });
+  assert.equal(on.active, true);
+  await ff.switchTo(webTab);
+  const png = await ff.screenshot();
+  assert.deepEqual(pngPixel(png, 5, png.readUInt32BE(20) - 5), { r: 0xf4, g: 0xec, b: 0xd8 });
+  await rpc('reader.toggle', { tabId: await tabOf('/reader-csp/01-news-bees.html') });
+  await rpc('reader.setDefaults', { theme: 'auto', fontSize: 19 });
 });

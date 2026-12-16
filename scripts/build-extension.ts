@@ -60,6 +60,7 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['@fontsource-variable/jetbrains-mono', 'LICENSE'],
   ['@fontsource/chakra-petch', 'LICENSE'],
   ['tailwindcss', 'LICENSE'],
+  ['@mozilla/readability', 'LICENSE.md', '@noad/reader-mode'],
 ];
 
 async function engineBuildId(): Promise<string> {
@@ -182,6 +183,26 @@ for (const target of targets) {
         formats: ['iife'],
         name: 'noadPicker',
         fileName: () => 'picker.js',
+      },
+    },
+  });
+
+  // 2c'. Reader view page script (injected on demand, isolated world).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/reader/index.ts`,
+        formats: ['iife'],
+        name: 'noadReader',
+        fileName: () => 'reader.js',
       },
     },
   });

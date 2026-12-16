@@ -14,6 +14,9 @@ import {
   ListUrlSchema,
   ProtectionPatchSchema,
   type Config,
+  ReaderPrefsPatchSchema,
+  ReaderPrefsSchema,
+  type ReaderSettings,
 } from './config.ts';
 import type { FrameCosmetics } from './cosmetic.ts';
 import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
@@ -34,6 +37,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
+import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -147,6 +151,26 @@ export const RPC_METHODS = {
       /** The new value; null gives control back to the browser. */
       value: v.nullable(v.union([v.boolean(), v.pipe(v.string(), v.maxLength(64))])),
     }),
+    allowedFrom: ['extension-page'],
+  },
+  // Reader view (Phase 7). The popup and dashboard act on a tab or the settings;
+  // the overlay saves preferences for its own page's site only.
+  'reader.toggle': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'reader.state': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'reader.savePrefs': {
+    params: v.strictObject({ prefs: ReaderPrefsSchema, siteOnly: v.boolean() }),
+    allowedFrom: ['content-script'],
+  },
+  'reader.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'reader.setDefaults': { params: ReaderPrefsPatchSchema, allowedFrom: ['extension-page'] },
+  'reader.setSite': {
+    params: v.strictObject({ host: HostnameSchema, patch: ReaderSitePatchSchema }),
     allowedFrom: ['extension-page'],
   },
   // Profiles (P5.5b).
@@ -296,6 +320,12 @@ export interface RpcResults {
   'security.site': SiteSecurity | null;
   'security.check': AddressCheck;
   'security.downloads': DownloadsView;
+  'reader.toggle': ReaderTabState;
+  'reader.state': ReaderTabState;
+  'reader.savePrefs': { saved: true };
+  'reader.get': ReaderSettings;
+  'reader.setDefaults': ReaderSettings;
+  'reader.setSite': ReaderSettings;
   'privacy.get': PrivacyView;
   'privacy.update': PrivacyView;
   'privacy.setBrowser': PrivacyView;

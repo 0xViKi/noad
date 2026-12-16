@@ -81,9 +81,15 @@ export interface ExtensionApi {
   /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
   webNavigation?: {
     onCommitted: EventLike<(details: NavigationCommit) => void>;
+    /** The page finished loading (Reader view auto-activation). */
+    onCompleted?: EventLike<(details: NavigationCommit) => void>;
     onErrorOccurred?: EventLike<
       (details: { tabId: number; frameId: number; url: string; error: string }) => void
     >;
+  };
+  /** Keyboard shortcuts declared in the manifest (`commands`). */
+  commands?: {
+    onCommand: EventLike<(command: string, tab?: { id?: number; url?: string }) => void>;
   };
   /** The toolbar button (MV3 `action`). */
   action?: {

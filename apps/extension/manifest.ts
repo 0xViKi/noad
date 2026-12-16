@@ -129,6 +129,13 @@ export function buildManifest(target: Target, version: string): Record<string, u
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
     ],
+    // Keyboard shortcut (changeable in the browser's shortcut settings); it also grants activeTab.
+    commands: {
+      'toggle-reader': {
+        suggested_key: { default: 'Alt+Shift+R' },
+        description: 'Open or close Reader view',
+      },
+    },
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
   };
   const options =

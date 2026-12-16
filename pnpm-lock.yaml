@@ -99,6 +99,9 @@ importers:
       '@noad/filter-list-manager':
         specifier: workspace:*
         version: link:../../packages/filter-list-manager
+      '@noad/reader-mode':
+        specifier: workspace:*
+        version: link:../../packages/reader-mode
       '@noad/rule-compiler':
         specifier: workspace:*
         version: link:../../packages/rule-compiler
@@ -246,6 +249,9 @@ importers:
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
     devDependencies:
       '@types/jsdom':
         specifier: ^30.0.0

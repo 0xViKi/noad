@@ -1,8 +1,14 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV7Schema,
+  ConfigV8Schema,
   defaultPrivacySettings,
+  defaultReaderSettings,
+  isDefaultReaderSite,
+  MAX_READER_SITES,
+  type ReaderPrefsPatch,
+  type ReaderSite,
+  type ReaderSitePatch,
   type PrivacyPatch,
   defaultProfiles,
   MAX_PAUSE_MS,
@@ -78,6 +84,11 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
     describe: 'Add privacy guards (notification prompts, fingerprint guard): both off.',
     migrate: (input) => ({ ...input, schemaVersion: 7, privacy: defaultPrivacySettings() }),
   },
+  {
+    from: 7,
+    describe: 'Add Reader view settings: default preferences, no per-site settings.',
+    migrate: (input) => ({ ...input, schemaVersion: 8, reader: defaultReaderSettings() }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -117,7 +128,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV7Schema,
+      schema: opts.schema ?? ConfigV8Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -186,6 +197,51 @@ export class ConfigRepository {
   /** The privacy guards. */
   updatePrivacy(patch: PrivacyPatch): Promise<Config> {
     return this.#mutate((c) => ({ ...c, privacy: { ...c.privacy, ...stripUndefined(patch) } }));
+  }
+
+  /** Default Reader view preferences. */
+  updateReaderDefaults(patch: ReaderPrefsPatch): Promise<Config> {
+    return this.#mutate((c) => ({
+      ...c,
+      reader: { ...c.reader, defaults: { ...c.reader.defaults, ...stripUndefined(patch) } },
+    }));
+  }
+
+  /**
+   * Changes one site's Reader view settings. `prefs: null` clears the site's
+   * own preferences; `selector: null` clears its selector. An entry that
+   * changes nothing is dropped.
+   */
+  updateReaderSite(host: string, patch: ReaderSitePatch): Promise<Config> {
+    return this.#mutate((c) => {
+      const sites = c.reader.sites.filter((s) => s.host !== host);
+      const old = c.reader.sites.find((s) => s.host === host) ?? { host, auto: false };
+      const next: ReaderSite = { host, auto: patch.auto ?? old.auto };
+      const selector = patch.selector === undefined ? old.selector : (patch.selector ?? undefined);
+      if (selector !== undefined) next.selector = selector;
+      const prefs =
+        patch.prefs === undefined
+          ? old.prefs
+          : patch.prefs === null
+            ? undefined
+            : { ...old.prefs, ...stripUndefined(patch.prefs) };
+      if (prefs !== undefined && Object.keys(prefs).length > 0) next.prefs = prefs;
+      if (!isDefaultReaderSite(next)) {
+        if (sites.length >= MAX_READER_SITES)
+          throw new Error(`Reader view keeps settings for ${MAX_READER_SITES} sites at most.`);
+        sites.push(next);
+      }
+      sites.sort((a, b) => a.host.localeCompare(b.host));
+      return { ...c, reader: { ...c.reader, sites } };
+    });
+  }
+
+  /** Removes a site's Reader view settings. */
+  resetReaderSite(host: string): Promise<Config> {
+    return this.#mutate((c) => ({
+      ...c,
+      reader: { ...c.reader, sites: c.reader.sites.filter((s) => s.host !== host) },
+    }));
   }
 
   /** Global switch and mode. */

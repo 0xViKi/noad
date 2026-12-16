@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 7;
+export const CONFIG_SCHEMA_VERSION = 8;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -273,7 +273,88 @@ export const ConfigV7Schema = v.strictObject({
   privacy: PrivacySettingsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV7Schema>;
+/** Reader view (Phase 7): reading preferences and per-site settings. */
+export const READER_THEMES = ['auto', 'light', 'dark', 'sepia'] as const;
+export const READER_FONTS = ['serif', 'sans', 'mono', 'system'] as const;
+export const READER_WIDTHS = ['narrow', 'medium', 'wide'] as const;
+export const READER_IMAGES = ['full', 'small', 'none'] as const;
+export const READER_FONT_SIZE = { min: 12, max: 32 } as const;
+export const READER_LINE_HEIGHT = { min: 1.2, max: 2.4 } as const;
+export const MAX_READER_SITES = 1000;
+
+export const ReaderPrefsSchema = v.strictObject({
+  theme: v.picklist(READER_THEMES),
+  /** CSS pixels. */
+  fontSize: v.pipe(
+    v.number(),
+    v.integer(),
+    v.minValue(READER_FONT_SIZE.min),
+    v.maxValue(READER_FONT_SIZE.max),
+  ),
+  fontFamily: v.picklist(READER_FONTS),
+  lineHeight: v.pipe(v.number(), v.minValue(READER_LINE_HEIGHT.min), v.maxValue(READER_LINE_HEIGHT.max)),
+  width: v.picklist(READER_WIDTHS),
+  /** `none` is the text-only view. */
+  images: v.picklist(READER_IMAGES),
+});
+export type ReaderPrefs = v.InferOutput<typeof ReaderPrefsSchema>;
+export const ReaderPrefsPatchSchema = v.partial(ReaderPrefsSchema);
+export type ReaderPrefsPatch = v.InferOutput<typeof ReaderPrefsPatchSchema>;
+
+/** A CSS selector for the article element on one site (checked again in the page). */
+export const ReaderSelectorSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(500));
+
+export const ReaderSiteSchema = v.strictObject({
+  host: HostnameSchema,
+  /** Open Reader view by itself on article pages of this site. */
+  auto: v.boolean(),
+  selector: v.optional(ReaderSelectorSchema),
+  /** Preferences for this site only (over the defaults). */
+  prefs: v.optional(ReaderPrefsPatchSchema),
+});
+export type ReaderSite = v.InferOutput<typeof ReaderSiteSchema>;
+
+export const ReaderSettingsSchema = v.strictObject({
+  defaults: ReaderPrefsSchema,
+  sites: v.pipe(v.array(ReaderSiteSchema), v.maxLength(MAX_READER_SITES)),
+});
+export type ReaderSettings = v.InferOutput<typeof ReaderSettingsSchema>;
+
+export const ConfigV8Schema = v.strictObject({
+  ...ConfigV7Schema.entries,
+  schemaVersion: v.literal(8),
+  reader: ReaderSettingsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV8Schema>;
+
+export function defaultReaderPrefs(): ReaderPrefs {
+  return {
+    theme: 'auto',
+    fontSize: 19,
+    fontFamily: 'serif',
+    lineHeight: 1.6,
+    width: 'medium',
+    images: 'full',
+  };
+}
+
+export function defaultReaderSettings(): ReaderSettings {
+  return { defaults: defaultReaderPrefs(), sites: [] };
+}
+
+/** The reader settings entry that covers `hostname` (most specific listed site). */
+export function readerSiteFor(sites: readonly ReaderSite[], hostname: string): ReaderSite | null {
+  let best: ReaderSite | null = null;
+  for (const s of sites)
+    if (coversHost(s.host, hostname) && (best === null || s.host.length > best.host.length)) best = s;
+  return best;
+}
+
+/** True if a reader site entry changes nothing (it can be dropped). */
+export function isDefaultReaderSite(s: ReaderSite): boolean {
+  return !s.auto && s.selector === undefined && (s.prefs === undefined || Object.keys(s.prefs).length === 0);
+}
 
 export function defaultPrivacySettings(): PrivacySettings {
   return { blockNotificationPrompts: false, fingerprintGuard: false };
@@ -299,7 +380,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -316,6 +397,7 @@ export function defaultConfig(): Config {
     lists: defaultListSettings(),
     profiles: defaultProfiles(),
     privacy: defaultPrivacySettings(),
+    reader: defaultReaderSettings(),
   };
 }
 
