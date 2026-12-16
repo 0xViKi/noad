@@ -212,6 +212,16 @@ export class RequestLogger {
     this.#touch(e);
   }
 
+  /** HTML filtering removed elements from a document (Firefox). */
+  htmlFiltered(d: LoggedRequest, removed: number, rules: readonly string[]): void {
+    const e = this.#byRequest.get(d.requestId);
+    if (!e || !this.capturing) return;
+    const shown = rules.slice(0, 3).map((r) => `##^${r}`);
+    if (rules.length > 3) shown.push(`+${rules.length - 3} more`);
+    e.note = `HTML filtering removed ${removed} element${removed === 1 ? '' : 's'}: ${shown.join(', ')}`;
+    this.#touch(e);
+  }
+
   /** The request was redirected (Chromium Standard: by a DNR rule). */
   redirected(d: LoggedRequest, redirectUrl: string): void {
     const e = this.#byRequest.get(d.requestId);

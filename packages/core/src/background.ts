@@ -1,3 +1,4 @@
+import type { PageReports } from './page-reports.ts';
 import { type BuildTarget, type ProtectionState, resolveSitePolicies } from '@noad/shared-types';
 import {
   getHostAccess,
@@ -18,6 +19,8 @@ import type { CosmeticService } from './cosmetics.ts';
 import { type BundledInfo, LIST_UPDATE_ALARM, ListService } from './lists.ts';
 import type { RequestLogger } from './logger.ts';
 import { checkLoggerFilter, observeRequests } from './logger.ts';
+import { PrivacyService } from './privacy.ts';
+import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
@@ -43,7 +46,11 @@ export interface BackgroundDeps {
   /** NoAd's blocked page; without it, blocked pages show the browser's error. */
   blocked?: BlockedPageService;
   /** What NoAd would do with a domain (Dashboard → DNS), per backend. */
+  /** Content-script reports (cost, paywall mark). */
+  pages?: PageReports;
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
+  /** The security (threat) list that blocks this host as a page, if any (download checks). */
+  threatList?(host: string): Promise<string | null>;
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -73,6 +80,8 @@ export class ProtectionController {
   #queue: Promise<unknown> = Promise.resolve();
   /** The lists to enforce besides the mode's; set once list management is wired. */
   selection: ((config: Config) => Promise<ListSelection>) | null = null;
+  /** Run after each sync with the configuration it applied (page guards follow pauses). */
+  readonly afterSync: ((config: Config) => Promise<void>)[] = [];
 
   constructor(deps: Pick<BackgroundDeps, 'config' | 'backend'>) {
     this.#deps = deps;
@@ -85,6 +94,7 @@ export class ProtectionController {
       // Site profiles are resolved here: backends see plain site settings.
       const sites = resolveSitePolicies(config.protection.sites, config.profiles.site);
       await this.#deps.backend.apply({ ...config.protection, sites }, lists);
+      for (const after of this.afterSync) await after(config).catch(() => undefined);
     });
     this.#queue = run.catch(() => undefined);
     return run;
@@ -111,6 +121,8 @@ export function createRpcHandlers(
   protection: ProtectionController,
   lists: ListService | null = null,
   picker: PickerService | null = null,
+  privacy: PrivacyService | null = null,
+  security: SecurityService | null = null,
 ): RpcHandlers {
   const profiles = new ProfileService({
     config: deps.config,
@@ -126,6 +138,14 @@ export function createRpcHandlers(
   const G = (): RequestLogger => {
     if (!deps.logger) throw new Error('The request logger is not available.');
     return deps.logger;
+  };
+  const V = (): PrivacyService => {
+    if (!privacy) throw new Error('Privacy controls are not available.');
+    return privacy;
+  };
+  const S = (): SecurityService => {
+    if (!security) throw new Error('The security report is not available.');
+    return security;
   };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
@@ -164,12 +184,23 @@ export function createRpcHandlers(
       if (!deps.blocked) throw new Error('The blocked page is not available.');
       return deps.blocked.proceed(ctx);
     },
+    'page.report': ({ security: facts, ...p }, ctx) => {
+      if (facts) security?.report(ctx, facts);
+      return deps.pages?.report(ctx, p) ?? null;
+    },
+    'security.site': ({ tabId }) => S().site(tabId),
+    'security.check': ({ url }) => S().checkAddress(url),
+    'security.downloads': () => S().downloads(),
+    'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
     },
+    'privacy.get': () => V().view(),
+    'privacy.update': (patch) => V().update(patch),
+    'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
     'profiles.get': () => profiles.view(),
     'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
     'profiles.applyProtection': ({ id }) => profiles.applyProtection(id),
@@ -250,7 +281,37 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   if (lists) protection.selection = (config) => lists.selection(config);
   const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
-  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker));
+  const privacy = new PrivacyService({
+    api: deps.api,
+    config: deps.config,
+    setListEnabled: async (id, enabled) => {
+      if (lists) return lists.setEnabled(id, enabled);
+      await deps.config.updateLists((l) => ({
+        ...l,
+        disabled: enabled ? l.disabled.filter((x) => x !== id) : [...new Set([...l.disabled, id])].sort(),
+      }));
+      return protection.sync();
+    },
+  });
+  protection.afterSync.push((config) => privacy.syncGuards(config));
+  // All-sites access decides whether the guards can run.
+  deps.api.permissions.onAdded?.addListener(() => void privacy.syncGuards().catch(() => undefined));
+  deps.api.permissions.onRemoved?.addListener(() => void privacy.syncGuards().catch(() => undefined));
+  const security = new SecurityService({
+    api: deps.api,
+    target: deps.target,
+    summary: (tabId) => deps.stats.summary(tabId),
+    ...(deps.threatList ? { threatList: (host: string) => deps.threatList!(host) } : {}),
+  });
+  // Observe-only listeners now, or once an optional permission (webRequest, downloads) is granted.
+  security.observe();
+  void security.downloads().catch(() => undefined);
+  deps.api.permissions.onAdded?.addListener(() => {
+    security.observe();
+    void security.downloads().catch(() => undefined);
+  });
+  deps.api.tabs.onRemoved?.addListener((tabId) => security.forgetTab(tabId));
+  listenForRpc(deps.api, createRpcHandlers(deps, protection, lists, picker, privacy, security));
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
     const alarms = deps.api.alarms;
@@ -307,8 +368,12 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   });
   // Page counters follow page loads; closed tabs are forgotten.
   deps.api.tabs.onUpdated?.addListener((tabId, change) => {
-    if (change.status === 'loading') deps.stats.resetTab(tabId);
+    if (change.status === 'loading') {
+      deps.stats.resetTab(tabId);
+      deps.pages?.forgetTab(tabId);
+    }
   });
+  deps.api.tabs.onRemoved?.addListener((tabId) => deps.pages?.forgetTab(tabId));
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.stats.removeTab(tabId));
   // Enforce stored settings now (also migrates and warms the config).
   void protection.sync().catch(() => undefined);

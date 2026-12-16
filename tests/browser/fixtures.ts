@@ -7,23 +7,32 @@ import { fileURLToPath } from 'node:url';
 export const CHROMIUM_DIST = fileURLToPath(new URL('../../dist/chromium', import.meta.url));
 
 /**
- * A copy of the build whose manifest grants access to all sites up front, as
- * the onboarding prompt would. Playwright cannot click the browser's own
- * permission prompt, so tests that need content scripts use this copy.
+ * A copy of the build whose manifest grants access to all sites (and any
+ * optional permissions named) up front, as the browser's prompts would.
+ * Playwright cannot click the browser's own permission prompts, so tests that
+ * need content scripts or a prompting permission use this copy.
  */
-function allSitesBuild(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'noad-allsites-'));
+function grantedBuild(allSites: boolean, permissions: readonly string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), 'noad-granted-'));
   cpSync(CHROMIUM_DIST, dir, { recursive: true });
   const manifest = JSON.parse(readFileSync(`${dir}/manifest.json`, 'utf8')) as Record<string, string[]>;
-  manifest['host_permissions'] = ['<all_urls>'];
-  delete manifest['optional_host_permissions'];
+  if (allSites) {
+    manifest['host_permissions'] = ['<all_urls>'];
+    delete manifest['optional_host_permissions'];
+  }
+  manifest['permissions'] = [...(manifest['permissions'] ?? []), ...permissions];
+  manifest['optional_permissions'] = (manifest['optional_permissions'] ?? []).filter(
+    (p) => !permissions.includes(p),
+  );
   writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest));
   return dir;
 }
 
 interface ExtensionFixtures {
-  /** Load a copy with all-sites access granted (see allSitesBuild). */
+  /** Load a copy with all-sites access granted (see grantedBuild). */
   allSites: boolean;
+  /** Optional permissions to grant up front (see grantedBuild). */
+  grant: string[];
   /** Turn on "Allow User Scripts" for NoAd (chrome://extensions), as a user would. */
   userScripts: boolean;
   context: BrowserContext;
@@ -38,11 +47,12 @@ interface ExtensionFixtures {
 export const test = base.extend<ExtensionFixtures>({
   allSites: [false, { option: true }],
   userScripts: [false, { option: true }],
-  context: async ({ allSites, userScripts }, use) => {
+  grant: [[], { option: true }],
+  context: async ({ allSites, userScripts, grant }, use) => {
     if (!existsSync(`${CHROMIUM_DIST}/manifest.json`)) {
       throw new Error('dist/chromium is missing: run `pnpm build:chromium` first.');
     }
-    const dist = allSites ? allSitesBuild() : CHROMIUM_DIST;
+    const dist = allSites || grant.length > 0 ? grantedBuild(allSites, grant) : CHROMIUM_DIST;
     const executablePath = process.env['NOAD_BROWSER_PATH'];
     const context = await chromium.launchPersistentContext('', {
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),

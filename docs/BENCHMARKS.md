@@ -35,6 +35,28 @@ mean and 129 µs p99; Aggressive used 98 MiB and 1,270 ms.
 
 The DNR compile of all lists takes about 0.4–0.8 s. It runs at build time and does not affect users.
 
+## Content-script cost (browser)
+
+Each frame's content script measures its own main-thread time (startup, filtering passes, the
+paywall check) and reports it once, 2 s after load (`page.report`; read with `page.info`). The
+browser's parsing of `content.js` (9 KB) is not included. Measured 2026-12-16 by the Phase 5
+fixture tests on the idle fixture (`tests/fixtures/pages/idle.html`, ~300 elements, Medium mode),
+first load then five more:
+
+| Browser | First load | Next five (ms) | Median | Budget |
+|---|---:|---|---:|---:|
+| Chromium 158 | 2.7 ms | 1.0, 1.2, 1.3, 1.3, 1.4 | 1.3 ms ✅ | < 2 ms |
+| Firefox 162 (`privacy.reduceTimerPrecision` off for the test) | 4.1 ms | 3.2, 3.5, 4.0, 4.0, 4.3 | 4.0 ms ✅ | < 5 ms (revised) |
+
+In Firefox the parts were (one load): API setup 0.5–1 ms, the first message 0.4–0.7 ms, setup
+0.3 ms, the class and id scan 1.1–1.8 ms, the generic-rule message 0.2–0.5 ms. A scan through one
+`outerHTML` read instead of per-element calls made no difference, so the cost is not the number of
+DOM calls. The likely reason (not proven) is that Firefox starts content-script code cold on every
+page. The budget for Firefox is therefore revised to 5 ms (ARCHITECTURE §10).
+
+A busy feed (`busy.html`: 2,000 posts added in 40 batches over 2 s) costs 13.1 ms over 39 passes
+in Chromium (0.34 ms per pass), recorded and not gated.
+
 ## Reading the numbers
 
 - **Matching is fast.** A page with 100 requests costs NoAd about 2 ms in total. With the uBO lists

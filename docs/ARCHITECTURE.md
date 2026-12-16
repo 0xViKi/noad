@@ -127,12 +127,16 @@ flowchart TB
 | `dns-filtering` | Compact hostname sets (hosts files, DNS blocklists, wildcard domains), allowlists, CNAME uncloaking orchestration (Firefox), DNS view models. | No (adapter for `dns.resolve`) |
 | `filter-list-manager` | Subscriptions, the safe update pipeline, version retention, rollback, list intelligence (overlap, duplicates, staleness). | Via `storage` / `fetch` |
 | `catalog` | Auditable JSON catalogue of known lists, with its schema and validation. Data only. | No |
-| `security-engine` | Threat-feed sets, phishing and lookalike heuristics, redirect-chain analysis, download checks, privacy-score computation. | No |
+| `security-engine` | Look-alike host names (confusable skeleton, scripts, brands), login-page, redirect-chain and download heuristics with a confidence level on every finding, and the privacy score (`docs/PRIVACY_SCORE.md`). Pure: it judges facts other contexts collect. Threat feeds are ordinary lists in `catalog`. | No |
 | `reader-mode` | Article extraction (Mozilla Readability + our layers) and the reversible overlay renderer. | DOM only |
 | `storage` | Typed repositories over `storage.local`, `storage.session` and IndexedDB. Schema versions, migrations, quotas, pruning. | Via adapters |
 | `browser-adapters` | The **only** package that touches `chrome.*` or `browser.*`. Capability detection, permission handling, DNR and webRequest enforcement backends, messaging transport. | Yes |
 | `core` | Background orchestration: settings, profiles, per-site policies, precedence configuration, stats aggregation, notifications policy, the RPC service layer. | Via adapters |
 | `ui-components` | Design tokens, the theme (light, dark, system) and accessible primitives shared by the popup and dashboard. | No |
+
+### 3.2 Site security report (Phase 6)
+
+Facts are collected where they are visible and judged in one place. The top frame's content script reports password forms, loaded resource hosts, HTTP references and permission states with `page.report`, 2 s after load. Observe-only `webRequest` listeners in `core` record each tab's main-frame redirect chain; on Firefox one blocking `onHeadersReceived` listener reads `getSecurityInfo` and changes nothing. Each fact is stored per tab with the page URL it belongs to, so a late event from an earlier page is never mixed in. `security.site` combines them with the tab's blocking counters and asks `security-engine` for findings and the score. Everything stays in memory and is forgotten with the tab. Download checks (`downloads` optional permission) follow the same pattern: the background reads the item, `security-engine` judges it.
 
 `apps/dashboard` is built into the extension bundle as an extension page. It is a separate app only for development ergonomics (its own dev server, with a mocked RPC).
 
@@ -319,12 +323,15 @@ Deltas share a budget kept below the browser's limits, leaving room for user rul
 | Generic high-specificity (complex selectors) | one shared stylesheet, unless `#@#`, `$generichide` or `$elemhide` apply | at commit |
 | Procedural (`:has-text`, `:upward`, `:matches-css`, `:xpath`, `:min-text-length`, `:remove()`, `:style()`) | content-script evaluator with **one** throttled `MutationObserver` per frame (rAF-batched, budgeted per frame) | dynamic |
 | Scriptlets (`##+js(...)`) | uBlock Origin's scriptlets (vendored, ADR-0013) in the MAIN world: registered as user scripts when the user allows them, otherwise injected when the frame commits | `document_start` with user scripts; at commit otherwise |
-| HTML filters (`##^`) | Firefox `filterResponseData` only | response stream |
+| HTML filters (`##^`) | Firefox `filterResponseData` only | response stream: in `onHeadersReceived` for `text/html` documents whose site has HTML filters, the body is buffered (16 MiB cap), decoded (UTF-8, or a declared charset rewritten to UTF-8 in the header), parsed with `DOMParser` (inert), matched with the procedural evaluator (no operators that need rendering), and serialised only if something was removed; otherwise the original bytes are written. Any failure writes the original |
 
 **Implementation (P5.1).** `packages/cosmetic-engine` compiles each list into a JSON bundle, shipped as `cosmetics/<id>.json` for the bundled list versions (Chromium Standard ships no list text) and compiled in the background, then cached per version, for downloaded and custom lists. The background's `CosmeticService` (`packages/core/src/cosmetics.ts`) merges the enabled lists and answers two content-script methods, always for the sender's own frame as the browser reports it:
 
 - `cosmetic.page`: injects the frame's stylesheet (domain-scoped hides, high-generic hides, `:style()` rules, and attribute rules for procedural hiding) and returns the procedural filters plus a random attribute token;
 - `cosmetic.generic`: given the class and id names the surveyor found, injects the matching low-generic selectors.
+- `page.report` (P5.5e): once per frame, 2 s after load, the script's own main-thread cost and, from the top frame, whether the site marks the page as not free (`isAccessibleForFree: false`). Stored in memory per tab, at most 50 frames, cleared when the tab loads a new page or closes; the popup reads it with `page.info`. It records facts about the sender's own frame only and changes no setting.
+
+**Overlays (P5.5e).** In Strong and Aggressive mode the top frame's content script also runs a scroll guard: when `html` or `body` is locked with `overflow: hidden`, the page is taller than the window, no visible fixed element covers the centre of the window (`elementsFromPoint`), and a fixed element within four levels of `body` has no layout box (hidden), it sets `overflow-y: auto !important` inline on the locked elements, and removes it again if a visible overlay comes back. NoAd never clicks, answers or dismisses a consent tool.
 
 Every selector becomes its own `selector{display:none!important}` rule, so an invalid one only loses itself. Selectors and declarations are checked first: no braces, comments, unbalanced strings or brackets, `url()`, `@import` or `image-set()`. Exceptions (`#@#`) apply across lists. `$elemhide`, `$generichide`, `$specifichide` and `$document` exceptions are matched by a small filter engine built from those rules alone. Not yet handled: `about:blank` and `srcdoc` frames (no hostname of their own), `:others()`, `:matches-prop()`, `:shadow-dom()` and `:-abp-properties()` (dropped with a reason).
 
@@ -450,12 +457,12 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
 | Popup first render | < 150 ms | Playwright trace | not measured |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load | browser perf test | n/a (Phase 5) |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅, Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus | n/a |
 
 The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
 
-The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. We never claim zero overhead.
+The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. Revision (Phase 5): the Firefox content-script budget is 5 ms. Firefox measured 3.2–4.3 ms on the idle fixture, and a cheaper scan did not change it (`docs/BENCHMARKS.md`). We never claim zero overhead.
 
 ---
 

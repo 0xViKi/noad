@@ -14,7 +14,9 @@ export function compileListCosmetics(
       ? defaultPreprocessorEnv('firefox', 'webrequest')
       : defaultPreprocessorEnv('chromium', target === 'chromium' ? 'dnr' : 'webrequest');
   const { cosmetic, network } = parseList(text, { listId, layer: 'subscription', env, maxDiagnostics: 0 });
-  return compileBundle(listId, cosmetic, network, options);
+  // HTML filters need Firefox's response filter: other targets leave them out.
+  const rules = target === 'firefox' ? cosmetic : cosmetic.filter((r) => r.kind !== 'html');
+  return compileBundle(listId, rules, network, options);
 }
 
 /** A bundle with nothing in it (lists without cosmetic rules, custom lists not downloaded yet). */

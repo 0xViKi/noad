@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <title>dialog</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      .content {
+        height: 3000px;
+      }
+      .login {
+        position: fixed;
+        inset: 10%;
+        background: #fff;
+        border: 1px solid #000;
+        z-index: 10;
+      }
+      .closed-menu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 200px;
+        height: 100%;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The site's own open dialog locks scrolling on purpose: NoAd must leave it. -->
+    <div class="content"><p id="text">Text under the dialog</p></div>
+    <nav class="closed-menu" id="menu">Menu</nav>
+    <div class="login" id="login">Sign in to continue</div>
+  </body>
+</html>

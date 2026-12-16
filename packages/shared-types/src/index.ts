@@ -12,3 +12,6 @@ export * from './logger.ts';
 export * from './profiles.ts';
 export * from './blocked.ts';
 export * from './dns.ts';
+export * from './page.ts';
+export * from './privacy.ts';
+export * from './security.ts';

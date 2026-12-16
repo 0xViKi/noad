@@ -6,8 +6,10 @@ import type {
   ProtectionState,
   SitePolicyPatch,
   SiteProfile,
+  SiteSecurity,
   StatsSummary,
 } from '@noad/shared-types';
+import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import {
   Button,
@@ -21,6 +23,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { mount } from './shared/bootstrap.tsx';
+import { FindingList, ScoreBadge } from './security.tsx';
 import {
   ProfilePicker,
   SiteSwitches,
@@ -191,9 +194,9 @@ function SiteRow({
 }
 
 function Stats({ stats }: { stats: StatsSummary }) {
-  const page = stats.page ?? { ads: 0, trackers: 0, other: 0 };
-  const pageTotal = page.ads + page.trackers + page.other;
-  const sum = (c: StatsSummary['today']) => c.ads + c.trackers + c.other;
+  const page = stats.page ?? zeroCounts();
+  const pageTotal = sumCounts(page);
+  const sum = sumCounts;
   return (
     <div className="flex flex-col gap-3" data-testid="popup-stats">
       <div className="flex items-end justify-between gap-3">
@@ -204,7 +207,7 @@ function Stats({ stats }: { stats: StatsSummary }) {
           </p>
         </div>
         <ul className="flex flex-col gap-0.5 text-xs">
-          {(['ads', 'trackers', 'other'] as const).map((c) => (
+          {BLOCK_CATEGORIES.map((c) => (
             <li key={c} className="flex items-center justify-end gap-1.5">
               <span className="text-muted">{SERIES[c].label}</span>
               <span className="text-text min-w-6 text-right font-mono" data-testid={`page-${c}`}>
@@ -274,6 +277,27 @@ function Popup() {
     }, 500);
     return () => clearInterval(timer);
   }, [loading]);
+
+  // The page's own paywall mark (reported by the content script).
+  const [paywall, setPaywall] = useState(false);
+  useEffect(() => {
+    if (tab?.id === null || tab?.id === undefined) return;
+    rpc.call('page.info', { tabId: tab.id }).then(
+      (i) => setPaywall(i.paywall),
+      () => undefined,
+    );
+  }, [tab]);
+
+  // Site security: the content script reports 2 s after load, so follow it while the popup is open.
+  const [security, setSecurity] = useState<SiteSecurity | null>(null);
+  useEffect(() => {
+    if (tab?.id === null || tab?.id === undefined) return;
+    const id = tab.id;
+    const load = () => rpc.call('security.site', { tabId: id }).then(setSecurity, () => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 2000);
+    return () => clearInterval(timer);
+  }, [tab]);
 
   // Page counters move while the popup is open.
   useEffect(() => {
@@ -351,6 +375,12 @@ function Popup() {
               state={state}
               sitePaused={tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname)}
             />
+            {paywall && (
+              <p className="text-muted text-xs" data-testid="popup-paywall">
+                The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it does
+                not bypass paywalls.
+              </p>
+            )}
             <SiteRow
               tab={tab}
               state={state}
@@ -400,6 +430,10 @@ function Popup() {
         </Panel>
       )}
 
+      {security && tab?.id !== null && tab?.id !== undefined && (
+        <SecurityCard site={security} tabId={tab.id} />
+      )}
+
       {tab?.hostname && tab.id !== null && (
         <Button
           variant="secondary"
@@ -429,6 +463,36 @@ function Popup() {
         </Button>
       </div>
     </main>
+  );
+}
+
+/** Score and the warnings that count (medium and high); details open in the dashboard. */
+function SecurityCard({ site, tabId }: { site: SiteSecurity; tabId: number }) {
+  const warnings = site.findings.filter((f) => f.confidence !== 'low');
+  return (
+    <Panel
+      accent={
+        warnings.some((f) => f.confidence === 'high') ? 'crimson' : warnings.length > 0 ? 'amber' : 'line'
+      }
+    >
+      <div className="flex flex-col gap-2" data-testid="popup-security">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-muted text-xs tracking-wide uppercase">Privacy &amp; security</p>
+          <ScoreBadge score={site.score} />
+        </div>
+        {warnings.length > 0 && <FindingList findings={warnings.slice(0, 3)} testId="popup-findings" />}
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline"
+          data-testid="popup-security-details"
+          onClick={() =>
+            void openExtensionPage(api, `dashboard.html?tab=${tabId}#security`).then(() => window.close())
+          }
+        >
+          Security details and score breakdown
+        </button>
+      </div>
+    </Panel>
   );
 }
 

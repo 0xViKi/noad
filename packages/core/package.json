@@ -16,6 +16,7 @@
     "@noad/filter-list-manager": "workspace:*",
     "@noad/rule-parser": "workspace:*",
     "@noad/scriptlets": "workspace:*",
+    "@noad/security-engine": "workspace:*",
     "@noad/shared-types": "workspace:*",
     "@noad/storage": "workspace:*"
   }

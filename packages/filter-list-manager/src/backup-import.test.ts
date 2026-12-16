@@ -21,22 +21,24 @@ describe('uBlock Origin backup', () => {
       'easyprivacy',
       'ubo-privacy',
       'ubo-badware',
+      'urlhaus',
       'fanboy-annoyance',
     ]);
     // Badware needs Strong; Strong's other lists the backup did not have are turned off.
     expect(plan.mode).toBe('strong');
+    // Threat lists the backup did not have (phishing, NoCoin) stay on.
     expect(plan.turnOff).toEqual(['ubo-cookies', 'ubo-annoyances']);
     expect(item('fanboy-cookiemonster')?.status).toBe('approximated');
   });
 
   it('subscribes to known and custom lists by address, never over plain HTTP', () => {
+    // URLhaus is a bundled list now, so it is not added again.
     expect(plan.customLists.map((l) => l.url)).toEqual([
-      'https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-agh-online.txt',
       expect.stringContaining('pgl.yoyo.org'),
       'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts',
       'https://example.org/my-list.txt',
     ]);
-    expect(plan.customLists[0]?.title).toBe('Online Malicious URL Blocklist');
+    expect(item('urlhaus-1')?.status).not.toBe('unsupported');
     expect(item('http://insecure.example/list.txt')?.status).toBe('unsupported');
     expect(item('some-removed-list')?.status).toBe('unsupported');
   });

@@ -14,7 +14,7 @@ describe.each(Object.entries(PALETTES))('%s palette', (_name, palette) => {
     },
   );
   it('chart series stand out from the surface (3:1 for graphics)', () => {
-    for (const key of ['seriesAds', 'seriesTrackers'] as const) {
+    for (const key of ['seriesAds', 'seriesTrackers', 'seriesThreats'] as const) {
       expect(contrastRatio(palette[key], palette.surface)).toBeGreaterThanOrEqual(3);
     }
   });

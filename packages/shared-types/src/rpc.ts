@@ -16,6 +16,7 @@ import {
   type Config,
 } from './config.ts';
 import type { FrameCosmetics } from './cosmetic.ts';
+import { type AddressCheck, type DownloadsView, SecurityFactsSchema, type SiteSecurity } from './security.ts';
 import type { ProtectionState } from './protection.ts';
 import type { StatsOverview, StatsSummary } from './stats.ts';
 import type {
@@ -31,6 +32,8 @@ import type { LoggerRead } from './logger.ts';
 import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
+import type { PageInfo } from './page.ts';
+import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -66,6 +69,21 @@ export const RPC_METHODS = {
   // Content scripts: page-scoped and read-only. The page is the sender's own frame
   // (tab, frame and URL from the browser), never something the script names.
   'cosmetic.page': { params: NoParams, allowedFrom: ['content-script'] },
+  // Once per frame load: the script's own cost, and (top frame) the paywall mark.
+  'page.report': {
+    params: v.strictObject({
+      costMs: v.pipe(v.number(), v.minValue(0), v.maxValue(600_000)),
+      passes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1_000_000)),
+      paywall: v.optional(v.boolean()),
+      // Top frame only: facts for the site security report.
+      security: v.optional(SecurityFactsSchema),
+    }),
+    allowedFrom: ['content-script'],
+  },
+  'page.info': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
   'cosmetic.generic': {
     params: v.strictObject({
       keys: v.pipe(
@@ -104,6 +122,33 @@ export const RPC_METHODS = {
   'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
   // DNS view: what NoAd would do with a domain.
   'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  // Privacy (P6.2).
+  'security.site': {
+    params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'security.check': {
+    params: v.strictObject({ url: v.pipe(v.string(), v.minLength(1), v.maxLength(2048)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'security.downloads': { params: NoParams, allowedFrom: ['extension-page'] },
+  'privacy.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'privacy.update': {
+    params: v.strictObject({
+      blockNotificationPrompts: v.optional(v.boolean()),
+      fingerprintGuard: v.optional(v.boolean()),
+      urlCleaning: v.optional(v.boolean()),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'privacy.setBrowser': {
+    params: v.strictObject({
+      id: v.picklist(BROWSER_PRIVACY_IDS),
+      /** The new value; null gives control back to the browser. */
+      value: v.nullable(v.union([v.boolean(), v.pipe(v.string(), v.maxLength(64))])),
+    }),
+    allowedFrom: ['extension-page'],
+  },
   // Profiles (P5.5b).
   'profiles.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'profiles.saveProtection': {
@@ -248,6 +293,12 @@ export interface RpcResults {
   'blocked.info': BlockedInfo | null;
   'blocked.proceed': { url: string };
   'dns.check': DnsCheck;
+  'security.site': SiteSecurity | null;
+  'security.check': AddressCheck;
+  'security.downloads': DownloadsView;
+  'privacy.get': PrivacyView;
+  'privacy.update': PrivacyView;
+  'privacy.setBrowser': PrivacyView;
   'profiles.get': ProfilesView;
   'profiles.saveProtection': ProfilesView;
   'profiles.applyProtection': ProfilesView;
@@ -283,6 +334,8 @@ export interface RpcResults {
   'logger.read': LoggerRead;
   'logger.clear': { cleared: true };
   'cosmetic.page': FrameCosmetics | null;
+  'page.report': null;
+  'page.info': PageInfo;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;

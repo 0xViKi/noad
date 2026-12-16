@@ -70,6 +70,8 @@ export class Firefox {
       capabilities: {
         alwaysMatch: {
           browserName: 'firefox',
+          // The TLS test serves a self-signed certificate.
+          acceptInsecureCerts: true,
           'moz:firefoxOptions': {
             binary: opts.firefox,
             args: ['-headless'],

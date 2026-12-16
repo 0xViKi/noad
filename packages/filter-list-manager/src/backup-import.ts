@@ -27,6 +27,8 @@ const UBO_TO_CATALOG: Readonly<Record<string, string>> = {
   'ublock-cookies-easylist': 'ubo-cookies',
   easylist: 'easylist',
   easyprivacy: 'easyprivacy',
+  'urlhaus-1': 'urlhaus',
+  'curben-phishing': 'phishing-filter',
 };
 /** uBO lists that Fanboy's Annoyance List contains (it combines them). */
 const UBO_IN_FANBOY = new Set([
@@ -199,9 +201,10 @@ class PlanBuilder {
     let rank = 0;
     for (const e of CATALOG) if (this.catalog.has(e.id)) rank = Math.max(rank, MODE_RANK[e.minMode]);
     const mode = MODE_BY_RANK[Math.min(rank, 2)]!;
-    const turnOff = CATALOG.filter((e) => MODE_RANK[e.minMode] <= rank && !this.catalog.has(e.id)).map(
-      (e) => e.id,
-    );
+    // Threat lists stay on: an import never lowers protection against malware and phishing.
+    const turnOff = CATALOG.filter(
+      (e) => MODE_RANK[e.minMode] <= rank && !this.catalog.has(e.id) && e.category !== 'security',
+    ).map((e) => e.id);
     return {
       format,
       sourceVersion,

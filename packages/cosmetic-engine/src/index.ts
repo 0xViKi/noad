@@ -1,6 +1,8 @@
 export {
   BUNDLE_FORMAT,
+  adGuardHtmlToSelector,
   compileBundle,
+  parseHtmlFilter,
   isBundle,
   type CosmeticBundle,
   type CosmeticEntry,
@@ -10,6 +12,7 @@ export { compileListCosmetics, emptyBundle } from './compile-list.ts';
 export {
   CosmeticIndex,
   type CosmeticIndexStats,
+  type HtmlFilter,
   type PageCosmetics,
   type ScriptletPlan,
 } from './cosmetic-index.ts';

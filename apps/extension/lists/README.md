@@ -9,5 +9,12 @@ Third-party data, redistributed under each list's licence. Refreshed only on pur
 | `fanboy-annoyance.txt` | Fanboy's Annoyance List | GPL-3.0 or CC BY-SA 3.0 | https://easylist.to/ |
 | `ubo-*.txt` | uBlock Origin filters (uAssets) | GPL-3.0 | https://github.com/uBlockOrigin/uAssets |
 | `stevenblack-hosts.txt` | StevenBlack unified hosts | MIT (aggregates other sources; see its header) | https://github.com/StevenBlack/hosts |
+| `urlhaus.txt` | Online Malicious URL Blocklist (URLhaus), domain-level edition | CC0-1.0 (data), MIT (scripts) | https://gitlab.com/malware-filter/urlhaus-filter |
+| `phishing-filter.txt` | Phishing URL Blocklist (PhishTank, OpenPhish, IPThreat), domain-level edition | CC0-1.0 (data), MIT (scripts) | https://gitlab.com/malware-filter/phishing-filter |
+| `nocoin.txt` | NoCoin (cryptomining scripts) | MIT | https://github.com/hoshsadiq/adblock-nocoin-list |
+
+`licenses/` holds the full licence texts of the MIT and CC0 lists; every build copies them to `licenses/list-*.txt`.
+
+The threat feeds use the domain-level ("AdGuard Home") editions: the full URLhaus edition lists about 200,000 single URLs, more than Chromium's rule budget allows. Single malicious URLs on otherwise good hosts are therefore not blocked.
 
 `regex-verdicts.json` records which list regexes Chromium's declarativeNetRequest accepts (`scripts/check-regexes.ts`); regexes it rejects or that were never checked are left out of the Chromium Standard rulesets and reported as not enforced.

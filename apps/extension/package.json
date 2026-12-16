@@ -24,6 +24,8 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "linkedom": "^0.18.15",
+    "valibot": "^1.6.0"
   }
 }

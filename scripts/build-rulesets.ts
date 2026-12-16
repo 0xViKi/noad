@@ -5,7 +5,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
-  AGGRESSIVE_RULES,
+  GENERATED_LISTS,
   CATALOG,
   redirectRulesetId,
   trustsScriptlets,
@@ -54,13 +54,13 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
   const env = defaultPreprocessorEnv('chromium', 'dnr');
   const verdict = await regexVerdicts();
   const sources = [
-    ...CATALOG.map((e) => ({ id: e.id, title: e.title, file: `${LISTS_DIR}/${e.id}.txt` })),
-    { id: AGGRESSIVE_RULES.id, title: AGGRESSIVE_RULES.title, file: null },
+    ...CATALOG.map((e) => ({ id: e.id, title: e.title, file: `${LISTS_DIR}/${e.id}.txt`, text: '' })),
+    ...GENERATED_LISTS.map((g) => ({ id: g.id, title: g.title, file: null, text: g.text })),
   ];
   const reports: RulesetReport[] = [];
   const blockingIds: Record<string, [number, number][]> = {};
   for (const src of sources) {
-    const text = src.file === null ? AGGRESSIVE_RULES.text : await readFile(src.file, 'utf8');
+    const text = src.file === null ? src.text : await readFile(src.file, 'utf8');
     const { network } = parseList(text, { listId: src.id, layer: 'subscription', env, maxDiagnostics: 0 });
     const out = compileDnr(network, {
       maxRules: MAX_RULES_PER_RULESET,

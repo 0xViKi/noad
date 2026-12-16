@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 6;
+export const CONFIG_SCHEMA_VERSION = 7;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -252,7 +252,36 @@ export const ConfigV6Schema = v.strictObject({
   protection: ProtectionSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV6Schema>;
+/**
+ * Page-level privacy guards (Phase 6). Both run in the page's own JavaScript
+ * world, on every site NoAd has access to except paused ones.
+ */
+export const PrivacySettingsSchema = v.strictObject({
+  /** Answer sites' notification-permission requests with "denied", without a prompt. */
+  blockNotificationPrompts: v.boolean(),
+  /**
+   * Fingerprint guard: canvas readouts get per-page noise, the WebGL
+   * renderer and device details are reported as common values. Partial.
+   */
+  fingerprintGuard: v.boolean(),
+});
+export type PrivacySettings = v.InferOutput<typeof PrivacySettingsSchema>;
+
+export const ConfigV7Schema = v.strictObject({
+  ...ConfigV6Schema.entries,
+  schemaVersion: v.literal(7),
+  privacy: PrivacySettingsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV7Schema>;
+
+export function defaultPrivacySettings(): PrivacySettings {
+  return { blockNotificationPrompts: false, fingerprintGuard: false };
+}
+
+/** Changes to the privacy guards, through `privacy.update`. */
+export const PrivacyPatchSchema = v.partial(PrivacySettingsSchema);
+export type PrivacyPatch = v.InferOutput<typeof PrivacyPatchSchema>;
 
 export function defaultProfiles(): ProfileSettings {
   return { protection: [], active: null, site: [] };
@@ -270,7 +299,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     onboarding: { completedAt: null },
     ui: { theme: 'system', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -286,6 +315,7 @@ export function defaultConfig(): Config {
     },
     lists: defaultListSettings(),
     profiles: defaultProfiles(),
+    privacy: defaultPrivacySettings(),
   };
 }
 

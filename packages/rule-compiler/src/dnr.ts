@@ -306,6 +306,12 @@ function pack(protos: Proto[]): { packed: Proto[]; packedHostnames: number } {
   return { packed: out, packedHostnames };
 }
 
+/** The parameter names a `$removeparam` redirect removes, or null for any other action. */
+function removedParams(action: DnrAction): readonly string[] | null {
+  if (action.type !== 'redirect' || !('transform' in action.redirect)) return null;
+  return action.redirect.transform.queryTransform?.removeParams ?? null;
+}
+
 /** Regexes (source, case sensitivity) a compile would emit: what to ask the browser about. */
 export function regexesToCheck(rules: readonly NetworkRule[]): { source: string; caseSensitive: boolean }[] {
   const seen = new Set<string>();
@@ -344,9 +350,29 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
   // Dedupe identical DNR rules, then allocate the budget highest priority first
   // so that exceptions are never the ones dropped.
   const unique = new Map<string, Proto>();
+  // Chromium applies one redirect per request, so `$removeparam` rules with the
+  // same condition become one rule that removes all their parameters.
+  const removers = new Map<string, Proto & { names: Set<string> }>();
   for (const p of packed) {
+    const names = removedParams(p.action);
+    if (names !== null) {
+      const key = JSON.stringify([p.priority, p.condition]);
+      const r = removers.get(key);
+      if (r === undefined) {
+        const merged = { ...p, names: new Set(names) };
+        removers.set(key, merged);
+        unique.set(`rp\u0000${key}`, merged);
+      } else for (const n of names) r.names.add(n);
+      continue;
+    }
     const key = JSON.stringify([p.priority, p.action, p.condition]);
     if (!unique.has(key)) unique.set(key, p);
+  }
+  for (const r of removers.values()) {
+    r.action = {
+      type: 'redirect',
+      redirect: { transform: { queryTransform: { removeParams: [...r.names].sort() } } },
+    };
   }
   const ordered = [...unique.values()].sort((a, b) => b.priority - a.priority);
   const rules: DnrRule[] = [];

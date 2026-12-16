@@ -2,7 +2,7 @@
 
 A privacy-first content blocker, privacy and security platform for Chromium-based browsers and Firefox. It combines uBlock Origin-style filtering with filter-list management, DNS-style domain blocking, security protection, Reader Mode and developer tooling.
 
-> **Project status: Phase 2 (foundation) complete. The extension installs and reports browser capabilities, but does not block anything yet.**
+> **Project status: Phases 1–6 complete.** Network and cosmetic filtering, list management, scriptlets, the element picker, the request logger, per-site settings and profiles, the blocked page and DNS section, (on Firefox) HTML filtering and CNAME uncloaking, threat lists, URL cleaning, browser privacy settings, page guards, and the site security report with a documented privacy score work and are tested in Chromium and Firefox. Reader Mode (Phase 7) and later phases are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
 > Build and load instructions: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for what actually exists.
 
 ## Principles
@@ -24,6 +24,7 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 | [Development](docs/DEVELOPMENT.md) | Build, load and run the extension |
 | [Testing](docs/TESTING.md) | Suites and current results |
 | [Permissions](docs/PERMISSIONS.md) | Every permission and why |
+| [Privacy score](docs/PRIVACY_SCORE.md) | How the site privacy score is computed |
 | [Installing NoAd Full](docs/INSTALL_FULL.md) | Policy install of the Chromium full-engine build |
 
 ## Quick start

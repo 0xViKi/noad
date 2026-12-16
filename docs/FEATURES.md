@@ -96,13 +96,13 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Site-specific and generic hiding rules, plus exceptions | ✅ including `$generichide`, `$elemhide`, `$specifichide`; exceptions apply across lists |
 | Advanced (procedural) hiding: `:has-text`, `:upward`, `:xpath`, `:remove()`, `:style()`… | ✅ `:has`/`:not` with procedural arguments, `:has-text`, `:matches-css`, `:matches-attr`, `:matches-path`, `:matches-media`, `:min-text-length`, `:upward`, `:xpath`, `:watch-attr`, `:remove()`, `:style()`, `:remove-attr()`, `:remove-class()`. Not supported (rules dropped and counted): `:others()`, `:matches-prop()`, `:shadow-dom()`, `:-abp-properties()` |
 | Works on dynamic pages and single-page apps | ✅ one throttled observer per frame re-runs procedural filters and reports new class and id names; elements that stop matching are shown again. Frames included (`about:blank` frames not yet) |
-| Cookie-banner, newsletter-popup and sticky-overlay removal (Strong mode) | 🔜 P5 |
-| Restores scrolling when an overlay locked the page | 🔜 P5 |
-| Never auto-clicks consent buttons (hiding is not consent) | 🔜 P5 |
-| Explains when content is locked server-side (no paywall bypass) | 🔜 P5 |
+| Cookie-banner, newsletter-popup and sticky-overlay removal (Strong mode) | ✅ P5.5e, by the annoyance and cookie lists turned on in Strong and Aggressive (Fanboy's Annoyance, uBO Annoyances and Cookie Notices); sticky ad bars by EasyList in every mode. Fixture-tested on Chromium and Firefox (OneTrust banner, newsletter modal added later, sticky ad, look-alike content kept) |
+| Restores scrolling when an overlay locked the page | ✅ Strong and Aggressive, top frame: when `html` or `body` is locked (`overflow: hidden`), the page is taller than the window, no fixed element the page shows covers the centre, and a fixed element is hidden. The site's own open dialog keeps its lock; if the site shows an overlay again, its styles come back |
+| Never auto-clicks consent buttons (hiding is not consent) | ✅ By design: NoAd has no code that clicks or answers a consent tool. The fixture test checks that the consent handler never ran and no consent cookie was set |
+| Explains when content is locked server-side (no paywall bypass) | ✅ When the site marks the page as not free (schema.org `isAccessibleForFree: false`, the markup paywalled sites give search engines), the popup says so and that NoAd does not bypass paywalls. Pages without that markup get no note |
 | Scriptlets (neutralise anti-adblock and ad scripts): uBlock Origin 1.77.4's, all 99 (ADR-0013) | ✅ P5.2, on sites NoAd has access to. Before the page's own scripts once you allow user scripts (Chromium: "Allow User Scripts" switch on NoAd's details page; Firefox: a permission, offered at onboarding). Without that they still run, but can be too late for a page's first scripts; onboarding and the capability report say so. Rules for entity domains (`example.*`) always use the later path. `trusted-*` scriptlets only from uBO's own lists |
 | Redirect resources (harmless stand-ins for blocked scripts): uBlock Origin's 48 | ✅ P5.2. Chromium Standard redirects only with all-sites access; without it those requests are blocked. Firefox and Chromium Full: always |
-| HTML filtering (`##^`) | 🟡 Firefox only; ❌ Chromium |
+| HTML filtering (`##^`, AdGuard `$$`) | ✅ Firefox, P5.5d: elements removed from the page's HTML before the browser parses it, so a removed script never runs. CSS selectors with `:has-text()`, `:has()`, `:not()`, `:min-text-length()`, `:upward()`, `:xpath()`; AdGuard `tag-content` and attributes. 456 rules in the bundled uBO lists apply. Exceptions `#@#^`; pause, cosmetic-off sites and `$elemhide`/`$specifichide` turn it off. The logger notes what was removed. UTF-8 pages, and pages declaring another charset (rewritten as UTF-8); pages over 16 MiB pass unfiltered. ❌ Chromium (no API) |
 | **Element picker**: hover, highlight, ↑/↓ to parent or child, selector candidates with match counts, block-the-request suggestions, edit, preview, save to "My filters", undo; "My filters" panel in Filter lists | ✅ Started from the popup ("Hide an element"); top frame only |
 | Picker warns when a rule is too broad or would hide main content | ✅ Shows the match count; refuses rules that hide the whole page; asks for confirmation before hiding the main content (`main`, `article`, `[role=main]` or the largest text block) |
 | **DNS-style domain blocking** (hosts, DNS blocklists, wildcards, allowlists) | ✅ Hosts files and domain lists are parsed as domain rules (bundled StevenBlack hosts list, or your own file or address in Filter lists); a blocked domain is blocked with its subdomains, as a page too. Allowlist: paused sites and `@@` rules |
@@ -127,21 +127,21 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| URL cleaning (remove utm_, fbclid, gclid…) | 🔜 P6 |
-| WebRTC IP-leak setting | 🟡 P6: uses the browser's own setting; a mitigation, not a guarantee |
-| Third-party cookie setting | 🟡 P6: browser's own setting, shown as such |
-| Fingerprinting mitigation (Aggressive mode) | 🟡 P6: opt-in, partial, never claimed complete |
-| Camera / microphone / location / notification permission audit | 🟡 P6: full on Chromium; current site only on Firefox |
-| Block notification-permission spam | 🟡 P6 |
-| Malware, phishing and cryptomining domain blocking (open threat lists such as URLhaus) | 🔜 P6 |
-| Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | 🔜 P6, with confidence level shown |
-| Fake login page warning | 🟡 P6: heuristic, with confidence level |
-| Suspicious redirect-chain detection | 🔜 P6 |
-| Dangerous download warnings | 🔜 P6 (optional permission) |
-| HTTPS / certificate details | 🟡 Firefox only; NoAd never overrides the browser's own warnings |
-| Site security panel: third parties, trackers, warnings, permissions | 🔜 P6 |
-| Privacy score with a published formula and per-site breakdown | 🔜 P6 |
-| Third-party script and resource audit | 🔜 P6 |
+| URL cleaning (remove utm_, fbclid, gclid…) | ✅ NoAd's built-in list (51 exact names, every mode, can be turned off) plus uBO Privacy's `$removeparam` rules; page and frame addresses. Chromium: needs all-sites access; parameters by pattern are not supported there |
+| WebRTC IP-leak setting | ✅ Dashboard → Privacy: the browser's own setting (optional `privacy` permission), "Public address only" recommended; a mitigation, not a guarantee |
+| Third-party cookie setting | ✅ The browser's own setting, shown as such (Chromium: third-party cookies; Firefox: cookie policy). Also link-click pings, preloading, Chrome's Topics / Protected Audience / ad measurement, Firefox tracking protection and resist-fingerprinting. A setting another extension or a policy controls is shown as locked |
+| Fingerprinting mitigation | 🟡 Opt-in fingerprint guard (any mode): canvas readouts get per-page-load noise; WebGL renderer, CPU cores and device memory read as common values. Partial, never claimed complete: fonts, screen, time zone, audio and Web Workers are not covered. Firefox's resist-fingerprinting is offered too |
+| Camera / microphone / location / notification permission audit | 🟡 Site report lists what the current site holds (geolocation, notifications, camera, microphone, clipboard reading, persistent storage, MIDI, storage access) and counts granted ones in the score. Read-only: you change them in the browser's own site settings. No list of every site's permissions (that needs Chromium's `contentSettings`, not requested) |
+| Block notification-permission spam | ✅ Opt-in: sites asking for notification permission get "denied" without a prompt (Notification, Push and Permissions APIs); sites already allowed keep working; paused sites are not affected |
+| Malware, phishing and cryptomining domain blocking (open threat lists such as URLhaus) | ✅ URLhaus and the phishing list (PhishTank, OpenPhish, IPThreat) in every mode, NoCoin from Medium; domain-level editions (single URLs on good hosts are not blocked); updated every 12 h; a blocked site shows a security warning; counted as "Threats" |
+| Lookalike / fake-domain warnings (e.g. `paypa1.com`, mixed-alphabet domains) | ✅ Popup card and Dashboard → Security, with confidence: look-alike letters (Cyrillic, Greek, accents, `1`→`l`, `rn`→`m`), mixed alphabets, whole-script look-alikes, brand + phishing word, brand in front of another site, typos of long brand names. About 40 brands. Also "Check an address" for a link before you open it |
+| Fake login page warning | 🟡 Heuristic, with confidence: password form on HTTP, posting over HTTP, posting to another site, on a look-alike or bare-IP site. Measured 2 s after load (later forms in single-page apps are not seen) |
+| Suspicious redirect-chain detection | ✅ The page's redirect chain in the site report: hop count, sites crossed, link shorteners, HTTPS→HTTP downgrade, chain ending on a look-alike. Chromium Standard: needs the request-logger permission |
+| Dangerous download warnings | 🟡 Dashboard → Security, after you allow the optional `downloads` permission: programs, double extensions, hidden text-direction characters, padded names, type mismatches, macro documents, HTTP sources, hosts on threat lists. Names and sources only: file contents are not scanned. Shown in the dashboard, no pop-up notification yet (P8) |
+| HTTPS / certificate details | 🟡 Firefox only (site report: state, protocol, cipher, certificate subject and issuer, expiry, HSTS); Chromium gives extensions no TLS details. NoAd never overrides the browser's own warnings |
+| Site security panel: third parties, trackers, warnings, permissions | ✅ Popup card (score and medium/high warnings) and Dashboard → Security (full report). Page facts need NoAd's access to the site |
+| Privacy score with a published formula and per-site breakdown | ✅ [docs/PRIVACY_SCORE.md](PRIVACY_SCORE.md); every score shows each deduction and what was not measured |
+| Third-party script and resource audit | 🟡 The sites whose resources loaded on the page (Resource Timing), by registrable domain; not split by resource type |
 | Newly-registered-domain warnings | ❌ no reliable local data; NoAd won't judge a site by its age |
 
 ## 6. Reader Mode: Phase 7

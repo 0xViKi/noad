@@ -82,7 +82,8 @@ test.describe('Dashboard: filter lists', () => {
     await expect(preview).toContainText('uBlock Origin backup (version 1.67.0)');
     await expect(page.getByTestId('import-counts')).toContainText('7 not supported');
     // Keep only the address NoAd may already use (the others would need a host prompt).
-    for (const name of ['Online Malicious URL Blocklist', 'Peter Lowe', 'example.org']) {
+    // URLhaus is a bundled list now, so it is no longer offered as an address.
+    for (const name of ['Peter Lowe', 'example.org']) {
       await preview.getByRole('checkbox', { name: new RegExp(name) }).uncheck();
     }
     await page.getByTestId('apply-import').click();

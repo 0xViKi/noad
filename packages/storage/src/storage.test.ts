@@ -81,12 +81,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 6, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 7, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 6, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 7, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -103,7 +103,7 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 6,
+      schemaVersion: 7,
       protection: {
         enabled: true,
         mode: 'medium',
@@ -115,8 +115,17 @@ describe('ConfigRepository', () => {
       },
       lists: { autoUpdate: true, disabled: [], custom: [] },
       profiles: { protection: [], active: null, site: [] },
+      privacy: { blockNotificationPrompts: false, fingerprintGuard: false },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
+  });
+
+  it('updates the privacy guards', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    expect((await repo.updatePrivacy({ fingerprintGuard: true })).privacy).toEqual({
+      blockNotificationPrompts: false,
+      fingerprintGuard: true,
+    });
   });
 
   it('updates protection and paused sites', async () => {

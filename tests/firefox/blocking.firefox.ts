@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { createServer as createHttpsServer } from 'node:https';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
@@ -22,13 +23,29 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const GECKO_ID = 'noad@noad-extension';
 const UUID = '4e0ad000-0000-4000-8000-00000000e2e0';
 const EXT = `moz-extension://${UUID}`;
+/** A domain the bundled phishing list blocks (resolved to the local server below). */
+const PHISHING_HOST = (() => {
+  const text = readFileSync(
+    new URL('../../apps/extension/lists/phishing-filter.txt', import.meta.url),
+    'utf8',
+  );
+  const m = /^\|\|([a-z0-9.-]+)\^$/m.exec(text);
+  if (!m?.[1]) throw new Error('no domain in the phishing list');
+  return m[1];
+})();
 const HOSTS = [
+  PHISHING_HOST,
   'news.test',
   'adserver.test',
   'stats.test',
   'cdn.thirdparty.test',
   'doubleclick.net',
   'customads.test',
+  'go.test',
+  'login.paypa1.test',
+  'collector.test',
+  'cdn.other.test',
+  'secure.test',
 ];
 
 const hits: string[] = [];
@@ -64,6 +81,38 @@ const server = createServer((req, res) => {
       .end('<!doctype html><title>news</title><script>document.title = "inline ran"</script>');
     return;
   }
+  if (req.url?.startsWith('/fx/')) {
+    // Shared Phase 5 fixtures (tests/fixtures/pages); /fx/spa/two is the SPA's second view.
+    const path = new URL(req.url, 'http://x').pathname.slice(4);
+    const name = path.startsWith('spa') ? 'spa' : path;
+    try {
+      const body = readFileSync(new URL(`../fixtures/pages/${name}.html`, import.meta.url));
+      res.writeHead(200, { 'content-type': 'text/html' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+    return;
+  }
+  if (req.url === '/html-filter') {
+    res
+      .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      .end(
+        '<!doctype html><title>html</title><script>/* noadHtmlProbe */ document.title = "probe ran";</script>' +
+          '<p id="kept">café</p><div class="htmlad">ad</div><script>window.other = 1;</script>',
+      );
+    return;
+  }
+  if (req.url === '/r') {
+    res.writeHead(302, { location: `http://login.paypa1.test:${port}/login` }).end();
+    return;
+  }
+  if (req.url === '/login') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(
+      `<!doctype html><title>Log in</title><script src="http://cdn.other.test:${port}/lib.js"></script>
+       <form action="http://collector.test:${port}/post"><input type="password"></form>`,
+    );
+    return;
+  }
   if (req.url === '/cosmetic') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(COSMETIC_PAGE);
     return;
@@ -75,6 +124,37 @@ const server = createServer((req, res) => {
   }
 });
 let port = 0;
+/** HTTPS with a self-signed certificate for secure.test (Phase 6 TLS details). */
+let httpsPort = 0;
+const tlsServer = (() => {
+  const dir = mkdtempSync(`${tmpdir()}/noad-tls-`);
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '2',
+      '-subj',
+      '/CN=secure.test/O=NoAd Test',
+      '-addext',
+      'subjectAltName=DNS:secure.test',
+      '-keyout',
+      `${dir}/key.pem`,
+      '-out',
+      `${dir}/cert.pem`,
+    ],
+    { stdio: 'ignore' },
+  );
+  return createHttpsServer(
+    { key: readFileSync(`${dir}/key.pem`), cert: readFileSync(`${dir}/cert.pem`) },
+    (_req, res) =>
+      res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>secure</title>'),
+  );
+})();
 let ff: Firefox;
 /** Window handles: a web-page tab and an extension-page tab (for RPC). */
 let webTab = '';
@@ -142,6 +222,8 @@ async function site(path = '/'): Promise<void> {
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, resolve));
   port = (server.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => tlsServer.listen(0, resolve));
+  httpsPort = (tlsServer.address() as AddressInfo).port;
   const out = mkdtempSync(`${tmpdir()}/noad-ff-`);
   execFileSync(
     `${root}node_modules/.bin/web-ext`,
@@ -156,6 +238,8 @@ before(async () => {
       // Optional-permission requests resolve without a doorhanger (test-only pref).
       'extensions.webextOptionalPermissionPrompts': false,
       'network.dns.localDomains': HOSTS.join(','),
+      // Sub-millisecond timers for the content-script budget (Firefox rounds to 1 ms by default).
+      'privacy.reduceTimerPrecision': false,
       'network.proxy.type': 0,
       'dom.security.https_first': false,
       'browser.shell.checkDefaultBrowser': false,
@@ -176,6 +260,7 @@ before(async () => {
 after(async () => {
   await ff?.quit();
   server.close();
+  tlsServer.close();
 });
 
 void test('onboarding grants site access', async () => {
@@ -198,10 +283,10 @@ void test('Medium blocks ads and trackers with the full engine and strips tracki
   assert.equal(await loadScript(TRACKER()), 'blocked');
   assert.equal(await loadScript(LIB()), 'loaded');
 
-  // uBO Privacy: $removeparam=gclid on the page request itself.
-  await site('/landing?gclid=abc&id=1');
+  // URL cleaning (NoAd's list and uBO Privacy): $removeparam on the page request itself.
+  await site('/landing?gclid=abc&utm_source=x&id=1&utm_medium=y');
   assert.ok(hits.includes('news.test/landing?id=1'), hits.join('\n'));
-  assert.ok(!hits.some((h) => h.includes('gclid')));
+  assert.ok(!hits.some((h) => h.includes('gclid') || h.includes('utm_')));
   assert.equal(await ff.url(), `http://news.test:${port}/landing?id=1`);
 });
 
@@ -246,8 +331,9 @@ void test('statistics count the blocks', async () => {
     topDomains: { domain: string; count: number }[];
   };
   const o = await rpc<Overview>('stats.overview');
-  // Blocked above: ads 1, 2, 5, 7 and the tracker once (the aggressive-mode lib counts as other).
-  assert.equal(o.total.ads, 4);
+  // Blocked above: ads 1, 2, 5, 7, the doubleclick.net page (EasyList) and the tracker once
+  // (the aggressive-mode lib counts as other).
+  assert.equal(o.total.ads, 5, JSON.stringify(o.total));
   assert.equal(o.total.trackers, 1);
   assert.deepEqual(o.topDomains[0], { domain: 'adserver.test', count: 4 });
 });
@@ -293,7 +379,7 @@ void test('list analysis covers the bundled lists', async () => {
     totalUnique: number;
   }>('lists.intelligence');
   assert.deepEqual(intel.notAnalysed, []);
-  assert.equal(intel.lists.length, 11);
+  assert.equal(intel.lists.length, 14);
   assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
 });
 
@@ -599,4 +685,234 @@ void test('blocked page: the reason, proceed once; domain check; CNAME setting',
   assert.equal(await loadScript(`${LIB()}?c1`), 'loaded');
   assert.equal(await loadScript(`${AD()}?c2`), 'blocked');
   await protect('protection.update', { cnameUncloak: false });
+});
+
+void test('HTML filtering removes elements before the page parses them', async () => {
+  const imported = await rpc<{ overview: { lists: { id: string; kind: string }[] } }>('lists.importCustom', {
+    title: 'HTML rules',
+    text: ['news.test##^script:has-text(noadHtmlProbe)', 'news.test$$div[class="htmlad"]'].join('\n'),
+  });
+  await protect('protection.get', undefined);
+  const state = () =>
+    ff.run<{ title: string; ad: boolean; kept: string | null; other: unknown }>(
+      `return { title: document.title, ad: document.querySelector('.htmlad') !== null,
+        kept: document.getElementById('kept')?.textContent ?? null, other: window.wrappedJSObject?.other ?? window.other };`,
+    );
+  await site('/html-filter');
+  const s = await state();
+  assert.equal(s.title, 'html'); // the probe script was removed, so it never ran
+  assert.equal(s.ad, false);
+  assert.equal(s.kept, 'café');
+
+  // A paused site is not filtered.
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: true });
+  await site('/html-filter');
+  assert.equal((await state()).title, 'probe ran');
+  await protect('protection.pauseSite', { hostname: 'news.test', paused: false });
+  const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
+  await rpc('lists.removeCustom', { id: custom.id });
+  await protect('protection.get', undefined);
+  await site('/html-filter');
+  assert.equal((await state()).title, 'probe ran');
+});
+
+void test('Phase 5 fixtures: overlays, scrolling, consent, false positives, SPA, paywall note, budget', async () => {
+  const shown = (id: string) =>
+    ff.run<boolean>(
+      'const el = document.getElementById(args[0]); return el !== null && el.getClientRects().length > 0;',
+      id,
+    );
+  const overflowY = () => ff.run<string>('return getComputedStyle(document.body).overflowY;');
+  const until = async <T>(get: () => Promise<T>, want: T, what: string) => {
+    let got: T | undefined;
+    for (let i = 0; i < 60; i++) {
+      got = await get();
+      if (got === want) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(got, want, what);
+  };
+  const fx = (path: string) => `http://news.test:${port}/fx/${path}`;
+
+  await protect('protection.update', { mode: 'strong' });
+  await ff.switchTo(webTab);
+  await ff.goto(fx('overlays'));
+  await until(() => shown('onetrust-banner-sdk'), false, 'cookie banner');
+  await until(() => shown('newsletter_popup'), false, 'newsletter modal');
+  assert.equal(await shown('sticky'), false);
+  for (const id of ['header', 'article', 'recipe', 'newsletter-archive'])
+    assert.equal(await shown(id), true, id);
+  await until(overflowY, 'auto', 'scrolling given back');
+  assert.equal(await ff.run<string | null>('return document.documentElement.dataset.consent ?? null;'), null);
+
+  await ff.goto(fx('dialog'));
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(await shown('login'), true);
+  assert.equal(await overflowY(), 'hidden');
+
+  await ff.goto(fx('spa'));
+  await ff.run('document.getElementById("go").click();');
+  await until(() => shown('two'), true, 'SPA view');
+  assert.ok((await ff.url()).endsWith('/spa/two'));
+  await until(() => shown('spa-sticky'), false, 'SPA sticky ad');
+  await until(() => shown('spa-generic'), false, 'SPA generic ad');
+  assert.equal(await shown('spa-recipe'), true);
+  await protect('protection.update', { mode: 'medium' });
+
+  type Info = { paywall: boolean; contentCost: { frameId: number; ms: number }[] };
+  const info = async (url: string) => {
+    const tabId = await (async () => {
+      await ff.switchTo(extTab);
+      return ff.run<number>(
+        'return (await browser.tabs.query({})).find((t) => t.url?.startsWith(args[0]))?.id ?? -1;',
+        url,
+      );
+    })();
+    return rpc<Info>('page.info', { tabId });
+  };
+  await ff.switchTo(webTab);
+  await ff.goto(fx('article'));
+  await until(async () => (await info(fx('article'))).paywall, true, 'paywall mark');
+
+  const costs: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    await ff.switchTo(webTab);
+    await ff.goto(`${fx('idle')}?${i}`);
+    await until(async () => (await info(fx('idle'))).contentCost.length, 1, 'cost report');
+    costs.push((await info(fx('idle'))).contentCost[0]!.ms);
+  }
+  const cold = costs.shift()!;
+  costs.sort((a, b) => a - b);
+  console.error(`[e2e] content-script cost, idle page (ms): first load ${cold}; then ${costs.join(', ')}`);
+  // Firefox budget: < 5 ms (ARCHITECTURE §10; content scripts start cold on every page there).
+  assert.ok(costs[2]! < 5, `median ${costs[2]} ms`);
+});
+
+void test('Phase 6: a phishing site opens the blocked page with a security warning', async () => {
+  await ff.switchTo(webTab);
+  await ff.goto(`http://${PHISHING_HOST}:${port}/login`).catch(() => undefined);
+  let url = '';
+  for (let i = 0; i < 50 && !url.includes('/blocked.html'); i++) {
+    url = await ff.url();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(url.startsWith(`${EXT}/blocked.html`), url);
+  let warning: string | null = null;
+  for (let i = 0; i < 50 && warning === null; i++) {
+    warning = await ff.run<string | null>(
+      `return document.querySelector('[data-testid="blocked-threat"]')?.textContent ?? null;`,
+    );
+    if (warning === null) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(warning ?? '', /Phishing URL Blocklist/);
+  assert.ok(!hits.some((h) => h.startsWith(PHISHING_HOST)), 'the phishing site was reached');
+  const o = await rpc<{ total: { threats: number } }>('stats.overview');
+  assert.ok(o.total.threats >= 1, `threats: ${o.total.threats}`);
+});
+
+void test('Phase 6: page guards and the browser privacy settings', async () => {
+  await protect('privacy.update', { blockNotificationPrompts: true, fingerprintGuard: true });
+  const view = await rpc<{ guardStatus: { state: string } }>('privacy.get');
+  assert.equal(view.guardStatus.state, 'active');
+  const probe = () =>
+    ff.run<{ permission: string; cores: number; canvas: string[]; native: string }>(`
+      const w = window.wrappedJSObject ?? window;
+      const wc = w.document.createElement('canvas');
+      wc.width = 120; wc.height = 40;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#f60'; wctx.fillRect(0, 0, 120, 40);
+      wctx.fillStyle = '#069'; wctx.font = '16px sans-serif'; wctx.fillText('NoAd fingerprint', 4, 24);
+      return {
+        permission: w.Notification.permission,
+        cores: w.navigator.hardwareConcurrency,
+        canvas: [wc.toDataURL(), wc.toDataURL()],
+        native: w.Function.prototype.toString.call(w.HTMLCanvasElement.prototype.toDataURL),
+      };`);
+  let p = await (async () => {
+    for (let i = 0; i < 20; i++) {
+      await site(`/guard?${i}`);
+      const r = await probe();
+      if (r.cores === 4) return r;
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    throw new Error('the fingerprint guard did not run');
+  })();
+  assert.equal(p.permission, 'denied');
+  assert.equal(p.canvas[0], p.canvas[1]);
+  assert.match(p.native, /\[native code\]/);
+  const first = p.canvas[0];
+  await site('/guard?next');
+  p = await probe();
+  assert.notEqual(p.canvas[0], first);
+
+  // The browser's own settings, after the user allows the privacy permission.
+  await ff.switchTo(extTab);
+  await ff.run(`location.href = '${EXT}/dashboard.html#privacy';`);
+  for (let i = 0; i < 50; i++) {
+    if (
+      await ff.run<boolean>('return document.querySelector(\'[data-testid="privacy-permission"]\') !== null;')
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ff.click('[data-testid="privacy-permission"]');
+  let ids: string[] = [];
+  for (let i = 0; i < 50 && ids.length === 0; i++) {
+    ids = (await rpc<{ browser: { id: string }[] }>('privacy.get')).browser.map((s) => s.id);
+    if (ids.length === 0) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(ids.includes('webrtc') && ids.includes('resistFingerprinting'), ids.join(','));
+  await rpc('privacy.setBrowser', { id: 'webrtc', value: 'default_public_interface_only' });
+  assert.equal(
+    await ff.run<string>('return (await browser.privacy.network.webRTCIPHandlingPolicy.get({})).value;'),
+    'default_public_interface_only',
+  );
+  await rpc('privacy.setBrowser', { id: 'webrtc', value: null });
+  await protect('privacy.update', { blockNotificationPrompts: false, fingerprintGuard: false });
+});
+
+void test('Phase 6: site security report, redirects and TLS details', async () => {
+  type Site = {
+    findings: { code: string; confidence: string }[];
+    page: { passwordForms: number; thirdPartySites: string[] } | null;
+    redirects: { chain: string[] } | null;
+    tls: { protocol: string | null; subject: string | null; state: string } | null;
+    tlsSupported: boolean;
+    score: { score: number; items: { id: string }[] };
+  };
+  const tabId = async (pattern: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<number>('return (await browser.tabs.query({ url: args[0] }))[0]?.id ?? -1;', pattern);
+  };
+  const report = async (pattern: string, ready: (s: Site) => boolean): Promise<Site> => {
+    const id = await tabId(pattern);
+    for (let i = 0; i < 60; i++) {
+      const s = await rpc<Site | null>('security.site', { tabId: id });
+      if (s && ready(s)) return s;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error(`no security report for ${pattern}`);
+  };
+
+  await ff.switchTo(webTab);
+  await ff.goto(`http://go.test:${port}/r`);
+  const s = await report(`http://login.paypa1.test/*`, (x) => x.page !== null);
+  const codes = s.findings.map((f) => `${f.code}:${f.confidence}`);
+  for (const c of ['homograph-brand:high', 'password-over-http:high', 'password-on-lookalike:high'])
+    assert.ok(codes.includes(c), codes.join(','));
+  assert.deepEqual(s.redirects?.chain, [
+    `http://go.test:${port}/r`,
+    `http://login.paypa1.test:${port}/login`,
+  ]);
+  assert.ok(s.page?.thirdPartySites.includes('other.test'), JSON.stringify(s.page));
+  assert.ok(s.tlsSupported);
+  assert.equal(s.tls, null);
+
+  // TLS details from webRequest.getSecurityInfo.
+  await ff.switchTo(webTab);
+  await ff.goto(`https://secure.test:${httpsPort}/`);
+  const t = await report(`https://secure.test/*`, (x) => x.tls !== null);
+  assert.match(t.tls?.protocol ?? '', /^TLSv1\.[23]$/);
+  assert.equal(t.tls?.subject, 'NoAd Test');
+  assert.ok(['secure', 'weak', 'broken', 'insecure'].includes(t.tls?.state ?? ''));
 });

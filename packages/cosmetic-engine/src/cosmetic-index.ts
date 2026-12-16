@@ -7,7 +7,12 @@ import { type CosmeticExemptions, FilterEngine, domainKeyList } from '@noad/filt
 import { parseNetworkFilter } from '@noad/rule-parser';
 import type { NetworkRule } from '@noad/shared-types';
 import type { CosmeticBundle, CosmeticEntry } from './bundle.ts';
-import type { ProceduralFilter } from './procedural.ts';
+import type { ProceduralFilter, ProceduralSelector } from './procedural.ts';
+
+/** One HTML filter: its rule body (for reports) and the selector to remove. */
+export interface HtmlFilter extends ProceduralSelector {
+  key: string;
+}
 
 /** What one page (frame) gets. Hide and style rules become one stylesheet. */
 export interface PageCosmetics {
@@ -152,6 +157,25 @@ export class CosmeticIndex {
       generic.forEach(take);
       for (const s of this.#high) if (!except.has(`hide\n${s}`)) out.hide.push(s);
       out.generic = this.#low.size > 0;
+    }
+    return out;
+  }
+
+  /**
+   * HTML filters (Firefox) for a document: removed from its HTML before the
+   * page parses it. `$elemhide` and `$specifichide` turn them off, as do
+   * matching `#@#^` exceptions.
+   */
+  html(pageUrl: string, hostname: string): HtmlFilter[] {
+    const ex = this.exemptions(pageUrl);
+    if (ex.elemhide || ex.specifichide) return [];
+    const { rules, except } = this.#scoped(hostname);
+    const out: HtmlFilter[] = [];
+    const seen = new Set<string>();
+    for (const e of rules) {
+      if (e.k !== 'html' || e.d === undefined || Array.isArray(e.d) || seen.has(e.key)) continue;
+      seen.add(e.key);
+      if (!except.has(`html\n${e.key}`)) out.push({ key: e.key, css: e.d.css, tasks: e.d.tasks });
     }
     return out;
   }

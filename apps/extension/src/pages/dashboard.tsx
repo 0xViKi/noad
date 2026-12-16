@@ -15,6 +15,8 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { DnsPage } from './dns.tsx';
+import { PrivacyPage } from './privacy.tsx';
+import { SecurityPage } from './security.tsx';
 import { ListsPage } from './lists.tsx';
 import { LoggerPage } from './logger.tsx';
 import { ProfilesPage } from './profiles.tsx';
@@ -307,6 +309,8 @@ const SECTIONS = [
   { id: 'lists', label: 'Filter lists' },
   { id: 'sites', label: 'Sites' },
   { id: 'profiles', label: 'Profiles' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'security', label: 'Security' },
   { id: 'dns', label: 'DNS' },
   { id: 'logger', label: 'Logger' },
 ] as const;
@@ -364,6 +368,10 @@ function Dashboard() {
             <SitesPage />
           ) : section === 'profiles' ? (
             <ProfilesPage />
+          ) : section === 'privacy' ? (
+            <PrivacyPage />
+          ) : section === 'security' ? (
+            <SecurityPage />
           ) : section === 'dns' ? (
             <DnsPage />
           ) : section === 'logger' ? (

@@ -17,14 +17,18 @@ import {
   watchDnrBlocks,
 } from '@noad/browser-adapters';
 import {
-  AGGRESSIVE_RULES,
+  generatedList,
   blockCategory,
   isCatalogList,
+  listCategory,
   listOfRuleset,
   trustsScriptlets,
 } from '@noad/catalog';
+import { filterHtml } from '@noad/cosmetic-engine/html';
+import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
   BlockedPageService,
+  PageReports,
   CosmeticService,
   type DnrRuleInfo,
   RequestLogger,
@@ -98,7 +102,7 @@ function loadList(id: string): Promise<string> {
 
 async function listVersion(id: string): Promise<string> {
   // The engine build id makes a parser or engine change invalidate every cached segment.
-  if (id === AGGRESSIVE_RULES.id) return __NOAD_ENGINE_BUILD__;
+  if (generatedList(id)) return __NOAD_ENGINE_BUILD__;
   return `${__NOAD_ENGINE_BUILD__}:${await listManager.activeSha(listSource(id))}`;
 }
 
@@ -248,6 +252,25 @@ function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
       if (logger.capturing) logger.decision(details, decision, topHost);
     },
     ...(t === 'firefox' && resolveCname ? { resolveCname } : {}),
+    ...(t === 'firefox'
+      ? {
+          htmlFilter: async (details: WebRequestDetails) => {
+            const filters = await cosmetics.htmlFilters({
+              tabId: details.tabId,
+              frameId: details.frameId,
+              url: details.url,
+              tabUrl: details.type === 'main_frame' ? details.url : details.frameAncestors?.at(-1)?.url,
+            });
+            if (filters.length === 0) return null;
+            return (html: string) => {
+              const r = filterHtml(html, filters);
+              if (r === null) return null;
+              logger.htmlFiltered(details, r.removed, r.rules);
+              return r.html;
+            };
+          },
+        }
+      : {}),
     onCnameBlock: (details, decision, cname, topHost) => {
       if (decision.decidedBy) recordBlock(details.tabId, details.url, decision.decidedBy.rule.origin.listId);
       if (logger.capturing) logger.cnameBlock(details, decision, cname, topHost);
@@ -271,7 +294,7 @@ const dnrBackend =
 // compiled here (and cached per version) for downloaded and custom lists.
 const COSMETIC_PREFIX = 'cosmetic/';
 async function loadBundle(id: string): Promise<CosmeticBundle> {
-  if (id === AGGRESSIVE_RULES.id) return emptyBundle(id);
+  if (generatedList(id)) return emptyBundle(id);
   const st = await listManager.state(id);
   if (st.active === null) {
     if (!isCatalogList(id)) return emptyBundle(id); // custom list not downloaded yet
@@ -498,10 +521,11 @@ if (target === 'chromium-full') {
   poller.request();
 }
 
+const configRepo = new ConfigRepository(browserStorageArea(api.storage.local));
 startBackground({
   api,
   target,
-  config: new ConfigRepository(browserStorageArea(api.storage.local)),
+  config: configRepo,
   env,
   backend,
   stats,
@@ -510,4 +534,12 @@ startBackground({
   logger,
   blocked,
   dnsCheck,
+  // Download checks: is the download host on an enabled threat list?
+  threatList: async (host) => {
+    const { config } = await configRepo.load();
+    const { page } = await dnsCheck(host, config);
+    const id = page.outcome === 'blocked' ? (page.reason?.listId ?? null) : null;
+    return id !== null && listCategory(id) === 'security' ? id : null;
+  },
+  pages: new PageReports(),
 });

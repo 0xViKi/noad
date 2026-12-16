@@ -72,13 +72,23 @@ Progress:
 - P5.5a: done. Per-site settings (config v4): block scripts (with a page CSP), images, frames, third-party requests; cosmetic toggle; denylist; temporary pauses ended by an alarm; reset. Tier 2 in the engine (Firefox, Chromium Full) and as DNR rules at priority 7000 (Chromium Standard, `topDomains` where supported). Popup "Site settings" and Dashboard → Sites.
 - P5.5b: done. Config v5. Protection profiles (mode, lists, Allowlist-only; applied by hand, "changed since applied" shown) and site profiles (named site settings given to sites, resolved before enforcement). Allowlist-only blocks third-party requests except to trusted hosts (engine; one DNR rule at 7000). Dashboard → Profiles, profile choice in Sites and the popup, JSON export and import.
 - P5.5c: done. Config v6 (`cnameUncloak`). NoAd's blocked page with the reason and "Proceed once" (engine: redirect; Chromium Standard: swapped in after the browser's error page when NoAd's DNR rule matched; a per-tab session allow rule at priority 8000). Dashboard → DNS: the four layers, a domain check (`dns.check`), most-blocked domains, hosts lists, the CNAME switch. CNAME uncloaking on Firefox (`dns.resolve`, cached, same-site names ignored).
-- Next: P5.5d HTML filtering (Firefox); P5.5e banner and overlay fixtures, content-script performance budget.
+- P5.5d: done. HTML filtering on Firefox: `##^` and AdGuard `$$` rules compiled into the Firefox bundles (format 2), looked up per document, applied with `filterResponseData` and `DOMParser` (inert); exceptions, pause, cosmetic-off sites and `$elemhide`/`$specifichide` respected; charset handling and a 16 MiB cap; logger note. Permission `webRequestFilterResponse`.
+- P5.5e: done. Shared fixtures (`tests/fixtures/pages`): cookie banner, newsletter modal, sticky ad, look-alike content, a site's own dialog, SPA navigation, paywall markup, idle and busy pages; Chromium and Firefox tests. Scroll restore after a hidden overlay (Strong, Aggressive). Paywall note in the popup. Content scripts measure and report their own cost (`page.report`, `page.info`); the full rescan at DOMContentLoaded was removed. Budget: Chromium 1.3 ms median (< 2 ms); Firefox 4.0 ms, budget revised to < 5 ms.
+
+Phase 5 exit check (2026-12-16): fixtures for banners, modals, sticky overlays, SPA navigation and false positives pass on Chromium 158 and Firefox 162 ✅ (Chrome itself is covered by the Chromium build; Chrome for Testing was used for Chromium Full in P3/P4). Content-script cost within budget ✅ (Firefox budget revised, recorded in ARCHITECTURE §10). Phase 5 is complete.
 
 ## Phase 6: Privacy and security
 
 URL cleaning. Privacy API controls. Permission audit. Threat feeds (URLhaus etc.) through the safe pipeline. Lookalike, IDN and login heuristics with confidence. Redirect-chain analysis. Download checks. TLS info (Firefox). Privacy-score methodology document plus implementation.
 
 Exit: unit tests for heuristics, including a false-positive corpus. The score methodology is documented and every score shows its breakdown.
+
+- P6.1: done. Threat lists (URLhaus and phishing domain editions in every mode, NoCoin from Medium) through the safe update pipeline, a security warning on the blocked page, a "Threats" statistic; NoAd's built-in tracking-parameter list (generated lists), `$removeparam` merged per condition for DNR. Host permission `malware-filter.gitlab.io`.
+- P6.2: done. Config v7. Dashboard → Privacy: the browser's own privacy settings with the optional `privacy` permission (locked settings shown, "Browser default"); opt-in notification-prompt blocking and fingerprint guard as MAIN-world scripts registered at `document_start`, not on paused sites.
+- P6.3: done. `security-engine`: look-alike host names, login-page, redirect-chain and download heuristics, each finding with a confidence level; an attack corpus and a false-positive corpus of 664 legitimate host names.
+- P6.4: done. Site security report (popup card, Dashboard → Security), privacy score with breakdown (`docs/PRIVACY_SCORE.md`), current-site permission audit (Permissions API; `contentSettings` not needed), Firefox TLS details, redirect chains, "Check an address", download checks with the optional `downloads` permission.
+
+Phase 6 exit check (2026-12-16): unit tests for every heuristic, with a false-positive corpus (zero medium or high findings on 664 legitimate hosts) ✅. Score method documented in `docs/PRIVACY_SCORE.md`; every score in the popup and dashboard shows its deductions and the inputs it could not measure ✅. Browser tests on Chromium 158 and Firefox 162 ✅. Phase 6 is complete.
 
 ## Phase 7: Reader Mode
 

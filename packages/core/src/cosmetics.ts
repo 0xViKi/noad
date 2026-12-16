@@ -15,7 +15,7 @@ import type {
 } from '@noad/browser-adapters';
 import { isSitePaused } from '@noad/browser-adapters';
 import { type ListSelection, DEFAULT_SELECTION, engineListIds } from '@noad/catalog';
-import { type CosmeticBundle, CosmeticIndex, hideCss } from '@noad/cosmetic-engine';
+import { type CosmeticBundle, CosmeticIndex, type HtmlFilter, hideCss } from '@noad/cosmetic-engine';
 import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
 import {
   type BackendStatus,
@@ -42,7 +42,7 @@ interface ScriptingApi {
   }): Promise<unknown>;
 }
 
-type FrameTarget = { tabId: number; frameId: number; url: string; tabUrl?: string | undefined };
+export type FrameTarget = { tabId: number; frameId: number; url: string; tabUrl?: string | undefined };
 
 export interface CosmeticServiceDeps {
   api: ExtensionApi;
@@ -283,6 +283,16 @@ export class CosmeticService {
     return calls.length;
   }
 
+  /**
+   * HTML filters (Firefox) for a document about to load: none while
+   * protection is off, on a paused site or one with cosmetic filtering off.
+   */
+  async htmlFilters(target: FrameTarget): Promise<HtmlFilter[]> {
+    const c = await this.#context(target);
+    if (c === null) return [];
+    return (await this.index()).html(c.url, c.host);
+  }
+
   forgetTab(tabId: number): void {
     this.#tabUrls.delete(tabId);
   }
@@ -302,7 +312,13 @@ export class CosmeticService {
       });
     }
     await this.#insert(c.tabId, c.frameId, css);
-    return { token, procedural: page.procedural, generic: page.generic };
+    const mode = this.#settings?.mode;
+    return {
+      token,
+      procedural: page.procedural,
+      generic: page.generic,
+      overlays: c.frameId === 0 && (mode === 'strong' || mode === 'aggressive'),
+    };
   }
 
   /** `cosmetic.generic`: injects low-generic rules for the classes and ids a frame reported. */
