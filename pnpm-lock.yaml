@@ -69,7 +69,32 @@ importers:
         specifier: ^10.10.0
         version: 10.10.0(jiti@2.7.0)
 
-  apps/cli: {}
+  apps/cli:
+    dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../../packages/filter-engine
+      '@noad/filter-list-manager':
+        specifier: workspace:*
+        version: link:../../packages/filter-list-manager
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../../packages/rule-compiler
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../../packages/rule-parser
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
+      '@noad/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
+      '@noad/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
 
   apps/dashboard: {}
 

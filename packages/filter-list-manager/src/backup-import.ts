@@ -8,7 +8,14 @@
  * JSON only, and every field is type-checked before use.
  */
 import { CATALOG, type CatalogEntry } from '@noad/catalog';
-import type { BackupImportItem, BackupImportPlan } from '@noad/shared-types';
+import {
+  type BackupImportItem,
+  type BackupImportPlan,
+  type Config,
+  type CustomList,
+  MAX_CUSTOM_LISTS,
+  MAX_PAUSED_SITES,
+} from '@noad/shared-types';
 import { ADGUARD_FILTERS, UBO_LISTS } from './import-sources.generated.ts';
 
 export class BackupImportError extends Error {
@@ -428,4 +435,83 @@ export function parseBackup(text: string): BackupImportPlan {
   throw new BackupImportError(
     'Unrecognised backup: NoAd reads uBlock Origin and AdGuard (browser extension) backups.',
   );
+}
+
+export interface ImportChoice {
+  lists: boolean;
+  customLists: readonly string[];
+  userRules: boolean;
+  pausedSites: boolean;
+}
+
+export interface AppliedImport {
+  config: Config;
+  /** Custom lists added by address (to download). */
+  newLists: CustomList[];
+  /** The custom list that holds the backup's own rules (text: `plan.userRules.text`). */
+  rulesList: CustomList | null;
+  /** Items added while applying (lists not added, and why). */
+  items: BackupImportItem[];
+}
+
+/**
+ * The settings after an import plan is applied (pure: the background then
+ * downloads and imports list text; the CLI writes a NoAd backup).
+ */
+export function applyImportPlan(
+  before: Config,
+  plan: BackupImportPlan,
+  choose: ImportChoice,
+  now: () => number,
+): AppliedImport {
+  const items: BackupImportItem[] = [];
+  const taken = new Set(before.lists.custom.map((c) => c.url).filter((u): u is string => u !== null));
+  const wanted = plan.customLists.filter((l) => choose.customLists.includes(l.url) && !taken.has(l.url));
+  const room = MAX_CUSTOM_LISTS - before.lists.custom.length - (choose.userRules && plan.userRules ? 1 : 0);
+  const adding = wanted.slice(0, Math.max(0, room));
+  for (const l of wanted.slice(adding.length)) {
+    items.push({
+      area: 'custom-lists',
+      source: l.title,
+      status: 'unsupported',
+      detail: `Not added: at most ${MAX_CUSTOM_LISTS} custom lists.`,
+    });
+  }
+  let n = now();
+  const ids = new Set(before.lists.custom.map((c) => c.id));
+  const nextId = () => {
+    let id = `custom-${(n++).toString(36)}`;
+    while (ids.has(id)) id = `custom-${(n++).toString(36)}`;
+    ids.add(id);
+    return id;
+  };
+  const newLists: CustomList[] = adding.map((l) => ({
+    id: nextId(),
+    title: l.title.slice(0, 100) || 'Imported list',
+    url: l.url,
+    enabled: true,
+    addedAt: now(),
+  }));
+  const rulesList: CustomList | null =
+    choose.userRules && plan.userRules && room > 0
+      ? { id: nextId(), title: plan.userRules.title, url: null, enabled: true, addedAt: now() }
+      : null;
+
+  let next = before;
+  if (choose.lists && plan.catalogLists.length > 0) {
+    next = {
+      ...next,
+      protection: { ...next.protection, mode: plan.mode },
+      lists: { ...next.lists, disabled: [...plan.turnOff].sort() },
+    };
+  }
+  if (choose.pausedSites && plan.pausedSites.length > 0) {
+    const sites = [...new Set([...next.protection.pausedSites, ...plan.pausedSites])].sort();
+    if (sites.length > MAX_PAUSED_SITES) throw new Error(`At most ${MAX_PAUSED_SITES} sites can be paused.`);
+    next = { ...next, protection: { ...next.protection, pausedSites: sites } };
+  }
+  const custom = [...newLists, ...(rulesList ? [rulesList] : [])];
+  if (custom.length > 0)
+    next = { ...next, lists: { ...next.lists, custom: [...next.lists.custom, ...custom] } };
+  return { config: next, newLists, rulesList, items };
 }

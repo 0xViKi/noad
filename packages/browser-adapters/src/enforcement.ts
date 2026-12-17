@@ -57,6 +57,7 @@ import type {
   ResourceType,
   RuleBudget,
 } from '@noad/shared-types';
+import { listLayer } from '@noad/shared-types';
 import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
 import { getHostAccess } from './permissions.ts';
@@ -699,7 +700,7 @@ export class WebRequestBackend implements EnforcementBackend {
 
   /** Cache key of a list's segment: list version, parse environment and format all matter. */
   #segmentKey(id: string, version: string): string {
-    return `seg/${id}/${version}/${this.#opts.target}-${this.#flavour}/${SEGMENT_FORMAT_VERSION}`;
+    return `seg/${id}/${version}/${this.#opts.target}-${this.#flavour}/${SEGMENT_FORMAT_VERSION}/${listLayer(id)}`;
   }
 
   /** A list's segment: from the cache when it is current, else parsed, compiled and cached. */
@@ -726,11 +727,11 @@ export class WebRequestBackend implements EnforcementBackend {
     const env = defaultPreprocessorEnv(target, this.#flavour);
     const rules: NetworkRule[] = parseList(await text(), {
       listId: id,
-      layer: 'subscription',
+      layer: listLayer(id),
       env,
       maxDiagnostics: 0,
     }).network;
-    const segment = compileSegment(id, 'subscription', rules);
+    const segment = compileSegment(id, listLayer(id), rules);
     if (cache && key !== null) {
       const buf = serializeSegment(segment);
       void (async () => {

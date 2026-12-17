@@ -16,6 +16,7 @@ import {
   type DomainUse,
   domainRuleFor,
   getExtensionApi,
+  getHostAccess,
   watchDnrBlocks,
 } from '@noad/browser-adapters';
 import {
@@ -521,7 +522,12 @@ async function simulateRules(
     source = 'browser';
   } else {
     const extra = draft ? compileChromium([], {}, draft) : [];
-    outcome = matchDnr([...rules, ...extra], dreq);
+    // Chromium applies redirect rules only with access to the site.
+    const access = (await getHostAccess(api)).allSites;
+    outcome = matchDnr(
+      [...rules, ...extra].filter((x) => access || x.action.type !== 'redirect'),
+      dreq,
+    );
   }
   const r = outcome.rule;
   const info =

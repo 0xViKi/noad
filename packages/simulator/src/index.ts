@@ -35,6 +35,7 @@ import {
   type SimRule,
   type SimTarget,
   type SimulationResult,
+  listLayer,
 } from '@noad/shared-types';
 
 export type EngineTarget = 'firefox' | 'chromium-full';
@@ -48,16 +49,16 @@ export interface ListSource {
 }
 
 /** Same environment the extension parses with for each build. */
-function envFor(target: SimTarget): ReturnType<typeof defaultPreprocessorEnv> {
+export function envFor(target: SimTarget): ReturnType<typeof defaultPreprocessorEnv> {
   const flavour: EngineFlavour = target === 'chromium-standard' ? 'dnr' : 'webrequest';
   return defaultPreprocessorEnv(target === 'firefox' ? 'firefox' : 'chromium', flavour);
 }
 
-/** Network rules of one subscription list, as the given build reads it. */
+/** Network rules of one list, as the given build reads it ("My filters" in the user tiers). */
 export function parseNetwork(source: ListSource, target: SimTarget): NetworkRule[] {
   return parseList(source.text, {
     listId: source.id,
-    layer: 'subscription',
+    layer: listLayer(source.id),
     env: envFor(target),
     maxDiagnostics: 0,
   }).network;
@@ -90,7 +91,7 @@ export function buildEngine(
   target: EngineTarget,
   draft?: Draft,
 ): FilterEngine {
-  const segments = sources.map((s) => compileSegment(s.id, 'subscription', parseNetwork(s, target)));
+  const segments = sources.map((s) => compileSegment(s.id, listLayer(s.id), parseNetwork(s, target)));
   if (draft && draft.rules.length > 0) segments.push(compileSegment(DRAFT_LIST_ID, 'user', draft.rules));
   return new FilterEngine(segments, true);
 }
@@ -151,6 +152,11 @@ export function compileChromium(
   // Draft rules act as "My filters" (dynamic rules); their ruleset id is `draft`.
   if (draft && draft.rules.length > 0) compile(DRAFT_LIST_ID, draft.rules);
   return out;
+}
+
+/** Compile options for one list, as the build uses them (limits, redirect resources, regex verdicts). */
+export function compileOptionsFor(listId: string, opts: ChromiumCompileOptions = {}): CompileOptions {
+  return { ...CHROMIUM_LIMITS, ...definedOnly(opts, listId) };
 }
 
 /** Options for one list: redirect resources as the build bundles them for it. */

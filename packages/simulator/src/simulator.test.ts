@@ -99,6 +99,22 @@ describe('simulate', () => {
   });
 });
 
+describe('My filters', () => {
+  it('are the user tiers: a user exception beats an $important list block', () => {
+    const lists = [
+      { id: 'easylist', text: '||ads.test^$important' },
+      { id: 'custom-myfilters', text: '@@||ads.test^' },
+    ];
+    const req = { url: 'https://ads.test/a.js', type: 'script' as const, initiator: 'https://n.test/' };
+    const v = engineVerdict(buildEngine(lists, 'firefox'), req);
+    expect(v).toMatchObject({
+      action: 'allow',
+      rule: { tier: 'user-exception', listId: 'custom-myfilters' },
+    });
+    expect(dnrVerdict(compileChromium(lists), req).action).toBe('allow');
+  });
+});
+
 describe('parts', () => {
   it('build once, ask many times', () => {
     const engine = buildEngine([LIST], 'firefox');

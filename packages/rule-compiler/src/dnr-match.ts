@@ -58,12 +58,7 @@ function hostOf(url: string | undefined): string | null {
   }
 }
 
-/** `host` is `domain` or a subdomain of it. */
-function under(host: string, domain: string): boolean {
-  return host === domain || host.endsWith(`.${domain}`);
-}
-
-const escapeRe = (s: string) => s.replace(/[.+?${}()[\]\\/]/g, '\\$&');
+const escapeRe = (s: string) => s.replace(/[.+?${}()[\]\\/|]/g, '\\$&');
 
 const urlFilterCache = new Map<string, RegExp>();
 
@@ -119,72 +114,215 @@ function methodOf(req: DnrRequest): string {
   return ['connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put'].includes(m) ? m : 'other';
 }
 
-/** Does one rule's condition match the request? */
-export function dnrConditionMatches(rule: DnrRule, req: DnrRequest): boolean {
-  const c = rule.condition;
+function better(a: SourcedDnrRule, b: SourcedDnrRule): number {
+  return (
+    b.priority - a.priority ||
+    ACTION_RANK[a.action.type] - ACTION_RANK[b.action.type] ||
+    // Chromium does not specify ties; a fixed order keeps answers stable.
+    (a.rulesetId ?? '').localeCompare(b.rulesetId ?? '') ||
+    a.id - b.id
+  );
+}
+
+/** Per-request facts, computed once. */
+interface Ctx {
+  url: string;
+  type: DnrResourceType;
+  method: string;
+  host: string;
+  /** The host and each parent domain (`a.b.c`, `b.c`, `c`). */
+  hostSuffixes: string[];
+  initiatorSuffixes: string[] | null;
+  topSuffixes: string[] | null;
+  thirdParty: boolean;
+}
+
+function suffixes(host: string | null): string[] | null {
+  if (host === null) return null;
+  const out = [host];
+  for (let i = host.indexOf('.'); i !== -1; i = host.indexOf('.', i + 1)) out.push(host.slice(i + 1));
+  return out;
+}
+
+function context(req: DnrRequest): Ctx | null {
   const host = hostOf(req.url);
-  if (host === null) return false;
-  const types = c.resourceTypes;
-  if (types) {
-    if (!types.includes(req.type)) return false;
-  } else if (c.excludedResourceTypes) {
-    if ((c.excludedResourceTypes as string[]).includes(req.type)) return false;
-  } else if (req.type === 'main_frame') {
+  if (host === null) return null;
+  const initiatorHost = hostOf(req.initiator);
+  const top = hostOf(req.topUrl ?? (req.type === 'main_frame' ? req.url : req.initiator));
+  return {
+    url: req.url,
+    type: req.type,
+    method: methodOf(req),
+    host,
+    hostSuffixes: suffixes(host)!,
+    initiatorSuffixes: suffixes(initiatorHost),
+    topSuffixes: suffixes(top),
+    thirdParty: initiatorHost !== null && registrableDomain(host) !== registrableDomain(initiatorHost),
+  };
+}
+
+/** A rule's condition in a form that is fast to test (domain lists as sets). */
+interface Prepared {
+  rule: SourcedDnrRule;
+  types: Set<string> | null;
+  excludedTypes: Set<string> | null;
+  methods: Set<string> | null;
+  excludedMethods: Set<string> | null;
+  requestDomains: Set<string> | null;
+  excludedRequestDomains: Set<string> | null;
+  initiatorDomains: Set<string> | null;
+  excludedInitiatorDomains: Set<string> | null;
+  topDomains: Set<string> | null;
+  excludedTopDomains: Set<string> | null;
+  url: RegExp | null;
+  /** False when the rule can never match (bad regex, tab ids). */
+  possible: boolean;
+}
+
+const setOf = (xs: readonly string[] | undefined): Set<string> | null => (xs ? new Set(xs) : null);
+const anyIn = (keys: readonly string[], set: Set<string>) => keys.some((k) => set.has(k));
+
+function prepare(rule: SourcedDnrRule): Prepared {
+  const c = rule.condition;
+  const caseSensitive = c.isUrlFilterCaseSensitive === true;
+  let url: RegExp | null = null;
+  let possible = c.tabIds === undefined; // session rules for one tab: not modelled
+  if (c.urlFilter !== undefined) url = urlFilterRegExp(c.urlFilter, caseSensitive);
+  else if (c.regexFilter !== undefined) {
+    url = regexOf(c.regexFilter, caseSensitive);
+    if (url === null) possible = false;
+  }
+  return {
+    rule,
+    types: setOf(c.resourceTypes),
+    excludedTypes: setOf(c.excludedResourceTypes),
+    methods: setOf(c.requestMethods),
+    excludedMethods: setOf(c.excludedRequestMethods),
+    requestDomains: setOf(c.requestDomains),
+    excludedRequestDomains: setOf(c.excludedRequestDomains),
+    initiatorDomains: setOf(c.initiatorDomains),
+    excludedInitiatorDomains: setOf(c.excludedInitiatorDomains),
+    topDomains: setOf(c.topDomains),
+    excludedTopDomains: setOf(c.excludedTopDomains),
+    url,
+    possible,
+  };
+}
+
+function matches(p: Prepared, x: Ctx): boolean {
+  if (!p.possible) return false;
+  if (p.types) {
+    if (!p.types.has(x.type)) return false;
+  } else if (p.excludedTypes) {
+    if (p.excludedTypes.has(x.type)) return false;
+  } else if (x.type === 'main_frame') {
     // Without resource types, every type except main_frame.
     return false;
   }
-  if (c.requestMethods && !(c.requestMethods as string[]).includes(methodOf(req))) return false;
-  if (c.excludedRequestMethods && (c.excludedRequestMethods as string[]).includes(methodOf(req)))
+  if (p.methods && !p.methods.has(x.method)) return false;
+  if (p.excludedMethods?.has(x.method)) return false;
+  if (p.requestDomains && !anyIn(x.hostSuffixes, p.requestDomains)) return false;
+  if (p.excludedRequestDomains && anyIn(x.hostSuffixes, p.excludedRequestDomains)) return false;
+  if (p.initiatorDomains && (x.initiatorSuffixes === null || !anyIn(x.initiatorSuffixes, p.initiatorDomains)))
     return false;
-  if (c.requestDomains && !c.requestDomains.some((d) => under(host, d))) return false;
-  if (c.excludedRequestDomains?.some((d) => under(host, d))) return false;
-  const initiatorHost = hostOf(req.initiator);
   if (
-    c.initiatorDomains &&
-    (initiatorHost === null || !c.initiatorDomains.some((d) => under(initiatorHost, d)))
+    x.initiatorSuffixes !== null &&
+    p.excludedInitiatorDomains &&
+    anyIn(x.initiatorSuffixes, p.excludedInitiatorDomains)
   )
     return false;
-  if (initiatorHost !== null && c.excludedInitiatorDomains?.some((d) => under(initiatorHost, d)))
+  const dt = p.rule.condition.domainType;
+  if (dt && (dt === 'thirdParty') !== x.thirdParty) return false;
+  if (p.topDomains && (x.topSuffixes === null || !anyIn(x.topSuffixes, p.topDomains))) return false;
+  if (x.topSuffixes !== null && p.excludedTopDomains && anyIn(x.topSuffixes, p.excludedTopDomains))
     return false;
-  if (c.domainType) {
-    const third = initiatorHost !== null && registrableDomain(host) !== registrableDomain(initiatorHost);
-    if ((c.domainType === 'thirdParty') !== third) return false;
-  }
-  if (c.topDomains || c.excludedTopDomains) {
-    const top = hostOf(req.topUrl ?? (req.type === 'main_frame' ? req.url : req.initiator));
-    if (c.topDomains && (top === null || !c.topDomains.some((d) => under(top, d)))) return false;
-    if (top !== null && c.excludedTopDomains?.some((d) => under(top, d))) return false;
-  }
-  if (c.tabIds) return false; // session rules for one tab: not modelled
-  const caseSensitive = c.isUrlFilterCaseSensitive === true;
-  if (c.urlFilter !== undefined && !urlFilterRegExp(c.urlFilter, caseSensitive).test(req.url)) return false;
-  if (c.regexFilter !== undefined) {
-    const re = regexOf(c.regexFilter, caseSensitive);
-    if (re === null || !re.test(req.url)) return false;
-  }
+  if (p.url && !p.url.test(x.url)) return false;
   return true;
 }
 
-function better(a: SourcedDnrRule, b: SourcedDnrRule): number {
-  return b.priority - a.priority || ACTION_RANK[a.action.type] - ACTION_RANK[b.action.type];
+/** The host a `||host^…` filter names exactly, if any (for the index). */
+function anchoredHost(filter: string | undefined): string | null {
+  if (filter === undefined || !filter.startsWith('||')) return null;
+  const m = /^\|\|([a-z0-9.-]+)(?:[\^/]|\|?$)/i.exec(filter);
+  return m ? m[1]!.toLowerCase() : null;
 }
 
-/** The outcome Chromium would give `req` under `rules`. */
-export function matchDnr(rules: readonly SourcedDnrRule[], req: DnrRequest): DnrOutcome {
-  const matched = rules.filter((r) => r.action.type !== 'allowAllRequests' && dnrConditionMatches(r, req));
-  // allowAllRequests: rules matching the request's frame (or the frame being loaded) allow it.
-  const frameUrl =
-    req.type === 'main_frame' || req.type === 'sub_frame' ? req.url : (req.frameUrl ?? req.initiator);
-  if (frameUrl !== undefined) {
-    const frameReq: DnrRequest = {
-      ...req,
-      url: frameUrl,
-      type: req.type === 'sub_frame' ? 'sub_frame' : 'main_frame',
-    };
-    for (const r of rules)
-      if (r.action.type === 'allowAllRequests' && dnrConditionMatches(r, frameReq)) matched.push(r);
+/**
+ * Rules prepared and indexed by request domain, so a request looks at a few
+ * hundred candidates instead of every rule.
+ */
+export class DnrMatcher {
+  readonly #byHost = new Map<string, Prepared[]>();
+  readonly #generic: Prepared[] = [];
+  readonly #allowAll: Prepared[] = [];
+
+  constructor(rules: readonly SourcedDnrRule[]) {
+    for (const rule of rules) {
+      const p = prepare(rule);
+      if (!p.possible) continue;
+      if (rule.action.type === 'allowAllRequests') {
+        this.#allowAll.push(p);
+        continue;
+      }
+      const keys =
+        rule.condition.requestDomains ??
+        (() => {
+          const h = anchoredHost(rule.condition.urlFilter);
+          return h === null ? null : [h];
+        })();
+      if (keys === null) this.#generic.push(p);
+      else
+        for (const k of keys) {
+          const list = this.#byHost.get(k);
+          if (list) list.push(p);
+          else this.#byHost.set(k, [p]);
+        }
+    }
   }
-  return rankDnr(matched);
+
+  match(req: DnrRequest): DnrOutcome {
+    const x = context(req);
+    if (x === null) return { action: 'none', rule: null, matched: [] };
+    const seen = new Set<Prepared>();
+    const matched: SourcedDnrRule[] = [];
+    const test = (p: Prepared, c: Ctx) => {
+      if (seen.has(p)) return;
+      seen.add(p);
+      if (matches(p, c)) matched.push(p.rule);
+    };
+    for (const s of x.hostSuffixes) for (const p of this.#byHost.get(s) ?? []) test(p, x);
+    for (const p of this.#generic) test(p, x);
+    // allowAllRequests: rules matching the request's frame (or the frame being loaded) allow it.
+    const frameUrl =
+      req.type === 'main_frame' || req.type === 'sub_frame' ? req.url : (req.frameUrl ?? req.initiator);
+    if (frameUrl !== undefined && this.#allowAll.length > 0) {
+      const fx = context({
+        ...req,
+        url: frameUrl,
+        type: req.type === 'sub_frame' ? 'sub_frame' : 'main_frame',
+      });
+      if (fx) for (const p of this.#allowAll) test(p, fx);
+    }
+    return rankDnr(matched);
+  }
+}
+
+/** Does one rule's condition match the request? */
+export function dnrConditionMatches(rule: DnrRule, req: DnrRequest): boolean {
+  const x = context(req);
+  return x !== null && matches(prepare(rule), x);
+}
+
+const matchers = new WeakMap<readonly SourcedDnrRule[], DnrMatcher>();
+
+/** Chromium's decision for one request (the matcher is kept per rules array). */
+export function matchDnr(rules: readonly SourcedDnrRule[], req: DnrRequest): DnrOutcome {
+  let m = matchers.get(rules);
+  if (!m) {
+    m = new DnrMatcher(rules);
+    matchers.set(rules, m);
+  }
+  return m.match(req);
 }
 
 /**

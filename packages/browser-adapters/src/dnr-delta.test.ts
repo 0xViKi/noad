@@ -94,7 +94,7 @@ describe('createDeltaProvider', () => {
     expect(text).toHaveBeenCalledTimes(1);
     version = 'v3';
     await delta('easylist');
-    expect([...cache.map.keys()]).toEqual(['dnrdelta/easylist/v3']);
+    expect([...cache.map.keys()]).toEqual(['dnrdelta/easylist/v3/subscription']);
   });
 
   it('treats every rule of a list without a ruleset as an addition', async () => {

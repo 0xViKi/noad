@@ -19,6 +19,9 @@ describe('DNR matching model', () => {
     expect(urlFilterRegExp('/Banner', true).test('https://a.test/banner')).toBe(false);
     expect(t('a.test^x', 'https://a.test/x')).toBe(true);
     expect(t('a.test^x', 'https://a.testax')).toBe(false);
+    // '|' inside the pattern is a plain character.
+    expect(t('/addyn|*|adtech;', 'https://a.test/addyn|3.0|adtech;x')).toBe(true);
+    expect(t('/addyn|*|adtech;', 'https://example.org/assets/app.js')).toBe(false);
   });
 
   it('applies conditions: types, domains, party, methods', () => {

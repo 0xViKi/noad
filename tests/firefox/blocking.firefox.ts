@@ -12,12 +12,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pngPixel } from '../fixtures/png.ts';
+import { corpusJsonl, parityCorpus } from '../parity/corpus.ts';
 import { Firefox } from './webdriver.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -1112,4 +1113,65 @@ void test('Phase 8: shortcut keys, "may be broken" signs, list recommendations',
   );
   await rpc('config.update', { recommendations: { enabled: false } });
   assert.equal((await rpc<View>('recommendations.get')).enabled, false);
+});
+
+void test('Phase 9: the CLI and the live engine decide the shared corpus alike; draft rules', async () => {
+  // The CLI reads the extension's own settings and local lists from a NoAd backup.
+  const dir = mkdtempSync(`${tmpdir()}/noad-parity-`);
+  const backup = await rpc('backup.export');
+  writeFileSync(`${dir}/backup.json`, JSON.stringify(backup));
+  const corpus = parityCorpus();
+  writeFileSync(`${dir}/corpus.jsonl`, corpusJsonl(corpus));
+  const out = execFileSync(
+    process.execPath,
+    [
+      `${root}dist/cli/noad.mjs`,
+      'test-url',
+      '--corpus',
+      `${dir}/corpus.jsonl`,
+      '--backup',
+      `${dir}/backup.json`,
+      '--target',
+      'firefox',
+    ],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  type V = { action: string; rule: string | null; list: string | null };
+  const cli = out
+    .trim()
+    .split('\n')
+    .map((l) => (JSON.parse(l) as { firefox: V }).firefox);
+  assert.equal(cli.length, corpus.length);
+  type Sim = { engine: { firefox?: { action: string; rule: { raw: string; listId: string } | null } } };
+  const differences: string[] = [];
+  const counts: Record<string, number> = {};
+  for (const [i, s] of corpus.entries()) {
+    const request = { url: s.url, type: s.type, ...(s.initiator ? { initiator: s.initiator } : {}) };
+    const e = (await rpc<Sim>('rules.simulate', { request })).engine.firefox;
+    assert.ok(e, 'the Firefox engine answers');
+    const c = cli[i]!;
+    counts[e.action] = (counts[e.action] ?? 0) + 1;
+    if (e.action !== c.action || (e.rule?.raw ?? null) !== c.rule || (e.rule?.listId ?? null) !== c.list) {
+      differences.push(
+        `${s.type} ${s.url}: extension ${e.action} ${e.rule?.raw ?? ''}, CLI ${c.action} ${c.rule ?? ''}`,
+      );
+    }
+  }
+  console.log(`parity (Firefox): ${corpus.length} requests`, counts);
+  assert.deepEqual(differences, []);
+  assert.ok((counts['block'] ?? 0) > 100);
+
+  // Draft rules: tested without saving, in the user tiers.
+  type Draft = Sim & { draft: { rules: number } | null };
+  const request = {
+    url: 'https://securepubads.g.doubleclick.net/tag/js/gpt.js',
+    type: 'script',
+    initiator: 'https://news.example.org/',
+  };
+  const d = await rpc<Draft>('rules.simulate', { request, draft: '@@||doubleclick.net^' });
+  assert.equal(d.engine.firefox?.action, 'allow');
+  assert.equal(d.draft?.rules, 1);
+  const again = await rpc<Sim>('rules.simulate', { request });
+  // Without the draft: blocked (EasyList redirects it to a neutered gpt.js).
+  assert.ok(['block', 'redirect'].includes(again.engine.firefox?.action ?? ''));
 });

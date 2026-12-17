@@ -21,3 +21,4 @@ export * from './noad-backup.ts';
 export * from './activity.ts';
 export * from './recommendations.ts';
 export * from './simulator.ts';
+export * from './export-parts.ts';

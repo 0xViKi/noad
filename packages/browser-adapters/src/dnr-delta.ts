@@ -13,6 +13,7 @@ import {
   regexesToCheck,
 } from '@noad/rule-compiler';
 import { trustsScriptlets } from '@noad/catalog';
+import { listLayer } from '@noad/shared-types';
 import { defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import { redirectPaths } from '@noad/scriptlets';
 import type { ExtensionApi } from './api.ts';
@@ -92,7 +93,8 @@ export function createDeltaProvider(o: DeltaProviderOptions): (listId: string) =
   return async (listId) => {
     const active = await o.activeVersion(listId);
     if (!active) return null;
-    const key = `${CACHE_PREFIX}${listId}/${active.version}`;
+    // The layer is in the key: "My filters" were once compiled as a subscription.
+    const key = `${CACHE_PREFIX}${listId}/${active.version}/${listLayer(listId)}`;
     const cached = await o.cache?.get(key).catch(() => undefined);
     if (cached) {
       try {
@@ -105,7 +107,7 @@ export function createDeltaProvider(o: DeltaProviderOptions): (listId: string) =
     const [text, staticRules] = await Promise.all([active.text(), o.loadStatic(listId)]);
     const { network } = parseList(text, {
       listId,
-      layer: 'subscription',
+      layer: listLayer(listId),
       env: defaultPreprocessorEnv('chromium', 'dnr'),
       maxDiagnostics: 0,
     });

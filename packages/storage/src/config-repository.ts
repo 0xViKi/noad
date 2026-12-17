@@ -104,6 +104,24 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
+/**
+ * Settings from a file (backup, CLI) brought to the current version and
+ * checked, as stored settings are. Throws a readable error otherwise.
+ */
+export function migrateConfigData(data: unknown): { config: Config; migratedFrom: number } {
+  const outcome = migrate(data, {
+    migrations: CONFIG_MIGRATIONS,
+    targetVersion: CONFIG_SCHEMA_VERSION,
+    schema: ConfigV10Schema,
+  });
+  if (outcome.status === 'ok') {
+    const from = (data as { schemaVersion: number }).schemaVersion;
+    return { config: outcome.value, migratedFrom: from };
+  }
+  if (outcome.status === 'newer') throw new Error('The file was made by a newer version of NoAd.');
+  throw new Error(`The file has no valid NoAd settings${'reason' in outcome ? `: ${outcome.reason}` : '.'}`);
+}
+
 export interface LoadedConfig {
   config: Config;
   diagnostics: Diagnostic[];
