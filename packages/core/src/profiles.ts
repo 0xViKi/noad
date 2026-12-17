@@ -24,7 +24,7 @@ import {
 import type { ConfigRepository } from '@noad/storage';
 
 export interface ProfileServiceDeps {
-  config: Pick<ConfigRepository, 'load' | 'transform'>;
+  config: Pick<ConfigRepository, 'load' | 'transform' | 'changeWithBackup'>;
   /** Enforces the stored settings again. */
   sync(): Promise<void>;
   now?: () => number;
@@ -55,8 +55,15 @@ export class ProfileService {
     }
   }
 
-  async #change(change: (c: Config) => Config, enforce: boolean): Promise<ProfilesView> {
-    const next = await this.#d.config.transform(change);
+  async #change(
+    change: (c: Config) => Config,
+    enforce: boolean,
+    restorePoint = false,
+  ): Promise<ProfilesView> {
+    // Bulk changes keep a restore point first (Dashboard → Import/Export).
+    const next = restorePoint
+      ? (await this.#d.config.changeWithBackup(change)).config
+      : await this.#d.config.transform(change);
     if (enforce) await this.#d.sync();
     return profilesView(next);
   }
@@ -90,24 +97,31 @@ export class ProfileService {
 
   /** Restores a profile's setup. Custom lists it names that no longer exist are skipped. */
   applyProtection(id: string): Promise<ProfilesView> {
-    return this.#change((c) => {
-      const p = c.profiles.protection.find((x) => x.id === id);
-      if (!p) throw new Error('That profile no longer exists.');
-      return {
-        ...c,
-        protection: {
-          ...c.protection,
-          mode: p.setup.mode,
-          allowlistOnly: { enabled: p.setup.allowlistOnly.enabled, hosts: [...p.setup.allowlistOnly.hosts] },
-        },
-        lists: {
-          ...c.lists,
-          disabled: [...p.setup.disabledLists],
-          custom: c.lists.custom.map((l) => ({ ...l, enabled: p.setup.customLists.includes(l.id) })),
-        },
-        profiles: { ...c.profiles, active: id },
-      };
-    }, true);
+    return this.#change(
+      (c) => {
+        const p = c.profiles.protection.find((x) => x.id === id);
+        if (!p) throw new Error('That profile no longer exists.');
+        return {
+          ...c,
+          protection: {
+            ...c.protection,
+            mode: p.setup.mode,
+            allowlistOnly: {
+              enabled: p.setup.allowlistOnly.enabled,
+              hosts: [...p.setup.allowlistOnly.hosts],
+            },
+          },
+          lists: {
+            ...c.lists,
+            disabled: [...p.setup.disabledLists],
+            custom: c.lists.custom.map((l) => ({ ...l, enabled: p.setup.customLists.includes(l.id) })),
+          },
+          profiles: { ...c.profiles, active: id },
+        };
+      },
+      true,
+      true,
+    );
   }
 
   rename(id: string, name: string): Promise<ProfilesView> {
@@ -236,37 +250,41 @@ export class ProfileService {
   /** Adds the profiles of an export file (new ids; names made unique). Applies nothing. */
   async importJson(text: string): Promise<ProfilesView & { imported: number }> {
     const file = parseProfilesJson(text);
-    return await this.#change((c) => {
-      const protection = [...c.profiles.protection];
-      const site = [...c.profiles.site];
-      if (protection.length + file.protection.length > MAX_PROTECTION_PROFILES) {
-        throw new Error(`At most ${MAX_PROTECTION_PROFILES} protection profiles: delete some first.`);
-      }
-      if (site.length + file.site.length > MAX_SITE_PROFILES) {
-        throw new Error(`At most ${MAX_SITE_PROFILES} site profiles: delete some first.`);
-      }
-      for (const p of file.protection) {
-        protection.push({
-          id: this.#id('p', protection),
-          name: uniqueName(
-            p.name,
-            protection.map((x) => x.name),
-          ),
-          setup: p.setup,
-        });
-      }
-      for (const p of file.site) {
-        site.push({
-          id: this.#id('s', site),
-          name: uniqueName(
-            p.name,
-            site.map((x) => x.name),
-          ),
-          settings: p.settings,
-        });
-      }
-      return { ...c, profiles: { ...c.profiles, protection, site } };
-    }, false).then((view) => ({ ...view, imported: file.protection.length + file.site.length }));
+    return await this.#change(
+      (c) => {
+        const protection = [...c.profiles.protection];
+        const site = [...c.profiles.site];
+        if (protection.length + file.protection.length > MAX_PROTECTION_PROFILES) {
+          throw new Error(`At most ${MAX_PROTECTION_PROFILES} protection profiles: delete some first.`);
+        }
+        if (site.length + file.site.length > MAX_SITE_PROFILES) {
+          throw new Error(`At most ${MAX_SITE_PROFILES} site profiles: delete some first.`);
+        }
+        for (const p of file.protection) {
+          protection.push({
+            id: this.#id('p', protection),
+            name: uniqueName(
+              p.name,
+              protection.map((x) => x.name),
+            ),
+            setup: p.setup,
+          });
+        }
+        for (const p of file.site) {
+          site.push({
+            id: this.#id('s', site),
+            name: uniqueName(
+              p.name,
+              site.map((x) => x.name),
+            ),
+            settings: p.settings,
+          });
+        }
+        return { ...c, profiles: { ...c.profiles, protection, site } };
+      },
+      false,
+      true,
+    ).then((view) => ({ ...view, imported: file.protection.length + file.site.length }));
   }
 
   /** Allowlist-only: on/off and the trusted hosts. */

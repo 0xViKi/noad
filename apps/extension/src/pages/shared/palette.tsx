@@ -124,15 +124,24 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
 
+  const reset = () => {
+    setQuery('');
+    setActive(0);
+    setItems(null);
+    setMessage(null);
+  };
   useEffect(() => {
     const d = dialog.current;
     if (!d || openSignal === 0 || d.open) return;
+    reset();
     d.showModal();
     collect(sections).then(setItems, () => setItems([]));
   }, [openSignal, sections]);
   const onClose = () => dialog.current?.close();
 
   const results = useMemo(() => rankMatches(items ?? [], query, 40), [items, query]);
+  // The results can shrink (or still be loading) after a key press: keep the selection on one.
+  const current = Math.max(0, Math.min(active, results.length - 1));
 
   const choose = (item: PaletteItem | undefined) => {
     if (!item) return;
@@ -152,10 +161,8 @@ export function CommandPalette({
       aria-label="Command palette"
       className="bg-surface text-text border-line m-auto mt-[12vh] w-[min(40rem,92vw)] border p-0 shadow-2xl backdrop:bg-black/50"
       onClose={() => {
-        setQuery('');
-        setActive(0);
-        setItems(null);
-        setMessage(null);
+        // Chromium can deliver a late `close` (Esc) after the palette is open again: keep that state.
+        if (!dialog.current?.open) reset();
       }}
     >
       <div className="flex flex-col">
@@ -164,7 +171,7 @@ export function CommandPalette({
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-results"
-          aria-activedescendant={results[active] ? `palette-${active}` : undefined}
+          aria-activedescendant={results[current] ? `palette-${current}` : undefined}
           aria-label="Search NoAd or type a command"
           placeholder="Search lists, rules, domains, sites, activity… or type a command"
           className="bg-surface2 border-line text-text w-full border-b px-4 py-3 text-sm outline-none"
@@ -176,13 +183,13 @@ export function CommandPalette({
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault();
-              setActive((a) => Math.min(a + 1, results.length - 1));
+              setActive(Math.max(0, Math.min(current + 1, results.length - 1)));
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
+              setActive(Math.max(current - 1, 0));
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              choose(results[active]);
+              choose(results[current]);
             }
           }}
         />
@@ -206,9 +213,9 @@ export function CommandPalette({
               key={r.id}
               id={`palette-${i}`}
               role="option"
-              aria-selected={i === active}
+              aria-selected={i === current}
               className={`flex cursor-pointer items-baseline gap-3 px-4 py-1.5 text-sm ${
-                i === active ? 'bg-surface2' : ''
+                i === current ? 'bg-surface2' : ''
               }`}
               onMouseMove={() => setActive(i)}
               onClick={() => choose(r)}

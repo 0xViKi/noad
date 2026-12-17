@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node scripts/build-extension.ts all",
+    "build": "node scripts/build-extension.ts all && node scripts/build-cli.ts",
     "build:chromium": "node scripts/build-extension.ts chromium",
     "build:firefox": "node scripts/build-extension.ts firefox",
     "build:dev": "node scripts/build-extension.ts all --dev",
@@ -29,9 +29,12 @@
     "package:full": "pnpm build:chromium-full && node scripts/package-full.ts",
     "lists:update": "node scripts/update-lists.ts && node scripts/check-regexes.ts",
     "ubo:update": "node scripts/update-ubo-resources.ts",
-    "scriptlets:generate": "node scripts/build-scriptlets.ts"
+    "scriptlets:generate": "node scripts/build-scriptlets.ts",
+    "build:cli": "node scripts/build-cli.ts",
+    "noad": "node dist/cli/noad.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.1",
     "@ghostery/adblocker": "2.20.3",
     "@playwright/test": "1.63.0",

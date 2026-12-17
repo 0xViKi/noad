@@ -17,8 +17,10 @@
 import { type ExtensionApi, SITE_SETTINGS_LIST } from '@noad/browser-adapters';
 import type { Decision } from '@noad/filter-engine';
 import { registrableDomain } from '@noad/filter-engine';
-import { describeNote, parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
+import { parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
 import type { LogEntry, LogOutcome, LogRule } from '@noad/shared-types';
+
+export { describeDnrRule } from '@noad/rule-compiler';
 
 /** The fields of a webRequest event the logger uses. */
 export interface LoggedRequest {
@@ -309,35 +311,6 @@ export class RequestLogger {
   }
 }
 
-/** A DNR rule (as in a ruleset file or `getDynamicRules`), in words. */
-export function describeDnrRule(rule: {
-  action?: { type?: string; redirect?: object };
-  condition?: object;
-}): string {
-  const c = (rule.condition ?? {}) as Record<string, unknown>;
-  const parts: string[] = [];
-  if (typeof c['urlFilter'] === 'string') parts.push(c['urlFilter']);
-  else if (typeof c['regexFilter'] === 'string') parts.push(`/${c['regexFilter']}/`);
-  const list = (k: string) => (Array.isArray(c[k]) ? (c[k] as unknown[]).map(String) : null);
-  const fmt = (xs: string[]) =>
-    xs.length > 5 ? `${xs.slice(0, 5).join(', ')} +${xs.length - 5}` : xs.join(', ');
-  const req = list('requestDomains');
-  if (req) parts.push(`to ${fmt(req)}`);
-  const init = list('initiatorDomains');
-  if (init) parts.push(`on ${fmt(init)}`);
-  const exInit = list('excludedInitiatorDomains');
-  if (exInit) parts.push(`not on ${fmt(exInit)}`);
-  const types = list('resourceTypes');
-  if (types) parts.push(fmt(types));
-  if (c['domainType'] === 'thirdParty') parts.push('third-party');
-  if (c['domainType'] === 'firstParty') parts.push('first-party');
-  const type = rule.action?.type ?? 'block';
-  const redirect = rule.action?.redirect as { extensionPath?: string; transform?: unknown } | undefined;
-  const path = redirect?.extensionPath;
-  if (redirect?.transform !== undefined) return `remove parameters: ${parts.join(' · ') || 'all requests'}`;
-  return `${type}${path ? ` → ${path.slice(path.lastIndexOf('/') + 1)}` : ''}: ${parts.join(' · ') || 'all requests'}`;
-}
-
 /**
  * Checks a rule made in the logger before it goes to "My filters": exactly
  * one network rule (block or exception). Cosmetic rules come from the picker.
@@ -358,33 +331,7 @@ export function checkLoggerFilter(text: string): { ok: true; filter: string } | 
   return { ok: true, filter };
 }
 
-/**
- * Checks a rule typed in Dashboard → Rules for "My filters": one network or
- * cosmetic rule NoAd can read. Scriptlet rules are refused: NoAd runs
- * scriptlets only from lists it trusts.
- */
-export function checkUserRule(text: string): { ok: true; filter: string } | { ok: false; error: string } {
-  const filter = text.trim();
-  if (filter === '') return { ok: false, error: 'The rule is empty.' };
-  if (/[\r\n]/.test(filter)) return { ok: false, error: 'Write one rule only.' };
-  if (filter.length > 2048) return { ok: false, error: 'The rule is too long.' };
-  if (filter.startsWith('!') || filter.startsWith('['))
-    return { ok: false, error: 'This is a comment, not a rule.' };
-  const origin = { listId: 'custom-myfilters', line: 1, layer: 'user' } as const;
-  const cosmetic = parseCosmeticFilter(filter, origin);
-  if (cosmetic !== null) {
-    if (cosmetic.rule === null) return { ok: false, error: unreadable(cosmetic.notes) };
-    if (cosmetic.rule.kind === 'scriptlet')
-      return { ok: false, error: 'Scriptlet rules run only from trusted lists, not from My filters.' };
-    return { ok: true, filter };
-  }
-  const parsed = parseNetworkFilter(filter, origin);
-  if (parsed.rule === null) return { ok: false, error: unreadable(parsed.notes) };
-  return { ok: true, filter };
-}
-
-const unreadable = (notes: readonly Parameters<typeof describeNote>[0][]) =>
-  notes[0] ? `NoAd cannot read this rule: ${describeNote(notes[0])}.` : 'NoAd cannot read this rule.';
+export { checkUserRule } from '@noad/simulator/user-rules';
 
 type Listener<A extends unknown[]> = { addListener(cb: (...a: A) => void, ...rest: unknown[]): void };
 interface ObserveApi {

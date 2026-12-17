@@ -13,6 +13,14 @@ export function setTheme(pref: ThemePreference): void {
   disposeTheme = applyTheme(pref);
 }
 
+/**
+ * Marks the page's first meaningful render (`noad-ready`) once, for the UI
+ * budgets (popup < 150 ms, dashboard < 600 ms from navigation start).
+ */
+export function markReady(): void {
+  if (performance.getEntriesByName('noad-ready').length === 0) performance.mark('noad-ready');
+}
+
 /** Applies the stored theme before first render, then mounts the page. */
 export async function mount(node: ReactNode): Promise<void> {
   setTheme('system');

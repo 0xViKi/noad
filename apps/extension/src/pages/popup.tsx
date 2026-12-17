@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
+  BreakageReason,
   CapabilityReport,
+  PageInfo,
   ProtectionMode,
   ProfilesView,
   ProtectionState,
@@ -22,7 +24,7 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { mount } from './shared/bootstrap.tsx';
+import { markReady, mount } from './shared/bootstrap.tsx';
 import { FindingList, ScoreBadge } from './security.tsx';
 import {
   ProfilePicker,
@@ -32,6 +34,40 @@ import {
   untilText,
 } from './shared/site-settings.tsx';
 import { api, rpc } from './shared/rpc.ts';
+
+const BREAKAGE_TEXT: Record<BreakageReason, string> = {
+  'first-party': 'NoAd blocked requests to this site itself.',
+  reloads: 'The page loaded again and again in a short time.',
+  'anti-adblock': 'The page shows a message that asks you to turn off the ad blocker.',
+};
+
+/** "This site may be broken": the signs NoAd saw, and the quick fix (pause on this site). */
+function MayBeBroken(props: {
+  reasons: readonly BreakageReason[];
+  paused: boolean;
+  busy: boolean;
+  onPause: () => void;
+}) {
+  if (props.paused) return null;
+  return (
+    <div className="border-amber/40 flex flex-col gap-2 rounded-md border p-2" data-testid="may-be-broken">
+      <p className="text-sm">
+        <span className="text-amber font-semibold">This site may be broken.</span>{' '}
+        <span className="text-muted">NoAd cannot be sure. Signs:</span>
+      </p>
+      <ul className="text-muted list-disc pl-5 text-xs">
+        {props.reasons.map((r) => (
+          <li key={r}>{BREAKAGE_TEXT[r]}</li>
+        ))}
+      </ul>
+      <div>
+        <Button variant="secondary" disabled={props.busy} onClick={props.onPause} data-testid="broken-pause">
+          Pause NoAd on this site
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 interface ActiveTab {
   id: number | null;
@@ -254,6 +290,11 @@ function Stats({ stats }: { stats: StatsSummary }) {
 function Popup() {
   const [tab, setTab] = useState<ActiveTab | null>(null);
   const [state, setState] = useState<ProtectionState | null>(null);
+  // First meaningful render: the tab and protection state are on screen.
+  const ready = state !== null && tab !== null;
+  useEffect(() => {
+    if (ready) markReady();
+  }, [ready]);
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [caps, setCaps] = useState<CapabilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -278,15 +319,17 @@ function Popup() {
     return () => clearInterval(timer);
   }, [loading]);
 
-  // The page's own paywall mark (reported by the content script).
-  const [paywall, setPaywall] = useState(false);
+  // The page's paywall mark and breakage signs (the content script reports 2 s after load).
+  const [page, setPage] = useState<PageInfo | null>(null);
   useEffect(() => {
     if (tab?.id === null || tab?.id === undefined) return;
-    rpc.call('page.info', { tabId: tab.id }).then(
-      (i) => setPaywall(i.paywall),
-      () => undefined,
-    );
+    const id = tab.id;
+    const load = () => rpc.call('page.info', { tabId: id }).then(setPage, () => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 2000);
+    return () => clearInterval(timer);
   }, [tab]);
+  const paywall = page?.paywall ?? false;
 
   // Site security: the content script reports 2 s after load, so follow it while the popup is open.
   const [security, setSecurity] = useState<SiteSecurity | null>(null);
@@ -380,6 +423,19 @@ function Popup() {
                 The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it does
                 not bypass paywalls.
               </p>
+            )}
+            {page && page.breakage.length > 0 && tab.hostname !== null && state.settings.enabled && (
+              <MayBeBroken
+                reasons={page.breakage}
+                paused={isSitePaused(state.settings.pausedSites, tab.hostname)}
+                busy={busy}
+                onPause={() =>
+                  void mutate(
+                    () => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused: true }),
+                    true,
+                  )
+                }
+              />
             )}
             <SiteRow
               tab={tab}

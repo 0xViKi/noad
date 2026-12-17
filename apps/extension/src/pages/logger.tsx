@@ -7,6 +7,7 @@ import {
   type LogEntry,
   type LogOutcome,
   type LoggerRead,
+  type TempRulesView,
   logEntriesToCsv,
   logEntriesToJson,
 } from '@noad/shared-types';
@@ -93,7 +94,7 @@ function useLog(running: boolean) {
   return { entries, info, error, clear, refresh };
 }
 
-function RuleMaker({ entry }: { entry: LogEntry }) {
+function RuleMaker({ entry, onTemp }: { entry: LogEntry; onTemp: () => void }) {
   const host = hostOf(entry.url);
   const suggestions = [
     { label: 'Block this host', filter: `||${host}^` },
@@ -109,6 +110,20 @@ function RuleMaker({ entry }: { entry: LogEntry }) {
       .call('myFilters.add', { filter })
       .then(
         () => setResult({ ok: true, text: 'Saved to My filters. It applies to new requests.' }),
+        (e: unknown) => setResult({ ok: false, text: errorText(e) }),
+      )
+      .finally(() => setBusy(false));
+  };
+  const applyTemp = () => {
+    setBusy(true);
+    setResult(null);
+    rpc
+      .call('sessionRules.add', { filter })
+      .then(
+        () => {
+          setResult({ ok: true, text: 'Applied until the browser closes. Reload the page to see it.' });
+          onTemp();
+        },
         (e: unknown) => setResult({ ok: false, text: errorText(e) }),
       )
       .finally(() => setBusy(false));
@@ -140,6 +155,14 @@ function RuleMaker({ entry }: { entry: LogEntry }) {
         <Button disabled={busy || filter.trim() === ''} onClick={save} data-testid="logger-save-rule">
           Save to My filters
         </Button>
+        <Button
+          variant="secondary"
+          disabled={busy || filter.trim() === ''}
+          onClick={applyTemp}
+          data-testid="logger-temp-rule"
+        >
+          Until the browser closes
+        </Button>
         {result && (
           <span className={result.ok ? 'text-lime text-xs' : 'text-crimson text-xs'} role="status">
             {result.text}
@@ -150,7 +173,7 @@ function RuleMaker({ entry }: { entry: LogEntry }) {
   );
 }
 
-function Details({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
+function Details({ entry, onClose, onTemp }: { entry: LogEntry; onClose: () => void; onTemp: () => void }) {
   return (
     <Panel title="Request" accent={entry.outcome === 'blocked' ? 'crimson' : 'line'}>
       <div className="flex flex-col gap-3 text-sm" data-testid="logger-details">
@@ -194,12 +217,80 @@ function Details({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
             </>
           )}
         </dl>
-        <RuleMaker key={entry.id} entry={entry} />
+        <RuleMaker key={entry.id} entry={entry} onTemp={onTemp} />
         <div>
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </div>
+      </div>
+    </Panel>
+  );
+}
+
+/** Temporary rules (this browser session only): list, remove, clear. */
+function TempRules({ nonce }: { nonce: number }) {
+  const [view, setView] = useState<TempRulesView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    // Rules may also change from another page: re-read now and then.
+    const read = () =>
+      void rpc.call('sessionRules.get').then(setView, (e: unknown) => setError(errorText(e)));
+    read();
+    const timer = setInterval(read, 3000);
+    return () => clearInterval(timer);
+  }, [nonce]);
+  const run = (p: Promise<TempRulesView>) => {
+    setError(null);
+    p.then(setView, (e: unknown) => setError(errorText(e)));
+  };
+  if (!view || (view.rules.length === 0 && !error)) return null;
+  return (
+    <Panel title={`Temporary rules · ${view.rules.length}`} accent="amber">
+      <div className="flex flex-col gap-2 text-sm" data-testid="temp-rules">
+        <p className="text-muted text-xs">
+          They win over site settings and every list, and end when the browser closes. They are not in
+          backups.
+        </p>
+        <ul className="flex flex-col">
+          {view.rules.map((r) => (
+            <li key={r.filter} className="border-line flex items-center justify-between gap-3 border-b py-1">
+              <code className="min-w-0 font-mono text-xs break-all">{r.filter}</code>
+              <span className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  aria-label={`Save ${r.filter} to My filters`}
+                  onClick={() =>
+                    run(
+                      rpc
+                        .call('myFilters.add', { filter: r.filter })
+                        .then(() => rpc.call('sessionRules.remove', { filter: r.filter })),
+                    )
+                  }
+                >
+                  Keep
+                </Button>
+                <Button
+                  variant="secondary"
+                  aria-label={`Remove ${r.filter}`}
+                  onClick={() => run(rpc.call('sessionRules.remove', { filter: r.filter }))}
+                >
+                  Remove
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div>
+          <Button variant="secondary" onClick={() => run(rpc.call('sessionRules.clear'))}>
+            Remove all
+          </Button>
+        </div>
+        {error && (
+          <p className="text-crimson text-xs" role="alert">
+            {error}
+          </p>
+        )}
       </div>
     </Panel>
   );
@@ -213,6 +304,7 @@ export function LoggerPage() {
   const [tab, setTab] = useState<'all' | number>('all');
   const [selected, setSelected] = useState<number | null>(null);
   const [permError, setPermError] = useState<string | null>(null);
+  const [tempNonce, setTempNonce] = useState(0);
 
   const tabs = useMemo(() => {
     const m = new Map<number, string>();
@@ -342,7 +434,14 @@ export function LoggerPage() {
         {shown.length > MAX_ROWS && ` · showing the newest ${MAX_ROWS}`}
         {!running && ' · paused'} · exports contain the filtered requests
       </p>
-      {current && <Details entry={current} onClose={() => setSelected(null)} />}
+      {current && (
+        <Details
+          entry={current}
+          onClose={() => setSelected(null)}
+          onTemp={() => setTempNonce((n) => n + 1)}
+        />
+      )}
+      <TempRules nonce={tempNonce} />
       <div className="border-line overflow-x-auto border">
         <table className="w-full table-fixed text-left text-xs" data-testid="logger-table">
           <thead className="text-muted bg-surface2">

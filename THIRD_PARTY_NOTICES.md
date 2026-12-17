@@ -40,6 +40,21 @@ The malware-filter lists (URLhaus, phishing) are dedicated to the public domain 
 | `@fontsource/chakra-petch` (Chakra Petch) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
 | `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |
 | `@mozilla/readability` (Reader view extraction, in `reader.js`) | 0.6 | Apache-2.0 | 2010 Arc90 Inc; Mozilla and contributors |
+| `@codemirror/state` | 6.7 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/view` (Rules editor) | 6.44 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/commands` | 6.11 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/language` | 6.13 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/autocomplete` | 6.20 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/lint` | 6.9 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@codemirror/search` | 6.7 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@lezer/highlight` | 1.2 | MIT | 2018 by Marijn Haverbeke and others |
+| `@codemirror/streamparser` | 6.0 | MIT | 2018-2021 by Marijn Haverbeke and others |
+| `@lezer/common` | 1.5 | MIT | 2018 by Marijn Haverbeke and others |
+| `@lezer/lr` | 1.4 | MIT | 2018 by Marijn Haverbeke and others |
+| `style-mod` | 4.1 | MIT | 2018 by Marijn Haverbeke and others |
+| `w3c-keyname` | 2.2 | MIT | 2016 by Marijn Haverbeke and others |
+| `crelt` | 1.0 | MIT | 2020 by Marijn Haverbeke |
+| `@marijn/find-cluster-break` | 1.0 | MIT | 2024 by Marijn Haverbeke |
 
 ## Scriptlets and redirect resources
 

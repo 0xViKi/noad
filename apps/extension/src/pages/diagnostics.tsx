@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import type {
   CapabilityReport,
   ConfigState,
+  DevDiagnostics,
   ListsOverview,
   PerfReport,
   ProtectionState,
@@ -171,6 +172,7 @@ export function DiagnosticsPage() {
           </Panel>
         </>
       )}
+      <DeveloperPanels config={parts.config} />
       <Panel title="Debug report">
         <div className="flex flex-col gap-3">
           <p className="text-muted text-sm">
@@ -204,5 +206,111 @@ export function DiagnosticsPage() {
         </div>
       </Panel>
     </div>
+  );
+}
+
+/** Developer diagnostics: engine and compile state, the debug log, the stored settings. */
+function DeveloperPanels({ config }: { config: ConfigState | null }) {
+  const [dev, setDev] = useState<DevDiagnostics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => {
+    rpc
+      .call('diagnostics.get')
+      .then(setDev, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+  useEffect(load, []);
+  const configJson = config ? JSON.stringify(config.config, null, 2) : '';
+  const row = (label: string, value: string) => (
+    <>
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-text font-mono text-xs break-all">{value}</dd>
+    </>
+  );
+  return (
+    <>
+      <Panel title="Engine and compile">
+        {error && (
+          <p className="text-crimson text-sm" role="alert">
+            {error}
+          </p>
+        )}
+        {dev && (
+          <dl className="grid grid-cols-[12rem_1fr] gap-x-3 gap-y-1 text-sm" data-testid="dev-engine">
+            {row(
+              'Backend',
+              `${dev.backend.kind === 'dnr' ? 'DNR (browser rule engine)' : 'webRequest (NoAd engine)'} · ${
+                dev.backend.ready ? 'ready' : 'not ready'
+              }${dev.backend.error ? ` · error: ${dev.backend.error}` : ''}`,
+            )}
+            {row('Active lists / rulesets', dev.backend.active.join(', ') || 'none')}
+            {dev.backend.rules !== null && row('Network rules in the engine', formatCount(dev.backend.rules))}
+            {dev.build &&
+              row(
+                'Last engine build',
+                `${Math.round(dev.build.ms)} ms · ${dev.build.lists} lists (${dev.build.cached} from the compiled cache) · ${new Date(dev.build.at).toLocaleString()}`,
+              )}
+            {dev.dnr &&
+              row(
+                'Chromium holds',
+                `${dev.dnr.enabledRulesets.length} static rulesets · ${dev.dnr.dynamicRules} dynamic rules · ${dev.dnr.sessionRules} session rules`,
+              )}
+            {dev.dnr && row('Enabled rulesets', dev.dnr.enabledRulesets.join(', ') || 'none')}
+            {dev.budget &&
+              row(
+                'Dynamic rule budget',
+                `${dev.budget.used.dynamic} of ${dev.budget.limits.dynamic ?? '?'} used · regex ${dev.budget.used.regex} of ${dev.budget.limits.regex ?? '?'}`,
+              )}
+            {row('Temporary rules', String(dev.temporaryRules))}
+            {row('Settings', `schema v${dev.config.schemaVersion} · ${formatCount(dev.config.bytes)} bytes`)}
+          </dl>
+        )}
+      </Panel>
+      <Panel title="Debug log">
+        <div className="flex flex-col gap-2">
+          <p className="text-muted text-xs">
+            Errors and warnings from the background since it started, newest first. Kept in memory only.
+          </p>
+          {dev && dev.log.length === 0 && (
+            <p className="text-muted text-sm">No errors since the background started.</p>
+          )}
+          {dev && dev.log.length > 0 && (
+            <ul className="flex max-h-64 flex-col overflow-y-auto font-mono text-xs" data-testid="dev-log">
+              {dev.log.map((e) => (
+                <li key={`${e.at}-${e.source}-${e.message}`} className="border-line border-b py-1">
+                  <span className="text-muted">{new Date(e.at).toLocaleTimeString()} </span>
+                  <span className={e.level === 'error' ? 'text-crimson' : 'text-amber'}>{e.source}</span>{' '}
+                  <span className="text-text break-all">{e.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={load}>
+              Refresh
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!dev || dev.log.length === 0}
+              onClick={() => void rpc.call('diagnostics.clearLog').then(load)}
+            >
+              Clear log
+            </Button>
+          </div>
+        </div>
+      </Panel>
+      <Panel title="Settings inspector">
+        <details>
+          <summary className="text-cyan cursor-pointer text-sm">
+            Show the stored settings (read only). They name your sites: do not share them.
+          </summary>
+          <pre
+            className="bg-surface2 border-line text-text mt-2 max-h-96 overflow-auto border p-2 font-mono text-xs"
+            data-testid="config-inspector"
+          >
+            {configJson}
+          </pre>
+        </details>
+      </Panel>
+    </>
   );
 }

@@ -61,6 +61,22 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['@fontsource/chakra-petch', 'LICENSE'],
   ['tailwindcss', 'LICENSE'],
   ['@mozilla/readability', 'LICENSE.md', '@noad/reader-mode'],
+  // CodeMirror 6 (Dashboard → Rules editor) and its dependencies.
+  ['@codemirror/state', 'LICENSE'],
+  ['@codemirror/view', 'LICENSE'],
+  ['@codemirror/commands', 'LICENSE'],
+  ['@codemirror/language', 'LICENSE'],
+  ['@codemirror/autocomplete', 'LICENSE'],
+  ['@codemirror/lint', 'LICENSE'],
+  ['@codemirror/search', 'LICENSE'],
+  ['@lezer/highlight', 'LICENSE'],
+  ['@codemirror/streamparser', 'LICENSE', '@codemirror/language'],
+  ['@lezer/common', 'LICENSE', '@codemirror/language'],
+  ['@lezer/lr', 'LICENSE', '@codemirror/language'],
+  ['style-mod', 'LICENSE', '@codemirror/view'],
+  ['w3c-keyname', 'LICENSE', '@codemirror/view'],
+  ['crelt', 'LICENSE', '@codemirror/view'],
+  ['@marijn/find-cluster-break', 'LICENSE', '@codemirror/state'],
 ];
 
 async function engineBuildId(): Promise<string> {

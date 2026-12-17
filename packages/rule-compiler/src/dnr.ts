@@ -34,7 +34,7 @@ export const PAUSE_PRIORITY = 9000;
 /** Per-site settings (tier 2). */
 export const SITE_POLICY_PRIORITY = 7000;
 
-const TYPE_MAP: Readonly<Record<ResourceType, DnrResourceType[]>> = {
+export const TYPE_MAP: Readonly<Record<ResourceType, DnrResourceType[]>> = {
   document: ['main_frame'],
   subdocument: ['sub_frame'],
   stylesheet: ['stylesheet'],

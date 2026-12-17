@@ -9,6 +9,7 @@ import type {
   RuleBudget,
 } from '@noad/shared-types';
 import { Button, Panel, StatusDot, formatCount } from '@noad/ui-components';
+import { RecommendationsPanel } from './recommendations.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -206,7 +207,7 @@ function ListRowView({
                 Licence:{' '}
                 {row.homepage ? (
                   <a
-                    className="text-cyan hover:underline"
+                    className="text-cyan underline decoration-dotted underline-offset-2 hover:decoration-solid"
                     href={row.homepage}
                     target="_blank"
                     rel="noreferrer"
@@ -687,6 +688,7 @@ export function ListsPage() {
           </div>
         </Panel>
       )}
+      {category === 'all' && query === '' && <RecommendationsPanel act={act} busy={busy} />}
       {rows.length > 0 && <IntelligencePanel rows={rows} />}
     </div>
   );

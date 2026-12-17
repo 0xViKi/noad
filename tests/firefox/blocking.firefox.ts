@@ -12,12 +12,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pngPixel } from '../fixtures/png.ts';
+import { corpusJsonl, parityCorpus } from '../parity/corpus.ts';
 import { Firefox } from './webdriver.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -62,10 +63,23 @@ const SCRIPTLET_PAGE = `<!doctype html><title>scriptlet</title>
 <script src="/ad.js" onload="window.adEvent = 'load'" onerror="window.adEvent = 'error'"></script>`;
 /** What the test list server answers for /lists/custom.txt. */
 let customList = { type: 'text/plain', body: '! Title: My rules\n||customads.test^\n' };
+// Phase 8: an anti-adblock message with a consent banner; a page whose own requests are blocked.
+const WALL_PAGE = `<!doctype html><html lang="de"><title>wall</title>
+<div id="onetrust-banner-sdk">Wir verwenden Cookies.</div>
+<div><h2>Adblocker erkannt</h2><p>Please <b>disable your ad blocker</b> to continue.</p></div>`;
+const BROKEN_PAGE = `<!doctype html><title>broken</title>
+<img src="/adserver.png?1"><img src="/adserver.png?2"><img src="/adserver.png?3"><img src="/adserver.png?4">`;
+
 const server = createServer((req, res) => {
   hits.push(`${(req.headers.host ?? '').split(':')[0]}${req.url ?? ''}`);
   if (req.url === '/lists/custom.txt') {
     res.writeHead(200, { 'content-type': customList.type }).end(customList.body);
+    return;
+  }
+  if (req.url?.startsWith('/wall') || req.url?.startsWith('/broken')) {
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end(req.url.startsWith('/wall') ? WALL_PAGE : BROKEN_PAGE);
     return;
   }
   if (req.url === '/scriptlet') {
@@ -1040,4 +1054,139 @@ void test('Phase 7: Reader view over the corpus, page restored exactly, keys, pr
   assert.deepEqual(pngPixel(png, 5, png.readUInt32BE(20) - 5), { r: 0xf4, g: 0xec, b: 0xd8 });
   await rpc('reader.toggle', { tabId: await tabOf('/reader-csp/01-news-bees.html') });
   await rpc('reader.setDefaults', { theme: 'auto', fontSize: 19 });
+});
+
+void test('Phase 8: shortcut keys, "may be broken" signs, list recommendations', async () => {
+  // The suggested keys Firefox accepted (Chromium refuses some Alt+Shift letters).
+  await ff.switchTo(extTab);
+  const commands = await ff.run<{ name: string; shortcut: string }[]>(
+    'return (await browser.commands.getAll()).map((c) => ({ name: c.name, shortcut: c.shortcut ?? "" }));',
+  );
+  const keys = Object.fromEntries(commands.map((c) => [c.name, c.shortcut]));
+  assert.equal(keys['toggle-reader'], 'Alt+Shift+M');
+  assert.equal(keys['open-dashboard'], 'Alt+Shift+D');
+  assert.equal(keys['pause-site'], 'Alt+Shift+O');
+  assert.equal(keys['start-picker'], 'Alt+Shift+E');
+
+  type Info = { breakage: string[]; firstPartyBlocks: number };
+  const tabOfUrl = async (prefix: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<number>(
+      'return (await browser.tabs.query({})).find((t) => t.url?.startsWith(args[0]))?.id ?? -1;',
+      prefix,
+    );
+  };
+  const info = async (path: string) =>
+    rpc<Info>('page.info', { tabId: await tabOfUrl(`http://news.test:${port}${path}`) });
+  const waitFor = async (check: () => Promise<boolean>, what: string) => {
+    for (let i = 0; i < 80; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.fail(what);
+  };
+
+  await site('/wall');
+  await waitFor(async () => (await info('/wall')).breakage.includes('anti-adblock'), 'anti-adblock message');
+  await site('/broken');
+  await waitFor(async () => (await info('/broken')).firstPartyBlocks >= 3, 'first-party blocks');
+  assert.ok((await info('/broken')).breakage.includes('first-party'));
+  await site('/broken');
+  await site('/broken');
+  await waitFor(async () => (await info('/broken')).breakage.includes('reloads'), 'quick reloads');
+
+  // Recommendations: nothing counted while off; counts with the setting on.
+  type View = { enabled: boolean; pages: number; consentPages: number; items: { id: string }[] };
+  await site('/wall?0');
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal((await rpc<View>('recommendations.get')).pages, 0);
+  await rpc('config.update', { recommendations: { enabled: true } });
+  for (let i = 1; i <= 5; i++) {
+    await site(`/wall?${i}`);
+    await waitFor(async () => (await rpc<View>('recommendations.get')).pages === i, `page ${i} counted`);
+  }
+  const view = await rpc<View>('recommendations.get');
+  assert.equal(view.consentPages, 5);
+  assert.deepEqual(
+    view.items.map((i) => i.id),
+    ['cookies'],
+  );
+  await rpc('config.update', { recommendations: { enabled: false } });
+  assert.equal((await rpc<View>('recommendations.get')).enabled, false);
+});
+
+void test('Phase 9: the CLI and the live engine decide the shared corpus alike; draft rules', async () => {
+  // The CLI reads the extension's own settings and local lists from a NoAd backup.
+  const dir = mkdtempSync(`${tmpdir()}/noad-parity-`);
+  const backup = await rpc('backup.export');
+  writeFileSync(`${dir}/backup.json`, JSON.stringify(backup));
+  const corpus = parityCorpus();
+  writeFileSync(`${dir}/corpus.jsonl`, corpusJsonl(corpus));
+  const out = execFileSync(
+    process.execPath,
+    [
+      `${root}dist/cli/noad.mjs`,
+      'test-url',
+      '--corpus',
+      `${dir}/corpus.jsonl`,
+      '--backup',
+      `${dir}/backup.json`,
+      '--target',
+      'firefox',
+    ],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  type V = { action: string; rule: string | null; list: string | null };
+  const cli = out
+    .trim()
+    .split('\n')
+    .map((l) => (JSON.parse(l) as { firefox: V }).firefox);
+  assert.equal(cli.length, corpus.length);
+  type Sim = { engine: { firefox?: { action: string; rule: { raw: string; listId: string } | null } } };
+  const differences: string[] = [];
+  const counts: Record<string, number> = {};
+  for (const [i, s] of corpus.entries()) {
+    const request = { url: s.url, type: s.type, ...(s.initiator ? { initiator: s.initiator } : {}) };
+    const e = (await rpc<Sim>('rules.simulate', { request })).engine.firefox;
+    assert.ok(e, 'the Firefox engine answers');
+    const c = cli[i]!;
+    counts[e.action] = (counts[e.action] ?? 0) + 1;
+    if (e.action !== c.action || (e.rule?.raw ?? null) !== c.rule || (e.rule?.listId ?? null) !== c.list) {
+      differences.push(
+        `${s.type} ${s.url}: extension ${e.action} ${e.rule?.raw ?? ''}, CLI ${c.action} ${c.rule ?? ''}`,
+      );
+    }
+  }
+  console.log(`parity (Firefox): ${corpus.length} requests`, counts);
+  assert.deepEqual(differences, []);
+  assert.ok((counts['block'] ?? 0) > 100);
+
+  // Draft rules: tested without saving, in the user tiers.
+  type Draft = Sim & { draft: { rules: number } | null };
+  const request = {
+    url: 'https://securepubads.g.doubleclick.net/tag/js/gpt.js',
+    type: 'script',
+    initiator: 'https://news.example.org/',
+  };
+  const d = await rpc<Draft>('rules.simulate', { request, draft: '@@||doubleclick.net^' });
+  assert.equal(d.engine.firefox?.action, 'allow');
+  assert.equal(d.draft?.rules, 1);
+  const again = await rpc<Sim>('rules.simulate', { request });
+  // Without the draft: blocked (EasyList redirects it to a neutered gpt.js).
+  assert.ok(['block', 'redirect'].includes(again.engine.firefox?.action ?? ''));
+});
+
+void test('Phase 9: temporary rules win over the lists in the engine, then go away', async () => {
+  await site();
+  assert.equal(await loadScript(`${AD()}?t1`), 'blocked');
+  await rpc('sessionRules.add', { filter: '@@||adserver.test^' });
+  await rpc('sessionRules.add', { filter: `||${new URL(LIB()).hostname}^` });
+  assert.equal(await loadScript(`${AD()}?t2`), 'loaded');
+  assert.equal(await loadScript(`${LIB()}?t2`), 'blocked');
+  const view = await rpc<{ supported: boolean; rules: { filter: string }[] }>('sessionRules.get');
+  assert.equal(view.supported, true);
+  assert.equal(view.rules.length, 2);
+  await rpc('sessionRules.clear');
+  assert.equal(await loadScript(`${AD()}?t3`), 'blocked');
+  assert.equal(await loadScript(`${LIB()}?t3`), 'loaded');
 });

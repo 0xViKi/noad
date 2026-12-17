@@ -14,7 +14,7 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { mount } from './shared/bootstrap.tsx';
+import { markReady, mount } from './shared/bootstrap.tsx';
 import { CommandPalette } from './shared/palette.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -227,6 +227,12 @@ function Overview() {
       )
       .finally(() => setBusy(false));
   }, []);
+
+  // First meaningful render: protection state and statistics are on screen.
+  const ready = state !== null && overview !== null;
+  useEffect(() => {
+    if (ready) markReady();
+  }, [ready]);
 
   const today = overview?.days.at(-1);
   const month = overview ? overview.days.reduce((n, d) => n + sum(d), 0) : 0;

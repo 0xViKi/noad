@@ -255,7 +255,7 @@ Evaluated top-down; the first tier that produces a decision wins. The table is n
 | Tier | Source | Outcome | DNR priority band |
 |---|---|---|---|
 | 0 | Global protection off, or site *disabled* | allow everything | rulesets disabled / `allowAllRequests` 9000 |
-| 1 | Session overrides (temporary allow or block, from popup or logger) | at equal scope, allow beats block | 8000–8999 (session rules) |
+| 1 | Session overrides (temporary allow or block from the logger; "proceed once" from the blocked page) | allow beats block | 8000–8999 (session rules: proceed 8000, temporary block 8200, temporary allow 8600) |
 | 2 | Per-site policy (block 3P scripts / frames / images, allowlist-only, …) | more specific scope wins; at equal scope, allow wins | 7000–7999 |
 | 3 | User exception rules (`@@` in *My rules*) | allow | 6000 |
 | 4 | User block rules | block / redirect | 5000 / 5100 |
@@ -269,10 +269,16 @@ Notes:
 
 - Tier 2 (P5.5a): a site's settings cover the site and its subdomains, and the most specific listed site's settings apply whole. They block scripts (requests, and inline scripts through an appended `Content-Security-Policy: script-src 'none'`), images, frames or third-party requests on pages of the site, and the denylist blocks the site itself wherever it loads. The engine checks them before the lists; Chromium Standard installs them as dynamic rules (ids 100,000–199,999, priority 7000). Those rules name the page's site with `topDomains` where the browser accepts it (probed once with a session rule), else with `initiatorDomains` (the requesting frame), and each excludes its more specific listed subdomains. Cosmetic filtering off removes hiding and scriptlets on the site.
 - Profiles (P5.5b): a site profile gives a site its settings by reference; the background resolves it before the backends see the settings, so tier 2 is unchanged. Allowlist-only is a global tier-2 rule: a third-party request (request site ≠ frame site) to a host not on the trusted list is blocked; on Chromium Standard it is one dynamic rule (id 2, priority 7000, `domainType: thirdParty`, `excludedRequestDomains`). A protection profile is a saved setup (mode, lists, Allowlist-only) written back into the configuration when applied; it has no tier of its own.
-- `$badfilter` and duplicates are resolved at compile time, before tiers apply.
+- Tier 1 (P9.4): temporary rules live in `storage.session` (they survive a service-worker restart, not a browser restart) and never go into backups. Chromium Standard compiles them with the DNR compiler and moves the user bands up (6000 → 8600, 5000 → 8200, offsets kept), session rule ids 100,000–199,999. Firefox and Chromium Full match them with a small engine of their own before tier 2; Chromium Full also installs them as DNR session rules so the backstop agrees.
+- Tiers 3–4 are the "My filters" list (`custom-myfilters`, rule layer `user`); every other list, imported files included, is a subscription (tiers 5–8).
+- `$badfilter` and duplicates are resolved at compile time, before tiers apply. On Chromium Standard a `$badfilter` cancels only rules in its own ruleset (static rulesets are compiled per list); the simulator notes it.
 - `$redirect` is "block, but serve resource X". It sits in the redirect sub-band of its tier, so it beats a plain block in the same tier. This matches DNR's ordering at equal priority (allow > allowAllRequests > block > upgradeScheme > redirect).
 - `$removeparam` and `$csp` are *modifiers*. They apply only when the final decision is allow, and have their own exception semantics (`@@…$removeparam`).
 - **Browser limitation tier:** if the DNR compiler can't represent a rule (for example, regex budget exhausted), the rule is *not enforced on that browser*. The simulator says so explicitly instead of pretending.
+
+### 5.4.1 Simulator and CLI (Phase 9)
+
+`packages/simulator` is the one place that answers "what does NoAd do with this request": it parses lists for a build (`envFor(target)`), builds the engine, adds draft rules in the user layer, and for Chromium Standard compiles with the build's options and matches with `rule-compiler/src/dnr-match.ts`, a model of DNR matching (priority, then action order allow > allowAllRequests > block > upgradeScheme > redirect, then ruleset, then rule id; `urlFilter`, `regexFilter`, `requestDomains`, initiator, type and method conditions; indexed by host). It reports compile diagnostics for the deciding rules as per-build notes. The extension uses it for `rules.simulate` (the live engine, or for Chromium Standard Chromium's own `testMatchOutcome` when there is no draft). The CLI (`apps/cli`, bundled to `dist/cli/noad.mjs`) uses it for `test-url`; `tests/parity` holds the shared 535-request corpus that the Chromium and Firefox suites run through both.
 
 ### 5.5 Enforcement backends (`browser-adapters`)
 
@@ -436,9 +442,13 @@ sequenceDiagram
 | Compiled engine segments; Chromium DNR deltas | IndexedDB blob store, `seg/…` and `dnrdelta/<id>/<version>` | binary / JSON; caches, rebuilt when missing |
 | Catalogue cache | IndexedDB `catalog` | |
 | Statistics | IndexedDB `stats` | **daily aggregates only**: counts by category, list and blocked third-party domain; 30-day default retention |
-| Activity history (security events, update results) | IndexedDB `activity` | bounded ring (default 1,000) |
-| Backups | IndexedDB `backups` | automatic before imports, profile deletion and major migrations; capped at 10 |
-| Temporary overrides, per-tab state | `storage.session` | cleared on browser restart |
+| Activity history (list updates and failures, threats, risky downloads, settings and protection changes) | `storage.local` `activity` | newest first, at most 500 entries; one-click clear |
+| List-recommendation counts (opt-in) | `storage.local` `recommendations` | counts only (pages, pages with a consent banner, pages per language); deleted when the setting is turned off |
+| Per-tab page reports (content-script cost, paywall mark, breakage signs) | memory only | reset at each top-frame navigation; forgotten when the tab closes |
+| Restore points | `storage.local` `config.backup.<time>` | settings before a backup or uBO/AdGuard import, a restore, applying a protection profile, importing profiles, and a repair of damaged settings; the last 5 |
+| My filters versions | `storage.local` `myfilters.versions` | the text each save, picker or logger rule and backup import replaced; the last 20, at most 4 MB |
+| Temporary rules (`sessionRules`), per-tab state | `storage.session` | cleared on browser restart |
+| Developer debug log | memory only (200 entries) | failed RPCs and syncs; messages only |
 | Request logger | **memory only** (ring buffer, 5,000 entries) | recorded only while a logger view reads (capture stops 15 s after the last read and the buffer is emptied); nothing persisted. Exports are files the user saves. |
 
 Migrations are pure `vN → vN+1` functions with fixture tests. **Storage budget:** when total usage exceeds a configurable threshold (default 200 MB), statistics and activity are pruned oldest-first and the user is notified. Lists and configuration are never pruned. "Clear statistics" is always one click away.
@@ -455,9 +465,9 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Snapshot restore (background cold start) | < 50 ms | browser perf test | Node: 23 ms (Medium), 37 ms (Aggressive) ✅; not yet measured in a browser |
 | Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | steady state (best of 3): 0.034 ms (Medium) ✅; single cold run 0.06 ms ⚠ |
 | Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
-| Popup first render | < 150 ms | Playwright trace | not measured |
-| Dashboard first meaningful render | < 600 ms (lazy panels) | Playwright trace | not measured |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅, Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
+| Popup first render | < 150 ms | `budgets.chromium.spec.ts` (`noad-ready` mark: tab and state on screen) | Phase 8: 29 ms median ✅ |
+| Dashboard first meaningful render | < 600 ms (lazy panels) | `budgets.chromium.spec.ts` (Overview with state and statistics) | Phase 8: 40 ms median ✅; Statistics section content < 390 ms ✅ |
+| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅ (Phase 8, with the breakage and recommendation checks: 1.6–1.7 ms ✅), Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus (32 articles), in the browser | Chromium: median 6 ms, p95 14 ms ✅; Firefox: median 13–14 ms, p95 18–20 ms ✅ (extraction and first render in the page) |
 
 The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
@@ -498,7 +508,6 @@ The decision ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)) is to use 
 noad/
 ├── apps/
 │   ├── extension/      # manifests per target, background, content scripts, popup, picker, blocked page
-│   ├── dashboard/      # React dashboard (built into the extension)
 │   └── cli/            # Node CLI using the same packages
 ├── packages/           # see §3.1
 ├── tests/

@@ -11,6 +11,7 @@ import type {
   UiMode,
 } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
+import { RECOMMENDATIONS_HINT } from './recommendations.tsx';
 import { setTheme } from './shared/bootstrap.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -192,6 +193,15 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   size="sm"
                   label="Per-site data for the tracker graph"
                   onChange={(perSiteBreakdown) => save({ stats: { perSiteBreakdown } })}
+                />
+              </Row>
+              <Row label="List recommendations" hint={RECOMMENDATIONS_HINT}>
+                <PowerSwitch
+                  on={config.recommendations.enabled}
+                  disabled={busy}
+                  size="sm"
+                  label="List recommendations"
+                  onChange={(enabled) => save({ recommendations: { enabled } })}
                 />
               </Row>
             </div>

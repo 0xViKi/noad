@@ -38,6 +38,8 @@ import {
   type DnrDelta,
   type DnrRule,
   PAUSE_PRIORITY,
+  PRIORITY,
+  compileDnr,
   allocateDeltas,
   dnrRuleKey,
   inIdRanges,
@@ -57,6 +59,7 @@ import type {
   ResourceType,
   RuleBudget,
 } from '@noad/shared-types';
+import { listLayer } from '@noad/shared-types';
 import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
 import { getHostAccess } from './permissions.ts';
@@ -92,6 +95,11 @@ export interface EnforcementBackend {
   allowDocument?(tabId: number, host: string): Promise<void>;
   /** Drops what was kept for a closed tab. */
   forgetTab?(tabId: number): void;
+  /**
+   * Temporary rules (tier 1, session overrides): they win over per-site settings
+   * and every list, and end when the browser closes. Plain allow/block rules only.
+   */
+  setSessionRules?(rules: readonly NetworkRule[]): Promise<void>;
   /** Measured engine cost (backends that match requests themselves). */
   perf?(): EnginePerf;
 }
@@ -116,6 +124,7 @@ interface DnrApi {
   getDynamicRules(): Promise<DnrRule[]>;
   updateDynamicRules(options: { addRules?: DnrRule[]; removeRuleIds?: number[] }): Promise<void>;
   updateSessionRules?(options: { addRules?: DnrRule[]; removeRuleIds?: number[] }): Promise<void>;
+  getSessionRules?(): Promise<DnrRule[]>;
   /** Chromium 111+. */
   getDisabledRuleIds?(options: { rulesetId: string }): Promise<number[]>;
   updateStaticRules?(options: {
@@ -158,6 +167,16 @@ export const SITE_SETTINGS_LIST = 'site-settings';
 /** Session rules for "proceed once" (tier 1, session overrides). */
 const PROCEED_RULE_ID_BASE = 1000;
 const PROCEED_PRIORITY = 8000;
+
+/** Temporary rules (tier 1): ids and priority band (above per-site settings, below pause). */
+export const SESSION_RULE_ID_BASE = 100_000;
+const SESSION_RULE_ID_END = 200_000;
+/** User exceptions → 8600, user blocks → 8200 (redirect/modifier offsets kept). */
+export function sessionPriority(priority: number): number {
+  return priority >= PRIORITY['user-exception'] - 500
+    ? priority - PRIORITY['user-exception'] + 8600
+    : priority - PRIORITY['user-block'] + 8200;
+}
 
 /** Session rule id used once to probe for `topDomains` support. */
 const PROBE_RULE_ID = 999_999;
@@ -266,6 +285,33 @@ export class DnrBackend implements EnforcementBackend {
       ],
     });
     this.#proceed.set(tabId, id);
+  }
+
+  /** Temporary rules as DNR session rules (removed when the browser closes). */
+  setSessionRules(rules: readonly NetworkRule[]): Promise<void> {
+    return this.#enqueue(async () => {
+      const dnr = this.#dnr;
+      if (!dnr.updateSessionRules) throw new Error('Session rules are not available.');
+      const compiled = compileDnr(rules, { maxRules: 1000, maxRegexRules: 0, firstId: SESSION_RULE_ID_BASE });
+      const add = [...compiled.rules, ...compiled.redirects].map((r) => ({
+        ...r,
+        priority: sessionPriority(r.priority),
+      }));
+      if (add.length > SESSION_RULE_ID_END - SESSION_RULE_ID_BASE)
+        throw new Error('Too many temporary rules.');
+      const old = dnr.getSessionRules
+        ? (await dnr.getSessionRules()).map((r) => r.id)
+        : [...this.#sessionIds];
+      const remove = old.filter((id) => id >= SESSION_RULE_ID_BASE && id < SESSION_RULE_ID_END);
+      await dnr.updateSessionRules({ removeRuleIds: remove, addRules: add });
+      this.#sessionIds = new Set(add.map((r) => r.id));
+    });
+  }
+  #sessionIds = new Set<number>();
+
+  /** True for a matched session rule id that is one of the temporary rules. */
+  isSessionRule(ruleId: number): boolean {
+    return ruleId >= SESSION_RULE_ID_BASE && ruleId < SESSION_RULE_ID_END;
   }
 
   forgetTab(tabId: number): void {
@@ -620,6 +666,13 @@ export class WebRequestBackend implements EnforcementBackend {
     return Promise.resolve();
   }
 
+  /** Temporary rules (tier 1): a small engine of their own, matched before site settings and lists. */
+  #session: FilterEngine | null = null;
+  setSessionRules(rules: readonly NetworkRule[]): Promise<void> {
+    this.#session = rules.length > 0 ? new FilterEngine(rules) : null;
+    return Promise.resolve();
+  }
+
   forgetTab(tabId: number): void {
     this.#proceed.delete(tabId);
     this.#tabHosts.delete(tabId);
@@ -699,7 +752,7 @@ export class WebRequestBackend implements EnforcementBackend {
 
   /** Cache key of a list's segment: list version, parse environment and format all matter. */
   #segmentKey(id: string, version: string): string {
-    return `seg/${id}/${version}/${this.#opts.target}-${this.#flavour}/${SEGMENT_FORMAT_VERSION}`;
+    return `seg/${id}/${version}/${this.#opts.target}-${this.#flavour}/${SEGMENT_FORMAT_VERSION}/${listLayer(id)}`;
   }
 
   /** A list's segment: from the cache when it is current, else parsed, compiled and cached. */
@@ -726,11 +779,11 @@ export class WebRequestBackend implements EnforcementBackend {
     const env = defaultPreprocessorEnv(target, this.#flavour);
     const rules: NetworkRule[] = parseList(await text(), {
       listId: id,
-      layer: 'subscription',
+      layer: listLayer(id),
       env,
       maxDiagnostics: 0,
     }).network;
-    const segment = compileSegment(id, 'subscription', rules);
+    const segment = compileSegment(id, listLayer(id), rules);
     if (cache && key !== null) {
       const buf = serializeSegment(segment);
       void (async () => {
@@ -906,6 +959,30 @@ export class WebRequestBackend implements EnforcementBackend {
     if (d.url.startsWith(this.#opts.api.runtime.getURL(''))) return undefined;
     // "Proceed once": the page itself loads; its requests are still filtered.
     if (d.type === 'main_frame' && hostOf(d.url) === this.#proceed.get(d.tabId)) return undefined;
+
+    // Tier 1: temporary rules from the logger (this browser session only).
+    const session = this.#session;
+    if (session) {
+      const req: FilterRequest = { url: d.url, type: mapResourceType(d.type), method: d.method };
+      const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
+      if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
+      const sd = session.match(req);
+      if (sd.action !== 'none') {
+        this.#opts.onDecision?.(d, sd, topHost);
+        if (sd.action === 'allow') return undefined;
+        const r = sd.decidedBy?.rule;
+        if (d.type === 'main_frame' && r) {
+          return this.#blockDocument(d, {
+            kind: 'rule',
+            text: r.raw,
+            listId: r.origin.listId,
+            line: null,
+            inferred: false,
+          });
+        }
+        return { cancel: true };
+      }
+    }
 
     // Tier 2: the site's own settings, before any list.
     const host = hostOf(d.url);
@@ -1132,6 +1209,11 @@ export class LayeredBackend implements EnforcementBackend {
   async allowDocument(tabId: number, host: string): Promise<void> {
     await this.#engine.allowDocument(tabId, host);
     await this.#dnr.allowDocument(tabId, host);
+  }
+
+  async setSessionRules(rules: readonly NetworkRule[]): Promise<void> {
+    await this.#engine.setSessionRules(rules);
+    await this.#dnr.setSessionRules(rules);
   }
 
   forgetTab(tabId: number): void {

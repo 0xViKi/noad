@@ -12,3 +12,5 @@ export * from './security.ts';
 export * from './reader.ts';
 export * from './activity.ts';
 export * from './commands.ts';
+export * from './simulate.ts';
+export * from './session-rules.ts';

@@ -24,6 +24,7 @@ import {
   type ProtectionSettings,
   type RuleBudget,
   sitePolicyFor,
+  type NetworkRule,
 } from '@noad/shared-types';
 import { USER_SCRIPT_PREFIX, type UserScriptStatus, UserScriptSync } from './user-scripts.ts';
 
@@ -343,6 +344,7 @@ export class WithCosmetics implements EnforcementBackend {
   readonly siteScope?: () => Promise<'top' | 'initiator'>;
   readonly allowDocument?: (tabId: number, host: string) => Promise<void>;
   readonly forgetTab?: (tabId: number) => void;
+  readonly setSessionRules?: (rules: readonly NetworkRule[]) => Promise<void>;
   readonly perf?: () => EnginePerf;
 
   constructor(inner: EnforcementBackend, cosmetics: CosmeticService) {
@@ -352,6 +354,7 @@ export class WithCosmetics implements EnforcementBackend {
     if (inner.siteScope) this.siteScope = () => inner.siteScope!();
     if (inner.allowDocument) this.allowDocument = (t, h) => inner.allowDocument!(t, h);
     if (inner.forgetTab) this.forgetTab = (t) => inner.forgetTab!(t);
+    if (inner.setSessionRules) this.setSessionRules = (r) => inner.setSessionRules!(r);
     if (inner.perf) this.perf = () => inner.perf!();
   }
 

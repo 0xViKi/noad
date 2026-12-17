@@ -1,5 +1,8 @@
 import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
+import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
+import type { DevDiagnostics } from './dev-diagnostics.ts';
+import type { MyFiltersSaveResult, MyFiltersView, TempRulesView } from './my-filters.ts';
 import {
   ConfigPatchSchema,
   CustomListSchema,
@@ -25,6 +28,7 @@ import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './
 import type { PerfReport } from './perf.ts';
 import type { ActivityEntry, NotificationPermission } from './activity.ts';
 import { MAX_NOAD_BACKUP_CHARS, type NoadBackup, type NoadBackupImportResult } from './noad-backup.ts';
+import type { NoadImportPreview } from './backup-compare.ts';
 import type {
   BackupImportPlan,
   BackupImportResult,
@@ -39,6 +43,7 @@ import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
+import type { RecommendationsView } from './recommendations.ts';
 import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
@@ -82,6 +87,11 @@ export const RPC_METHODS = {
       costMs: v.pipe(v.number(), v.minValue(0), v.maxValue(600_000)),
       passes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1_000_000)),
       paywall: v.optional(v.boolean()),
+      // Top frame only: the page shows an "ad blocker detected" message.
+      antiAdblock: v.optional(v.boolean()),
+      // Top frame only, used only with recommendations on: a cookie-consent banner, the page language.
+      consent: v.optional(v.boolean()),
+      lang: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{2,3}$/))),
       // Top frame only: facts for the site security report.
       security: v.optional(SecurityFactsSchema),
     }),
@@ -129,6 +139,16 @@ export const RPC_METHODS = {
   'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
   // DNS view: what NoAd would do with a domain.
   'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  // Rule simulator (P9.1): one request through this build's rules, with draft rules not saved.
+  'rules.simulate': {
+    params: v.strictObject({
+      request: SimRequestSchema,
+      draft: v.optional(v.pipe(v.string(), v.maxLength(MAX_DRAFT_CHARS))),
+      /** Chromium Standard: use NoAd's DNR model even without draft rules (parity checks). */
+      model: v.optional(v.boolean()),
+    }),
+    allowedFrom: ['extension-page'],
+  },
   // Privacy (P6.2).
   'security.site': {
     params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -223,6 +243,8 @@ export const RPC_METHODS = {
   'activity.read': { params: NoParams, allowedFrom: ['extension-page'] },
   'activity.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'notifications.state': { params: NoParams, allowedFrom: ['extension-page'] },
+  'recommendations.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'recommendations.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'stats.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.update': {
@@ -285,10 +307,31 @@ export const RPC_METHODS = {
     allowedFrom: ['embedded-page'],
   },
   'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  // Rule editor (P9.3): the whole text, saved versions.
+  'myFilters.view': { params: NoParams, allowedFrom: ['extension-page'] },
+  'myFilters.save': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(1024 * 1024)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'myFilters.version': {
+    params: v.strictObject({ at: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
   'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // Temporary allow/block from the logger (P9.4): until the browser closes.
+  'sessionRules.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  // Developer diagnostics (P9.4).
+  'diagnostics.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'diagnostics.clearLog': { params: NoParams, allowedFrom: ['extension-page'] },
+  'sessionRules.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  'sessionRules.remove': {
+    params: v.strictObject({ filter: PickerFilter }),
+    allowedFrom: ['extension-page'],
+  },
+  'sessionRules.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   // Request logger. Reading keeps capture on for a short while; nothing is stored.
   'logger.read': {
     params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -297,6 +340,11 @@ export const RPC_METHODS = {
   'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
   'backup.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  // What a NoAd backup would change, before importing it (P9.5).
+  'backup.importPreview': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
   'backup.import': {
     params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
     allowedFrom: ['extension-page'],
@@ -332,6 +380,7 @@ export interface RpcResults {
   'blocked.info': BlockedInfo | null;
   'blocked.proceed': { url: string };
   'dns.check': DnsCheck;
+  'rules.simulate': SimulationResult;
   'security.site': SiteSecurity | null;
   'security.check': AddressCheck;
   'security.downloads': DownloadsView;
@@ -376,6 +425,15 @@ export interface RpcResults {
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
   'myFilters.get': { filters: string[] };
+  'myFilters.view': MyFiltersView;
+  'myFilters.save': MyFiltersSaveResult;
+  'myFilters.version': { text: string };
+  'sessionRules.get': TempRulesView;
+  'diagnostics.get': DevDiagnostics;
+  'diagnostics.clearLog': { cleared: true };
+  'sessionRules.add': TempRulesView;
+  'sessionRules.remove': TempRulesView;
+  'sessionRules.clear': TempRulesView;
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
@@ -388,11 +446,14 @@ export interface RpcResults {
   'activity.read': ActivityEntry[];
   'activity.clear': null;
   'notifications.state': NotificationPermission;
+  'recommendations.get': RecommendationsView;
+  'recommendations.clear': RecommendationsView;
   'cosmetic.generic': { injected: number };
   'backup.preview': BackupImportPlan;
   'backup.apply': BackupImportResult;
   'config.backups': { key: string; savedAt: number }[];
   'backup.export': NoadBackup;
+  'backup.importPreview': NoadImportPreview;
   'backup.import': NoadBackupImportResult;
   'config.restore': ProtectionState;
 }

@@ -428,6 +428,21 @@ describe('list management (background)', () => {
     const local = file.config.lists.custom.find((c) => c.title === 'Local')!.id;
     await h.call('lists.removeCustom', { id: local });
     const onboarded = (await h.config.load()).config.onboarding.completedAt;
+    await h.call('myFilters.add', { filter: '||mine.example^' });
+
+    // Preview first: nothing changes yet.
+    const preview = (await h.call('backup.importPreview', { text: JSON.stringify(file) })) as {
+      items: { kind: string; area: string; text: string }[];
+      myFilters: { added: number; removed: number };
+    };
+    expect(preview.items).toContainEqual({
+      kind: 'change',
+      area: 'Protection',
+      text: 'Mode: light → strong',
+    });
+    expect(preview.items).toContainEqual({ kind: 'added', area: 'Lists', text: 'Custom list Local' });
+    expect(preview.myFilters).toMatchObject({ added: 1, removed: 1 });
+    expect((await h.config.load()).config.protection.mode).toBe('light');
 
     const result = (await h.call('backup.import', { text: JSON.stringify(file) })) as {
       backupKey: string;
@@ -435,6 +450,12 @@ describe('list management (background)', () => {
     };
     expect(result.problems).toEqual([expect.stringMatching(/^Remote: allow NoAd to access lists\.example/)]);
     expect(await h.call('myFilters.get')).toEqual({ filters: ['||ads.example^'] });
+    // The My filters text it replaced is a version.
+    const view = (await h.call('myFilters.view')) as { versions: { at: number; reason: string }[] };
+    expect(view.versions[0]?.reason).toBe('backup import');
+    expect(await h.call('myFilters.version', { at: view.versions[0]!.at })).toEqual({
+      text: '||mine.example^',
+    });
     const { config } = await h.config.load();
     expect(config.protection.mode).toBe('strong');
     expect(config.onboarding.completedAt).toBe(onboarded);
@@ -457,6 +478,50 @@ describe('list management (background)', () => {
     await expect(
       h.call('backup.import', { text: JSON.stringify({ ...file, config: { schemaVersion: 8, ui: 1 } }) }),
     ).rejects.toThrow(/no valid NoAd settings/);
+  });
+
+  it('rule editor: saves the whole text with comments, refuses errors, keeps versions', async () => {
+    type View = { text: string; rules: number; versions: { at: number; rules: number; reason: string }[] };
+    type Save = { saved: boolean; view: View; problems: { line: number; severity: string }[] };
+    const h = harness({});
+    await h.call('lists.get');
+    expect(await h.call('myFilters.view')).toEqual({ text: '', rules: 0, versions: [] });
+
+    const first = '!## Ads\n||ads.example^\n! a note\nnews.example##.ad  ';
+    const r1 = (await h.call('myFilters.save', { text: first })) as Save;
+    expect(r1.saved).toBe(true);
+    expect(r1.view.text).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad');
+    expect(r1.view.rules).toBe(2);
+    expect(r1.problems).toEqual([{ line: 4, severity: 'warning', message: expect.any(String), code: null }]);
+    expect(await h.call('myFilters.get')).toEqual({ filters: ['||ads.example^', 'news.example##.ad'] });
+
+    // An error anywhere: nothing saved.
+    const bad = (await h.call('myFilters.save', {
+      text: `${first}\n||x^$nonsense\nx.example##+js(nowebrtc)`,
+    })) as Save;
+    expect(bad.saved).toBe(false);
+    expect(bad.problems.filter((p) => p.severity === 'error').map((p) => p.line)).toEqual([5, 6]);
+    expect(((await h.call('myFilters.view')) as View).rules).toBe(2);
+
+    // The picker and the logger keep comments; each change leaves a version.
+    await h.call('myFilters.add', { filter: '||more.example^' });
+    const view = (await h.call('myFilters.view')) as View;
+    expect(view.text).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad\n||more.example^');
+    expect(view.versions.map((v) => v.rules)).toEqual([2]);
+    expect(view.versions[0]!.reason).toMatch(/Added/);
+    const { text: old } = (await h.call('myFilters.version', { at: view.versions[0]!.at })) as {
+      text: string;
+    };
+    expect(old).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad');
+    await expect(h.call('myFilters.version', { at: 1 })).rejects.toThrow(/no longer kept/);
+
+    // Saving an empty text removes the list; the last text stays as a version.
+    const empty = (await h.call('myFilters.save', { text: '' })) as Save;
+    expect(empty.view).toMatchObject({ text: '', rules: 0 });
+    expect(empty.view.versions).toHaveLength(2);
+    expect(((await h.call('lists.get')) as Overview).lists.some((r) => r.id === 'custom-myfilters')).toBe(
+      false,
+    );
   });
 
   it('serves the request logger and saves logger rules to My filters', async () => {
@@ -487,5 +552,31 @@ describe('list management (background)', () => {
         { id: 'x', url: 'https://evil.example/', tab: { id: 1 } },
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('list recommendations (background)', () => {
+  it('counts top-frame page facts only with the setting on; turning it off deletes them', async () => {
+    const h = harness({});
+    const page = { id: 'x', tab: { id: 3 }, frameId: 0, url: 'https://a.test/' };
+    const report = (sender: Record<string, unknown>) =>
+      h.call('page.report', { costMs: 1, passes: 1, consent: true, lang: 'de' }, sender);
+    await report(page);
+    expect(await h.call('recommendations.get')).toMatchObject({ enabled: false, pages: 0 });
+
+    await h.call('config.update', { recommendations: { enabled: true } });
+    for (let i = 0; i < 6; i++) await report(page);
+    await report({ ...page, frameId: 4 }); // frames do not count
+    const v = (await h.call('recommendations.get')) as { pages: number; items: { id: string }[] };
+    expect(v.pages).toBe(6);
+    expect(v.items.map((i) => i.id)).toEqual(['cookies']);
+
+    // Strong mode uses the cookie list already.
+    await h.call('protection.update', { mode: 'strong' });
+    expect(((await h.call('recommendations.get')) as typeof v).items).toEqual([]);
+
+    await h.call('config.update', { recommendations: { enabled: false } });
+    await h.call('config.update', { recommendations: { enabled: true } });
+    expect(((await h.call('recommendations.get')) as typeof v).pages).toBe(0);
   });
 });

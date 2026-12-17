@@ -87,28 +87,6 @@ test.describe('Dashboard', () => {
     expect(pageErrors(ui)).toEqual([]);
   });
 
-  test('Rules: add, refuse and remove rules in My filters', async ({ openExtensionPage }) => {
-    const ui = await openExtensionPage('dashboard.html#rules');
-    await waitReady(ui);
-    const input = ui.getByLabel(/One rule in Adblock Plus/);
-    await input.fill('example.com##+js(set-constant, a, 1)');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByRole('alert')).toHaveText(
-      'Scriptlet rules run only from trusted lists, not from My filters.',
-    );
-    await input.fill('||ads.example^');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(1);
-    await expect(input).toHaveValue('');
-    await input.fill('example.com##.banner');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(2);
-    expect(await rpc(ui, 'myFilters.get')).toEqual({ filters: ['||ads.example^', 'example.com##.banner'] });
-    await ui.getByRole('button', { name: 'Remove ||ads.example^' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(1);
-    expect(pageErrors(ui)).toEqual([]);
-  });
-
   test('Import/Export: a NoAd backup round trip, undo and restore points', async ({ openExtensionPage }) => {
     const ui = await openExtensionPage('dashboard.html#import-export');
     await waitReady(ui);
@@ -125,11 +103,25 @@ test.describe('Dashboard', () => {
     expect(file.format).toBe('noad-backup');
     expect(file.localLists).toHaveLength(1);
 
+    // One part as text: My filters.
+    await ui.getByLabel('What to export').selectOption('rules');
+    await expect(ui.getByLabel('Format', { exact: true })).toHaveValue('text');
+    const [rulesDownload] = await Promise.all([
+      ui.waitForEvent('download'),
+      ui.getByRole('button', { name: 'Export to a file' }).click(),
+    ]);
+    expect(rulesDownload.suggestedFilename()).toMatch(/^noad-rules-\d{4}-\d{2}-\d{2}\.txt$/);
+    expect(await readFile(await rulesDownload.path(), 'utf8')).toContain('\n||kept.example^\n');
+
     await rpc(ui, 'myFilters.remove', { filter: '||kept.example^' });
     await rpc(ui, 'protection.update', { mode: 'light' });
 
     await ui.getByTestId('noad-backup-file').setInputFiles(path);
     await expect(ui.getByTestId('noad-backup-preview')).toContainText('with 1 list from files');
+    // The report before anything changes.
+    const report = ui.getByTestId('noad-backup-report');
+    await expect(report).toContainText('Protection: Mode: light → strong');
+    await expect(report).toContainText('My filters: 1 rule');
     await ui.getByTestId('noad-backup-apply').click();
     await expect(ui.getByTestId('noad-backup-result')).toContainText('Imported.');
     expect(await rpc(ui, 'myFilters.get')).toEqual({ filters: ['||kept.example^'] });

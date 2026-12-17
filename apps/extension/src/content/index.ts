@@ -3,6 +3,8 @@
  * no RPC library, no schemas. It only asks the background about its own frame.
  */
 import { type CostMeter, type Send, marksPaywall, startCosmetics } from '@noad/cosmetic-engine/content';
+import { detectsAntiAdblock } from './anti-adblock.ts';
+import { hasConsentBanner, pageLanguage } from './page-signals.ts';
 import { collectSecurityFacts } from './security.ts';
 
 const begin = performance.now();
@@ -38,6 +40,11 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
       void (async () => {
         const t = performance.now();
         const paywall = top && marksPaywall(document);
+        // Top frame: a message that asks to turn off the ad blocker ("may be broken" hint).
+        const antiAdblock = top && web && detectsAntiAdblock(document);
+        // Top frame: facts for opt-in list recommendations (counted only when that setting is on).
+        const consent = top && web && hasConsentBanner(document);
+        const lang = top && web ? pageLanguage(document) : undefined;
         meter.ms += performance.now() - t;
         // Top frame: facts for the site security report (popup, Dashboard → Security).
         let security = null;
@@ -50,6 +57,9 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
           costMs: meter.ms,
           passes: meter.passes,
           ...(paywall ? { paywall } : {}),
+          ...(antiAdblock ? { antiAdblock } : {}),
+          ...(top && web ? { consent } : {}),
+          ...(lang === undefined ? {} : { lang }),
           ...(security ? { security } : {}),
         });
       })();

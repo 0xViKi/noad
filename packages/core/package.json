@@ -14,10 +14,12 @@
     "@noad/cosmetic-engine": "workspace:*",
     "@noad/filter-engine": "workspace:*",
     "@noad/filter-list-manager": "workspace:*",
+    "@noad/rule-compiler": "workspace:*",
     "@noad/rule-parser": "workspace:*",
     "@noad/scriptlets": "workspace:*",
     "@noad/security-engine": "workspace:*",
     "@noad/shared-types": "workspace:*",
+    "@noad/simulator": "workspace:*",
     "@noad/storage": "workspace:*"
   }
 }

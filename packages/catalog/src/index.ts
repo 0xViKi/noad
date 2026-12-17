@@ -392,3 +392,5 @@ export function checkListLicense(entry: CatalogEntry, text: string): string | nu
     ? `${entry.id}: the list now states a licence (${found}); review it and update the catalogue.`
     : `${entry.id}: expected licence "${entry.licenseHeader}", found ${found === null ? 'none' : `"${found}"`}.`;
 }
+
+export { COOKIE_LIST, REGIONAL_LISTS, type RecommendedList } from './recommended.ts';

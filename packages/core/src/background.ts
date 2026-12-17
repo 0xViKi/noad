@@ -1,3 +1,4 @@
+import { SessionRules } from './session-rules.ts';
 import type { PageReports } from './page-reports.ts';
 import {
   type BuildTarget,
@@ -5,7 +6,7 @@ import {
   resolveSitePolicies,
   topConfidence,
 } from '@noad/shared-types';
-import { CATALOG, listCategory } from '@noad/catalog';
+import { CATALOG, COOKIE_LIST, listCategory, listsForMode } from '@noad/catalog';
 import {
   browserStorageArea,
   getHostAccess,
@@ -16,12 +17,14 @@ import {
   type ExtensionApi,
   type RpcHandlers,
   type UserAgentEnv,
+  debugLog,
+  errorMessage,
 } from '@noad/browser-adapters';
 import type { ListSelection } from '@noad/catalog';
 
 const listTitle = (id: string) => CATALOG.find((e) => e.id === id)?.title ?? id;
 import type { ListManager } from '@noad/filter-list-manager';
-import type { Config, DnsCheck } from '@noad/shared-types';
+import type { Config, DnsCheck, TempRule } from '@noad/shared-types';
 import type { BlockedPageService } from './blocked.ts';
 import type { ConfigRepository } from '@noad/storage';
 import type { CosmeticService } from './cosmetics.ts';
@@ -35,7 +38,9 @@ import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 import { ActivityLog, Notifier } from './activity.ts';
+import { RecommendationService } from './recommendations.ts';
 import { runCommand } from './commands.ts';
+import { type SimulateRules, simulateRequest } from './simulate.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
 
@@ -61,6 +66,8 @@ export interface BackgroundDeps {
   /** Content-script reports (cost, paywall mark). */
   pages?: PageReports;
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
+  /** The rule simulator for this build (live engine, or Chromium's DNR matcher). */
+  simulateRules?: SimulateRules;
   /** The security (threat) list that blocks this host as a page, if any (download checks). */
   threatList?(host: string): Promise<string | null>;
   /** When the background script started: `performance.now()` and epoch ms (Performance section). */
@@ -113,7 +120,7 @@ export class ProtectionController {
       for (const after of this.afterSync) await after(config).catch(() => undefined);
       if (this.readyAt === null && this.#deps.backend.status().ready) this.readyAt = performance.now();
     });
-    this.#queue = run.catch(() => undefined);
+    this.#queue = run.catch((e: unknown) => debugLog.add('error', 'sync', errorMessage(e)));
     return run;
   }
 
@@ -141,8 +148,34 @@ export function createRpcHandlers(
   privacy: PrivacyService | null = null,
   security: SecurityService | null = null,
   reader: ReaderService | null = null,
-  extra: { activity?: ActivityLog; notifier?: Notifier } = {},
+  extra: {
+    activity?: ActivityLog;
+    notifier?: Notifier;
+    recommendations?: RecommendationService;
+    sessionRules?: SessionRules;
+  } = {},
 ): RpcHandlers {
+  const sessionRules =
+    extra.sessionRules ??
+    new SessionRules({
+      api: deps.api,
+      ...(deps.backend.setSessionRules ? { apply: (r) => deps.backend.setSessionRules!(r) } : {}),
+    });
+  const tempView = (rules: TempRule[]) => ({ supported: sessionRules.supported, rules });
+  const recommendationsView = async () => {
+    const { config: c } = await config.load();
+    const cookieListInUse = listsForMode(c.protection.mode).some(
+      (e) => e.url === COOKIE_LIST.url && !c.lists.disabled.includes(e.id),
+    );
+    const view = {
+      enabled: c.recommendations.enabled,
+      cookieListInUse,
+      customUrls: c.lists.custom.flatMap((l) => (l.url ? [l.url] : [])),
+    };
+    return extra.recommendations
+      ? extra.recommendations.view(view)
+      : { enabled: false, pages: 0, consentPages: 0, languages: [], items: [], noListFor: [] };
+  };
   const log = (...a: Parameters<ActivityLog['add']>) => void extra.activity?.add(...a).catch(() => undefined);
   const profiles = new ProfileService({
     config: deps.config,
@@ -190,6 +223,8 @@ export function createRpcHandlers(
       // Turning the per-site breakdown off deletes what it kept.
       await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
       await stats.setRetention(next.stats.retentionDays);
+      // Turning recommendations off deletes the counts.
+      if (!next.recommendations.enabled) await extra.recommendations?.clear();
       return next;
     },
     'onboarding.complete': () => config.markOnboardingComplete(),
@@ -230,8 +265,13 @@ export function createRpcHandlers(
       if (!deps.blocked) throw new Error('The blocked page is not available.');
       return deps.blocked.proceed(ctx);
     },
-    'page.report': ({ security: facts, ...p }, ctx) => {
+    'page.report': async ({ security: facts, consent, lang, ...p }, ctx) => {
       if (facts) security?.report(ctx, facts);
+      // Recommendations count only top frames, and only with the setting on.
+      if (extra.recommendations && (ctx.frameId ?? 0) === 0 && ctx.tabId !== undefined) {
+        const { config: c } = await config.load();
+        if (c.recommendations.enabled) await extra.recommendations.observe({ consent, lang });
+      }
       return deps.pages?.report(ctx, p) ?? null;
     },
     'security.site': ({ tabId }) => S().site(tabId),
@@ -248,12 +288,20 @@ export function createRpcHandlers(
         storageBytes: await browserStorageArea(deps.api.storage.local).bytesInUse(),
       };
     },
-    'page.info': ({ tabId }) => deps.pages?.info(tabId) ?? { paywall: false, contentCost: [] },
+    'page.info': ({ tabId }) =>
+      deps.pages?.info(tabId) ?? { paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] },
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
+    },
+    'rules.simulate': async ({ request, draft, model }) => {
+      if (!deps.simulateRules) throw new Error('The rule simulator is not available.');
+      const { config: current } = await config.load();
+      return simulateRequest(current, request, draft, deps.simulateRules, model === true, (r) =>
+        sessionRules.decide(r),
+      );
     },
     'reader.toggle': ({ tabId }) => R().run(tabId, 'toggle'),
     'reader.state': ({ tabId }) => R().state(tabId),
@@ -309,6 +357,7 @@ export function createRpcHandlers(
     },
     'config.backups': () => config.backups(),
     'backup.export': () => L().exportBackup(),
+    'backup.importPreview': ({ text }) => L().previewNoadBackup(text),
     'backup.import': async ({ text }) => {
       const r = await L().importBackup(text);
       log(
@@ -330,10 +379,61 @@ export function createRpcHandlers(
       return null;
     },
     'notifications.state': async () => extra.notifier?.permission() ?? 'unsupported',
+    'recommendations.get': () => recommendationsView(),
+    'recommendations.clear': async () => {
+      await extra.recommendations?.clear();
+      return recommendationsView();
+    },
     'picker.start': ({ tabId }) => P().start(tabId),
     'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
+    'myFilters.view': () => L().myFiltersView(),
+    'myFilters.save': async ({ text }) => {
+      const r = await L().saveMyFiltersText(text);
+      if (r.saved) log('settings', 'info', 'Saved My filters', `${r.view.rules} rules.`);
+      return r;
+    },
+    'myFilters.version': async ({ at }) => ({ text: await L().myFiltersVersion(at) }),
+    'diagnostics.get': async () => {
+      const { config: current } = await config.load();
+      const status = deps.backend.status();
+      const dnrApi = api.declarativeNetRequest as unknown as
+        | {
+            getEnabledRulesets(): Promise<string[]>;
+            getDynamicRules(): Promise<unknown[]>;
+            getSessionRules?(): Promise<unknown[]>;
+          }
+        | undefined;
+      const dnr = dnrApi
+        ? {
+            enabledRulesets: await dnrApi.getEnabledRulesets(),
+            dynamicRules: (await dnrApi.getDynamicRules()).length,
+            sessionRules: (await dnrApi.getSessionRules?.())?.length ?? 0,
+          }
+        : null;
+      return {
+        backend: status,
+        build: deps.backend.perf?.().lastBuild ?? null,
+        budget: (await deps.backend.budget?.().catch(() => null)) ?? null,
+        dnr,
+        temporaryRules: (await sessionRules.list()).length,
+        config: { schemaVersion: current.schemaVersion, bytes: JSON.stringify(current).length },
+        log: debugLog.entries(),
+      };
+    },
+    'diagnostics.clearLog': () => {
+      debugLog.clear();
+      return { cleared: true };
+    },
+    'sessionRules.get': async () => tempView(await sessionRules.list()),
+    'sessionRules.add': async ({ filter }) => {
+      const rules = await sessionRules.add(filter);
+      log('settings', 'info', 'Temporary rule added', filter);
+      return tempView(rules);
+    },
+    'sessionRules.remove': async ({ filter }) => tempView(await sessionRules.remove(filter)),
+    'sessionRules.clear': async () => tempView(await sessionRules.clear()),
     'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
     'myFilters.addRule': async ({ filter }) => {
       const check = checkUserRule(filter);
@@ -479,9 +579,20 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       tab,
     ).catch(() => undefined);
   });
+  // Temporary rules: back in force after a service-worker restart.
+  const sessionRules = new SessionRules({
+    api: deps.api,
+    ...(deps.backend.setSessionRules ? { apply: (r) => deps.backend.setSessionRules!(r) } : {}),
+  });
+  void sessionRules.restore().catch((e: unknown) => debugLog.add('error', 'session-rules', errorMessage(e)));
   listenForRpc(
     deps.api,
-    createRpcHandlers(deps, protection, lists, picker, privacy, security, reader, { activity, notifier }),
+    createRpcHandlers(deps, protection, lists, picker, privacy, security, reader, {
+      activity,
+      notifier,
+      recommendations: new RecommendationService(deps.api.storage.local),
+      sessionRules,
+    }),
   );
   // Scheduled list updates: one alarm checks which lists are due.
   if (lists && deps.api.alarms) {
@@ -538,11 +649,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     deps.backend.forgetTab?.(tabId);
   });
   // Page counters follow page loads; closed tabs are forgotten.
-  deps.api.tabs.onUpdated?.addListener((tabId, change) => {
+  deps.api.tabs.onUpdated?.addListener((tabId, change, tab) => {
     if (change.status === 'loading') {
       deps.stats.resetTab(tabId);
-      deps.pages?.forgetTab(tabId);
+      deps.pages?.tabLoading(tabId, change.url ?? tab?.url);
     }
+  });
+  deps.api.webNavigation?.onBeforeNavigate?.addListener((nav) => {
+    if (nav.frameId === 0) deps.pages?.navigationStart(nav.tabId, nav.url);
   });
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.pages?.forgetTab(tabId));
   deps.api.tabs.onRemoved?.addListener((tabId) => deps.stats.removeTab(tabId));
