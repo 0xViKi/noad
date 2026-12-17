@@ -37,7 +37,7 @@
 | 24 | Per-site controls (scripts, images, 3P, frames, cosmetic, temp exceptions) | ✅ | ✅ | tier-2 policy rules | 5 | done (P5.5a) |
 | 25 | Profiles (Standard, Strict, Aggressive, Allowlist-only, Custom, Temp-disable) | ✅ | ✅ | `core` profiles | 5 | done (P5.5b: protection and site profiles, Allowlist-only) |
 | 26 | Auto profile selection by site pattern (transparent) | ✅ | ✅ | site profile per site (subdomains included), shown in the popup | 5 | done (P5.5b); activity log in P8 |
-| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | done (temporary overrides: P8) |
+| 27 | Network request logger + export + rule creation | 🟡 attribution | ✅ | webRequest observe / engine | 5 | done (temporary allow/block: P9.4, tier 1) |
 | **Privacy and security** |
 | 28 | Tracker blocking (EasyPrivacy etc.) | ✅ | ✅ | lists | 6 | done |
 | 29 | URL / tracking-parameter cleaning | 🟡 names only | ✅ | `$removeparam` + built-in list | 6 | done |
@@ -64,11 +64,11 @@
 | 47 | Command palette, advanced search | ✅ | ✅ | dashboard | 8 | done |
 | 48 | Configurable keyboard shortcuts | 🟡 4 suggested | ✅ | `commands` | 8 | done (6 commands, 4 with keys) |
 | **Developer tooling** |
-| 49 | Rule editor (highlight, autocomplete, diagnostics, history) | ✅ | ✅ | CodeMirror 6 | 9 | planned |
-| 50 | Rule simulator, incl. per-browser enforcement notes | ✅ | ✅ | engine + compiler | 9 | planned |
-| 51 | CLI (validate, compile, test-url, import/export, inspect, diagnose) | n/a | n/a | Node | 9 | planned |
-| 52 | Developer mode diagnostics | ✅ | ✅ | dashboard | 9 | planned |
-| 53 | Backup, restore, rollback, import preview | ✅ | ✅ | `storage` | 9 | planned |
+| 49 | Rule editor (highlight, autocomplete, diagnostics, history) | ✅ | ✅ | CodeMirror 6 | 9 | done (P9.3) |
+| 50 | Rule simulator, incl. per-browser enforcement notes | ✅ `testMatchOutcome`, or the DNR model for unsaved rules | ✅ | `simulator` (engine + compiler + DNR model) | 9 | done (P9.1, P9.3) |
+| 51 | CLI (validate, compile, test-url, import/export, inspect, diagnose) | n/a | n/a | Node | 9 | done (P9.2; parity with the extension on 535 requests) |
+| 52 | Developer mode diagnostics | ✅ | ✅ | dashboard | 9 | done (P9.4) |
+| 53 | Backup, restore, rollback, import preview | ✅ | ✅ | `storage`, `core` | 9 | done (P9.5) |
 | 54 | Local API (localhost, authenticated, native messaging) | 🧩 | 🧩 | companion host | post-v1 | **deferred** |
 | 55 | Filter-list recommendations from local browsing (opt-in) | ✅ | ✅ | local counts | 8 | done (consent banners, page languages) |
 | 56 | Breakage detection, anti-adblock pattern detection | 🟡 | 🟡 | heuristics | 8 | done (best effort) |

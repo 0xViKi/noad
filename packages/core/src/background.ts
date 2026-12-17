@@ -357,6 +357,7 @@ export function createRpcHandlers(
     },
     'config.backups': () => config.backups(),
     'backup.export': () => L().exportBackup(),
+    'backup.importPreview': ({ text }) => L().previewNoadBackup(text),
     'backup.import': async ({ text }) => {
       const r = await L().importBackup(text);
       log(

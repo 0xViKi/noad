@@ -88,7 +88,7 @@ export function fullBackup(src: ExportSource): NoadBackup {
 export function exportPart(src: ExportSource, part: ExportPart, format: ExportFormat): ExportFile {
   if (!EXPORT_FORMATS[part].includes(format)) {
     throw new Error(
-      `${EXPORT_PART_LABEL[part]} can be exported as ${EXPORT_FORMATS[part].join(' or ')} only.`,
+      `${EXPORT_PART_LABEL[part]} can be exported as ${EXPORT_FORMATS[part].map((f) => f.toUpperCase()).join(' or ')} only.`,
     );
   }
   const { config: c, exportedAt: at } = src;

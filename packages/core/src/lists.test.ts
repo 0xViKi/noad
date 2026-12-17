@@ -428,6 +428,21 @@ describe('list management (background)', () => {
     const local = file.config.lists.custom.find((c) => c.title === 'Local')!.id;
     await h.call('lists.removeCustom', { id: local });
     const onboarded = (await h.config.load()).config.onboarding.completedAt;
+    await h.call('myFilters.add', { filter: '||mine.example^' });
+
+    // Preview first: nothing changes yet.
+    const preview = (await h.call('backup.importPreview', { text: JSON.stringify(file) })) as {
+      items: { kind: string; area: string; text: string }[];
+      myFilters: { added: number; removed: number };
+    };
+    expect(preview.items).toContainEqual({
+      kind: 'change',
+      area: 'Protection',
+      text: 'Mode: light → strong',
+    });
+    expect(preview.items).toContainEqual({ kind: 'added', area: 'Lists', text: 'Custom list Local' });
+    expect(preview.myFilters).toMatchObject({ added: 1, removed: 1 });
+    expect((await h.config.load()).config.protection.mode).toBe('light');
 
     const result = (await h.call('backup.import', { text: JSON.stringify(file) })) as {
       backupKey: string;
@@ -435,6 +450,12 @@ describe('list management (background)', () => {
     };
     expect(result.problems).toEqual([expect.stringMatching(/^Remote: allow NoAd to access lists\.example/)]);
     expect(await h.call('myFilters.get')).toEqual({ filters: ['||ads.example^'] });
+    // The My filters text it replaced is a version.
+    const view = (await h.call('myFilters.view')) as { versions: { at: number; reason: string }[] };
+    expect(view.versions[0]?.reason).toBe('backup import');
+    expect(await h.call('myFilters.version', { at: view.versions[0]!.at })).toEqual({
+      text: '||mine.example^',
+    });
     const { config } = await h.config.load();
     expect(config.protection.mode).toBe('strong');
     expect(config.onboarding.completedAt).toBe(onboarded);

@@ -28,6 +28,7 @@ import type { StatsDetails, StatsOverview, StatsSummary, TrackerGraph } from './
 import type { PerfReport } from './perf.ts';
 import type { ActivityEntry, NotificationPermission } from './activity.ts';
 import { MAX_NOAD_BACKUP_CHARS, type NoadBackup, type NoadBackupImportResult } from './noad-backup.ts';
+import type { NoadImportPreview } from './backup-compare.ts';
 import type {
   BackupImportPlan,
   BackupImportResult,
@@ -339,6 +340,11 @@ export const RPC_METHODS = {
   'logger.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   'config.backups': { params: NoParams, allowedFrom: ['extension-page'] },
   'backup.export': { params: NoParams, allowedFrom: ['extension-page'] },
+  // What a NoAd backup would change, before importing it (P9.5).
+  'backup.importPreview': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
+    allowedFrom: ['extension-page'],
+  },
   'backup.import': {
     params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_NOAD_BACKUP_CHARS)) }),
     allowedFrom: ['extension-page'],
@@ -447,6 +453,7 @@ export interface RpcResults {
   'backup.apply': BackupImportResult;
   'config.backups': { key: string; savedAt: number }[];
   'backup.export': NoadBackup;
+  'backup.importPreview': NoadImportPreview;
   'backup.import': NoadBackupImportResult;
   'config.restore': ProtectionState;
 }

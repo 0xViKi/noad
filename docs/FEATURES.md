@@ -119,7 +119,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 | **Network request logger**: live list, filter, search, sort | ✅ Dashboard → Logger: every tab's requests while the view is open, newest first; filter by outcome, tab and text; details per request. Needs site access; on Chromium Standard also the optional `webRequest` permission (asked for in the section) |
 | Logger: why blocked/allowed, which rule, which list | ✅ Firefox and Chromium Full: the engine's rule text, list and line (*observed*); DNR backstop blocks on Chromium Full: the engine's rule, labelled *inferred*. Chromium Standard (unpacked): the DNR rule that matched, in words, with its list (*observed*); blocks with no NoAd rule reported are labelled as such |
 | Logger: create a block or allow rule from a request | ✅ Suggested `||host^` or `@@||host^$domain=page`, editable, saved to "My filters" |
-| Logger: temporary allow/block (session only) | 🔜 P9, with "Test rules without saving" (the same session-only rule mechanism). Until then: a rule saved to "My filters", or a timed site pause |
+| Logger: temporary allow/block (session only) | ✅ "Until the browser closes" in a request's details; a Temporary rules panel (keep in My filters, remove, remove all). Tier 1: they win over site settings and every list. Plain allow/block network rules only (no regex, redirect, removeparam, CSP). Chromium: DNR session rules; Firefox and Chromium Full: a session engine. Never in backups |
 | Logger: export to JSON and CSV | ✅ The filtered requests; CSV cells that a spreadsheet would read as formulas are neutralised |
 | Logger is memory-only (nothing saved to disk) | ✅ Records only while the Logger view is open; emptied 15 s after it closes |
 
@@ -184,17 +184,17 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| Rule editor: highlighting, autocomplete, error messages, rule explanations | 🔜 P9 |
-| Editor: search/replace, comments, grouping, undo/redo, version history | 🔜 P9 |
-| Rule simulator: enter a URL + type, see matching rules, exceptions, final decision, why | 🔜 P9 |
-| Simulator shows per-browser differences | 🔜 P9 |
-| Test rules without saving | 🔜 P9 |
-| CLI (`noad`): validate lists, compile, test URLs, import/export, inspect, diagnose | 🔜 P9 |
-| Developer diagnostics: engine status, compile info, debug log, config inspector | 🔜 P9 |
-| Full backup / restore, automatic backup before big changes, rollback | 🔜 P9 |
-| Export: everything, lists, rules, allowlist, denylist, profiles (JSON + text) | 🔜 P9 |
-| Import preview, conflict and duplicate report | 🔜 P9 |
-| Move settings between browsers (manual export/import) | 🔜 P9 |
+| Rule editor: highlighting, autocomplete, error messages, rule explanations | ✅ Dashboard → Rules, CodeMirror 6. Highlighting for comments, `!## ` groups, `@@`, anchors, `$options`, regex, cosmetic separators and procedural operators. Completion of network options after `$`/`,` and procedural operators after `:`. Every line is checked as a save checks it (errors stop a save, warnings do not). The rule at the cursor is explained in words, with its precedence tier |
+| Editor: search/replace, comments, grouping, undo/redo, version history | ✅ Find/replace panel, toggle comment (`!`), `!## Title` groups that fold and are listed beside the editor, undo/redo, and the last 20 saved texts (each save, picker, logger and backup import keeps the text it replaced; open one in the editor, then save) |
+| Rule simulator: enter a URL + type, see matching rules, exceptions, final decision, why | ✅ Rules → Test a request: the deciding rule with list, line and tier, the rules it wins over, removed parameters, CSP, and what applies before any list (protection off, paused site, temporary rule, site setting) |
+| Simulator shows per-browser differences | 🟡 The answer comes from this browser's build: Chromium Standard asks Chromium itself (`testMatchOutcome`) and adds notes where the DNR form differs from the engine (rules DNR cannot express, `$badfilter` across lists, redirects without site access). The CLI (`noad test-url --target`) answers for all three builds |
+| Test rules without saving | ✅ Unsaved lines in the editor are added to the test as a draft (user tiers); Chromium Standard then uses NoAd's model of DNR matching, checked against Chromium on a 535-request corpus. A deleted but unsaved rule still counts |
+| CLI (`noad`): validate lists, compile, test URLs, import/export, inspect, diagnose | ✅ `dist/cli/noad.mjs` (Node 22): validate, inspect, compile (DNR), test-url (one URL or a JSONL corpus), import (uBO/AdGuard → NoAd backup), export (every part), diagnose. See `apps/cli/README.md` |
+| Developer diagnostics: engine status, compile info, debug log, config inspector | ✅ Diagnostics: backend state, active lists or rulesets, last engine build (time, cached lists), what Chromium holds (static rulesets, dynamic and session rules), dynamic-rule budget; an in-memory debug log (failed RPCs, failed syncs); a read-only settings inspector |
+| Full backup / restore, automatic backup before big changes, rollback | ✅ NoAd backup file; restore points (last 5) before a backup import, a uBO/AdGuard import, a restore, applying a protection profile, importing profiles, and a settings repair; My filters versions; list version rollback (Lists) |
+| Export: everything, lists, rules, allowlist, denylist, profiles (JSON + text) | ✅ Import/Export → What to export. Lists and rules as text are importable by uBlock Origin and AdGuard. The CLI writes the same files |
+| Import preview, conflict and duplicate report | ✅ Before a NoAd backup replaces anything: changes, added, removed, conflicts (same site, list or profile with other settings: the file wins) and duplicates in the file. uBO/AdGuard imports have their own compatibility preview (P4) |
+| Move settings between browsers (manual export/import) | ✅ The backup format is the same in every build (settings version 10). Lists a build cannot use are kept and reported. Tested: a Firefox backup is read by the CLI for every target |
 
 ## 9. Hardening & release: Phase 10
 

@@ -2,7 +2,7 @@
 
 A privacy-first content blocker, privacy and security platform for Chromium-based browsers and Firefox. It combines uBlock Origin-style filtering with filter-list management, DNS-style domain blocking, security protection, Reader Mode and developer tooling.
 
-> **Project status: Phases 1–8 complete.** Network and cosmetic filtering, list management, scriptlets, the element picker, the request logger, per-site settings and profiles, the blocked page and DNS section, (on Firefox) HTML filtering and CNAME uncloaking, threat lists, URL cleaning, browser privacy settings, page guards, the site security report with a documented privacy score, Reader view, and the full dashboard (16 sections, statistics and tracker graph, activity log, notifications, command palette, breakage hints, opt-in list recommendations) work and are tested in Chromium and Firefox. Phases 9–10 (developer tooling, release) are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
+> **Project status: Phases 1–9 complete.** Network and cosmetic filtering, list management, scriptlets, the element picker, the request logger with temporary rules, per-site settings and profiles, the blocked page and DNS section, (on Firefox) HTML filtering and CNAME uncloaking, threat lists, URL cleaning, browser privacy settings, page guards, the site security report with a documented privacy score, Reader view, the full dashboard, the rule editor with its simulator, the `noad` CLI, developer diagnostics and backup/export with an import report work and are tested in Chromium and Firefox. Phase 10 (hardening and release) is next. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
 > Build and load instructions: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for what actually exists.
 
 ## Principles
@@ -33,6 +33,8 @@ Local-first · no telemetry · no account · no backend · transparent filtering
 pnpm install
 pnpm build
 ```
+
+`pnpm build` also builds the command-line tool: `node dist/cli/noad.mjs help` (validate lists, compile to DNR, test URLs, import and export, diagnose; see [apps/cli/README.md](apps/cli/README.md)).
 
 Then load `dist/chromium` unpacked (Developer Mode) or `dist/firefox` as a temporary add-on. For full uBlock Origin-level filtering on Chromium, install NoAd Full through browser policy instead: see [INSTALL_FULL.md](docs/INSTALL_FULL.md).
 

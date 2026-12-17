@@ -124,9 +124,16 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
 
+  const reset = () => {
+    setQuery('');
+    setActive(0);
+    setItems(null);
+    setMessage(null);
+  };
   useEffect(() => {
     const d = dialog.current;
     if (!d || openSignal === 0 || d.open) return;
+    reset();
     d.showModal();
     collect(sections).then(setItems, () => setItems([]));
   }, [openSignal, sections]);
@@ -154,10 +161,8 @@ export function CommandPalette({
       aria-label="Command palette"
       className="bg-surface text-text border-line m-auto mt-[12vh] w-[min(40rem,92vw)] border p-0 shadow-2xl backdrop:bg-black/50"
       onClose={() => {
-        setQuery('');
-        setActive(0);
-        setItems(null);
-        setMessage(null);
+        // Chromium can deliver a late `close` (Esc) after the palette is open again: keep that state.
+        if (!dialog.current?.open) reset();
       }}
     >
       <div className="flex flex-col">

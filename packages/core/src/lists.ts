@@ -41,6 +41,9 @@ import {
   type NoadBackup,
   parseNoadBackup,
   type NoadBackupImportResult,
+  type NoadImportPreview,
+  compareBackups,
+  CONFIG_SCHEMA_VERSION,
 } from '@noad/shared-types';
 
 /** The custom list the element picker saves to. */
@@ -70,7 +73,7 @@ function normalizeRulesText(text: string): string {
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   return lines.join('\n');
 }
-import type { ConfigRepository } from '@noad/storage';
+import { type ConfigRepository, migrateConfigData } from '@noad/storage';
 import type { ActivityLog } from './activity.ts';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
@@ -402,13 +405,41 @@ export class ListService {
       // A new list must enter the selection; an existing one is refreshed on activation.
       await this.#d.sync();
     }
-    if (before !== '' && before !== body) {
-      let versions = [{ at: this.#now(), text: before, reason }, ...(await this.#versions())];
-      versions = versions.slice(0, MAX_MY_FILTERS_VERSIONS);
-      let total = 0;
-      versions = versions.filter((v) => (total += v.text.length) <= MAX_MY_FILTERS_HISTORY_CHARS);
-      await browserStorageArea(this.#d.api.storage.local).set(MY_FILTERS_VERSIONS_KEY, versions);
+    await this.#keepVersion(before, body, reason);
+  }
+
+  /** Keeps the text that `body` replaced as a My filters version. */
+  async #keepVersion(before: string, body: string, reason: string): Promise<void> {
+    if (before === '' || before === body) return;
+    let versions = [{ at: this.#now(), text: before, reason }, ...(await this.#versions())];
+    versions = versions.slice(0, MAX_MY_FILTERS_VERSIONS);
+    let total = 0;
+    versions = versions.filter((v) => (total += v.text.length) <= MAX_MY_FILTERS_HISTORY_CHARS);
+    await browserStorageArea(this.#d.api.storage.local).set(MY_FILTERS_VERSIONS_KEY, versions);
+  }
+
+  /** What a NoAd backup file would change (nothing is replaced). */
+  async previewNoadBackup(text: string): Promise<NoadImportPreview> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new Error('This file is not a NoAd backup (not JSON).');
     }
+    const file = parseNoadBackup(raw);
+    if (!file) throw new Error('This file is not a NoAd backup, or it is damaged.');
+    const { config, migratedFrom } = migrateConfigData(file.config);
+    const current = await this.exportBackup();
+    const { config: now } = await this.#d.config.load();
+    return compareBackups(
+      { config: now, localLists: current.localLists },
+      { config, localLists: file.localLists },
+      {
+        exportedAt: file.exportedAt,
+        app: file.app,
+        migratedFrom: migratedFrom === CONFIG_SCHEMA_VERSION ? null : migratedFrom,
+      },
+    );
   }
 
   #myFiltersQueue: Promise<unknown> = Promise.resolve();
@@ -578,6 +609,7 @@ export class ListService {
     const file = parseNoadBackup(raw);
     if (!file) throw new Error('This file is not a NoAd backup, or it is damaged.');
     const { config: before } = await this.#d.config.load();
+    const myFiltersBefore = await this.myFiltersText();
     const { config, backupKey } = await this.#d.config.importConfig(file.config, (current, imported) => ({
       ...imported,
       onboarding: current.onboarding,
@@ -613,6 +645,10 @@ export class ListService {
           );
       }
     }
+    // The My filters text the import replaced stays as a version (Rules → Version history).
+    await this.#keepVersion(myFiltersBefore, await this.myFiltersText(), 'backup import').catch(
+      () => undefined,
+    );
     await this.#d.sync();
     return { backupKey, problems };
   }

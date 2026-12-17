@@ -67,6 +67,11 @@ describe('ProfileService', () => {
     expect(c.protection.allowlistOnly).toEqual({ enabled: false, hosts: [] });
     expect(c.lists.custom.map((l) => l.enabled)).toEqual([true, false]);
     expect(view).toMatchObject({ active: 'p-00000001', modified: false });
+    // Applying a profile is a bulk change: a restore point holds the setup it replaced.
+    const points = await config.backups();
+    expect(points).toHaveLength(1);
+    expect((await config.restoreBackup(points[0]!.key)).protection.mode).toBe('aggressive');
+    await profiles.applyProtection('p-00000001');
 
     // Overwrite the active profile with the current setup.
     await config.updateProtection({ mode: 'light' });

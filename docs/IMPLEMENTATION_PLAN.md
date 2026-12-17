@@ -113,7 +113,7 @@ Exit: Playwright UI tests. Accessibility checks (axe) with zero serious violatio
 - P8.2: done. Dashboard shell with 16 lazily loaded sections and Simple/Advanced; new Settings, Rules (My filters), Import/Export (NoAd backup format, preview, undo, restore points), Diagnostics (counts and codes only) and Performance sections.
 - P8.3: done. Activity log (500 entries), notifications with preferences (optional permission, throttled, security and list failures only), command palette and search, six commands with four suggested keys. Chromium refuses `Alt+Shift+R`, so Reader view moved to `Alt+Shift+M`.
 - P8.4: done. "This site may be broken" in the popup (first-party blocks, quick reloads, anti-adblock message) with one-click pause; anti-adblock message detection; opt-in local list recommendations (config v10, counts only); Latin-only woff2 fonts (6 files, 209 KB).
-- P8.5: done. axe checks, UI budget test, palette selection fix, link and label fixes from axe, Firefox Phase 8 test, docs. The logger's temporary allow/block moved to P9, where "Test rules without saving" brings the same session-only rules.
+- P8.5: done. axe checks, UI budget test, palette selection fix, link and label fixes from axe, Firefox Phase 8 test, docs. The logger's temporary allow/block moved to P9 (done in P9.4).
 
 Phase 8 exit check (2026-12-16): Playwright UI tests pass, 56 in Chromium 158 and 21 in Firefox 162 ✅. axe finds no serious or critical violation on the popup, onboarding, the blocked page, every dashboard section and the command palette, in both themes ✅. Popup first meaningful render 29 ms median (budget 150 ms) and dashboard 40 ms median (budget 600 ms) ✅. Chromium's content-script cost on the idle page stays within 2 ms (1.6–1.7 ms median) ✅. Phase 8 is complete.
 
@@ -122,6 +122,14 @@ Phase 8 exit check (2026-12-16): Playwright UI tests pass, 56 in Chromium 158 an
 Rule editor (CodeMirror language mode, autocomplete, diagnostics, history), rule simulator (engine plus per-browser enforcement notes), CLI commands, developer diagnostics, backup and restore with preview and rollback.
 
 Exit: the CLI and the extension produce identical decisions on a shared corpus. Import and export round-trip tests.
+
+- P9.1: done. `@noad/simulator`: one engine/DNR verdict path for the extension and the CLI; a DNR matching model (priority, action order, `requestDomains`, `urlFilter`, `regexFilter`, initiator and type conditions) and `rules.simulate` with per-build notes and draft rules.
+- P9.2: done. `noad` CLI (validate, inspect, compile, test-url, import, export, diagnose); a shared 535-request parity corpus; My filters became the user tiers (3–4) in every build.
+- P9.3: done. Rules editor (CodeMirror 6): highlighting, completion, lint with the save checks, explanations, `!## ` groups, find/replace, comments, undo/redo, 20 saved versions; the simulator panel with unsaved rules.
+- P9.4: done. Temporary allow/block (tier 1): DNR session rules at priority 8200–8600 on Chromium Standard, a session engine on Firefox and Chromium Full; developer diagnostics (engine and compile state, debug log, settings inspector).
+- P9.5: done. Export variants in the dashboard, NoAd backup import report (changes, added, removed, conflicts, duplicates), restore points before profile changes, a My filters version before a backup import, round-trip tests, docs.
+
+Phase 9 exit check (2026-12-17): the CLI and the extension decide the 535-request corpus alike: Chromium Standard (Chromium's own `testMatchOutcome` against `noad test-url --target chromium-standard --no-site-access`) and Firefox (live engine against `--target firefox` with the extension's own backup), zero differences ✅. Round trips: uBO backup → NoAd backup → export → equal (CLI unit test); export everything → parse → compare reports no difference, every part and format writes a file (unit); dashboard export → import → undo (Chromium) ✅. Phase 9 is complete.
 
 ## Phase 10: Production hardening
 

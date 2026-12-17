@@ -59,6 +59,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'myFilters.save': notInTest,
     'myFilters.version': notInTest,
     'sessionRules.get': notInTest,
+    'backup.importPreview': notInTest,
     'diagnostics.get': notInTest,
     'diagnostics.clearLog': notInTest,
     'sessionRules.add': notInTest,
