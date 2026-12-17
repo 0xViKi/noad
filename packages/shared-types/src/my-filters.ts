@@ -31,6 +31,19 @@ export interface MyFiltersSaveResult {
   problems: LineProblem[];
 }
 
+/** A temporary rule from the logger (until the browser closes). */
+export interface TempRule {
+  filter: string;
+  /** When it was added (ms since epoch). */
+  at: number;
+}
+
+export interface TempRulesView {
+  /** False where the browser cannot hold session rules. */
+  supported: boolean;
+  rules: TempRule[];
+}
+
 /** Earlier versions kept (and at most this many characters in all). */
 export const MAX_MY_FILTERS_VERSIONS = 20;
 export const MAX_MY_FILTERS_HISTORY_CHARS = 4 * 1024 * 1024;

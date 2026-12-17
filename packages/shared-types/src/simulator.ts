@@ -73,5 +73,5 @@ export interface SimulationResult {
   /** Draft rules tested without saving: how many parsed, and the problems found. */
   draft: { rules: number; problems: { line: number; code: string; message: string }[] } | null;
   /** Things that apply before any list (pause, site settings), in the extension only. */
-  before: { kind: 'paused' | 'site-setting' | 'disabled'; text: string } | null;
+  before: { kind: 'paused' | 'site-setting' | 'disabled' | 'temporary'; text: string } | null;
 }

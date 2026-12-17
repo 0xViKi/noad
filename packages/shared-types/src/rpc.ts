@@ -1,7 +1,8 @@
 import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
 import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
-import type { MyFiltersSaveResult, MyFiltersView } from './my-filters.ts';
+import type { DevDiagnostics } from './dev-diagnostics.ts';
+import type { MyFiltersSaveResult, MyFiltersView, TempRulesView } from './my-filters.ts';
 import {
   ConfigPatchSchema,
   CustomListSchema,
@@ -319,6 +320,17 @@ export const RPC_METHODS = {
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // Temporary allow/block from the logger (P9.4): until the browser closes.
+  'sessionRules.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  // Developer diagnostics (P9.4).
+  'diagnostics.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'diagnostics.clearLog': { params: NoParams, allowedFrom: ['extension-page'] },
+  'sessionRules.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  'sessionRules.remove': {
+    params: v.strictObject({ filter: PickerFilter }),
+    allowedFrom: ['extension-page'],
+  },
+  'sessionRules.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   // Request logger. Reading keeps capture on for a short while; nothing is stored.
   'logger.read': {
     params: v.strictObject({ since: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -410,6 +422,12 @@ export interface RpcResults {
   'myFilters.view': MyFiltersView;
   'myFilters.save': MyFiltersSaveResult;
   'myFilters.version': { text: string };
+  'sessionRules.get': TempRulesView;
+  'diagnostics.get': DevDiagnostics;
+  'diagnostics.clearLog': { cleared: true };
+  'sessionRules.add': TempRulesView;
+  'sessionRules.remove': TempRulesView;
+  'sessionRules.clear': TempRulesView;
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };

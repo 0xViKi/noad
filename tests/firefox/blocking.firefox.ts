@@ -1175,3 +1175,18 @@ void test('Phase 9: the CLI and the live engine decide the shared corpus alike; 
   // Without the draft: blocked (EasyList redirects it to a neutered gpt.js).
   assert.ok(['block', 'redirect'].includes(again.engine.firefox?.action ?? ''));
 });
+
+void test('Phase 9: temporary rules win over the lists in the engine, then go away', async () => {
+  await site();
+  assert.equal(await loadScript(`${AD()}?t1`), 'blocked');
+  await rpc('sessionRules.add', { filter: '@@||adserver.test^' });
+  await rpc('sessionRules.add', { filter: `||${new URL(LIB()).hostname}^` });
+  assert.equal(await loadScript(`${AD()}?t2`), 'loaded');
+  assert.equal(await loadScript(`${LIB()}?t2`), 'blocked');
+  const view = await rpc<{ supported: boolean; rules: { filter: string }[] }>('sessionRules.get');
+  assert.equal(view.supported, true);
+  assert.equal(view.rules.length, 2);
+  await rpc('sessionRules.clear');
+  assert.equal(await loadScript(`${AD()}?t3`), 'blocked');
+  assert.equal(await loadScript(`${LIB()}?t3`), 'loaded');
+});

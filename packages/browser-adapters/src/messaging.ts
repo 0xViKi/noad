@@ -1,3 +1,4 @@
+import { debugLog, errorMessage } from './debug-log.ts';
 import * as v from 'valibot';
 import {
   RPC_METHODS,
@@ -103,6 +104,7 @@ export async function dispatchRpc(
   } catch (error) {
     // Only the message is returned; stacks stay in the background console.
     console.error(`NoAd: RPC handler "${method}" failed`, error);
+    debugLog.add('error', `rpc:${method}`, errorMessage(error));
     return fail('NOAD-R004', error instanceof Error ? error.message : 'Handler failed.');
   }
 }

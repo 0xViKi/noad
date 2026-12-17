@@ -23,7 +23,13 @@ function hostOf(url: string | undefined): string | null {
 }
 
 /** What decides before the lists do, as the backends apply it. */
-export function simulationBefore(config: Config, req: SimRequest): SimulationResult['before'] {
+export type TempDecider = (req: SimRequest) => { action: 'allow' | 'block'; filter: string } | null;
+
+export function simulationBefore(
+  config: Config,
+  req: SimRequest,
+  temporary?: TempDecider,
+): SimulationResult['before'] {
   const p = config.protection;
   if (!p.enabled) return { kind: 'disabled', text: 'Protection is off: NoAd lets every request through.' };
   const host = hostOf(req.url);
@@ -32,6 +38,13 @@ export function simulationBefore(config: Config, req: SimRequest): SimulationRes
   const topHost = req.type === 'document' ? host : initiatorHost;
   if (topHost !== null && isSitePaused(p.pausedSites, topHost)) {
     return { kind: 'paused', text: `NoAd is paused on ${topHost}: the request is allowed.` };
+  }
+  const temp = temporary?.(req);
+  if (temp) {
+    return {
+      kind: 'temporary',
+      text: `Temporary rule ${temp.filter} (until the browser closes): the request is ${temp.action === 'allow' ? 'allowed' : 'blocked'}.`,
+    };
   }
   const block = siteBlockFor(
     resolveSitePolicies(p.sites, config.profiles.site),
@@ -48,6 +61,11 @@ export async function simulateRequest(
   draft: string | undefined,
   rules: SimulateRules,
   model = false,
+  temporary?: TempDecider,
 ): Promise<SimulationResult> {
-  return { request, before: simulationBefore(config, request), ...(await rules(request, draft, model)) };
+  return {
+    request,
+    before: simulationBefore(config, request, temporary),
+    ...(await rules(request, draft, model)),
+  };
 }

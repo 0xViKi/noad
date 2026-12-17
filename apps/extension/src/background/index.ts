@@ -38,6 +38,7 @@ import {
   StatsRecorder,
   WithCosmetics,
   describeDnrRule,
+  SESSION_LIST_ID,
   startBackground,
 } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
@@ -233,6 +234,12 @@ async function describeDnr(rulesetId: string, ruleId: number): Promise<DnrRuleIn
     const site = dnrBackend?.siteRule(ruleId) ?? null;
     if (site && rule) return { text: describeSiteBlock(site), listId: SITE_SETTINGS_LIST, action: 'block' };
     listId = dnrBackend?.dynamicRuleList(ruleId) ?? (ruleId === 1 ? 'site pause' : 'NoAd (dynamic)');
+  } else if (rulesetId === '_session') {
+    const dnr = api.declarativeNetRequest as unknown as {
+      getSessionRules(f?: { ruleIds?: number[] }): Promise<DnrRule[]>;
+    };
+    [rule] = await dnr.getSessionRules({ ruleIds: [ruleId] });
+    listId = dnrBackend?.isSessionRule(ruleId) ? SESSION_LIST_ID : 'blocked page: proceed once';
   } else {
     rule = (await rulesetRules(rulesetId)).get(ruleId);
     listId = listOfRuleset(rulesetId);
