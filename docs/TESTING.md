@@ -137,7 +137,7 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 
 ## Known gaps in automated coverage
 
-- The Firefox content-script budget (< 5 ms median) is enforced on local runs only. On GitHub Actions the same code measured a 3.1 ms median in one run and 5.8 ms in another, so CI fails only above 10 ms and logs the value. Chromium's 2 ms budget is enforced everywhere.
+- The Firefox content-script budget (< 5 ms median) is enforced on local runs only. On GitHub Actions the same code measured a 3.1 ms median in one run and 5.8 ms in another, so CI fails only above 10 ms and logs the value. Chromium's 2 ms budget is enforced the same way since Phase 9: on local runs; on GitHub Actions the medians reached 2.0 ms with an unchanged content script, so CI fails only above 4 ms and logs the value.
 
 - Reader view from the toolbar popup and from the keyboard shortcut: both depend on the `activeTab` grant that only a real click or key press gives, which test drivers cannot produce. The tests open Reader view over RPC with all-sites access instead, and check that an extension page without the grant is refused.
 
