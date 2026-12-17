@@ -46,11 +46,23 @@ import {
   type Config,
   type DnsCheck,
   type DnsVerdict,
+  type DnrVerdict,
+  type SimRequest,
+  type SimulationResult,
   deniedSiteFor,
   resolveSitePolicies,
 } from '@noad/shared-types';
 import { ListManager, ListStore } from '@noad/filter-list-manager';
-import type { DnrRule } from '@noad/rule-compiler';
+import { type DnrRule, type SourcedDnrRule, matchDnr, rankDnr } from '@noad/rule-compiler';
+import {
+  DRAFT_LIST_ID,
+  compileChromium,
+  dnrRequest,
+  enforcementNotes,
+  engineVerdict as simEngineVerdict,
+  parseDraft,
+  withDraft,
+} from '@noad/simulator';
 import { ConfigRepository, IdbBlobStore } from '@noad/storage';
 
 const api = getExtensionApi();
@@ -453,6 +465,89 @@ async function dnsCheck(host: string, config: Config): Promise<Omit<DnsCheck, 'h
   return { method: 'dnr', page: await verdict('page'), thirdParty: await verdict('thirdParty') };
 }
 
+/**
+ * Dashboard → Rules → Simulator: this build's rules for one request.
+ * Firefox and Chromium Full ask the live engine; Chromium Standard asks
+ * Chromium (`testMatchOutcome`), or NoAd's DNR model when draft rules take part.
+ */
+async function simulateRules(
+  request: SimRequest,
+  draftText: string | undefined,
+  model: boolean,
+): Promise<Omit<SimulationResult, 'request' | 'before'>> {
+  const simTarget = target === 'chromium' ? 'chromium-standard' : target;
+  const draft = draftText === undefined || draftText.trim() === '' ? null : parseDraft(draftText, simTarget);
+  const draftInfo = draft ? { rules: draft.rules.length, problems: draft.problems } : null;
+  if (engine && simTarget !== 'chromium-standard') {
+    const live = await engine.engine();
+    if (!live) throw new Error('The filter engine is still starting. Try again in a moment.');
+    const e = draft ? withDraft(live, draft) : live;
+    const verdict = simEngineVerdict(e, request);
+    const d = e.match({
+      url: request.url,
+      type: request.type,
+      ...(request.initiator ? { initiator: request.initiator } : {}),
+    });
+    const matched = [...(d.decidedBy ? [d.decidedBy.rule] : []), ...d.overridden.map((m) => m.rule)];
+    const verdicts = { engine: { [simTarget]: verdict }, chromium: null };
+    return {
+      engine: verdicts.engine,
+      chromium: null,
+      notes: enforcementNotes(matched, verdicts),
+      draft: draftInfo,
+    };
+  }
+  const rules = (await activeDnrRules()) as SourcedDnrRule[];
+  const dreq = dnrRequest(request);
+  const dnr = api.declarativeNetRequest as unknown as {
+    testMatchOutcome?(r: {
+      url: string;
+      type: string;
+      initiator?: string;
+      method?: string;
+    }): Promise<{ matchedRules: { ruleId: number; rulesetId: string }[] }>;
+  };
+  let outcome;
+  let source: DnrVerdict['source'] = 'model';
+  if (draft === null && !model && dnr.testMatchOutcome) {
+    const res = await dnr.testMatchOutcome({
+      url: dreq.url,
+      type: dreq.type,
+      ...(dreq.initiator ? { initiator: new URL(dreq.initiator).origin } : {}),
+      ...(request.method ? { method: request.method.toLowerCase() } : {}),
+    });
+    const keys = new Set(res.matchedRules.map((m) => `${m.rulesetId}\u0000${m.ruleId}`));
+    outcome = rankDnr(rules.filter((r) => keys.has(`${r.rulesetId ?? ''}\u0000${r.id}`)));
+    source = 'browser';
+  } else {
+    const extra = draft ? compileChromium([], {}, draft) : [];
+    outcome = matchDnr([...rules, ...extra], dreq);
+  }
+  const r = outcome.rule;
+  const info =
+    r && r.rulesetId !== undefined && r.rulesetId !== DRAFT_LIST_ID
+      ? await describeDnr(r.rulesetId, r.id).catch(() => null)
+      : null;
+  const chromium: DnrVerdict = {
+    action: outcome.action,
+    rule: r
+      ? {
+          rulesetId: info?.listId ?? r.rulesetId ?? '',
+          id: r.id,
+          priority: r.priority,
+          text: info?.text ?? describeDnrRule(r),
+        }
+      : null,
+    source,
+  };
+  return {
+    engine: {},
+    chromium,
+    notes: draft ? enforcementNotes(draft.rules, { engine: {}, chromium }) : [],
+    draft: draftInfo,
+  };
+}
+
 // Chromium: a page blocked by DNR shows the browser's error page. NoAd swaps
 // in its blocked page when it knows its own rule did it (an
 // onRuleMatchedDebug match, or the engine's answer on Chromium Full).
@@ -558,6 +653,7 @@ startBackground({
   logger,
   blocked,
   dnsCheck,
+  simulateRules,
   // Download checks: is the download host on an enabled threat list?
   threatList: async (host) => {
     const { config } = await configRepo.load();

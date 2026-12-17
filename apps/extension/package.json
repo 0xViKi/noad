@@ -18,6 +18,7 @@
     "@noad/reader-mode": "workspace:*",
     "@noad/rule-compiler": "workspace:*",
     "@noad/shared-types": "workspace:*",
+    "@noad/simulator": "workspace:*",
     "@noad/storage": "workspace:*",
     "@noad/ui-components": "workspace:*",
     "react": "^19.3.1",

@@ -111,6 +111,9 @@ importers:
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
+      '@noad/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
       '@noad/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -180,6 +183,9 @@ importers:
       '@noad/filter-list-manager':
         specifier: workspace:*
         version: link:../filter-list-manager
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../rule-compiler
       '@noad/rule-parser':
         specifier: workspace:*
         version: link:../rule-parser
@@ -192,6 +198,9 @@ importers:
       '@noad/shared-types':
         specifier: workspace:*
         version: link:../shared-types
+      '@noad/simulator':
+        specifier: workspace:*
+        version: link:../simulator
       '@noad/storage':
         specifier: workspace:*
         version: link:../storage
@@ -297,6 +306,27 @@ importers:
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@5.9.3)
+
+  packages/simulator:
+    dependencies:
+      '@noad/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@noad/filter-engine':
+        specifier: workspace:*
+        version: link:../filter-engine
+      '@noad/rule-compiler':
+        specifier: workspace:*
+        version: link:../rule-compiler
+      '@noad/rule-parser':
+        specifier: workspace:*
+        version: link:../rule-parser
+      '@noad/scriptlets':
+        specifier: workspace:*
+        version: link:../scriptlets
+      '@noad/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
 
   packages/storage:
     dependencies:

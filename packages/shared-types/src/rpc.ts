@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
+import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
 import {
   ConfigPatchSchema,
   CustomListSchema,
@@ -135,6 +136,16 @@ export const RPC_METHODS = {
   'blocked.proceed': { params: NoParams, allowedFrom: ['extension-page'] },
   // DNS view: what NoAd would do with a domain.
   'dns.check': { params: v.strictObject({ host: HostnameSchema }), allowedFrom: ['extension-page'] },
+  // Rule simulator (P9.1): one request through this build's rules, with draft rules not saved.
+  'rules.simulate': {
+    params: v.strictObject({
+      request: SimRequestSchema,
+      draft: v.optional(v.pipe(v.string(), v.maxLength(MAX_DRAFT_CHARS))),
+      /** Chromium Standard: use NoAd's DNR model even without draft rules (parity checks). */
+      model: v.optional(v.boolean()),
+    }),
+    allowedFrom: ['extension-page'],
+  },
   // Privacy (P6.2).
   'security.site': {
     params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -340,6 +351,7 @@ export interface RpcResults {
   'blocked.info': BlockedInfo | null;
   'blocked.proceed': { url: string };
   'dns.check': DnsCheck;
+  'rules.simulate': SimulationResult;
   'security.site': SiteSecurity | null;
   'security.check': AddressCheck;
   'security.downloads': DownloadsView;

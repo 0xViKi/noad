@@ -1,0 +1,19 @@
+{
+  "name": "@noad/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "description": "Rule simulator shared by the extension and the CLI: engine verdicts per target, the Chromium DNR verdict and per-browser enforcement notes. Pure.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@noad/catalog": "workspace:*",
+    "@noad/filter-engine": "workspace:*",
+    "@noad/rule-compiler": "workspace:*",
+    "@noad/rule-parser": "workspace:*",
+    "@noad/scriptlets": "workspace:*",
+    "@noad/shared-types": "workspace:*"
+  }
+}

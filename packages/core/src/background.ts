@@ -37,6 +37,7 @@ import type { StatsRecorder } from './stats.ts';
 import { ActivityLog, Notifier } from './activity.ts';
 import { RecommendationService } from './recommendations.ts';
 import { runCommand } from './commands.ts';
+import { type SimulateRules, simulateRequest } from './simulate.ts';
 
 export const ONBOARDING_PAGE = 'onboarding.html';
 
@@ -62,6 +63,8 @@ export interface BackgroundDeps {
   /** Content-script reports (cost, paywall mark). */
   pages?: PageReports;
   dnsCheck?(host: string, config: Config): Promise<Omit<DnsCheck, 'host' | 'paused'>>;
+  /** The rule simulator for this build (live engine, or Chromium's DNR matcher). */
+  simulateRules?: SimulateRules;
   /** The security (threat) list that blocks this host as a page, if any (download checks). */
   threatList?(host: string): Promise<string | null>;
   /** When the background script started: `performance.now()` and epoch ms (Performance section). */
@@ -277,6 +280,11 @@ export function createRpcHandlers(
       const { config: current } = await config.load();
       const paused = isSitePaused(current.protection.pausedSites, host);
       return { host, paused, ...(await deps.dnsCheck(host, current)) };
+    },
+    'rules.simulate': async ({ request, draft, model }) => {
+      if (!deps.simulateRules) throw new Error('The rule simulator is not available.');
+      const { config: current } = await config.load();
+      return simulateRequest(current, request, draft, deps.simulateRules, model === true);
     },
     'reader.toggle': ({ tabId }) => R().run(tabId, 'toggle'),
     'reader.state': ({ tabId }) => R().state(tabId),

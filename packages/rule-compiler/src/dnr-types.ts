@@ -32,6 +32,7 @@ export interface DnrCondition {
   requestDomains?: string[];
   excludedRequestDomains?: string[];
   resourceTypes?: DnrResourceType[];
+  excludedResourceTypes?: DnrResourceType[];
   requestMethods?: DnrRequestMethod[];
   excludedRequestMethods?: DnrRequestMethod[];
   domainType?: 'firstParty' | 'thirdParty';

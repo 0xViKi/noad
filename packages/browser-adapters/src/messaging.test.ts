@@ -54,6 +54,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'blocked.info': () => null,
     'blocked.proceed': notInTest,
     'dns.check': notInTest,
+    'rules.simulate': notInTest,
     'security.site': notInTest,
     'security.check': notInTest,
     'security.downloads': notInTest,
