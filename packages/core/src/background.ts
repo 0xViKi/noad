@@ -370,6 +370,13 @@ export function createRpcHandlers(
     'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
+    'myFilters.view': () => L().myFiltersView(),
+    'myFilters.save': async ({ text }) => {
+      const r = await L().saveMyFiltersText(text);
+      if (r.saved) log('settings', 'info', 'Saved My filters', `${r.view.rules} rules.`);
+      return r;
+    },
+    'myFilters.version': async ({ at }) => ({ text: await L().myFiltersVersion(at) }),
     'myFilters.remove': async ({ filter }) => ({ filters: await L().removeMyFilter(filter) }),
     'myFilters.addRule': async ({ filter }) => {
       const check = checkUserRule(filter);

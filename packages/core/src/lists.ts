@@ -5,7 +5,8 @@
  * and the overview the UI shows.
  */
 import { CATALOG, type ListSelection, catalogIdsFor, generatedList, isCatalogList } from '@noad/catalog';
-import type { EnforcementBackend, ExtensionApi } from '@noad/browser-adapters';
+import { type EnforcementBackend, type ExtensionApi, browserStorageArea } from '@noad/browser-adapters';
+import { checkRulesText, isCommentLine } from '@noad/simulator/user-rules';
 import {
   type ListContext,
   type ListManager,
@@ -28,9 +29,13 @@ import type {
   ListRow,
   ListUpdateSummary,
   ListsOverview,
+  MyFiltersSaveResult,
+  MyFiltersView,
 } from '@noad/shared-types';
 import {
   MAX_CUSTOM_LISTS,
+  MAX_MY_FILTERS_HISTORY_CHARS,
+  MAX_MY_FILTERS_VERSIONS,
   NOAD_BACKUP_FORMAT,
   NOAD_BACKUP_VERSION,
   type NoadBackup,
@@ -41,6 +46,30 @@ import {
 /** The custom list the element picker saves to. */
 export const MY_FILTERS_ID = 'custom-myfilters';
 export const MY_FILTERS_TITLE = 'My filters';
+/** Header lines NoAd writes (and once wrote) above the user's text. */
+const MY_FILTERS_HEADER = /^! (Title: My filters|Made with NoAd's element picker\.)\s*$/;
+const MY_FILTERS_VERSIONS_KEY = 'myfilters.versions';
+
+interface StoredVersion {
+  at: number;
+  text: string;
+  reason: string;
+}
+
+/** The rules of a My filters text (comments and blank lines left out). */
+function rulesOf(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '' && !isCommentLine(l));
+}
+
+/** Rules trimmed, line ends unified, trailing blank lines dropped. */
+function normalizeRulesText(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => (isCommentLine(l) ? l.trimEnd() : l.trim()));
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines.join('\n');
+}
 import type { ConfigRepository } from '@noad/storage';
 import type { ActivityLog } from './activity.ts';
 
@@ -245,31 +274,110 @@ export class ListService {
     return this.#summary([r]);
   }
 
-  /** The filters in "My filters" (made with the element picker), in order. */
-  async myFilters(): Promise<string[]> {
+  /** The text of "My filters" (comments and groups included), without NoAd's header. */
+  async myFiltersText(): Promise<string> {
     const { config } = await this.#d.config.load();
-    if (!config.lists.custom.some((c) => c.id === MY_FILTERS_ID)) return [];
+    if (!config.lists.custom.some((c) => c.id === MY_FILTERS_ID)) return '';
     const text = await this.#d.manager
       .activeText({ id: MY_FILTERS_ID, url: null, bundled: false })
       .catch(() => '');
-    return text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l !== '' && !l.startsWith('!') && !l.startsWith('['));
+    const lines = text.split('\n');
+    while (lines.length > 0 && MY_FILTERS_HEADER.test(lines[0]!)) lines.shift();
+    while (lines.length > 0 && lines[lines.length - 1]!.trim() === '') lines.pop();
+    return lines.join('\n');
+  }
+
+  /** The filters in "My filters" (made with the element picker, the logger or the editor), in order. */
+  async myFilters(): Promise<string[]> {
+    return rulesOf(await this.myFiltersText());
+  }
+
+  /** The editor's view: the text, and the versions it replaced. */
+  async myFiltersView(): Promise<MyFiltersView> {
+    const text = await this.myFiltersText();
+    const versions = (await this.#versions()).map(({ at, text: t, reason }) => ({
+      at,
+      reason,
+      rules: rulesOf(t).length,
+      lines: t === '' ? 0 : t.split('\n').length,
+    }));
+    return { text, rules: rulesOf(text).length, versions };
+  }
+
+  /** The text of an earlier version. */
+  async myFiltersVersion(at: number): Promise<string> {
+    const v = (await this.#versions()).find((x) => x.at === at);
+    if (!v) throw new Error('That version is no longer kept.');
+    return v.text;
+  }
+
+  /**
+   * Saves the whole text from the editor. Every line is checked first: with an
+   * error nothing is saved. The text it replaces becomes a version.
+   */
+  saveMyFiltersText(text: string, reason = 'Saved in the rule editor'): Promise<MyFiltersSaveResult> {
+    return this.#myFiltersSerial(async () => {
+      // Problems are reported against the text as typed (same line numbers).
+      const { problems } = checkRulesText(text);
+      const body = normalizeRulesText(text);
+      if (problems.some((p) => p.severity === 'error')) {
+        return { saved: false, problems, view: await this.myFiltersView() };
+      }
+      if (body !== (await this.myFiltersText())) await this.#writeBody(body, reason);
+      return { saved: true, problems, view: await this.myFiltersView() };
+    });
   }
 
   /** Adds a filter to "My filters", creating the list on first use. Callers check the filter. */
   addMyFilter(filter: string): Promise<string[]> {
     return this.#myFiltersSerial(async () => {
-      const filters = await this.myFilters();
-      if (filters.includes(filter)) return filters;
-      const next = [...filters, filter];
-      const { config } = await this.#d.config.load();
-      const exists = config.lists.custom.some((c) => c.id === MY_FILTERS_ID);
+      const body = await this.myFiltersText();
+      if (rulesOf(body).includes(filter)) return rulesOf(body);
+      const next = body === '' ? filter : `${body}\n${filter}`;
+      await this.#writeBody(next, `Added ${filter.length > 60 ? `${filter.slice(0, 60)}…` : filter}`);
+      return rulesOf(next);
+    });
+  }
+
+  /** Removes a filter from "My filters"; the list goes when nothing is left. */
+  removeMyFilter(filter: string): Promise<string[]> {
+    return this.#myFiltersSerial(async () => {
+      const body = await this.myFiltersText();
+      if (!rulesOf(body).includes(filter)) return rulesOf(body);
+      const next = body
+        .split('\n')
+        .filter((l) => l.trim() !== filter)
+        .join('\n');
+      await this.#writeBody(next, `Removed ${filter.length > 60 ? `${filter.slice(0, 60)}…` : filter}`);
+      return rulesOf(next);
+    });
+  }
+
+  async #versions(): Promise<StoredVersion[]> {
+    const raw = await browserStorageArea(this.#d.api.storage.local).get<unknown>(MY_FILTERS_VERSIONS_KEY);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (v): v is StoredVersion =>
+        typeof v === 'object' &&
+        v !== null &&
+        typeof (v as StoredVersion).at === 'number' &&
+        typeof (v as StoredVersion).text === 'string' &&
+        typeof (v as StoredVersion).reason === 'string',
+    );
+  }
+
+  /** Writes the text (creating or removing the list as needed); the previous text becomes a version. */
+  async #writeBody(body: string, reason: string): Promise<void> {
+    const before = await this.myFiltersText();
+    const { config } = await this.#d.config.load();
+    const exists = config.lists.custom.some((c) => c.id === MY_FILTERS_ID);
+    if (body.trim() === '') {
+      if (exists) await this.removeCustom(MY_FILTERS_ID);
+    } else {
       if (!exists) {
         await this.#d.config.updateLists((l) => {
           if (l.custom.length >= MAX_CUSTOM_LISTS) {
-            throw new Error(`At most ${MAX_CUSTOM_LISTS} custom lists: remove one to save picked filters.`);
+            throw new Error(`At most ${MAX_CUSTOM_LISTS} custom lists: remove one to save your filters.`);
           }
           const entry: CustomList = {
             id: MY_FILTERS_ID,
@@ -282,25 +390,25 @@ export class ListService {
         });
       }
       try {
-        await this.#writeMyFilters(next);
+        const text = `! Title: ${MY_FILTERS_TITLE}\n${body}\n`;
+        const r = await this.#d.manager.importText({ id: MY_FILTERS_ID, url: null, bundled: false }, text);
+        if (r.outcome === 'failed' || r.outcome === 'held') {
+          throw new Error(`My filters could not be saved: ${r.problems.map((p) => p.message).join(' ')}`);
+        }
       } catch (err) {
         if (!exists) await this.#removeEntry(MY_FILTERS_ID);
         throw err;
       }
-      return next;
-    });
-  }
-
-  /** Removes a filter from "My filters"; the list goes when it is empty. */
-  removeMyFilter(filter: string): Promise<string[]> {
-    return this.#myFiltersSerial(async () => {
-      const filters = await this.myFilters();
-      if (!filters.includes(filter)) return filters;
-      const next = filters.filter((f) => f !== filter);
-      if (next.length === 0) await this.removeCustom(MY_FILTERS_ID);
-      else await this.#writeMyFilters(next);
-      return next;
-    });
+      // A new list must enter the selection; an existing one is refreshed on activation.
+      await this.#d.sync();
+    }
+    if (before !== '' && before !== body) {
+      let versions = [{ at: this.#now(), text: before, reason }, ...(await this.#versions())];
+      versions = versions.slice(0, MAX_MY_FILTERS_VERSIONS);
+      let total = 0;
+      versions = versions.filter((v) => (total += v.text.length) <= MAX_MY_FILTERS_HISTORY_CHARS);
+      await browserStorageArea(this.#d.api.storage.local).set(MY_FILTERS_VERSIONS_KEY, versions);
+    }
   }
 
   #myFiltersQueue: Promise<unknown> = Promise.resolve();
@@ -308,16 +416,6 @@ export class ListService {
     const run = this.#myFiltersQueue.then(fn);
     this.#myFiltersQueue = run.catch(() => undefined);
     return run;
-  }
-
-  async #writeMyFilters(filters: readonly string[]): Promise<void> {
-    const text = `! Title: ${MY_FILTERS_TITLE}\n! Made with NoAd's element picker.\n${filters.join('\n')}\n`;
-    const r = await this.#d.manager.importText({ id: MY_FILTERS_ID, url: null, bundled: false }, text);
-    if (r.outcome === 'failed' || r.outcome === 'held') {
-      throw new Error(`My filters could not be saved: ${r.problems.map((p) => p.message).join(' ')}`);
-    }
-    // A new list must enter the selection; an existing one is refreshed on activation.
-    await this.#d.sync();
   }
 
   async removeCustom(id: string): Promise<ListsOverview> {

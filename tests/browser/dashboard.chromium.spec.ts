@@ -87,28 +87,6 @@ test.describe('Dashboard', () => {
     expect(pageErrors(ui)).toEqual([]);
   });
 
-  test('Rules: add, refuse and remove rules in My filters', async ({ openExtensionPage }) => {
-    const ui = await openExtensionPage('dashboard.html#rules');
-    await waitReady(ui);
-    const input = ui.getByLabel(/One rule in Adblock Plus/);
-    await input.fill('example.com##+js(set-constant, a, 1)');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByRole('alert')).toHaveText(
-      'Scriptlet rules run only from trusted lists, not from My filters.',
-    );
-    await input.fill('||ads.example^');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(1);
-    await expect(input).toHaveValue('');
-    await input.fill('example.com##.banner');
-    await ui.getByRole('button', { name: 'Add' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(2);
-    expect(await rpc(ui, 'myFilters.get')).toEqual({ filters: ['||ads.example^', 'example.com##.banner'] });
-    await ui.getByRole('button', { name: 'Remove ||ads.example^' }).click();
-    await expect(ui.getByTestId('my-filters').locator('li')).toHaveCount(1);
-    expect(pageErrors(ui)).toEqual([]);
-  });
-
   test('Import/Export: a NoAd backup round trip, undo and restore points', async ({ openExtensionPage }) => {
     const ui = await openExtensionPage('dashboard.html#import-export');
     await waitReady(ui);

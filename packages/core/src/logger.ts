@@ -17,7 +17,7 @@
 import { type ExtensionApi, SITE_SETTINGS_LIST } from '@noad/browser-adapters';
 import type { Decision } from '@noad/filter-engine';
 import { registrableDomain } from '@noad/filter-engine';
-import { describeNote, parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
+import { parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
 import type { LogEntry, LogOutcome, LogRule } from '@noad/shared-types';
 
 export { describeDnrRule } from '@noad/rule-compiler';
@@ -331,33 +331,7 @@ export function checkLoggerFilter(text: string): { ok: true; filter: string } | 
   return { ok: true, filter };
 }
 
-/**
- * Checks a rule typed in Dashboard → Rules for "My filters": one network or
- * cosmetic rule NoAd can read. Scriptlet rules are refused: NoAd runs
- * scriptlets only from lists it trusts.
- */
-export function checkUserRule(text: string): { ok: true; filter: string } | { ok: false; error: string } {
-  const filter = text.trim();
-  if (filter === '') return { ok: false, error: 'The rule is empty.' };
-  if (/[\r\n]/.test(filter)) return { ok: false, error: 'Write one rule only.' };
-  if (filter.length > 2048) return { ok: false, error: 'The rule is too long.' };
-  if (filter.startsWith('!') || filter.startsWith('['))
-    return { ok: false, error: 'This is a comment, not a rule.' };
-  const origin = { listId: 'custom-myfilters', line: 1, layer: 'user' } as const;
-  const cosmetic = parseCosmeticFilter(filter, origin);
-  if (cosmetic !== null) {
-    if (cosmetic.rule === null) return { ok: false, error: unreadable(cosmetic.notes) };
-    if (cosmetic.rule.kind === 'scriptlet')
-      return { ok: false, error: 'Scriptlet rules run only from trusted lists, not from My filters.' };
-    return { ok: true, filter };
-  }
-  const parsed = parseNetworkFilter(filter, origin);
-  if (parsed.rule === null) return { ok: false, error: unreadable(parsed.notes) };
-  return { ok: true, filter };
-}
-
-const unreadable = (notes: readonly Parameters<typeof describeNote>[0][]) =>
-  notes[0] ? `NoAd cannot read this rule: ${describeNote(notes[0])}.` : 'NoAd cannot read this rule.';
+export { checkUserRule } from '@noad/simulator/user-rules';
 
 type Listener<A extends unknown[]> = { addListener(cb: (...a: A) => void, ...rest: unknown[]): void };
 interface ObserveApi {

@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Rule simulator shared by the extension and the CLI: engine verdicts per target, the Chromium DNR verdict and per-browser enforcement notes. Pure.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./user-rules": "./src/user-rules.ts"
   },
   "dependencies": {
     "@noad/catalog": "workspace:*",

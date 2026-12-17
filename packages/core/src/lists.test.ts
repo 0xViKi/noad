@@ -459,6 +459,50 @@ describe('list management (background)', () => {
     ).rejects.toThrow(/no valid NoAd settings/);
   });
 
+  it('rule editor: saves the whole text with comments, refuses errors, keeps versions', async () => {
+    type View = { text: string; rules: number; versions: { at: number; rules: number; reason: string }[] };
+    type Save = { saved: boolean; view: View; problems: { line: number; severity: string }[] };
+    const h = harness({});
+    await h.call('lists.get');
+    expect(await h.call('myFilters.view')).toEqual({ text: '', rules: 0, versions: [] });
+
+    const first = '!## Ads\n||ads.example^\n! a note\nnews.example##.ad  ';
+    const r1 = (await h.call('myFilters.save', { text: first })) as Save;
+    expect(r1.saved).toBe(true);
+    expect(r1.view.text).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad');
+    expect(r1.view.rules).toBe(2);
+    expect(r1.problems).toEqual([{ line: 4, severity: 'warning', message: expect.any(String), code: null }]);
+    expect(await h.call('myFilters.get')).toEqual({ filters: ['||ads.example^', 'news.example##.ad'] });
+
+    // An error anywhere: nothing saved.
+    const bad = (await h.call('myFilters.save', {
+      text: `${first}\n||x^$nonsense\nx.example##+js(nowebrtc)`,
+    })) as Save;
+    expect(bad.saved).toBe(false);
+    expect(bad.problems.filter((p) => p.severity === 'error').map((p) => p.line)).toEqual([5, 6]);
+    expect(((await h.call('myFilters.view')) as View).rules).toBe(2);
+
+    // The picker and the logger keep comments; each change leaves a version.
+    await h.call('myFilters.add', { filter: '||more.example^' });
+    const view = (await h.call('myFilters.view')) as View;
+    expect(view.text).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad\n||more.example^');
+    expect(view.versions.map((v) => v.rules)).toEqual([2]);
+    expect(view.versions[0]!.reason).toMatch(/Added/);
+    const { text: old } = (await h.call('myFilters.version', { at: view.versions[0]!.at })) as {
+      text: string;
+    };
+    expect(old).toBe('!## Ads\n||ads.example^\n! a note\nnews.example##.ad');
+    await expect(h.call('myFilters.version', { at: 1 })).rejects.toThrow(/no longer kept/);
+
+    // Saving an empty text removes the list; the last text stays as a version.
+    const empty = (await h.call('myFilters.save', { text: '' })) as Save;
+    expect(empty.view).toMatchObject({ text: '', rules: 0 });
+    expect(empty.view.versions).toHaveLength(2);
+    expect(((await h.call('lists.get')) as Overview).lists.some((r) => r.id === 'custom-myfilters')).toBe(
+      false,
+    );
+  });
+
   it('serves the request logger and saves logger rules to My filters', async () => {
     const h = harness({});
     await h.call('lists.get');

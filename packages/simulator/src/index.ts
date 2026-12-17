@@ -289,3 +289,5 @@ export function simulate(input: SimulateInput): SimulationResult {
     before: null,
   };
 }
+
+export * from './user-rules.ts';

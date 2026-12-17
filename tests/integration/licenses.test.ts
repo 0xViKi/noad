@@ -29,7 +29,18 @@ describe('shipped dependencies', () => {
     };
     const external = Object.keys(pkg.dependencies).filter((d) => !d.startsWith('@noad/'));
     // Runtime dependencies of the workspace packages bundled into the extension.
-    external.push('valibot', 'scheduler', '@mozilla/readability');
+    external.push(
+      'valibot',
+      'scheduler',
+      '@mozilla/readability',
+      '@codemirror/streamparser',
+      '@lezer/common',
+      '@lezer/lr',
+      'style-mod',
+      'w3c-keyname',
+      'crelt',
+      '@marijn/find-cluster-break',
+    );
     for (const name of external) {
       const meta = JSON.parse(
         readFileSync(`${root}node_modules/.pnpm/node_modules/${name}/package.json`, 'utf8'),

@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { CapabilityReport } from './capabilities.ts';
 import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
+import type { MyFiltersSaveResult, MyFiltersView } from './my-filters.ts';
 import {
   ConfigPatchSchema,
   CustomListSchema,
@@ -304,6 +305,16 @@ export const RPC_METHODS = {
     allowedFrom: ['embedded-page'],
   },
   'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  // Rule editor (P9.3): the whole text, saved versions.
+  'myFilters.view': { params: NoParams, allowedFrom: ['extension-page'] },
+  'myFilters.save': {
+    params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(1024 * 1024)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'myFilters.version': {
+    params: v.strictObject({ at: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+    allowedFrom: ['extension-page'],
+  },
   'myFilters.remove': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
@@ -396,6 +407,9 @@ export interface RpcResults {
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
   'myFilters.get': { filters: string[] };
+  'myFilters.view': MyFiltersView;
+  'myFilters.save': MyFiltersSaveResult;
+  'myFilters.version': { text: string };
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
