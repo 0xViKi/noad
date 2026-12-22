@@ -6,6 +6,25 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Added
+
+- Reader view: four new themes: **Paper** (warm, faint texture), **OLED black**, **High contrast**
+  (black, white and yellow, underlined links) and **Cyberpunk** (NoAd's neon palette, Space Grotesk
+  headings, chamfered controls, faint scanlines; no motion in the text).
+- Reader view fonts bundled with NoAd (OFL-1.1): Literata (serif), Atkinson Hyperlegible Next (sans)
+  and JetBrains Mono (mono and code). Each is loaded only when the view needs it, from NoAd's package,
+  and works on pages with a strict Content Security Policy.
+- Reader view toolbar: **Contents** (articles with 3 or more headings), minutes left as you scroll,
+  and **Read aloud** with pause, stop, speed and voice; it uses only speech voices installed on the
+  computer.
+- Reader view **Focus** setting: dim every paragraph except the one being read, optionally with a
+  reading ruler.
+
+### Changed
+
+- Reader view: Light, Dark and Sepia retuned for long reading (body text at least 7:1); better
+  typography (kerning, ligatures, hyphenation, balanced headings, styled quotes, code and tables).
+
 ## [1.1.0] - 2026-12-22
 
 Hiding elements (zapper, Unlock scroll, annoyances by site), a redesigned popup, more privacy and

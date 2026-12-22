@@ -114,8 +114,9 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `reader.toggle` | E | tabId |
 | `reader.state` | E | tabId |
 | `reader.savePrefs` | C | prefs, siteOnly |
+| `reader.fonts` | C | names |
 | `reader.get` | E | — |
-| `reader.setDefaults` | E | theme, fontSize, fontFamily, lineHeight, width, images |
+| `reader.setDefaults` | E | theme, fontSize, fontFamily, lineHeight, width, images, focus, speechRate, speechVoice |
 | `reader.setSite` | E | host, patch |
 | `profiles.get` | E | — |
 | `profiles.saveProtection` | E | name, id |

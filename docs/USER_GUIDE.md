@@ -236,9 +236,21 @@ removals, conflicts). NoAd keeps restore points before imports and profile chang
 
 ### Read an article without clutter
 
-Popup → **Reader view**, or `Alt+Shift+M`. Change the theme, font size and width in the view; the
-change is kept for all sites or for this site. In Dashboard → **Reader view** you can make a site
-open articles in Reader view by itself.
+Popup → **Reader view**, or `Alt+Shift+M`. In the view:
+
+- **Aa** (settings): theme (Light, Paper, Sepia, Dark, OLED black, High contrast, Cyberpunk, or
+  follow the system), text size, font, line spacing, width, images and **Focus** (dim everything but
+  the paragraph you are reading, optionally with a reading ruler). Changes are kept for all sites,
+  or for this site with "Save these settings for … only".
+- **Contents** (left of the site name, on articles with 3 or more headings): jump to a heading.
+- **Read aloud** (speaker button): reads the article from the first paragraph on screen. Pause,
+  stop, speed and voice are in the bar below the toolbar. It uses only the speech voices installed
+  on your computer; if there are none, the button is off (on Linux, install a voice for
+  speech-dispatcher, for example espeak-ng).
+- The toolbar shows the minutes left as you scroll.
+
+In Dashboard → **Reader view** you set the same defaults and can make a site open articles in
+Reader view by itself.
 
 ## 6. Keyboard shortcuts
 

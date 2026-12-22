@@ -9,6 +9,9 @@
 import type { ExtensionApi, NavigationCommit, RpcCallContext } from '@noad/browser-adapters';
 import {
   type Config,
+  READER_FONT_FILES,
+  type ReaderFontFile,
+  readerFontFiles,
   type ReaderPageConfig,
   type ReaderPrefs,
   type ReaderPrefsPatch,
@@ -43,10 +46,17 @@ type PageApi = {
   state(): ReaderTabState;
 };
 
-/** Runs in the page's isolated world. */
-function hasReader(): boolean {
-  return typeof (globalThis as { __noadReader?: unknown }).__noadReader === 'object';
+/** Runs in the page's isolated world: whether reader.js is there, and the font scripts it holds. */
+function probeReader(): { reader: boolean; fonts: string[] } {
+  const g = globalThis as { __noadReader?: unknown; __noadReaderFonts?: object };
+  return {
+    reader: typeof g.__noadReader === 'object',
+    fonts: Object.keys(g.__noadReaderFonts ?? {}),
+  };
 }
+
+/** The script file of a bundled Reader view font. */
+export const readerFontPath = (name: ReaderFontFile) => `reader-fonts/${name}.js`;
 function runInPage(cfg: ReaderPageConfig): ReaderTabState | null {
   return (globalThis as { __noadReader?: PageApi }).__noadReader?.run(cfg) ?? null;
 }
@@ -114,11 +124,15 @@ export class ReaderService {
     const { prefs, siteOnly, selector } = readerPrefsFor(config, host);
     const scripting = this.#scripting();
     const target = { tabId, frameIds: [0] };
-    const [probe] = await scripting.executeScript({ target, func: hasReader });
-    if (probe?.result !== true) {
-      if (action === 'close') return emptyState();
-      await scripting.executeScript({ target, files: ['reader.js'] });
-    }
+    const [probe] = await scripting.executeScript({ target, func: probeReader });
+    const found = (probe?.result ?? { reader: false, fonts: [] }) as { reader: boolean; fonts: string[] };
+    if (!found.reader && action === 'close') return emptyState();
+    // The fonts for these preferences go in first, so the view opens in its own fonts.
+    const files = [
+      ...(action === 'close' ? [] : readerFontFiles(prefs).filter((f) => !found.fonts.includes(f))),
+    ].map(readerFontPath);
+    if (!found.reader) files.push('reader.js');
+    if (files.length > 0) await scripting.executeScript({ target, files });
     const cfg: ReaderPageConfig = { action, prefs, siteOnly, selector, host };
     const [res] = await scripting.executeScript({ target, func: runInPage, args: [cfg] });
     return (res?.result as ReaderTabState | null | undefined) ?? emptyState();
@@ -151,6 +165,21 @@ export class ReaderService {
       if (site?.prefs) await this.#d.config.updateReaderSite(key, { prefs: null });
     }
     return { saved: true };
+  }
+
+  /**
+   * Font scripts asked for by an open Reader view (another font chosen, or
+   * code blocks). Only into the sender's own top frame, and only bundled files.
+   */
+  async fonts(ctx: RpcCallContext, names: ReaderFontFile[]): Promise<{ injected: number }> {
+    if (ctx.frameId !== 0 || ctx.tabId === undefined)
+      throw new Error('Reader view runs in the top frame only.');
+    if (webHost(ctx.tabUrl) === null)
+      throw new Error('Reader view works on web pages (http and https) only.');
+    const files = [...new Set(names)].filter((n) => READER_FONT_FILES.includes(n)).map(readerFontPath);
+    if (files.length > 0)
+      await this.#scripting().executeScript({ target: { tabId: ctx.tabId, frameIds: [0] }, files });
+    return { injected: files.length };
   }
 
   async settings(): Promise<ReaderSettings> {

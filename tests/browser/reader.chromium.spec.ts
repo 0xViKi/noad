@@ -164,9 +164,42 @@ test.describe('with all-sites access', () => {
     await page.goto(url);
     const on = (await rpc(ui, 'reader.toggle', { tabId: await tabIdOf(ui, url) })) as State;
     expect(on.active).toBe(true);
-    // Sepia background (#f4ecd8) where the page had white: the overlay's styles applied.
+    // Sepia background (#f4ead5) where the page had white: the overlay's styles applied.
     const px = pngPixel(await page.screenshot(), 10, 590);
-    expect(px).toEqual({ r: 0xf4, g: 0xec, b: 0xd8 });
+    expect(px).toEqual({ r: 0xf4, g: 0xea, b: 0xd5 });
+  });
+
+  test('bundled fonts load under a strict CSP, only while Reader view is open', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    await rpc(ui, 'reader.setDefaults', { theme: 'cyberpunk', fontFamily: 'sans' });
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 800, height: 600 });
+    // An article with code blocks: Reader view asks for the monospace font itself (reader.fonts).
+    const url = `http://reader.test:${port}/csp/30-docs-csv.html`;
+    await page.goto(url);
+    const tabId = await tabIdOf(ui, url);
+    const faces = () =>
+      page.evaluate(() =>
+        [...document.fonts]
+          .filter((f) => f.family.includes('NoAd'))
+          .map((f) => `${f.family.replace(/"/g, '')}/${f.status}`),
+      );
+    expect(await faces()).toEqual([]);
+    expect(((await rpc(ui, 'reader.toggle', { tabId })) as State).active).toBe(true);
+    await expect
+      .poll(async () => [...new Set(await faces())].sort())
+      .toEqual(['NoAd Atkinson/loaded', 'NoAd JetBrains Mono/loaded', 'NoAd Space Grotesk/loaded']);
+    // Cyberpunk background: #0b0b10, or a scanline row 2% lighter.
+    const px = pngPixel(await page.screenshot(), 10, 590);
+    expect(Math.max(px.r, px.g, px.b)).toBeLessThan(0x18);
+    expect(px.b).toBeGreaterThan(px.r);
+    expect(((await rpc(ui, 'reader.toggle', { tabId })) as State).active).toBe(false);
+    expect(await faces()).toEqual([]);
+    expect(pageErrors(page)).toEqual([]);
   });
 });
 

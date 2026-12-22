@@ -117,6 +117,132 @@ describe('reader overlay', () => {
     o.close();
   });
 
+  it('lists headings in Contents when there are enough, and closes after a jump', () => {
+    const win = page('29-wiki-containers.html');
+    const o = open(win as never);
+    const root = o.shadow!;
+    const toggle = root.querySelector<HTMLButtonElement>('button.contents')!;
+    expect(toggle).not.toBeNull();
+    toggle.click();
+    expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(false);
+    const items = root.querySelectorAll('.toc li button');
+    expect(items.length).toBeGreaterThanOrEqual(3);
+    (items[1] as HTMLButtonElement).click();
+    expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(true);
+    o.close();
+  });
+
+  it('has no Contents button for a short article without headings', () => {
+    const o = open(page() as never);
+    expect(o.shadow!.querySelector('button.contents')).toBeNull();
+    o.close();
+  });
+
+  it('shows the reading time, and focus mode with the ruler', () => {
+    const win = page();
+    const o = open(win as never);
+    const root = o.shadow!;
+    expect(root.querySelector('.left')?.textContent).toMatch(/^\d+ min read$/);
+    root.querySelector<HTMLButtonElement>('button.focus-ruler')!.click();
+    expect(root.querySelector<HTMLElement>('.reader')!.dataset['focus']).toBe('ruler');
+    expect(root.querySelector('.ruler')?.hasAttribute('hidden')).toBe(false);
+    expect(o.prefs().focus).toBe('ruler');
+    root.querySelector<HTMLButtonElement>('button.focus-off')!.click();
+    expect(root.querySelector('.ruler')?.hasAttribute('hidden')).toBe(true);
+    o.close();
+  });
+
+  it('asks for the fonts the preferences need, and again when they change', () => {
+    const onFonts = vi.fn();
+    const o = open(page() as never, { onFonts });
+    expect(onFonts).toHaveBeenLastCalledWith(['serif']);
+    o.shadow!.querySelector<HTMLButtonElement>('button.theme-cyberpunk')!.click();
+    expect(onFonts).toHaveBeenLastCalledWith(['serif', 'display']);
+    o.shadow!.querySelector<HTMLButtonElement>('button.fontFamily-system')!.click();
+    expect(onFonts).toHaveBeenLastCalledWith(['display']);
+    o.close();
+  });
+
+  describe('read aloud', () => {
+    function fakeSpeech(win: object, voices: Partial<SpeechSynthesisVoice>[]) {
+      const spoken: { text: string; voice: string | undefined; rate: number }[] = [];
+      let last: { onend: (() => void) | null } | null = null;
+      class Utterance {
+        text: string;
+        voice: SpeechSynthesisVoice | null = null;
+        lang = '';
+        rate = 1;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      }
+      const synth = {
+        speak: vi.fn((u: Utterance) => {
+          spoken.push({ text: u.text, voice: u.voice?.name, rate: u.rate });
+          last = u;
+        }),
+        cancel: vi.fn(),
+        pause: vi.fn(),
+        resume: vi.fn(),
+        getVoices: () => voices as SpeechSynthesisVoice[],
+      };
+      Object.defineProperty(win, 'speechSynthesis', { value: synth, configurable: true });
+      Object.defineProperty(win, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
+      return { synth, spoken, finish: () => last?.onend?.() };
+    }
+
+    it('uses only voices on this computer, block by block', () => {
+      const win = page();
+      const s = fakeSpeech(win, [
+        { name: 'Online', lang: 'en-US', localService: false, default: true },
+        { name: 'Local', lang: 'en-GB', localService: true, default: false },
+      ]);
+      const onPrefs = vi.fn();
+      const o = open(win as never, { onPrefs });
+      const root = o.shadow!;
+      const speak = root.querySelector<HTMLButtonElement>('button.speak')!;
+      expect(speak.disabled).toBe(false);
+      speak.click();
+      expect(root.querySelector('.speech')?.hasAttribute('hidden')).toBe(false);
+      expect(s.spoken[0]).toEqual({ text: 'The Quiet Rise of Rooftop Beekeeping', voice: 'Local', rate: 1 });
+      expect(root.querySelector('h1.title')?.hasAttribute('data-speaking')).toBe(true);
+      s.finish();
+      expect(s.spoken).toHaveLength(2);
+      expect(root.querySelector('.content [data-speaking]')?.textContent).toBe(s.spoken[1]!.text);
+      root.querySelector<HTMLButtonElement>('.speech button[aria-label="Reading speed: faster"]')!.click();
+      expect(s.spoken.at(-1)?.rate).toBe(1.25);
+      expect(onPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ speechRate: 1.25 }), false);
+      root.querySelector<HTMLButtonElement>('button.play')!.click();
+      expect(s.synth.pause).toHaveBeenCalled();
+      root.querySelector<HTMLButtonElement>('button.stop')!.click();
+      expect(root.querySelector('[data-speaking]')).toBeNull();
+      expect(root.querySelector('.speech')?.hasAttribute('hidden')).toBe(true);
+      o.close();
+    });
+
+    it('is off when the computer has no local voice', () => {
+      const win = page();
+      fakeSpeech(win, [{ name: 'Online', lang: 'en-US', localService: false, default: true }]);
+      const o = open(win as never);
+      const speak = o.shadow!.querySelector<HTMLButtonElement>('button.speak')!;
+      expect(speak.disabled).toBe(true);
+      expect(speak.title).toMatch(/installed on this computer/);
+      o.close();
+    });
+
+    it('stops speaking when Reader view closes', () => {
+      const win = page();
+      const s = fakeSpeech(win, [{ name: 'Local', lang: 'en', localService: true, default: true }]);
+      const o = open(win as never);
+      o.shadow!.querySelector<HTMLButtonElement>('button.speak')!.click();
+      s.synth.cancel.mockClear();
+      o.close();
+      expect(s.synth.cancel).toHaveBeenCalled();
+    });
+  });
+
   it('shows a notice that removes itself', () => {
     vi.useFakeTimers();
     const win = page();

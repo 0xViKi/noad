@@ -50,6 +50,7 @@ const CONTENT_SCRIPT = [
   'page.report',
   'password.check',
   'password.used',
+  'reader.fonts',
   'reader.savePrefs',
   'system.ping',
   'zapper.undo',

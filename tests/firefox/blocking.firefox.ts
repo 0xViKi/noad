@@ -1067,9 +1067,29 @@ void test('Phase 7: Reader view over the corpus, page restored exactly, keys, pr
   assert.equal(on.active, true);
   await ff.switchTo(webTab);
   const png = await ff.screenshot();
-  assert.deepEqual(pngPixel(png, 5, png.readUInt32BE(20) - 5), { r: 0xf4, g: 0xec, b: 0xd8 });
+  assert.deepEqual(pngPixel(png, 5, png.readUInt32BE(20) - 5), { r: 0xf4, g: 0xea, b: 0xd5 });
   await rpc('reader.toggle', { tabId: await tabOf('/reader-csp/01-news-bees.html') });
-  await rpc('reader.setDefaults', { theme: 'auto', fontSize: 19 });
+
+  // Bundled fonts under the strict CSP: added while open (code blocks ask for the monospace one), removed on close.
+  await rpc('reader.setDefaults', { theme: 'cyberpunk', fontFamily: 'sans' });
+  await site('/reader-csp/30-docs-csv.html');
+  const csvTab = await tabOf('/reader-csp/30-docs-csv.html');
+  const faces = async () => {
+    await ff.switchTo(webTab);
+    return ff.run<string[]>(
+      'return [...new Set([...document.fonts].filter((f) => f.family.includes("NoAd")).map((f) => f.family.replace(/"/g, "") + "/" + f.status))].sort();',
+    );
+  };
+  assert.equal((await rpc<ReaderState>('reader.toggle', { tabId: csvTab })).active, true);
+  let seen: string[] = [];
+  for (let i = 0; i < 50 && seen.length < 3; i++) {
+    seen = await faces();
+    if (seen.length < 3) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual(seen, ['NoAd Atkinson/loaded', 'NoAd JetBrains Mono/loaded', 'NoAd Space Grotesk/loaded']);
+  await rpc('reader.toggle', { tabId: csvTab });
+  assert.deepEqual(await faces(), []);
+  await rpc('reader.setDefaults', { theme: 'auto', fontSize: 19, fontFamily: 'serif' });
 });
 
 void test('Phase 8: shortcut keys, "may be broken" signs, list recommendations', async () => {

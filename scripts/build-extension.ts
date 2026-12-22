@@ -22,6 +22,7 @@ import { WAR_DIR } from '../packages/scriptlets/src/catalog.ts';
 import { generate as generateScriptlets } from '../packages/scriptlets/src/generate.ts';
 import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
 import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
+import { READER_FONT_SPECS, readerFontScript } from './reader-fonts.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const extDir = `${root}apps/extension`;
@@ -58,6 +59,8 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['@fontsource-variable/inter', 'LICENSE'],
   ['@fontsource-variable/jetbrains-mono', 'LICENSE'],
   ['@fontsource-variable/space-grotesk', 'LICENSE'],
+  ['@fontsource-variable/literata', 'LICENSE'],
+  ['@fontsource-variable/atkinson-hyperlegible-next', 'LICENSE'],
   ['tailwindcss', 'LICENSE'],
   ['@mozilla/readability', 'LICENSE.md', '@noad/reader-mode'],
   // CodeMirror 6 (Dashboard → Rules editor) and its dependencies.
@@ -248,6 +251,13 @@ for (const target of targets) {
       },
     },
   });
+
+  // 2c''. Reader view fonts: one data script per family, injected when needed.
+  await mkdir(`${outDir}/reader-fonts`, { recursive: true });
+  for (const spec of READER_FONT_SPECS) {
+    const { js } = readerFontScript(spec, packageDir(spec.pkg, extDir));
+    await writeFile(`${outDir}/reader-fonts/${spec.name}.js`, js);
+  }
 
   // 2d. Page guards (registered in the page's own world when turned on, P6.2).
   for (const name of ['notifications', 'fingerprint', 'fingerprint-plus', 'scam', 'clipboard', 'copylinks']) {

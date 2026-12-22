@@ -56,7 +56,7 @@ import {
   type PasswordCheck,
   type PrivacyView,
 } from './privacy.ts';
-import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
+import { READER_FONT_FILES, ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
 
@@ -224,6 +224,16 @@ export const RPC_METHODS = {
   },
   'reader.savePrefs': {
     params: v.strictObject({ prefs: ReaderPrefsSchema, siteOnly: v.boolean() }),
+    allowedFrom: ['content-script'],
+  },
+  'reader.fonts': {
+    params: v.strictObject({
+      names: v.pipe(
+        v.array(v.picklist(READER_FONT_FILES)),
+        v.minLength(1),
+        v.maxLength(READER_FONT_FILES.length),
+      ),
+    }),
     allowedFrom: ['content-script'],
   },
   'reader.get': { params: NoParams, allowedFrom: ['extension-page'] },
@@ -481,6 +491,7 @@ export interface RpcResults {
   'reader.toggle': ReaderTabState;
   'reader.state': ReaderTabState;
   'reader.savePrefs': { saved: true };
+  'reader.fonts': { injected: number };
   'reader.get': ReaderSettings;
   'reader.setDefaults': ReaderSettings;
   'reader.setSite': ReaderSettings;

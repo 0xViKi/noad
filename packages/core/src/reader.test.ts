@@ -8,11 +8,16 @@ import { ReaderService, readerPrefsFor, webHost } from './reader.ts';
 function harness(url = 'https://news.example/story') {
   const calls: { files?: string[]; func?: { name: string }; args?: unknown[] }[] = [];
   let injected = false;
+  const fonts = new Set<string>();
   const scripting = {
     executeScript: vi.fn((d: { files?: string[]; func?: { name: string }; args?: unknown[] }) => {
       calls.push(d);
-      if (d.files) injected = true;
-      if (d.func?.name === 'hasReader') return Promise.resolve([{ result: injected }]);
+      for (const f of d.files ?? []) {
+        if (f === 'reader.js') injected = true;
+        else fonts.add(/reader-fonts\/(\w+)\.js/.exec(f)![1]!);
+      }
+      if (d.func?.name === 'probeReader')
+        return Promise.resolve([{ result: { reader: injected, fonts: [...fonts] } }]);
       if (d.func?.name === 'runInPage')
         return Promise.resolve([
           {
@@ -61,6 +66,30 @@ describe('ReaderService', () => {
     });
     await h.service.run(7);
     expect(h.calls.filter((c) => c.files).length).toBe(1);
+  });
+
+  it('injects the fonts for the preferences before the page script, once', async () => {
+    const h = harness();
+    await h.config.updateReaderDefaults({ theme: 'cyberpunk', fontFamily: 'sans' });
+    await h.service.run(7);
+    expect(h.calls.find((c) => c.files)!.files).toEqual([
+      'reader-fonts/sans.js',
+      'reader-fonts/display.js',
+      'reader.js',
+    ]);
+    await h.config.updateReaderDefaults({ theme: 'dark', fontFamily: 'system' });
+    await h.service.run(7);
+    expect(h.calls.filter((c) => c.files).length).toBe(1);
+  });
+
+  it('injects requested fonts into the sender top frame only', async () => {
+    const h = harness();
+    await expect(h.service.fonts(ctx('https://news.example/a', 2), ['serif'])).rejects.toThrow(/top frame/);
+    expect(await h.service.fonts(ctx('https://news.example/a'), ['mono', 'mono'])).toEqual({ injected: 1 });
+    expect(h.calls.at(-1)).toMatchObject({
+      target: { tabId: 7, frameIds: [0] },
+      files: ['reader-fonts/mono.js'],
+    });
   });
 
   it('refuses pages that are not on the web', async () => {

@@ -365,6 +365,7 @@ export function createRpcHandlers(
     'reader.toggle': ({ tabId }) => R().run(tabId, 'toggle'),
     'reader.state': ({ tabId }) => R().state(tabId),
     'reader.savePrefs': ({ prefs, siteOnly }, ctx) => R().savePrefs(ctx, prefs, siteOnly),
+    'reader.fonts': ({ names }, ctx) => R().fonts(ctx, names),
     'reader.get': () => R().settings(),
     'reader.setDefaults': (patch) => R().setDefaults(patch),
     'reader.setSite': ({ host, patch }) => R().setSite(host, patch),

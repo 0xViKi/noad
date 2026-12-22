@@ -102,6 +102,7 @@ describe('rpc contract', () => {
       'page.recorders',
       'cosmetic.generic',
       'reader.savePrefs',
+      'reader.fonts',
       'zapper.zap',
       'zapper.undo',
     ]);
