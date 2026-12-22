@@ -8,6 +8,20 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Pop-up blocking on every build: `$popup` filters (about 2,770 in EasyList, more in the other
+  lists) now close the new tab or window a page opens to a matching address. The address is
+  checked when the tab opens and for 5 s after, so pop-unders that open a blank tab first are
+  caught. Paused sites and protection off are respected. Closed pop-ups count in the statistics
+  and show in the Logger as "Pop-up closed". `$all` now includes `popup`; `$popunder` stays
+  unsupported. No new permission.
+- Dashboard → **Blocked domains**: block a domain and its subdomains as **Ads**, **Privacy** or
+  **Malware**. Ads and Privacy block requests from every site and pop-ups to it; Malware also
+  blocks opening it, with NoAd's blocked page. The type sets the statistics category. Change the
+  type, unblock, import (one per line, hosts files, `||domain^` rules) and export as text. Up to
+  10,000 domains; public suffixes are refused.
+- **NoAd extras** list (on in every mode): ad domains the bundled lists miss, each with the
+  reason. First entry: `clickadu.tech` (Clickadu video banners, pixels and pop-ups; the lists
+  block only `clickadu.com`, `.io` and `.net`).
 - Per-site protection mode: popup → Mode → **All sites / This site**, and Dashboard → Sites. On
   Firefox and Chromium Full the site's mode decides which lists apply to its pages (the engine
   loads the lists of the strongest mode in use). On Chromium Standard it changes element hiding,
@@ -61,6 +75,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
+- Pop-ups from a tab loaded before the background started (browser start, or after Chrome put
+  the background to sleep) were not checked: the opener's address now comes from
+  `webNavigation.getFrame`, which needs no site access.
 - Chromium, with user scripts allowed: after a pause, a mode change or a list change, the next
   page load waited about 5 s (up to 10 s) while the browser re-registered the scriptlets. NoAd
   wrote two match patterns per site (`*://d/*` and `*://*.d/*`); the second alone matches both.

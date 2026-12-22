@@ -58,6 +58,7 @@ export const GHOSTERY_TYPE: Record<ResourceType, string> = {
   websocket: 'websocket',
   webtransport: 'other',
   other: 'other',
+  popup: 'popup',
 };
 
 const TYPE_PREFERENCE: ResourceType[] = [
@@ -285,6 +286,11 @@ export const KNOWN_DIFFERENCES: readonly { id: string; why: string; test: (d: Di
     id: 'rewrite',
     why: 'Ghostery does not support $rewrite=abp-resource; NoAd treats it as a redirect.',
     test: (d) => /\$(?:.*,)?rewrite=/.test(d.noad.rule ?? ''),
+  },
+  {
+    id: 'popup-mixed',
+    why: 'Ghostery drops rules (and exceptions) that combine $popup with other types; NoAd applies the other types too, as uBO does.',
+    test: (d) => /[$,]popup\b/.test(d.noad.rule ?? '') && !/[$,]popup\b/.test(d.ghostery.rule ?? ''),
   },
   {
     id: 'strict-party',

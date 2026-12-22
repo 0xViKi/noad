@@ -48,6 +48,7 @@ export const TYPE_MAP: Readonly<Record<ResourceType, DnrResourceType[]>> = {
   websocket: ['websocket'],
   webtransport: ['webtransport'],
   other: ['other', 'csp_report', 'webbundle'],
+  popup: [], // not a request: the background closes matching pop-ups
 };
 
 /** Public suffixes `example.*` is expanded to; DNR has no entity syntax. */
@@ -230,13 +231,15 @@ function toProtos(
   opts: CompileOptions,
   diag: (code: DiagnosticCode, detail: string) => void,
 ): Proto[] | Fail {
+  // `$popup` is enforced by the background (it closes the new tab), not by DNR.
+  if ((rule.types & ~typeBit('popup')) === 0) return [];
   const act = actionFor(rule, opts, diag);
   if ('code' in act) return act;
   const base = baseCondition(rule, diag, opts.regexVerdict);
   if ('code' in base) return base;
   const priority = PRIORITY[tierOf(rule)] + act.offset;
 
-  let mask = rule.types;
+  let mask = rule.types & ~typeBit('popup');
   if (act.action.type === 'allowAllRequests') {
     // allowAllRequests only accepts frame types.
     mask &= typeBit('document') | typeBit('subdocument');

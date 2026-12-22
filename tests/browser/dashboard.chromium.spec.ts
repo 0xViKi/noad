@@ -13,6 +13,7 @@ const ALL = [
   ['privacy', /Privacy/],
   ['logger', /Logger/],
   ['lists', /Filter lists/],
+  ['domains', /Blocked domains/],
   ['rules', /Rules/],
   ['sites', /Sites/],
   ['profiles', /Profiles/],

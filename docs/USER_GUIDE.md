@@ -77,7 +77,7 @@ browser lets NoAd do.
 ## 4. The dashboard
 
 Open it from the popup or with `Alt+Shift+D`. Simple view shows the main sections; turn on
-**Advanced** (bottom of the menu) for all 16. Press `Ctrl+K` (`⌘K`) to search lists, rules,
+**Advanced** (bottom of the menu) for all 17. Press `Ctrl+K` (`⌘K`) to search lists, rules,
 sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
@@ -87,6 +87,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
 | Filter lists | Turn lists on and off, update, roll back, add a list by address or file, import a uBlock Origin or AdGuard backup |
+| Blocked domains | Block a domain (and its subdomains) as Ads, Privacy or Malware; change the type, unblock, import and export |
 | Rules | My filters editor, version history, and the simulator |
 | Sites | Per-site settings and pauses |
 | Profiles | Protection profiles and site profiles; Allowlist-only |
@@ -126,6 +127,23 @@ Dashboard → **Logger**. Each entry names the rule and its list. From an entry 
 
 The **Rules** section's simulator answers the same question for any address, also for rules you
 have not saved yet, and per browser build.
+
+### Block one domain
+
+1. Dashboard → **Blocked domains**.
+2. Type the domain or paste an address (`ads.example.com` or `https://ads.example.com/x.js`).
+   Its subdomains are blocked too.
+3. Choose the type:
+   - **Ads** or **Privacy**: every request to it, from every site, and pop-ups to it. You can
+     still open it yourself. Blocks count as ads or trackers.
+   - **Malware**: the same, and opening it shows NoAd's blocked page (with **Proceed once**).
+     Blocks count as threats.
+4. Select **Block**.
+
+To change the type, use the list's **Type** menu; **Unblock** removes the domain. **Import**
+takes one domain per line, hosts-file lines (`0.0.0.0 ads.example`) and `||ads.example^` rules;
+**Export** saves the list as a text file. From the Logger, **Block this host** makes a rule in My
+filters instead.
 
 ### Write your own rules
 

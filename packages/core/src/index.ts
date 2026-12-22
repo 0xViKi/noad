@@ -14,3 +14,5 @@ export * from './activity.ts';
 export * from './commands.ts';
 export * from './simulate.ts';
 export * from './session-rules.ts';
+export * from './popups.ts';
+export * from './my-domains.ts';

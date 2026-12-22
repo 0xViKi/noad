@@ -11,6 +11,8 @@ import {
   generatedList,
   isCatalogList,
   catalogEntry,
+  MY_DOMAIN_LISTS,
+  myDomainRules,
 } from '@noad/catalog';
 import { type EnforcementBackend, type ExtensionApi, browserStorageArea } from '@noad/browser-adapters';
 import { checkRulesText, isCommentLine } from '@noad/simulator/user-rules';
@@ -38,8 +40,14 @@ import type {
   ListsOverview,
   MyFiltersSaveResult,
   MyFiltersView,
+  MyDomain,
+  MyDomainsChange,
+  MyDomainsView,
+  DomainKind,
 } from '@noad/shared-types';
 import {
+  DOMAIN_KINDS,
+  MAX_MY_DOMAINS,
   highestMode,
   MAX_CUSTOM_LISTS,
   MAX_MY_FILTERS_HISTORY_CHARS,
@@ -82,6 +90,7 @@ function normalizeRulesText(text: string): string {
   return lines.join('\n');
 }
 import { type ConfigRepository, migrateConfigData } from '@noad/storage';
+import { domainsOfRules, normalizeDomain } from './my-domains.ts';
 import type { ActivityLog } from './activity.ts';
 
 export const LIST_UPDATE_ALARM = 'noad-list-updates';
@@ -452,6 +461,104 @@ export class ListService {
         migratedFrom: migratedFrom === CONFIG_SCHEMA_VERSION ? null : migratedFrom,
       },
     );
+  }
+
+  /** Every domain the user blocked, by kind, sorted. */
+  async myDomains(): Promise<MyDomainsView> {
+    const { config } = await this.#d.config.load();
+    const domains: MyDomain[] = [];
+    for (const kind of DOMAIN_KINDS) {
+      const { id } = MY_DOMAIN_LISTS[kind];
+      if (!config.lists.custom.some((c) => c.id === id)) continue;
+      const text = await this.#d.manager.activeText({ id, url: null, bundled: false }).catch(() => '');
+      for (const domain of domainsOfRules(text)) domains.push({ domain, kind });
+    }
+    domains.sort((a, b) => a.domain.localeCompare(b.domain));
+    return { domains, max: MAX_MY_DOMAINS };
+  }
+
+  /**
+   * Blocks domains (and their subdomains) as `kind`. A domain already blocked
+   * as another kind moves. Returns the new view and what was refused.
+   */
+  addMyDomains(input: readonly string[], kind: DomainKind): Promise<MyDomainsChange> {
+    return this.#myFiltersSerial(async () => {
+      const refused: { input: string; reason: string }[] = [];
+      const wanted: string[] = [];
+      for (const i of input) {
+        const c = normalizeDomain(i);
+        if (c.ok) wanted.push(c.domain);
+        else refused.push({ input: i, reason: c.reason });
+      }
+      const view = await this.myDomains();
+      const byKind = new Map(DOMAIN_KINDS.map((k) => [k, new Set<string>()]));
+      for (const d of view.domains) byKind.get(d.kind)!.add(d.domain);
+      const total = view.domains.length;
+      let added = 0;
+      for (const d of wanted) {
+        if (byKind.get(kind)!.has(d)) continue;
+        const elsewhere = DOMAIN_KINDS.some((k) => k !== kind && byKind.get(k)!.delete(d));
+        if (!elsewhere && total + added >= MAX_MY_DOMAINS) {
+          refused.push({ input: d, reason: `At most ${MAX_MY_DOMAINS} blocked domains.` });
+          continue;
+        }
+        byKind.get(kind)!.add(d);
+        if (!elsewhere) added++;
+      }
+      await this.#writeDomains(byKind, view);
+      return { view: await this.myDomains(), refused };
+    });
+  }
+
+  /** Unblocks a domain (whatever its kind). */
+  removeMyDomain(domain: string): Promise<MyDomainsChange> {
+    return this.#myFiltersSerial(async () => {
+      const view = await this.myDomains();
+      const byKind = new Map(DOMAIN_KINDS.map((k) => [k, new Set<string>()]));
+      for (const d of view.domains) if (d.domain !== domain) byKind.get(d.kind)!.add(d.domain);
+      await this.#writeDomains(byKind, view);
+      return { view: await this.myDomains(), refused: [] };
+    });
+  }
+
+  /** Writes the kinds whose domains changed; an emptied kind's list goes. */
+  async #writeDomains(byKind: Map<DomainKind, Set<string>>, before: MyDomainsView): Promise<void> {
+    let changed = false;
+    const removed: string[] = [];
+    for (const kind of DOMAIN_KINDS) {
+      const next = [...byKind.get(kind)!].sort();
+      const prev = before.domains.filter((d) => d.kind === kind).map((d) => d.domain);
+      if (next.join('\n') === prev.join('\n')) continue;
+      changed = true;
+      const { id, title } = MY_DOMAIN_LISTS[kind];
+      const { config } = await this.#d.config.load();
+      const exists = config.lists.custom.some((c) => c.id === id);
+      if (next.length === 0) {
+        if (exists) {
+          await this.#removeEntry(id);
+          removed.push(id);
+        }
+        continue;
+      }
+      if (!exists) {
+        await this.#d.config.updateLists((l) => {
+          if (l.custom.length >= MAX_CUSTOM_LISTS) {
+            throw new Error(`At most ${MAX_CUSTOM_LISTS} custom lists: remove one to block domains.`);
+          }
+          const entry: CustomList = { id, title, url: null, enabled: true, addedAt: this.#now() };
+          return { ...l, custom: [...l.custom, entry] };
+        });
+      }
+      const text = `! Title: ${title}\n${next.flatMap((d) => myDomainRules(d, kind)).join('\n')}\n`;
+      const r = await this.#d.manager.importText({ id, url: null, bundled: false }, text);
+      if (r.outcome === 'failed' || r.outcome === 'held') {
+        if (!exists) await this.#removeEntry(id);
+        throw new Error(`Blocked domains could not be saved: ${r.problems.map((p) => p.message).join(' ')}`);
+      }
+    }
+    if (changed) await this.#d.sync();
+    // As removeCustom: the text goes once the engine no longer uses the list.
+    for (const id of removed) await this.#d.manager.remove(id);
   }
 
   #myFiltersQueue: Promise<unknown> = Promise.resolve();

@@ -98,7 +98,7 @@ One control, four levels. Set it for all sites, or save a mode for one site (for
 | Filter coverage | What DNR can express (about uBlock Origin Lite, extended) | Every supported rule (about classic uBlock Origin) | Every supported rule, plus CNAME uncloaking and HTML filtering |
 | Install | Load unpacked | Policy ([INSTALL_FULL.md](docs/INSTALL_FULL.md)) | Temporary add-on, or unsigned on Developer Edition / Nightly / ESR |
 
-NoAd does not claim full uBlock Origin parity. Its engine agrees with an independent engine on **99.987% of 213,114** test requests ([DIFFERENTIAL.md](docs/DIFFERENTIAL.md)). What each build can and cannot do is reported in the extension and in [FILTER_SYNTAX.md](docs/FILTER_SYNTAX.md).
+NoAd does not claim full uBlock Origin parity. Its engine agrees with an independent engine on **99.964% of 213,171** test requests ([DIFFERENTIAL.md](docs/DIFFERENTIAL.md)). What each build can and cannot do is reported in the extension and in [FILTER_SYNTAX.md](docs/FILTER_SYNTAX.md).
 
 ## ◆ Install
 

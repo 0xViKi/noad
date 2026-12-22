@@ -1,6 +1,7 @@
 import {
   ALL_TYPES_MASK,
   DEFAULT_TYPES_MASK,
+  POPUP_TYPE_MASK,
   type NetworkRule,
   typeBit,
   typesFromMask,
@@ -116,9 +117,12 @@ describe('network options', () => {
       'xmlhttprequest',
     ]);
     expect(net('/ad$~script').types).toBe(DEFAULT_TYPES_MASK & ~typeBit('script'));
-    expect(net('/ad$all').types).toBe(ALL_TYPES_MASK);
+    // `$all` includes pop-ups, as in uBlock Origin; a request type never does.
+    expect(net('/ad$all').types).toBe(ALL_TYPES_MASK | POPUP_TYPE_MASK);
     expect(net('/ad$~popup').types).toBe(DEFAULT_TYPES_MASK);
-    expect(dropCode('/ad$popup')).toBe('NOAD-P002');
+    expect(net('||pop.example^$popup,3p').types).toBe(POPUP_TYPE_MASK);
+    expect(net('||pop.example^').types & POPUP_TYPE_MASK).toBe(0);
+    expect(dropCode('/ad$popunder')).toBe('NOAD-P002');
     expect(dropCode('/ad$script,~script')).toBe('NOAD-P006');
   });
   it('handles party options', () => {

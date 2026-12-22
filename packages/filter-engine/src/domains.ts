@@ -21,7 +21,7 @@ export function registrableDomain(hostname: string): string {
   return cached(domainCache, hostname, () => getDomain(hostname, { allowPrivateDomains: true }) ?? hostname);
 }
 
-function publicSuffix(hostname: string): string {
+export function publicSuffix(hostname: string): string {
   return cached(suffixCache, hostname, () => getPublicSuffix(hostname, { allowPrivateDomains: true }) ?? '');
 }
 

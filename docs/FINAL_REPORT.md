@@ -6,7 +6,7 @@ This report sums up the release. The detailed, item-by-item record is
 in [TESTING.md](TESTING.md).
 
 NoAd does **not** claim full uBlock Origin parity. What was measured: NoAd's engine agrees with
-Ghostery's engine (an independent implementation) on 99.987% of 213,114 requests built from the
+Ghostery's engine (an independent implementation) on 99.964% of 213,171 requests built from the
 bundled lists, with every difference explained ([DIFFERENTIAL.md](DIFFERENTIAL.md)). On Chromium
 Standard, only what the browser's rule API (DNR) can express is enforced.
 
@@ -97,7 +97,7 @@ Details and per-feature support: [BROWSER_COMPATIBILITY.md](BROWSER_COMPATIBILIT
 | Suite | Result |
 |---|---|
 | Unit, integration, security, regression, performance gates (Vitest) | 736 of 736 pass |
-| Differential test against Ghostery | 99.987% agreement over 213,114 requests; every difference explained |
+| Differential test against Ghostery | 99.964% agreement over 213,171 requests; every difference explained |
 | CLI/extension parity | 535 requests, zero differences on Chromium Standard and Firefox |
 | Chromium (Playwright), Chrome for Testing 158 | 59 of 59 pass |
 | Chromium (Playwright), Edge 155 | 59 of 59 pass |

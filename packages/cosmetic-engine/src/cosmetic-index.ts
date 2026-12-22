@@ -33,6 +33,7 @@ export interface CosmeticIndexStats {
   high: number;
   entries: number;
   exemptions: number;
+  popups: number;
 }
 
 const NONE: CosmeticExemptions = { elemhide: false, generichide: false, specifichide: false };
@@ -45,6 +46,7 @@ export class CosmeticIndex {
   /** Generic entries with exclusions only (`~a.com##.ad`). */
   readonly #unscoped: CosmeticEntry[] = [];
   readonly #exempt: FilterEngine | null;
+  readonly #popups: FilterEngine | null;
   readonly #stats: CosmeticIndexStats;
 
   constructor(bundles: readonly CosmeticBundle[]) {
@@ -53,6 +55,7 @@ export class CosmeticIndex {
     let low = 0;
     let entries = 0;
     const exemptions: NetworkRule[] = [];
+    const popups: NetworkRule[] = [];
     for (const b of bundles) {
       for (const [key, sel] of b.low) {
         if (this.#genericExceptions.has(sel)) continue;
@@ -82,19 +85,36 @@ export class CosmeticIndex {
         const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
         if (r.rule) exemptions.push(r.rule);
       });
+      b.popups.forEach((raw, n) => {
+        const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
+        if (r.rule) popups.push(r.rule);
+      });
     }
     this.#exempt = exemptions.length > 0 ? new FilterEngine(exemptions) : null;
+    this.#popups = popups.length > 0 ? new FilterEngine(popups) : null;
     this.#stats = {
       lists: bundles.length,
       low,
       high: this.#high.length,
       entries,
       exemptions: exemptions.length,
+      popups: popups.length,
     };
   }
 
   stats(): CosmeticIndexStats {
     return { ...this.#stats };
+  }
+
+  /**
+   * Whether a page may open `url` in a new tab or window (`$popup` filters).
+   * `opener` is the URL of the frame that opened it. Returns the blocking
+   * rule, or null when the pop-up is allowed (no rule, or an exception).
+   */
+  popup(url: string, opener: string): NetworkRule | null {
+    if (this.#popups === null) return null;
+    const d = this.#popups.match({ url, type: 'popup', initiator: opener });
+    return d.action === 'block' ? (d.decidedBy?.rule ?? null) : null;
   }
 
   exemptions(pageUrl: string): CosmeticExemptions {

@@ -46,7 +46,9 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Redirect rules (serve a harmless file instead of blocking) | 🟡 P3/P5: Chromium has a 5,000-rule limit |
 | `$removeparam` (strip tracking parameters) | 🟡 P3: Chromium supports exact parameter names only; Firefox supports regex too |
 | `$csp`, `$header=` | 🟡 P3: limited on Chromium |
-| `$popup` (block pop-up windows) | 🟡 Firefox only, best effort; ❌ Chromium |
+| `$popup` (block pop-up windows) | ✅ Every build: NoAd closes a new tab or window that a page opens to a matching address (checked when it opens and for 5 s after, so blank-first pop-unders are caught). Counted and shown in the Logger as "Pop-up closed". `$popunder` not supported |
+| **Blocked domains** (Dashboard): block one domain and its subdomains as Ads, Privacy or Malware; edit, remove, import (lists, hosts files) and export | ✅ Ads and Privacy: requests from every site and pop-ups to it; Malware: also opening it (NoAd's blocked page). The type sets the statistics category. Up to 10,000 domains. Public suffixes (`co.uk`, `github.io`) refused |
+| **NoAd extras** list: ad domains the bundled lists miss, each with the reason | ✅ On in every mode. Starts with `clickadu.tech` (Clickadu ad network; lists block only `.com`/`.io`/`.net`) |
 | A clear message for every rule NoAd can't support (never silently ignored) | ✅ P3 |
 | Duplicate and redundant rule removal | ✅ P3 |
 | Chromium **Standard** flavour: declarative rules, load unpacked (about uBlock Origin Lite level, extended) | ✅ P3 |

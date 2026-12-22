@@ -48,6 +48,8 @@ const HOSTS = [
   'collector.test',
   'cdn.other.test',
   'secure.test',
+  'www.popads.net',
+  'friends.test',
 ];
 
 const hits: string[] = [];
@@ -279,6 +281,8 @@ before(async () => {
       'privacy.reduceTimerPrecision': false,
       'network.proxy.type': 0,
       'dom.security.https_first': false,
+      // Let test pages open windows without a click (the pop-up test).
+      'dom.disable_open_during_load': false,
       'browser.shell.checkDefaultBrowser': false,
       'datareporting.policy.dataSubmissionEnabled': false,
       'toolkit.telemetry.enabled': false,
@@ -1221,4 +1225,33 @@ void test('Phase 10: performance measured inside Firefox (Dashboard → Performa
   // ARCHITECTURE §10: restore under 50 ms in Node; a browser is slower, so gate at 500 ms.
   assert.ok(build.ms < 500, `restore took ${build.ms} ms`);
   assert.ok((p.engine?.requests?.p95 ?? Infinity) < 5, 'request handler p95 under 5 ms');
+});
+
+void test('Pop-ups: $popup filters close the new tab; other pop-ups stay open', async () => {
+  await protect('protection.update', { enabled: true, mode: 'medium' });
+  await site('/');
+  const opened = (url: string, blank: boolean) =>
+    ff.run<boolean>(
+      `return await new Promise((resolve) => {
+         const w = window.open(args[1] ? 'about:blank' : args[0], '_blank');
+         if (w === null) return resolve(false);
+         if (args[1]) setTimeout(() => { w.location.href = args[0]; }, 100);
+         const started = Date.now();
+         const tick = () => {
+           if (w.closed) return resolve(true);
+           if (Date.now() - started > 4000) { w.close(); return resolve(false); }
+           setTimeout(tick, 50);
+         };
+         tick();
+       });`,
+      url,
+      blank,
+    );
+  // EasyList: ||popads.net^$popup
+  assert.equal(await opened(`http://www.popads.net:${port}/pop?id=1`, false), true);
+  await ff.switchTo(webTab);
+  assert.equal(await opened(`http://www.popads.net:${port}/pop?id=2`, true), true);
+  await ff.switchTo(webTab);
+  assert.equal(await opened(`http://friends.test:${port}/article`, false), false);
+  await ff.switchTo(webTab);
 });

@@ -360,6 +360,32 @@ export class CosmeticService {
     this.#tabUrls.delete(tabId);
   }
 
+  /** The address of a tab's top page, as last committed (null when unknown). */
+  async tabUrl(tabId: number): Promise<string | null> {
+    const known = this.#tabUrls.get(tabId);
+    if (known !== undefined) return known;
+    // Pages loaded before the background (re)started: `tabs.get` gives no
+    // address without site access; `webNavigation.getFrame` does.
+    const api = this.#deps.api;
+    const frame = await api.webNavigation?.getFrame?.({ tabId, frameId: 0 }).catch(() => null);
+    return frame?.url ?? (await api.tabs.get?.(tabId).catch(() => undefined))?.url ?? null;
+  }
+
+  /**
+   * The `$popup` rule that blocks a page at `opener` from opening `url` in a
+   * new tab or window, or null. Follows protection on/off, paused sites and
+   * the opener site's mode. Site cosmetic settings do not apply: this is not
+   * element hiding.
+   */
+  async popupRule(url: string, opener: string): Promise<NetworkRule | null> {
+    await this.#ready;
+    const s = this.#settings;
+    const top = hostnameOf(opener);
+    if (s === null || !s.enabled || top === null || hostnameOf(url) === null) return null;
+    if (isSitePaused(s.pausedSites, top)) return null;
+    return (await this.#indexFor(modeForSite(s, top))).popup(url, opener);
+  }
+
   /** `cosmetic.page`: injects the frame's stylesheet and returns what the content script runs. */
   async frame(ctx: RpcCallContext): Promise<FrameCosmetics | null> {
     const c = await this.#context(ctx);

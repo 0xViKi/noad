@@ -3,6 +3,7 @@ import type { CapabilityReport } from './capabilities.ts';
 import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
 import type { DevDiagnostics } from './dev-diagnostics.ts';
 import type { MyFiltersSaveResult, MyFiltersView, TempRulesView } from './my-filters.ts';
+import { DOMAIN_KINDS, MAX_MY_DOMAINS, type MyDomainsChange, type MyDomainsView } from './my-domains.ts';
 import {
   ConfigPatchSchema,
   CustomListSchema,
@@ -321,6 +322,26 @@ export const RPC_METHODS = {
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // Dashboard → Blocked domains.
+  'myDomains.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'myDomains.add': {
+    params: v.strictObject({
+      domains: v.pipe(v.array(v.pipe(v.string(), v.maxLength(2048))), v.maxLength(MAX_MY_DOMAINS)),
+      kind: v.picklist(DOMAIN_KINDS),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'myDomains.import': {
+    params: v.strictObject({
+      text: v.pipe(v.string(), v.maxLength(4 * 1024 * 1024)),
+      kind: v.picklist(DOMAIN_KINDS),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'myDomains.remove': {
+    params: v.strictObject({ domain: v.pipe(v.string(), v.maxLength(253)) }),
+    allowedFrom: ['extension-page'],
+  },
   // Temporary allow/block from the logger (P9.4): until the browser closes.
   'sessionRules.get': { params: NoParams, allowedFrom: ['extension-page'] },
   // Developer diagnostics (P9.4).
@@ -437,6 +458,10 @@ export interface RpcResults {
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
+  'myDomains.get': MyDomainsView;
+  'myDomains.add': MyDomainsChange;
+  'myDomains.import': MyDomainsChange;
+  'myDomains.remove': MyDomainsChange;
   'logger.read': LoggerRead;
   'logger.clear': { cleared: true };
   'cosmetic.page': FrameCosmetics | null;

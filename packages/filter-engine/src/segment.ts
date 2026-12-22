@@ -17,7 +17,7 @@ import type { DomainList, NetworkPattern, NetworkRule, RuleLayer } from '@noad/s
 import { isBadToken, patternTokens } from './pattern.ts';
 
 /** Bump when the binary layout or the meaning of any field changes. */
-export const SEGMENT_FORMAT_VERSION = 1;
+export const SEGMENT_FORMAT_VERSION = 2;
 const MAGIC = 0x4e4f4144; // "NOAD"
 
 /** Rule ids per engine; ids are packed into the low 22 bits of index keys. */
