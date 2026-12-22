@@ -1,16 +1,38 @@
 # Browser Compatibility
 
-> **Status:** Phase 1 design matrix. Entries are based on published API
-> definitions (`@types/chrome`, `@types/firefox-webext-browser` 143) and
-> platform documentation. Items marked **⚑** must be confirmed by the runtime
-> capability probe built in Phase 2. Nothing here is test-verified yet.
+> **Status (v1.0.0):** the capability matrix below was designed in Phase 1 from the API definitions
+> and has since been confirmed by the runtime capability report (Dashboard → Setup & capabilities)
+> and the browser suites. What was actually run, and on which browser version, is in
+> [Tested browsers](#tested-browsers). Items still marked **⚑** were not checked on that browser.
+
+## Tested browsers
+
+Release 1.0.0, Linux x64, 2026-12-22. "Suite" means the whole automated browser suite for that
+build ([TESTING.md](TESTING.md)).
+
+| Browser | Version | Build | Result |
+|---|---|---|---|
+| Chrome for Testing (Playwright's bundled Chrome) | 158.0.8127.88 | `chromium` | Suite: 59 of 59 pass |
+| Microsoft Edge (stable, Linux) | 155.0.4283.62 | `chromium` | Suite: 59 of 59 pass |
+| Firefox | 162.0 | `firefox` | Suite: 24 of 24 pass |
+| Chrome (policy install) | 140 and newer, Phase 3–5 checks | `chromium-full` | Checked by hand: policy install, `webRequestBlocking`, blocking, the DNR backstop ([INSTALL_FULL.md](INSTALL_FULL.md), PROJECT_STATUS). Not automated: Chrome refuses DevTools access to force-installed extensions. |
+| Brave, Opera, Vivaldi | — | `chromium` | **Not tested.** No download for them was reachable from the build machine. The suite runs on any of them: `NOAD_BROWSER_PATH=/path/to/browser pnpm test:browser`. Their built-in blockers (below) can change counts and logger entries. |
+| Firefox 128 ESR (the minimum) | — | `firefox` | **Not tested.** The manifest and APIs used are available in 128 (`web-ext lint` checks keys against `strict_min_version`). |
+
+Edge notes:
+- Edge's extensions page has the same per-extension **Allow User Scripts** switch as Chrome
+  (needed for scriptlets before the page's own scripts).
+- The content script's measured cost was 2.2–2.3 ms (median, idle page), against 1.9 ms for the
+  bundled Chrome on the same machine; the local gate for other browsers is 3 ms.
+- Edge contacts its own services (SmartScreen, Bing, edge.microsoft.com) during the run; NoAd
+  sends nothing.
 
 ## Supported targets and baselines
 
-| Target | Build | Manifest | Minimum version (proposed) | Distribution (self-hosted) | Automated tests |
+| Target | Build | Manifest | Minimum version | Distribution (self-hosted) | Automated tests |
 |---|---|---|---|---|---|
 | Google Chrome | `chromium` | MV3 | 128 | Unpacked (Developer Mode) | Playwright |
-| Microsoft Edge | `chromium` | MV3 | 128 | Unpacked or policy | Playwright (`msedge` channel) |
+| Microsoft Edge | `chromium` | MV3 | 128 | Unpacked or policy | Playwright (`NOAD_BROWSER_PATH`) |
 | Brave | `chromium` | MV3 | Chromium 128 base | Unpacked or policy | Playwright (`executablePath`) |
 | Opera | `chromium` | MV3 | Chromium 128 base | Unpacked | Playwright (`executablePath`) ⚑ |
 | Vivaldi | `chromium` | MV3 | Chromium 128 base | Unpacked | Playwright (`executablePath`) ⚑ |
@@ -18,8 +40,8 @@
 
 ### Distribution caveats
 
-- **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning). Enterprise-policy deployment is possible but out of scope for v1.
-- **Firefox release** requires every add-on to be signed by Mozilla. Until the project adopts AMO unlisted signing, use a temporary add-on or Developer Edition/Nightly/ESR.
+- **Chrome and Edge on Windows or macOS** will not install an off-store `.crx` for ordinary users. Self-distribution means loading the extension unpacked (Developer Mode, with a startup warning). Enterprise-policy deployment is how NoAd Full installs ([INSTALL_FULL.md](INSTALL_FULL.md)); on Windows and macOS Chrome accepts it only on managed machines.
+- **Firefox release** requires every add-on to be signed by Mozilla. The release workflow signs the Firefox build as an unlisted add-on when AMO API keys are configured (`noad-firefox-<v>-signed.xpi`); otherwise use a temporary add-on or Developer Edition/Nightly/ESR.
 - **Manifest V2** is not a viable target. Chromium has removed it, so NoAd ships MV3 everywhere.
 
 ## Capability matrix
@@ -98,4 +120,4 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 - **Vivaldi:** has a built-in tracker and ad blocker, same interaction. ⚑
 - **Edge:** has its own Tracking Prevention, same interaction.
 
-The dashboard will detect these situations where it can (for example, a request that failed with `ERR_BLOCKED_BY_CLIENT` without any of our rules matching) and label them "blocked by another component".
+The request logger labels a request that failed with `ERR_BLOCKED_BY_CLIENT` without a NoAd rule as "No NoAd rule was reported for this block: the browser, another extension, or a missed report."

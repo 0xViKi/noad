@@ -462,17 +462,17 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 | Metric | Budget | Measured by | Phase 4 measurement (`docs/BENCHMARKS.md`) |
 |---|---|---|---|
 | Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `scripts/bench.ts` | 0.46 s ✅ |
-| Snapshot restore (background cold start) | < 50 ms | browser perf test | Node: 23 ms (Medium), 37 ms (Aggressive) ✅; not yet measured in a browser |
+| Snapshot restore (background cold start) | < 50 ms | `scripts/bench.ts`; Firefox suite (Phase 10) | Node (1.0.0): 41 ms (Medium), 48 ms (Aggressive) ✅. Firefox 162: 278 ms ✗ (528 ms before the cached lists were read in parallel); see PERFORMANCE.md |
 | Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | steady state (best of 3): 0.034 ms (Medium) ✅; single cold run 0.06 ms ⚠ |
 | Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
 | Popup first render | < 150 ms | `budgets.chromium.spec.ts` (`noad-ready` mark: tab and state on screen) | Phase 8: 29 ms median ✅ |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | `budgets.chromium.spec.ts` (Overview with state and statistics) | Phase 8: 40 ms median ✅; Statistics section content < 390 ms ✅ |
-| Content-script cost, idle page | < 2 ms main-thread per frame at load (Chromium); < 5 ms (Firefox, revised in Phase 5) | browser fixture tests (`page.report`) | Chromium 1.3 ms median ✅ (Phase 8, with the breakage and recommendation checks: 1.6–1.7 ms ✅), Firefox 4.0 ms ✅ (first load 2.7 / 4.1 ms) |
+| Content-script cost, idle page | Chromium: < 2 ms at load, < 3 ms in total with the top-frame checks after load; Firefox: < 5 ms at load (Phase 5), < 7 ms in total (Phase 10) | browser fixture tests (`page.report`) | Phase 10 (1.0.0): Chrome 1.9–2.2 ms in total, of which 1.2–1.4 ms at load ✅; Edge 2.2–2.3 ms in total ✅; Firefox: see PERFORMANCE.md |
 | Reader Mode activation (typical article) | < 250 ms | fixture corpus (32 articles), in the browser | Chromium: median 6 ms, p95 14 ms ✅; Firefox: median 13–14 ms, p95 18–20 ms ✅ (extraction and first render in the page) |
 
-The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Benchmarks are run by hand for now, because shared CI runners are too noisy to gate on.
+The engine budgets apply to Firefox and Chromium Full only; Chromium Standard enforces through DNR. Phase 3 missed three of them (0.8 s rebuild at every start, 0.13 ms p99, 57 MiB); the Phase 4 compact engine and cached snapshot brought them within budget, except the single-run p99, which GC noise pushes over. Precise benchmarks are run by hand, because shared CI runners are too noisy to gate on; since Phase 10, `tests/performance/engine-budgets.test.ts` gates the engine in every CI run with limits three to five times the measured values, so that only large regressions fail.
 
-The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. Revision (Phase 5): the Firefox content-script budget is 5 ms. Firefox measured 3.2–4.3 ms on the idle fixture, and a cheaper scan did not change it (`docs/BENCHMARKS.md`). We never claim zero overhead.
+The numbers are initial targets and will be revised after the first measurements, with the revisions recorded. Revision (Phase 5): the Firefox content-script budget is 5 ms. Firefox measured 3.2–4.3 ms on the idle fixture, and a cheaper scan did not change it (`docs/BENCHMARKS.md`). We never claim zero overhead. Revision (Phase 10): the Chromium figure includes the top-frame checks Phase 8 added (paywall, anti-adblock message, consent banner, language, security facts), which run once, 2 s after load, and cost 0.6–0.8 ms (anti-adblock 0.3–0.5 ms, already one native XPath query). The work at load (1.2–1.4 ms) stays within 2 ms; the total is gated at 3 ms. The same split in Firefox 162: 4.2 ms at load (within 5 ms), 5.5 ms in total, gated at 7 ms. Current measurements: `docs/PERFORMANCE.md`.
 
 ---
 

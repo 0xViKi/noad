@@ -1,0 +1,94 @@
+name: Release
+
+# Builds the release packages for a version tag (v1.2.3) and attaches them to
+# a *draft* GitHub release, for the maintainer to review and publish. Run it by
+# hand (workflow_dispatch) for a dry run: packages are uploaded as a workflow
+# artifact and no release is created.
+#
+# Optional repository secrets:
+#   NOAD_FULL_KEY_PEM   the Chromium Full signing key (fixes the extension id; docs/INSTALL_FULL.md)
+#   AMO_JWT_ISSUER, AMO_JWT_SECRET   addons.mozilla.org API keys for unlisted signing (ADR-0004)
+# Without them the Chromium Full package is skipped and the Firefox package is unsigned.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, check and package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SOURCE_DATE_EPOCH: '315532800'
+    steps:
+      # This repository uses Git's SHA-256 object format, which actions/checkout
+      # does not support. Initialise a SHA-256 repo and fetch the ref directly.
+      - name: Checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch --quiet --depth=1 origin "+${REF}:refs/remotes/origin/release"
+          git checkout --quiet --detach refs/remotes/origin/release
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The tag matches the version in the source
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(node -p "require('./apps/extension/package.json').version")
+          test "v${version}" = "${GITHUB_REF_NAME}" || { echo "::error::tag ${GITHUB_REF_NAME} but version ${version}"; exit 1; }
+          grep -q "^## \[${version}\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for ${version}"; exit 1; }
+      - run: pnpm check
+      - name: Dependency audit (production dependencies)
+        run: pnpm audit --prod --audit-level high
+      - name: Build all targets and the CLI
+        run: pnpm build && pnpm build:chromium-full
+      - name: Package Chromium, Firefox and the CLI (checked against manifest.ts)
+        run: node scripts/package-extension.ts
+      - name: Package Chromium Full (policy install)
+        env:
+          KEY_PEM: ${{ secrets.NOAD_FULL_KEY_PEM }}
+        run: |
+          if [ -z "$KEY_PEM" ]; then
+            echo "::notice::NOAD_FULL_KEY_PEM is not set: Chromium Full is not packaged."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$KEY_PEM" > "$RUNNER_TEMP/noad-full.pem"
+          NOAD_FULL_KEY="$RUNNER_TEMP/noad-full.pem" node scripts/package-full.ts \
+            --base-url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/latest/download/"
+          rm -f "$RUNNER_TEMP/noad-full.pem"
+      - name: Sign the Firefox package (AMO, unlisted)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: node scripts/sign-firefox.ts
+      - name: Checksums, release.json and release notes
+        run: node scripts/release-manifest.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noad-release
+          path: artifacts/
+          if-no-files-found: error
+      - name: Draft GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(artifacts/*.zip artifacts/*.mjs artifacts/*.xpi artifacts/SHA256SUMS artifacts/release.json artifacts/noad-full/*)
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft \
+            --title "NoAd ${GITHUB_REF_NAME#v}" --notes-file artifacts/RELEASE_NOTES.md "${files[@]}"

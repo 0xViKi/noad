@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CATALOG, checkListLicense } from '../../packages/catalog/src/index.ts';
+import { licenseText, shippedPackages } from '../../scripts/shipped-packages.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const notices = readFileSync(`${root}THIRD_PARTY_NOTICES.md`, 'utf8');
@@ -23,30 +24,39 @@ describe('bundled list licences', () => {
 });
 
 describe('shipped dependencies', () => {
-  it('lists every runtime dependency of the extension with its licence', () => {
-    const pkg = JSON.parse(readFileSync(`${root}apps/extension/package.json`, 'utf8')) as {
-      dependencies: Record<string, string>;
-    };
-    const external = Object.keys(pkg.dependencies).filter((d) => !d.startsWith('@noad/'));
-    // Runtime dependencies of the workspace packages bundled into the extension.
-    external.push(
-      'valibot',
-      'scheduler',
-      '@mozilla/readability',
-      '@codemirror/streamparser',
-      '@lezer/common',
-      '@lezer/lr',
-      'style-mod',
-      'w3c-keyname',
-      'crelt',
-      '@marijn/find-cluster-break',
-    );
-    for (const name of external) {
-      const meta = JSON.parse(
-        readFileSync(`${root}node_modules/.pnpm/node_modules/${name}/package.json`, 'utf8'),
-      ) as { license: string };
+  const shipped = shippedPackages('extension');
+  const build = readFileSync(`${root}scripts/build-extension.ts`, 'utf8');
+
+  it('finds the known runtime dependencies', () => {
+    for (const name of ['react', 'valibot', 'tldts', '@mozilla/readability', '@codemirror/view']) {
+      expect(shipped.has(name), name).toBe(true);
+    }
+  });
+
+  it('lists every shipped package with its licence, and copies its licence text', () => {
+    for (const [name, license] of shipped) {
       expect(notices, name).toContain(`\`${name}\``);
-      expect(notices, `${name} licence`).toContain(meta.license);
+      expect(notices, `${name} licence`).toContain(license);
+      expect(build, `${name} in SHIPPED_LICENSES`).toContain(`['${name}', '`);
+    }
+  });
+
+  it('ships only licences compatible with GPL-3.0-or-later', () => {
+    for (const [name, license] of shipped) {
+      expect(['MIT', 'Apache-2.0', 'OFL-1.1', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC'], name).toContain(
+        license,
+      );
+    }
+  });
+});
+
+describe('CLI bundle', () => {
+  it('ships only compatible licences, and each has a licence file to embed', () => {
+    const cli = shippedPackages('cli');
+    expect(cli.has('valibot')).toBe(true);
+    for (const [name, license] of cli) {
+      expect(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC'], name).toContain(license);
+      expect(licenseText(name).length, name).toBeGreaterThan(100);
     }
   });
 });

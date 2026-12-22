@@ -55,6 +55,8 @@ The malware-filter lists (URLhaus, phishing) are dedicated to the public domain 
 | `w3c-keyname` | 2.2 | MIT | 2016 by Marijn Haverbeke and others |
 | `crelt` | 1.0 | MIT | 2020 by Marijn Haverbeke |
 | `@marijn/find-cluster-break` | 1.0 | MIT | 2024 by Marijn Haverbeke |
+| `tldts` (registrable domains: filter engine, security checks) | 7.6 | MIT | 2017 Thomas Parisot, 2018 Rémi Berson |
+| `tldts-core` (used by `tldts`) | 7.6 | MIT | 2017 Thomas Parisot, 2018 Rémi Berson |
 
 ## Scriptlets and redirect resources
 

@@ -1,22 +1,21 @@
 # Feature Implementation Matrix
 
 > Planned support level for every requested feature, per browser family, and
-> the phase that delivers it. **Status** tracks what is actually implemented.
-> At Phase 1 every status is `planned`. Legend matches
+> the phase that delivered it. **Status** tracks what is actually implemented (release 1.0.0). Legend matches
 > [`BROWSER_COMPATIBILITY.md`](BROWSER_COMPATIBILITY.md): ✅ full · 🟡 partial ·
 > 🔌 optional permission or toggle · ❌ unsupported · 🧩 optional external integration.
 
 | # | Feature | Chromium | Firefox | Mechanism | Phase | Status |
 |---|---|---|---|---|---|---|
 | **Filtering** |
-| 1 | Network filtering (URL, domain, party, type) | ✅ | ✅ | DNR / webRequest + engine | 3 | planned |
-| 2 | Exceptions, `$important`, documented precedence | ✅ | ✅ | priority bands / engine tiers | 3 | planned |
-| 3 | Regex rules | 🟡 budget 1k, RE2 | ✅ | compiler rewrite where possible | 3 | planned |
+| 1 | Network filtering (URL, domain, party, type) | ✅ | ✅ | DNR / webRequest + engine | 3 | done (P3) |
+| 2 | Exceptions, `$important`, documented precedence | ✅ | ✅ | priority bands / engine tiers | 3 | done (P3) |
+| 3 | Regex rules | 🟡 budget 1k, RE2 | ✅ | compiler rewrite where possible | 3 | done (P3) |
 | 4 | Redirect rules (bundled resources) | 🟡 needs all-sites access, else blocks | ✅ | uBO resources in `war/`; `<list>-redirects` rulesets | 5 | done (P5.2) |
-| 5 | WebSocket filtering | ✅ | ✅ | resource type | 3 | planned |
-| 6 | Syntax: ABP/EasyList, uBO, AdGuard subset, hosts, DNS lists | ✅ parse | ✅ parse | `rule-parser` | 3 | planned |
-| 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | planned |
-| 8 | Atomic ruleset activation | ✅ | ✅ | single DNR update / pointer flip | 3–4 | planned |
+| 5 | WebSocket filtering | ✅ | ✅ | resource type | 3 | done (P3) |
+| 6 | Syntax: ABP/EasyList, uBO, AdGuard subset, hosts, DNS lists | ✅ parse | ✅ parse | `rule-parser` | 3 | done (P3) |
+| 7 | Diagnostics for unsupported syntax | ✅ | ✅ | diagnostic codes | 3 | done (P3) |
+| 8 | Atomic ruleset activation | ✅ | ✅ | single DNR update / pointer flip | 3–4 | done (P3–P4) |
 | **Filter lists** |
 | 9 | Remote subscriptions (EasyList, AdGuard, hosts, Git raw URLs) | 🟡 dynamic budget | ✅ | `filter-list-manager` | 4 | done |
 | 10 | Local file import (.txt .dat .list .hosts JSON) | 🟡 budget | ✅ | file picker + format sniffing | 4 | done |

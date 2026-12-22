@@ -131,11 +131,19 @@ Exit: the CLI and the extension produce identical decisions on a shared corpus. 
 
 Phase 9 exit check (2026-12-17): the CLI and the extension decide the 535-request corpus alike: Chromium Standard (Chromium's own `testMatchOutcome` against `noad test-url --target chromium-standard --no-site-access`) and Firefox (live engine against `--target firefox` with the extension's own backup), zero differences ✅. Round trips: uBO backup → NoAd backup → export → equal (CLI unit test); export everything → parse → compare reports no difference, every part and format writes a file (unit); dashboard export → import → undo (Chromium) ✅. Phase 9 is complete.
 
-## Phase 10: Production hardening
+## Phase 10: Production hardening ✅
 
 Full browser matrix (Chrome, Edge, Brave, Opera, Vivaldi, Firefox), security tests (message boundaries, malicious imports, DOM injection), performance report, regression suite, the complete documentation set, licence audit, release pipeline (Chromium zip, policy package, AMO unlisted signing), `CHANGELOG`.
 
 Exit: the Definition of Done in the product brief, and the final implementation report.
+
+- P10.1: done. `tests/security` (message boundaries for every method and sender kind, hostile lists, imports and configs, unsafe URLs, manifest least privilege, DOM-sink scan) and `tests/regression` (index of fixed bugs with their tests).
+- P10.2: done, partly. Chrome for Testing 158, Edge 155 and Firefox 162 run the whole suites. Brave, Opera and Vivaldi could not be downloaded on the build machine. Found and fixed: the Edge extensions page needed its own "Allow User Scripts" locator; a duplicate tab "loading" signal dropped first-party block counts (R-0011).
+- P10.3: done. `docs/PERFORMANCE.md`; engine gates in `tests/performance`; engine restore measured inside Firefox for the first time (528 ms, then 278–349 ms after reading cached lists in parallel); content-script budgets revised to count the checks run after load (ARCHITECTURE §10).
+- P10.4: done. Version 1.0.0; deterministic ZIP writer and reproducible builds; package checks against the manifest definition; `pnpm release`; `release.yml` (tag check, CHANGELOG section, Full package with a secret key, AMO unlisted signing with secrets, checksums, draft release).
+- P10.5: done. CONTRIBUTING, SECURITY, PRIVACY, CHANGELOG, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT and FINAL_REPORT; README, DEVELOPMENT, TESTING, BROWSER_COMPATIBILITY, PERMISSIONS, FEATURES and FEATURE_MATRIX brought up to date. The licence audit found `tldts` missing from the notices; fixed.
+
+Phase 10 exit check (2026-12-22): Definition of Done reviewed item by item in `docs/FINAL_REPORT.md` §11. Met, with stated exceptions: Brave, Opera and Vivaldi untested; engine restore in Firefox over its 50 ms budget; single-run match p99 over budget; content-script budgets revised. Phase 10 is complete.
 
 ## Post-v1
 

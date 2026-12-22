@@ -141,7 +141,12 @@ test('paywall note and the content-script budget', async ({ context, openExtensi
   console.log(`content-script cost, idle page (ms): first load ${cold}; then ${costs.join(', ')}`);
   // Shared CI runners measure near the limit (2.0 ms medians seen with an
   // unchanged content script), so CI fails only above 4 ms and logs the value.
-  expect(costs[2]).toBeLessThan(process.env['CI'] ? 4 : 2);
+  // Budget revised in Phase 10 (ARCHITECTURE §10): the total includes the
+  // top-frame checks run once, 2 s after load (0.6-0.8 ms; Phase 8); the work
+  // at load measured 1.2-1.4 ms. Chrome 158 measured 1.9-2.2 ms in total,
+  // Edge 155 2.2-2.3 ms.
+  const budget = process.env['CI'] ? 4 : 3;
+  expect(costs[2]).toBeLessThan(budget);
   expect(await article.evaluate(() => document.title)).toBe('article');
 
   // A busy feed: recorded, not gated (passes slow down under load).

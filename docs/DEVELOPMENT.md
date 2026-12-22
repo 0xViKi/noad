@@ -20,6 +20,11 @@ pnpm install
 | `pnpm test` | Unit and integration tests (Vitest) |
 | `pnpm test:browser` | Chromium smoke tests (Playwright). Needs `pnpm build:chromium` first |
 | `pnpm lint:firefox` | Mozilla `web-ext lint` on `dist/firefox` |
+| `pnpm test:firefox` | Firefox end-to-end tests (needs `NOAD_FIREFOX` and `NOAD_GECKODRIVER`, see TESTING.md) |
+| `pnpm build:chromium-full` / `pnpm package:full` | Chromium Full build; package with policy files (needs `keys/noad-full.pem`) |
+| `pnpm build:cli` | The `noad` CLI in `dist/cli/noad.mjs` |
+| `pnpm release` | Everything a release ships, in `artifacts/` (see [Releasing](#releasing)) |
+| `pnpm version:set <x.y.z>` | Sets the version of the extension and the CLI |
 
 ## Loading the extension
 
@@ -45,3 +50,49 @@ pnpm install
 ## Git object format
 
 This repository uses Git's **SHA-256** object format (commit IDs are 64 hex characters). `actions/checkout` does not support it, so CI uses a manual checkout step (`.github/workflows/ci.yml`). Local clones need Git 2.29 or newer.
+
+## Releasing
+
+A release is a Git tag `v<x.y.z>`. The version comes from `apps/extension/package.json`.
+
+1. Move the CHANGELOG "Unreleased" entries under `## [x.y.z] - <date>`.
+2. `pnpm version:set x.y.z` (extension, CLI and `CLI_VERSION`); commit.
+3. Tag `vx.y.z` and push the tag. `.github/workflows/release.yml` then:
+   - checks that the tag equals the version and that CHANGELOG has its section;
+   - runs `pnpm check`, the dependency audit, and all builds;
+   - packages (`scripts/package-extension.ts`, `scripts/package-full.ts`);
+   - builds Chromium Full only if the `NOAD_FULL_KEY_PEM` secret is set (the key is written to the
+     runner's temporary folder and deleted after use);
+   - signs the Firefox build as an unlisted add-on if `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` are set
+     (`scripts/sign-firefox.ts`; addons.mozilla.org signs it but does not list it);
+   - writes `SHA256SUMS`, `release.json` and `RELEASE_NOTES.md`, and drafts a GitHub release.
+4. Review the draft release and publish it.
+
+Local equivalent: `SOURCE_DATE_EPOCH=315532800 pnpm release`. Chromium Full is included when
+`keys/noad-full.pem` exists.
+
+### Release files
+
+| File | Content |
+|---|---|
+| `noad-chromium-<v>.zip` | Chromium Standard (Chrome, Edge, Brave, Opera, Vivaldi): unzip and load unpacked |
+| `noad-firefox-<v>.zip` | Firefox (unsigned) |
+| `noad-firefox-<v>-signed.xpi` | Firefox, signed by AMO (only when the AMO secrets are set) |
+| `noad-full/` | Chromium Full: `noad-full.crx`, `updates.xml`, `policy.json`, install scripts for Linux, macOS and Windows, `extension-id.txt` ([INSTALL_FULL.md](INSTALL_FULL.md)) |
+| `noad-cli-<v>.mjs` | The `noad` CLI, one file (Node 22) |
+| `SHA256SUMS`, `release.json`, `RELEASE_NOTES.md` | Hashes, build facts (version, commit, Node), and the CHANGELOG section |
+
+### Reproducible packages
+
+The same source and Node version give the same bytes:
+- builds have no time stamps or random values (the scriptlet key comes from the build id);
+- `scripts/zip.ts` writes ZIP files with sorted entries, a fixed time
+  (`SOURCE_DATE_EPOCH`, else 1980-01-01) and fixed file modes, and leaves out `_metadata/` (written by
+  Chromium into an unpacked folder) and dot-files;
+- the CRX signature (RSA PKCS #1 v1.5) is deterministic.
+
+Check: run `pnpm release` twice and compare `artifacts/SHA256SUMS`.
+`tests/integration/release.test.ts` checks the ZIP writer and the package checks
+(`scripts/release-lib.ts`): every file the manifest names exists, the manifest equals the source,
+and no source maps, keys or `.env` files are packaged.
+

@@ -799,12 +799,16 @@ export class WebRequestBackend implements EnforcementBackend {
     try {
       const started = performance.now();
       const hit = { cached: 0 };
-      const segments: Segment[] = [];
-      for (const id of ids) {
-        const generated = generatedList(id);
-        const text = generated ? () => Promise.resolve(generated.text) : () => this.#opts.loadList(id);
-        segments.push(await this.#segment(id, text, hit));
-      }
+      // All lists at once: cached segments are independent storage reads, which
+      // one after another cost a round trip each (Firefox: 0.5 s for ten). Lists
+      // that must be parsed still yield between them (see #segment).
+      const segments: Segment[] = await Promise.all(
+        ids.map((id) => {
+          const generated = generatedList(id);
+          const text = generated ? () => Promise.resolve(generated.text) : () => this.#opts.loadList(id);
+          return this.#segment(id, text, hit);
+        }),
+      );
       const engine = new FilterEngine(segments, true);
       this.#lastBuild = {
         ms: Math.round(performance.now() - started),

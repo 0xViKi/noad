@@ -42,22 +42,23 @@ describe('PageReports', () => {
     p.noteBlock(1, true);
     expect(p.info(1)).toMatchObject({ firstPartyBlocks: 3, breakage: ['first-party'] });
 
-    // The tab's "loading" signal after navigation start is the same load: blocks stay.
+    // The tab's "loading" signals after navigation start are the same load: blocks stay.
     p.tabLoading(1, 'https://a.test/x');
     expect(p.info(1).firstPartyBlocks).toBe(3);
     // A new page clears the blocks; three loads of one address within a minute count.
     now = 10_000;
+    p.navigationStart(1, 'https://a.test/x#top');
     p.tabLoading(1, 'https://a.test/x#top');
     expect(p.info(1).breakage).toEqual([]);
     now = 20_000;
-    p.tabLoading(1, 'https://a.test/x');
+    p.navigationStart(1, 'https://a.test/x');
     expect(p.info(1).breakage).toEqual(['reloads']);
     // Old loads leave the window.
     now = 90_000;
     expect(p.info(1).breakage).toEqual([]);
     // Another address starts again.
-    p.tabLoading(1, 'https://a.test/y');
-    p.tabLoading(1, 'https://a.test/y');
+    p.navigationStart(1, 'https://a.test/y');
+    p.navigationStart(1, 'https://a.test/y');
     expect(p.info(1).breakage).toEqual([]);
 
     // Only the top frame reports the message.
@@ -71,5 +72,35 @@ describe('PageReports', () => {
     expect(p.info(2).breakage).toEqual([]);
     p.forgetTab(1);
     expect(p.info(1).breakage).toEqual([]);
+  });
+
+  it('R-0011: a second "loading" signal for one load does not drop the blocks counted so far', () => {
+    const p = new PageReports(() => 0);
+    p.navigationStart(1, 'https://a.test/x');
+    p.tabLoading(1, 'https://a.test/x');
+    p.noteBlock(1, true);
+    p.noteBlock(1, true);
+    // Chromium can report "loading" again for the same load (seen under load in Edge 155).
+    p.tabLoading(1, 'https://a.test/x');
+    p.tabLoading(1, undefined);
+    p.noteBlock(1, true);
+    expect(p.info(1)).toMatchObject({ firstPartyBlocks: 3, breakage: ['first-party'] });
+  });
+
+  it('uses the tab "loading" signal only for tabs without navigation events', () => {
+    let now = 0;
+    const p = new PageReports(() => now);
+    p.tabLoading(3, 'https://b.test/');
+    p.noteBlock(3, true);
+    now = 1000;
+    p.tabLoading(3, 'https://b.test/');
+    expect(p.info(3).firstPartyBlocks).toBe(0);
+    p.tabLoading(3, 'https://b.test/');
+    expect(p.info(3).breakage).toEqual(['reloads']);
+    p.forgetTab(3);
+    p.navigationStart(3, 'https://c.test/');
+    p.noteBlock(3, true);
+    p.tabLoading(3, 'https://c.test/');
+    expect(p.info(3).firstPartyBlocks).toBe(1);
   });
 });

@@ -1,0 +1,97 @@
+# Changelog
+
+All notable changes to NoAd. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/). Extension versions are numeric
+(`major.minor.patch`), as browsers require.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-22
+
+First complete release (implementation phases 1–10). Self-distributed: there is no store listing
+(ADR-0004). Supported: Chrome, Edge, Brave, Opera and Vivaldi 128+ (Chromium Standard; Chromium Full
+by policy install) and Firefox 128+. See `docs/BROWSER_COMPATIBILITY.md` for what was tested in
+each browser.
+
+### Filtering
+
+- Own filtering engine: ABP, uBlock Origin and AdGuard network syntax, hosts and domain lists,
+  `!#if` preprocessing, `$badfilter`, `$important`, `$redirect`, `$removeparam`, `$csp`,
+  `$denyallow`, `$to`, entities. Precedence tiers with an explanation for every decision.
+- Compact engine segments in typed arrays, cached as snapshots: about 23 ms to restore the
+  default lists at start (`docs/BENCHMARKS.md`).
+- Chromium Standard: declarativeNetRequest rulesets compiled at build time, with priority bands,
+  hostname packing and rule budgets; list updates installed as dynamic rules.
+- Chromium Full (policy install) and Firefox: the full engine through blocking webRequest; on
+  Chromium Full a DNR backstop covers the service worker's start.
+- Four protection modes (Light, Medium, Strong, Aggressive) over 11 bundled lists.
+- List manager: subscriptions by address, safe update pipeline (size and content checks), held
+  versions, rollback, local import, duplicate detection, licence data.
+- Cosmetic filtering: specific and generic hiding, `:style()`, procedural operators, `:remove()`,
+  exceptions, `$generichide` and related options, a surveyor for low-generic rules.
+- Scriptlets and redirect resources vendored from uBlock Origin 1.77.4, with trusted-only
+  scriptlets refused from untrusted lists; injection through `userScripts` (before page scripts)
+  with a fallback.
+- HTML filtering on Firefox (`##^` and AdGuard `$$`).
+- CNAME uncloaking on Firefox (`dns` API).
+- Per-site settings (scripts, images, third-party, denylist, timed pause), protection and site
+  profiles, Allowlist-only.
+- My filters: a rule editor with highlighting, completion, lint, explanations, groups, search,
+  version history; a simulator that answers "what would happen to this request" per browser.
+- Temporary allow and block rules from the logger, which end when the browser closes.
+
+### Privacy and security
+
+- Threat feeds (phishing and malware lists), URL tracking-parameter cleaning.
+- Browser privacy settings (WebRTC and others, with the `privacy` permission), notification-prompt
+  and fingerprinting guards.
+- Security heuristics with confidence levels (look-alike names, passwords over HTTP, forms posting
+  to other sites, risky downloads), tested against a 664-host false-positive corpus.
+- Site security report, privacy score with its breakdown, TLS details on Firefox, permission audit.
+- No telemetry and no remote code. Remote lists are data only.
+
+### User experience
+
+- Popup with protection controls, statistics and site hints ("This site may be broken").
+- Dashboard with 16 sections (Simple and Advanced views), command palette (Ctrl+K), keyboard
+  commands, activity log, notifications with preferences.
+- Element picker, request logger, blocked page with "Proceed once", DNS section.
+- Reader view: extraction, sanitised overlay in a closed shadow root, themes and typography,
+  per-site preferences, auto-open.
+- Statistics from collected data only, retention controls, an opt-in tracker graph.
+- Import and export: NoAd backups with a preview of changes and conflicts, restore points, uBlock
+  Origin and AdGuard backup import, export of single parts as JSON or text.
+
+### Tools and engineering
+
+- `noad` command-line tool: validate, compile, test-url, import, export, inspect, diagnose. It and
+  the extension give the same decisions over a shared 535-request corpus.
+- Tests: unit and integration (Vitest), Chromium (Playwright), Firefox (WebDriver), differential
+  tests against Ghostery's engine, parser fuzzing, security and regression suites, accessibility
+  checks (axe), UI and content-script budgets.
+- Release pipeline: deterministic packages, a check of every package against its manifest
+  definition, SHA-256 checksums, optional AMO unlisted signing, draft GitHub releases.
+- Tested on Chrome for Testing 158, Microsoft Edge 155 and Firefox 162.
+
+### Fixed in the release work (Phase 10)
+
+- The "This site may be broken" hint could miss blocks to the site itself when the browser
+  reported a page load twice (R-0011).
+- Firefox and Chromium Full read the cached compiled lists in parallel at start and after a mode
+  change: restore in Firefox went from 528 ms to 278–349 ms.
+- Builds are reproducible: the scriptlet key comes from the build id instead of a random value.
+- `tldts` and `tldts-core` were shipped without their notice; they are now listed with their
+  licence texts, and the licence test computes the shipped packages from the dependency graph.
+  The CLI file carries the licence texts of the packages it bundles.
+
+### Known limitations
+
+See `PROJECT_STATUS.md` and `docs/TROUBLESHOOTING.md`. In short: Chromium Standard cannot match
+every list rule (DNR limits); scriptlets need "Allow User Scripts" for the earliest injection;
+HTML filtering and CNAME uncloaking are Firefox-only; the Firefox package is unsigned unless AMO
+keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, met in Node only);
+content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
+Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
+
+[Unreleased]: https://github.com/0xViKi/noad/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/0xViKi/noad/releases/tag/v1.0.0

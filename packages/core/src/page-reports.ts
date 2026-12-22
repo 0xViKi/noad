@@ -44,7 +44,7 @@ export interface PageReportReport {
 export class PageReports {
   readonly #tabs = new Map<number, TabReport>();
   readonly #loads = new Map<number, LoadHistory>();
-  /** Tabs whose current load was announced by navigation start. */
+  /** Tabs whose navigations NoAd sees (webNavigation): their "loading" signals are ignored. */
   readonly #started = new Set<number>();
   readonly #now: () => number;
 
@@ -87,18 +87,18 @@ export class PageReports {
 
   /**
    * A top-frame navigation starts (before its request): forget the old page and
-   * remember the load for reload loops. The tab's "loading" signal that follows
-   * for the same load is then ignored (`tabLoading`), so blocks recorded in
-   * between are kept.
+   * remember the load for reload loops. From then on the tab's own "loading"
+   * signals are ignored (`tabLoading`): Chromium can send more than one for a
+   * load, and a late one would drop the blocks already counted (R-0011).
    */
   navigationStart(tabId: number, url: string | undefined): void {
     this.#started.add(tabId);
     this.#pageLoad(tabId, url);
   }
 
-  /** The tab reports "loading": a new page, unless navigation start already said so. */
+  /** The tab reports "loading": a new page, for tabs whose navigations NoAd does not see. */
   tabLoading(tabId: number, url: string | undefined): void {
-    if (this.#started.delete(tabId)) return;
+    if (this.#started.has(tabId)) return;
     this.#pageLoad(tabId, url);
   }
 
