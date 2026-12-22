@@ -40,6 +40,8 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'password.check': notInTest,
     'password.used': notInTest,
     'password.clear': notInTest,
+    'https.get': notInTest,
+    'https.clear': notInTest,
     'myDomains.add': notInTest,
     'myDomains.import': notInTest,
     'myDomains.remove': notInTest,

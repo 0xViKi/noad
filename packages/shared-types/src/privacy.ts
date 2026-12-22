@@ -12,6 +12,7 @@ export const BROWSER_PRIVACY_IDS = [
   'adMeasurement',
   'trackingProtection',
   'resistFingerprinting',
+  'httpsOnly',
 ] as const;
 export type BrowserPrivacyId = (typeof BROWSER_PRIVACY_IDS)[number];
 export type BrowserPrivacyValue = boolean | string;
@@ -81,4 +82,15 @@ export interface PasswordCheck {
   /** What it seems to imitate (a brand name or a site), for `lookalike`. */
   imitates: string | null;
   insecure: boolean;
+}
+
+/** HTTPS upgrade (S4) state, for Dashboard → Privacy. */
+export interface HttpsView {
+  /** The upgrade rule is in place. */
+  active: boolean;
+  /** NoAd lacks all-sites access, so the browser does not apply the upgrade. */
+  needsAllSites: boolean;
+  /** Sites where https failed: NoAd loads them over http. */
+  fallbacks: string[];
+  error: string | null;
 }

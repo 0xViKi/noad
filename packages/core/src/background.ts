@@ -13,6 +13,7 @@ import { PopupGuard } from './popups.ts';
 import type { UrlSkipService } from './url-skip.ts';
 import type { ForgetService } from './forget.ts';
 import type { PasswordSites } from './passwords.ts';
+import type { HttpsUpgrade } from './https-upgrade.ts';
 import { parseDomainText } from './my-domains.ts';
 import {
   browserStorageArea,
@@ -63,6 +64,8 @@ export interface BackgroundDeps {
   stats: StatsRecorder;
   /** Cosmetic filtering; without it content scripts get nothing. */
   cosmetics?: CosmeticService;
+  /** HTTPS upgrade (S4). */
+  https?: HttpsUpgrade;
   /** Password-field warning (S6). */
   passwords?: PasswordSites;
   /** Forget a site: delete its cookies and stored data. */
@@ -231,6 +234,14 @@ export function createRpcHandlers(
       await deps.passwords?.used(ctx.url);
       return null;
     },
+    'https.get': () => {
+      if (!deps.https) throw new Error('HTTPS upgrade is not available in this build.');
+      return deps.https.view();
+    },
+    'https.clear': () => {
+      if (!deps.https) throw new Error('HTTPS upgrade is not available in this build.');
+      return deps.https.clear();
+    },
     'password.clear': async () => {
       await deps.passwords?.clear();
       return { cleared: true as const };
@@ -350,7 +361,11 @@ export function createRpcHandlers(
     'reader.setDefaults': (patch) => R().setDefaults(patch),
     'reader.setSite': ({ host, patch }) => R().setSite(host, patch),
     'privacy.get': () => V().view(),
-    'privacy.update': (patch) => V().update(patch),
+    'privacy.update': async (patch) => {
+      const view = await V().update(patch);
+      if (patch.httpsUpgrade !== undefined) await deps.https?.sync();
+      return view;
+    },
     'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
     'profiles.get': () => profiles.view(),
     'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
@@ -583,6 +598,10 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
+  if (deps.https) {
+    const https = deps.https;
+    protection.afterSync.push(() => https.sync());
+  }
   protection.afterSync.push(async (config) => {
     await deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown);
     await deps.stats.setRetention(config.stats.retentionDays);

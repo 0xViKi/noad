@@ -45,6 +45,7 @@ import {
   UrlSkipService,
   ForgetService,
   PasswordSites,
+  HttpsUpgrade,
 } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { type Decision, registrableDomain } from '@noad/filter-engine';
@@ -418,6 +419,22 @@ const forget = new ForgetService({
 });
 forget.start();
 
+// HTTPS upgrade (S4): a DNR session rule, with an http fallback per site.
+const https = new HttpsUpgrade({
+  api,
+  config: async () => (await configRepo.load()).config,
+  onFallback: (site) =>
+    void activityLog
+      ?.add(
+        'protection',
+        'info',
+        `Loaded ${site} over http`,
+        'Its https page did not load, so NoAd stopped upgrading it.',
+      )
+      .catch(() => undefined),
+});
+https.start();
+
 // Password-field warning (S6): site names where you used a password, local only.
 const passwords = new PasswordSites({ api, config: async () => (await configRepo.load()).config });
 
@@ -763,6 +780,7 @@ startBackground({
   ...(urlSkip ? { urlSkip } : {}),
   forget,
   passwords,
+  https,
   lists: { manager: listManager, bundledInfo },
   logger,
   blocked,

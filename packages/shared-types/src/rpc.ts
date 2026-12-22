@@ -47,7 +47,13 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
-import { BROWSER_PRIVACY_IDS, type ForgetResult, type PasswordCheck, type PrivacyView } from './privacy.ts';
+import {
+  BROWSER_PRIVACY_IDS,
+  type ForgetResult,
+  type HttpsView,
+  type PasswordCheck,
+  type PrivacyView,
+} from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
@@ -106,6 +112,9 @@ export const RPC_METHODS = {
   // A password was typed in this frame: remember the site (name only).
   'password.used': { params: NoParams, allowedFrom: ['content-script'] },
   'password.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  // HTTPS upgrade (S4): state and the list of sites that fell back to http.
+  'https.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'https.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   // Top frame: session-recording services the page loaded (P8).
   'page.recorders': {
     params: v.strictObject({
@@ -494,6 +503,8 @@ export interface RpcResults {
   'password.check': PasswordCheck | null;
   'password.used': null;
   'password.clear': { cleared: true };
+  'https.get': HttpsView;
+  'https.clear': HttpsView;
   'perf.get': PerfReport;
   'activity.read': ActivityEntry[];
   'activity.clear': null;

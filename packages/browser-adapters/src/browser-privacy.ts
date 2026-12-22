@@ -48,6 +48,19 @@ const DEFINITIONS: readonly Definition[] = [
     privateValue: 'default_public_interface_only',
   },
   {
+    id: 'httpsOnly',
+    label: 'HTTPS-Only Mode',
+    detail:
+      'Firefox: load every site over an encrypted connection, and ask before a site that has none. NoAd’s own HTTPS upgrade (Privacy → HTTPS upgrade) falls back to http without asking.',
+    path: ['network', 'httpsOnlyMode'],
+    choices: [
+      { value: 'never', label: 'Off' },
+      { value: 'private_browsing', label: 'In private windows only' },
+      { value: 'always', label: 'In all windows' },
+    ],
+    privateValue: 'always',
+  },
+  {
     id: 'thirdPartyCookies',
     label: 'Third-party cookies',
     detail: 'Cookies of other sites embedded in a page. Turning them off can break sign-in on some sites.',

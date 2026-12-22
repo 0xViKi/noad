@@ -7,7 +7,7 @@
  * back to the browser.
  */
 import { useEffect, useState } from 'react';
-import type { BrowserPrivacySetting, PrivacyView } from '@noad/shared-types';
+import type { BrowserPrivacySetting, HttpsView, PrivacyView } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { api, rpc } from './shared/rpc.ts';
@@ -427,6 +427,81 @@ function parseSites(text: string): { sites: string[]; bad: string[] } {
   return { sites, bad };
 }
 
+/** HTTPS upgrade (S4), with the sites that fell back to http and the browser's own setting. */
+function HttpsUpgradePanel({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
+  const on = view.guards.httpsUpgrade;
+  const [https, setHttps] = useState<HttpsView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const firefox = view.browser.some((b) => b.id === 'httpsOnly');
+  useEffect(() => {
+    rpc.call('https.get').then(setHttps, (e: unknown) => setError(errorText(e)));
+  }, [on]);
+  const run = (p: Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    void p.catch((e: unknown) => setError(errorText(e))).finally(() => setBusy(false));
+  };
+  return (
+    <Panel title="HTTPS upgrade">
+      <div className="flex flex-col gap-2 text-sm" data-testid="https-panel">
+        <Row
+          title="Load pages over https"
+          testId="privacy-https"
+          control={
+            <PowerSwitch
+              on={on}
+              size="sm"
+              disabled={busy}
+              label={`Load pages over https: turn ${on ? 'off' : 'on'}`}
+              onChange={(next) =>
+                run(
+                  rpc.call('privacy.update', { httpsUpgrade: next }).then((v) => {
+                    onChange(v);
+                    return rpc.call('https.get').then(setHttps);
+                  }),
+                )
+              }
+            />
+          }
+        >
+          When a page is asked for over http (a typed address, an old link), NoAd loads it over https. If the
+          https page does not load, NoAd loads it over http again and stops upgrading that site. Only
+          top-level pages of public site names; not IP addresses, localhost or local network names. Off by
+          default: most browsers already try https first.
+        </Row>
+        {on && https?.needsAllSites === true && (
+          <p className="text-amber" data-testid="https-needs-access">
+            The browser applies the upgrade only on sites NoAd can access.{' '}
+            <button
+              type="button"
+              className="text-cyan underline"
+              onClick={() => run(requestAllSitesAccess(api))}
+            >
+              Allow all sites
+            </button>
+          </p>
+        )}
+        {https?.error != null && <p className="text-crimson">{https.error}</p>}
+        {https !== null && https.fallbacks.length > 0 && (
+          <div data-testid="https-fallbacks">
+            <p className="text-muted">Loaded over http (https did not work): {https.fallbacks.join(', ')}</p>
+            <Button onClick={() => run(rpc.call('https.clear').then(setHttps))}>
+              Try https again on these sites
+            </Button>
+          </div>
+        )}
+        <p className="text-muted text-xs" data-testid="https-browser">
+          {firefox
+            ? 'Firefox’s own HTTPS-Only Mode is under Browser settings below. It asks before loading a site over http; NoAd’s upgrade falls back without asking.'
+            : 'The browser’s own setting ("Always use secure connections", in its security settings) cannot be read by extensions in Chromium browsers. With it on, the browser warns before an http page; NoAd’s upgrade does not warn.'}
+        </p>
+        {error !== null && <p className="text-crimson">{error}</p>}
+      </div>
+    </Panel>
+  );
+}
+
 function ForgetSites({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
   const forget = view.guards.forget;
   const granted = view.forgetPermission === 'granted';
@@ -564,6 +639,7 @@ export function PrivacyPage() {
         <p className="text-muted text-sm">Browser privacy settings and the page guards NoAd adds.</p>
       </header>
       <Guards view={view} onChange={setView} />
+      <HttpsUpgradePanel view={view} onChange={setView} />
       <ForgetSites view={view} onChange={setView} />
       <BrowserSettings view={view} onChange={setView} />
     </div>

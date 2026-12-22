@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- HTTPS upgrade (off by default; Dashboard → Privacy): pages asked for over http load over https.
+  When the https page does not load, NoAd loads it over http and stops upgrading that site (list
+  shown, can be cleared). Public site names only. Needs site access. Firefox's HTTPS-Only Mode is
+  now in Browser settings; Chromium browsers do not let extensions read theirs, and the page says so.
 - Extension audit (Dashboard → Security → Your extensions): lists your other extensions with what
   they may do (site access, powerful permissions) and where they came from (store, unpacked,
   side-loaded, policy, off-store updates), riskiest first, with Turn off and Remove. Needs the
