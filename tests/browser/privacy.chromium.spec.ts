@@ -192,7 +192,10 @@ test.describe('page guards and browser settings', () => {
     await page.goto(`http://guard.test:${port}/copy`);
     const link = 'https://shop.example/item?id=7&utm_source=news&fbclid=abc&color=red';
     await page.evaluate((text) => {
-      document.body.innerHTML = `<p id="l">${text.replace(/&/g, '&amp;')}</p>`;
+      const p = document.createElement('p');
+      p.id = 'l';
+      p.textContent = text;
+      document.body.replaceChildren(p);
       document.addEventListener('copy', (e) => {
         (window as unknown as { copied?: string }).copied = e.clipboardData!.getData('text/plain');
       });
