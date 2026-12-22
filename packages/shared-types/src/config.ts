@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 11;
+export const CONFIG_SCHEMA_VERSION = 12;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -374,7 +374,53 @@ export const ConfigV11Schema = v.strictObject({
   schemaVersion: v.literal(11),
 });
 
-export type Config = v.InferOutput<typeof ConfigV11Schema>;
+/** NoAd's session-recorder block list (generated; see @noad/catalog). */
+export const SESSION_RECORDER_LIST_ID = 'noad-session-recorders';
+
+/** What NoAd does about session-recording scripts (P8). */
+export const SESSION_RECORDER_MODES = ['off', 'warn', 'block'] as const;
+export type SessionRecorderMode = (typeof SESSION_RECORDER_MODES)[number];
+
+/** A host name kept by "Forget a site" (registrable domain, lower case). */
+const KeepHost = v.pipe(v.string(), v.regex(/^[a-z0-9.-]{1,253}$/));
+
+/** Forget a site (P5): delete a site's cookies and storage. */
+export const ForgetSettingsSchema = v.strictObject({
+  /** Delete when the site's last tab closes. Needs the optional cookies and browsingData permissions. */
+  onClose: v.boolean(),
+  /** Sites never forgotten automatically. */
+  keep: v.pipe(v.array(KeepHost), v.maxLength(1000)),
+});
+export type ForgetSettings = v.InferOutput<typeof ForgetSettingsSchema>;
+
+/** Version 12: the privacy and security additions (page guards, warnings, HTTPS, forgetting). */
+export const PrivacySettingsV12Schema = v.strictObject({
+  ...PrivacySettingsSchema.entries,
+  /** More fingerprint signals: audio, screen size, the local-font list (P7). Partial; time zone is not changed. */
+  fingerprintStrong: v.boolean(),
+  /** Scam-page guard: back-button traps, endless leave-page dialogs, forced full screen, window loops (S1). */
+  scamGuard: v.boolean(),
+  /** Clipboard guard: no clipboard writes without a click or key press; crypto-address swaps (S2). */
+  clipboardGuard: v.boolean(),
+  /** Remove tracking parameters from links you copy (P6). */
+  cleanCopiedLinks: v.boolean(),
+  /** Session-recording scripts (Hotjar, FullStory…): off, warn, or block (P8). */
+  sessionRecorders: v.picklist(SESSION_RECORDER_MODES),
+  /** Warn before you type a password on a site that is new to you or looks like a known one (S6). */
+  passwordWarning: v.boolean(),
+  /** Load http pages over https; after a failure, offer to go on over http (S4). */
+  httpsUpgrade: v.boolean(),
+  forget: ForgetSettingsSchema,
+});
+export type PrivacySettingsV12 = v.InferOutput<typeof PrivacySettingsV12Schema>;
+
+export const ConfigV12Schema = v.strictObject({
+  ...ConfigV11Schema.entries,
+  schemaVersion: v.literal(12),
+  privacy: PrivacySettingsV12Schema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV12Schema>;
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -404,12 +450,30 @@ export function isDefaultReaderSite(s: ReaderSite): boolean {
   return !s.auto && s.selector === undefined && (s.prefs === undefined || Object.keys(s.prefs).length === 0);
 }
 
-export function defaultPrivacySettings(): PrivacySettings {
-  return { blockNotificationPrompts: false, fingerprintGuard: false };
+export function defaultPrivacySettings(): PrivacySettingsV12 {
+  return {
+    blockNotificationPrompts: false,
+    fingerprintGuard: false,
+    ...defaultPrivacyV12Additions(),
+  };
+}
+
+/** The settings version 12 adds, at their defaults (also the 11 → 12 migration). */
+export function defaultPrivacyV12Additions(): Omit<PrivacySettingsV12, keyof PrivacySettings> {
+  return {
+    fingerprintStrong: false,
+    scamGuard: true,
+    clipboardGuard: true,
+    cleanCopiedLinks: true,
+    sessionRecorders: 'warn',
+    passwordWarning: true,
+    httpsUpgrade: false,
+    forget: { onClose: false, keep: [] },
+  };
 }
 
 /** Changes to the privacy guards, through `privacy.update`. */
-export const PrivacyPatchSchema = v.partial(PrivacySettingsSchema);
+export const PrivacyPatchSchema = v.partial(PrivacySettingsV12Schema);
 export type PrivacyPatch = v.InferOutput<typeof PrivacyPatchSchema>;
 
 export function defaultProfiles(): ProfileSettings {
@@ -419,7 +483,8 @@ export type CustomList = v.InferOutput<typeof CustomListSchema>;
 export type ListSettings = v.InferOutput<typeof ListsSchema>;
 
 export function defaultListSettings(): ListSettings {
-  return { autoUpdate: true, disabled: [], custom: [] };
+  // NoAd's session-recorder list is opt-in (Dashboard → Privacy → Session recorders: Block).
+  return { autoUpdate: true, disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
 }
 export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
 export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;
@@ -428,7 +493,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 11,
+    schemaVersion: 12,
     onboarding: { completedAt: null },
     ui: { theme: 'dark', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },

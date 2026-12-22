@@ -9,6 +9,7 @@ import {
   CATALOG,
   redirectRulesetId,
   trustsScriptlets,
+  trustsUrlSkip,
 } from '../packages/catalog/src/index.ts';
 import { redirectPaths } from '../packages/scriptlets/src/catalog.ts';
 import { blockingIdRanges, compileDnr } from '../packages/rule-compiler/src/index.ts';
@@ -69,11 +70,12 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
       maxRegexRules: MAX_REGEX_PER_RULESET,
       regexVerdict: verdict,
       redirectResources: redirectPaths(trustsScriptlets(src.id)),
+      trustsUrlSkip,
     });
     await writeFile(`${outDir}/rulesets/${src.id}.json`, JSON.stringify(out.rules));
     blockingIds[src.id] = blockingIdRanges(out.rules);
     // Redirects apart, enabled only with all-sites access (see redirectRulesetId).
-    if (src.file !== null) {
+    {
       const rid = redirectRulesetId(src.id);
       await writeFile(`${outDir}/rulesets/${rid}.json`, JSON.stringify(out.redirects));
       blockingIds[rid] = blockingIdRanges(out.redirects);

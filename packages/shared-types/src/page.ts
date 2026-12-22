@@ -36,4 +36,6 @@ export interface PageInfo {
   firstPartyBlocks: number;
   /** Signs that blocking broke the page; empty when NoAd sees none. */
   breakage: BreakageReason[];
+  /** Session-recording services the page loaded or tried to load (P8). */
+  recorders: string[];
 }

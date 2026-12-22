@@ -79,10 +79,10 @@ export function ruleResources(): { id: string; enabled: boolean; path: string }[
     path: `rulesets/${id}.json`,
   }));
   // Off until NoAd has all-sites access (the background turns them on).
-  const redirects = CATALOG.map((e) => ({
-    id: redirectRulesetId(e.id),
+  const redirects = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)].map((id) => ({
+    id: redirectRulesetId(id),
     enabled: false,
-    path: `rulesets/${redirectRulesetId(e.id)}.json`,
+    path: `rulesets/${redirectRulesetId(id)}.json`,
   }));
   return [...lists, ...redirects];
 }
@@ -118,7 +118,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       },
       {
         // NoAd's blocked page: webRequest may redirect a blocked page only to a web-accessible one.
-        resources: ['blocked.html'],
+        // skip.html: where a tracking redirect is sent ($urlskip, Chromium DNR).
+        resources: ['blocked.html', 'skip.html'],
         matches: ['<all_urls>'],
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
@@ -165,7 +166,14 @@ export function buildManifest(target: Target, version: string): Record<string, u
       // Privacy: the browser's own privacy settings, asked for in Dashboard → Privacy.
       // Downloads: download checks, asked for in Dashboard → Security.
       // Notifications: security warnings and list failures, asked for in Dashboard → Settings.
-      optional_permissions: ['webRequest', 'privacy', 'downloads', 'notifications'],
+      optional_permissions: [
+        'webRequest',
+        'privacy',
+        'downloads',
+        'notifications',
+        'browsingData',
+        'management',
+      ],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },
@@ -178,7 +186,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       name: `${BRAND.name} Full · ${BRAND.fullName}`,
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-      optional_permissions: ['privacy', 'downloads', 'notifications'],
+      optional_permissions: ['privacy', 'downloads', 'notifications', 'browsingData', 'management'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       // Always-on backstop next to the full engine (ADR-0012).
@@ -191,7 +199,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
     host_permissions: listHostPermissions(),
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
     // Firefox offers userScripts only as an optional permission (scriptlets at document start).
-    optional_permissions: ['userScripts', 'privacy', 'downloads', 'notifications'],
+    optional_permissions: ['userScripts', 'privacy', 'downloads', 'notifications', 'management'],
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
       gecko: {

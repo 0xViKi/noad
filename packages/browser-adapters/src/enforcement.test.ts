@@ -1,4 +1,4 @@
-import { generatedList, redirectRulesetId, rulesetIdsForMode } from '@noad/catalog';
+import { DEFAULT_SELECTION, generatedList, redirectRulesetId, rulesetIdsForMode } from '@noad/catalog';
 import { DELTA_ID_BASE, type DnrDelta, type DnrRule, computeDnrDelta } from '@noad/rule-compiler';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -102,6 +102,12 @@ function fakeDnr(rulesets: string[], opts: { maxDynamic?: number; topDomains?: b
     calls,
   };
 }
+
+/** The rulesets a mode turns on for a new install (opt-in lists stay off). */
+const defaultRulesets = (mode: 'light' | 'medium') =>
+  rulesetIdsForMode(mode)
+    .filter((id) => !DEFAULT_SELECTION.disabled.includes(id))
+    .sort();
 
 describe('DnrBackend', () => {
   const all = rulesetIdsForMode('aggressive');
@@ -238,9 +244,9 @@ describe('DnrBackend', () => {
     const f = fakeDnr(all);
     const b = new DnrBackend(f.api);
     await b.apply({ enabled: true, mode: 'medium', pausedSites: [] });
-    expect(f.enabled().sort()).toEqual(rulesetIdsForMode('medium').sort());
+    expect(f.enabled().sort()).toEqual(defaultRulesets('medium'));
     await b.apply({ enabled: true, mode: 'light', pausedSites: [] });
-    expect(f.enabled().sort()).toEqual(rulesetIdsForMode('light').sort());
+    expect(f.enabled().sort()).toEqual(defaultRulesets('light'));
     await b.apply({ enabled: false, mode: 'light', pausedSites: [] });
     expect(f.enabled()).toEqual([]);
     expect(b.status()).toMatchObject({ kind: 'dnr', ready: true, active: [] });
@@ -428,6 +434,8 @@ describe('WebRequestBackend', () => {
       'custom-a',
       'noad-url-cleaning',
       'noad-extras',
+      // Not in this selection's off-list: on.
+      'noad-session-recorders',
     ]);
     expect(req('ads.example')).toBeUndefined();
     expect(req('mine.example')).toEqual({ cancel: true });
@@ -512,7 +520,7 @@ describe('WebRequestBackend', () => {
     // Light: six bundled lists, plus URL cleaning and NoAd extras (generated, never loaded but cached too).
     expect(first.f.loadList).toHaveBeenCalledTimes(6);
     await vi.waitFor(() => expect(store.size).toBe(8));
-    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/2/subscription`);
+    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/3/subscription`);
 
     // A new start (or browser restart) restores every list from the cache.
     const second = make();
@@ -530,7 +538,7 @@ describe('WebRequestBackend', () => {
     await vi.waitFor(() => expect([...store.keys()].every((k) => k.includes('/v2/'))).toBe(true));
 
     // A corrupt entry is rebuilt instead of failing.
-    store.set('seg/easylist/v2/firefox-webrequest/2/subscription', new ArrayBuffer(8));
+    store.set('seg/easylist/v2/firefox-webrequest/3/subscription', new ArrayBuffer(8));
     const fourth = make();
     await fourth.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
     expect(fourth.f.loadList).toHaveBeenCalledWith('easylist');
@@ -607,7 +615,7 @@ describe('LayeredBackend', () => {
     });
     const b = new LayeredBackend(new DnrBackend(d.api), engine);
     await b.apply({ enabled: true, mode: 'medium', pausedSites: ['paused.test'] });
-    expect(d.enabled().sort()).toEqual(rulesetIdsForMode('medium').sort());
+    expect(d.enabled().sort()).toEqual(defaultRulesets('medium'));
     expect(d.dynamic().map((r) => r.id)).toEqual([PAUSE_RULE_ID]);
     expect(b.status()).toMatchObject({ kind: 'webrequest', ready: true, error: null });
     await b.apply({ enabled: false, mode: 'medium', pausedSites: [] });

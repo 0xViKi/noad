@@ -100,6 +100,7 @@ describe('release checks', () => {
       'content.js',
       'blocked.html',
       'picker.html',
+      'skip.html',
       'war/noop.js',
       ...(m.declarative_net_request?.rule_resources ?? []).map((r) => r.path),
     ]) {

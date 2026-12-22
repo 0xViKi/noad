@@ -26,6 +26,7 @@ interface TabReport {
   antiAdblock: boolean;
   firstPartyBlocks: number;
   frames: ContentCost[];
+  recorders: string[];
 }
 
 interface LoadHistory {
@@ -56,7 +57,7 @@ export class PageReports {
     let t = this.#tabs.get(tabId);
     if (t === undefined) {
       if (this.#tabs.size >= MAX_TABS) this.#tabs.delete(this.#tabs.keys().next().value as number);
-      t = { paywall: false, antiAdblock: false, firstPartyBlocks: 0, frames: [] };
+      t = { paywall: false, antiAdblock: false, firstPartyBlocks: 0, frames: [], recorders: [] };
       this.#tabs.set(tabId, t);
     }
     return t;
@@ -76,6 +77,14 @@ export class PageReports {
       passes: p.passes,
     });
     if (t.frames.length > MAX_FRAMES) t.frames.length = MAX_FRAMES;
+    return null;
+  }
+
+  /** Session recorders the top frame found (P8). */
+  recorders(ctx: RpcCallContext, ids: readonly string[]): null {
+    if (ctx.tabId === undefined || ctx.tabId < 0 || (ctx.frameId ?? 0) !== 0) return null;
+    const t = this.#tab(ctx.tabId);
+    t.recorders = [...new Set([...t.recorders, ...ids])];
     return null;
   }
 
@@ -136,6 +145,7 @@ export class PageReports {
       contentCost: t ? [...t.frames] : [],
       firstPartyBlocks: t?.firstPartyBlocks ?? 0,
       breakage,
+      recorders: t ? [...t.recorders] : [],
     };
   }
 

@@ -34,6 +34,7 @@ export interface CosmeticIndexStats {
   entries: number;
   exemptions: number;
   popups: number;
+  urlskips: number;
 }
 
 const NONE: CosmeticExemptions = { elemhide: false, generichide: false, specifichide: false };
@@ -47,6 +48,7 @@ export class CosmeticIndex {
   readonly #unscoped: CosmeticEntry[] = [];
   readonly #exempt: FilterEngine | null;
   readonly #popups: FilterEngine | null;
+  readonly #urlskips: FilterEngine | null;
   readonly #stats: CosmeticIndexStats;
 
   constructor(bundles: readonly CosmeticBundle[]) {
@@ -56,6 +58,7 @@ export class CosmeticIndex {
     let entries = 0;
     const exemptions: NetworkRule[] = [];
     const popups: NetworkRule[] = [];
+    const urlskips: NetworkRule[] = [];
     for (const b of bundles) {
       for (const [key, sel] of b.low) {
         if (this.#genericExceptions.has(sel)) continue;
@@ -89,9 +92,14 @@ export class CosmeticIndex {
         const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
         if (r.rule) popups.push(r.rule);
       });
+      b.urlskips.forEach((raw, n) => {
+        const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
+        if (r.rule) urlskips.push(r.rule);
+      });
     }
     this.#exempt = exemptions.length > 0 ? new FilterEngine(exemptions) : null;
     this.#popups = popups.length > 0 ? new FilterEngine(popups) : null;
+    this.#urlskips = urlskips.length > 0 ? new FilterEngine(urlskips) : null;
     this.#stats = {
       lists: bundles.length,
       low,
@@ -99,6 +107,7 @@ export class CosmeticIndex {
       entries,
       exemptions: exemptions.length,
       popups: popups.length,
+      urlskips: urlskips.length,
     };
   }
 
@@ -115,6 +124,12 @@ export class CosmeticIndex {
     if (this.#popups === null) return null;
     const d = this.#popups.match({ url, type: 'popup', initiator: opener });
     return d.action === 'block' ? (d.decidedBy?.rule ?? null) : null;
+  }
+
+  /** Where a page load of `url` goes instead (`$urlskip`), with the rule; null for none. */
+  urlSkip(url: string, trusted: (listId: string) => boolean): { url: string; rule: NetworkRule } | null {
+    if (this.#urlskips === null) return null;
+    return this.#urlskips.urlSkip({ url, type: 'document' }, false, trusted);
   }
 
   exemptions(pageUrl: string): CosmeticExemptions {

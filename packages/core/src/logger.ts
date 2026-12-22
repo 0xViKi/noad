@@ -221,6 +221,20 @@ export class RequestLogger {
     this.#touch(e);
   }
 
+  /** A tracking redirect was skipped (`$urlskip`): its address was never loaded. */
+  urlSkipped(tabId: number, from: string, to: string, rule: NetworkRule): void {
+    const e = this.#entry(
+      { requestId: `urlskip-${++this.#popups}`, url: from, type: 'main_frame', tabId },
+      hostOf(to),
+    );
+    if (!e) return;
+    e.outcome = 'redirected';
+    e.rule = { text: rule.raw, listId: rule.origin.listId, line: null, exception: false };
+    e.attribution = 'observed';
+    e.note = `Tracking redirect skipped → ${to.length > 120 ? `${to.slice(0, 120)}…` : to}`;
+    this.#touch(e);
+  }
+
   /** A site setting (tier 2) blocked the request, before any list. */
   siteBlock(d: LoggedRequest, text: string, page: string | null): void {
     const e = this.#entry(d, page);

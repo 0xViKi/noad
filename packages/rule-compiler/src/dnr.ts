@@ -15,6 +15,7 @@ import {
   type ResourceType,
   typeBit,
   typesFromMask,
+  urlSkipsBlocked,
 } from '@noad/shared-types';
 import type { DnrAction, DnrCondition, DnrRequestMethod, DnrResourceType, DnrRule } from './dnr-types.ts';
 
@@ -77,7 +78,12 @@ export interface CompileOptions {
    * callers adding dynamic rules must check every regex first.
    */
   regexVerdict?: (source: string, caseSensitive: boolean) => boolean | undefined;
+  /** Lists whose `$urlskip` rules count (uBO trusts only its own); none by default. */
+  trustsUrlSkip?: (listId: string) => boolean;
 }
+
+/** NoAd's page that sends a skipped tracking redirect on to its target (Chromium). */
+export const URLSKIP_PAGE = '/skip.html';
 
 export interface CompileDiagnostic {
   code: DiagnosticCode;
@@ -196,10 +202,21 @@ function actionFor(
   diag: (code: DiagnosticCode, detail: string) => void,
 ): { action: DnrAction; offset: number } | Fail {
   if (rule.exception) {
-    if (rule.redirect || rule.removeparam !== undefined || rule.csp !== undefined) {
+    if (rule.redirect || rule.removeparam !== undefined || rule.csp !== undefined || rule.urlskip) {
       return { code: 'NOAD-K001', detail: 'modifier exception' };
     }
     return { action: rule.document ? { type: 'allowAllRequests' } : { type: 'allow' }, offset: 0 };
+  }
+  if (rule.urlskip !== undefined) {
+    if (opts.trustsUrlSkip?.(rule.origin.listId) !== true) {
+      return { code: 'NOAD-K001', detail: '$urlskip from a list NoAd does not trust for it' };
+    }
+    // Below the tier's blocks (a blocked page is not skipped), above $removeparam;
+    // `-blocked` puts it above the blocks.
+    return {
+      action: { type: 'redirect', redirect: { extensionPath: URLSKIP_PAGE } },
+      offset: urlSkipsBlocked(rule.urlskip) ? 1 : MODIFIER_OFFSET + 1,
+    };
   }
   if (rule.removeparam !== undefined) {
     const v = rule.removeparam;
@@ -273,7 +290,11 @@ function toProtos(
   }
   // A redirect only applies where NoAd has access to the request's site, and
   // goes to `redirects`; this block twin stays in the list's own rules.
-  if (act.action.type === 'redirect' && 'extensionPath' in act.action.redirect) {
+  if (
+    act.action.type === 'redirect' &&
+    'extensionPath' in act.action.redirect &&
+    rule.urlskip === undefined
+  ) {
     for (const p of [...protos])
       protos.push({ ...p, priority: p.priority - act.offset, action: { type: 'block' } });
   }

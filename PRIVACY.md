@@ -47,9 +47,12 @@ Optional features that you start yourself:
 | Request logger | memory only | only while a logger view is open; emptied 15 s after the last read |
 | Site security facts (password fields, form targets, resource hosts, redirect chains, TLS details on Firefox) and download checks | memory only | forgotten when the tab closes or the browser restarts |
 | Reader view preferences, per-site Reader settings | `storage.local` | until you change them |
+| Password warning: the names of sites (registrable domains) where you typed a password | `storage.local` | at most 2,000; **Clear the list** in Dashboard → Privacy; never the passwords or page addresses |
+| HTTPS upgrade: sites where https did not load | `storage.local` | at most 500; only while the upgrade is on; one-click clear |
+| Forget sites: the origins of pages open in each tab | `storage.session` | until the browser closes; only while "Forget sites" has its permission |
 
 NoAd does not store the addresses of the pages you visit, page content, form values, cookies or
-passwords. Statistics keep counts and domains of blocked requests, not page addresses.
+passwords (the password warning keeps site names only, as above). Statistics keep counts and domains of blocked requests, not page addresses.
 
 ## What runs in web pages
 
@@ -57,7 +60,13 @@ passwords. Statistics keep counts and domains of blocked requests, not page addr
   for hiding rules, and (top frame, 2 s after load) facts for the site security report: password
   fields and where their forms post, the host names of loaded resources, and the site's
   permission states. It sends these only to NoAd's background, never to a server, and never the
-  values of fields.
+  values of fields. It also lists session-recording services the page loaded (their names only),
+  and, when you focus a password field, asks the background whether to warn (it sends no value;
+  the background checks the frame's address). When you copy, it removes tracking parameters from
+  copied links.
+- Page guards (scam-page, clipboard, notification and fingerprint guards) run in the page's own
+  world on sites NoAd has access to. They change how some browser features answer the page; they
+  send nothing.
 - Scriptlets from filter lists run in the page's own world to stop ads and trackers. They come
   from NoAd's package only (uBlock Origin's library); list text is never run as code.
 - Reader view reads the page to build its view. Nothing is sent anywhere.
@@ -65,8 +74,9 @@ passwords. Statistics keep counts and domains of blocked requests, not page addr
 ## Permissions
 
 Every permission is listed with its reason in [PERMISSIONS.md](docs/PERMISSIONS.md). Access to all
-sites, `webRequest` for the logger on Chromium Standard, `privacy`, `downloads`, `notifications`
-and (on Firefox) `userScripts` are **optional**: NoAd asks only when you use the feature that needs
+sites, `webRequest` for the logger on Chromium Standard, `privacy`, `downloads`, `notifications`,
+`browsingData` (forget a site), `management` (extension audit) and (on Firefox) `userScripts` are
+**optional**: NoAd asks only when you use the feature that needs
 them.
 
 ## Exports and backups

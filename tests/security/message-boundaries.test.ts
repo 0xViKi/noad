@@ -46,7 +46,10 @@ const SENDERS: Record<string, MessageSender> = {
 const CONTENT_SCRIPT = [
   'cosmetic.generic',
   'cosmetic.page',
+  'page.recorders',
   'page.report',
+  'password.check',
+  'password.used',
   'reader.savePrefs',
   'system.ping',
 ];

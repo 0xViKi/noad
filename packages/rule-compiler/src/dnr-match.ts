@@ -157,7 +157,9 @@ function context(req: DnrRequest): Ctx | null {
     hostSuffixes: suffixes(host)!,
     initiatorSuffixes: suffixes(initiatorHost),
     topSuffixes: suffixes(top),
-    thirdParty: initiatorHost !== null && registrableDomain(host) !== registrableDomain(initiatorHost),
+    // Chromium compares with an opaque origin when there is no initiator (a typed address, a
+    // bookmark): such a request is third-party, so `$third-party` rules match it.
+    thirdParty: initiatorHost === null || registrableDomain(host) !== registrableDomain(initiatorHost),
   };
 }
 

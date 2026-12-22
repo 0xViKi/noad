@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { SESSION_RECORDER_IDS } from './recorders.ts';
 import type { CapabilityReport } from './capabilities.ts';
 import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
 import type { DevDiagnostics } from './dev-diagnostics.ts';
@@ -6,6 +7,7 @@ import type { MyFiltersSaveResult, MyFiltersView, TempRulesView } from './my-fil
 import { DOMAIN_KINDS, MAX_MY_DOMAINS, type MyDomainsChange, type MyDomainsView } from './my-domains.ts';
 import {
   ConfigPatchSchema,
+  PrivacyPatchSchema,
   CustomListSchema,
   HostnameSchema,
   SitePolicyPatchSchema,
@@ -45,7 +47,13 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
-import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
+import {
+  BROWSER_PRIVACY_IDS,
+  type ForgetResult,
+  type HttpsView,
+  type PasswordCheck,
+  type PrivacyView,
+} from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
@@ -95,6 +103,22 @@ export const RPC_METHODS = {
       lang: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{2,3}$/))),
       // Top frame only: facts for the site security report.
       security: v.optional(SecurityFactsSchema),
+    }),
+    allowedFrom: ['content-script'],
+  },
+  // Password-field warning (S6): about to type a password in this frame; the
+  // frame's own address (from the browser) is what is checked.
+  'password.check': { params: NoParams, allowedFrom: ['content-script'] },
+  // A password was typed in this frame: remember the site (name only).
+  'password.used': { params: NoParams, allowedFrom: ['content-script'] },
+  'password.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  // HTTPS upgrade (S4): state and the list of sites that fell back to http.
+  'https.get': { params: NoParams, allowedFrom: ['extension-page'] },
+  'https.clear': { params: NoParams, allowedFrom: ['extension-page'] },
+  // Top frame: session-recording services the page loaded (P8).
+  'page.recorders': {
+    params: v.strictObject({
+      ids: v.pipe(v.array(v.picklist(SESSION_RECORDER_IDS)), v.maxLength(SESSION_RECORDER_IDS.length)),
     }),
     allowedFrom: ['content-script'],
   },
@@ -163,10 +187,14 @@ export const RPC_METHODS = {
   'privacy.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'privacy.update': {
     params: v.strictObject({
-      blockNotificationPrompts: v.optional(v.boolean()),
-      fingerprintGuard: v.optional(v.boolean()),
+      ...PrivacyPatchSchema.entries,
       urlCleaning: v.optional(v.boolean()),
     }),
+    allowedFrom: ['extension-page'],
+  },
+  // Forget a site (P5): delete its cookies and stored data now.
+  'forget.site': {
+    params: v.strictObject({ host: v.pipe(v.string(), v.maxLength(253)) }),
     allowedFrom: ['extension-page'],
   },
   'privacy.setBrowser': {
@@ -322,6 +350,8 @@ export const RPC_METHODS = {
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // NoAd's skip page ($urlskip on Chromium): where to go instead of a tracking redirect.
+  'urlskip.resolve': { params: NoParams, allowedFrom: ['extension-page'] },
   // Dashboard → Blocked domains.
   'myDomains.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'myDomains.add': {
@@ -414,6 +444,7 @@ export interface RpcResults {
   'privacy.get': PrivacyView;
   'privacy.update': PrivacyView;
   'privacy.setBrowser': PrivacyView;
+  'forget.site': ForgetResult;
   'profiles.get': ProfilesView;
   'profiles.saveProtection': ProfilesView;
   'profiles.applyProtection': ProfilesView;
@@ -458,6 +489,7 @@ export interface RpcResults {
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
+  'urlskip.resolve': { go: string | null; original: string | null; skipped: boolean };
   'myDomains.get': MyDomainsView;
   'myDomains.add': MyDomainsChange;
   'myDomains.import': MyDomainsChange;
@@ -467,6 +499,12 @@ export interface RpcResults {
   'cosmetic.page': FrameCosmetics | null;
   'page.report': null;
   'page.info': PageInfo;
+  'page.recorders': null;
+  'password.check': PasswordCheck | null;
+  'password.used': null;
+  'password.clear': { cleared: true };
+  'https.get': HttpsView;
+  'https.clear': HttpsView;
   'perf.get': PerfReport;
   'activity.read': ActivityEntry[];
   'activity.clear': null;

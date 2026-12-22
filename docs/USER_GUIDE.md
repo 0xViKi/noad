@@ -128,6 +128,53 @@ Dashboard → **Logger**. Each entry names the rule and its list. From an entry 
 The **Rules** section's simulator answers the same question for any address, also for rules you
 have not saved yet, and per browser build.
 
+### Skip tracking redirects
+
+Many sites send a click through a tracker first (for example `google.com/url?q=…`,
+`l.facebook.com/l.php?u=…`, Outlook Safe Links). NoAd opens the real address directly, so the
+tracker never sees the click. On Chromium Standard this needs all-sites access; you see NoAd's
+skip page for a moment. If NoAd cannot find the real address, it opens the link as is (once).
+The Logger shows each skip as "Tracking redirect skipped". To keep one wrapper, add an exception
+in My rules, for example `@@||l.facebook.com^$urlskip`.
+
+### Protect yourself from scam pages and fake sites
+
+These are on by default (Dashboard → Privacy):
+
+- **Scam-page guard.** Pages cannot trap the Back button, loop dialogs, force full screen again
+  right after you leave it, lock the keyboard or open a flood of pop-ups.
+- **Clipboard guard.** Pages may copy to your clipboard only right after you click or press a key.
+  If a page swaps a crypto-wallet address you copied, NoAd puts yours back.
+- **Password warning.** When you click into a password field, a banner warns if the site looks
+  like a well-known one or like a site where you used a password, or if the page is not
+  encrypted. Read the address before you type.
+
+From Medium mode, NoAd also blocks known scam and fake-shop sites (HaGeZi's Fake, DurableNapkin's
+Scam Blocklist).
+
+### Forget a site
+
+Dashboard → Privacy → Forget sites. Click **Allow** once, then type a site and click **Forget now**
+to delete its cookies and stored data. Turn on **Forget when the last tab closes** to do this by
+itself; sites on the keep-list (for example your bank) are never forgotten by themselves.
+
+### Load pages over https
+
+Dashboard → Privacy → HTTPS upgrade. With it on, http pages load over https. If a site has no
+working https, NoAd loads it over http and remembers that; **Try https again on these sites**
+clears the list.
+
+### Check your other extensions
+
+Dashboard → Security → Your extensions. Click **Allow and check my extensions**. NoAd lists what
+each extension may do and where it came from, riskiest first, with **Turn off** and **Remove**.
+
+### Session recorders
+
+Some sites record your mouse, clicks and typing (Hotjar, FullStory, Clarity…). The popup tells you
+when a page does. Click **Block session recorders**, or choose Ignore / Warn / Block in
+Dashboard → Privacy.
+
 ### Block one domain
 
 1. Dashboard → **Blocked domains**.

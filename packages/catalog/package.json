@@ -6,6 +6,7 @@
   "type": "module",
   "description": "Auditable filter-list catalogue manifest (JSON) and its schema. Data only.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./tracking-params": "./src/tracking-params.ts"
   }
 }

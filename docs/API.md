@@ -108,7 +108,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `security.check` | E | url |
 | `security.downloads` | E | — |
 | `privacy.get` | E | — |
-| `privacy.update` | E | blockNotificationPrompts, fingerprintGuard, urlCleaning |
+| `privacy.update` | E | blockNotificationPrompts, fingerprintGuard, fingerprintStrong, scamGuard, clipboardGuard, cleanCopiedLinks, sessionRecorders, passwordWarning, httpsUpgrade, forget, urlCleaning |
 | `privacy.setBrowser` | E | id, value |
 | `reader.toggle` | E | tabId |
 | `reader.state` | E | tabId |
@@ -164,6 +164,14 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `myFilters.remove` | E | filter |
 | `myFilters.add` | E | filter |
 | `myFilters.addRule` | E | filter |
+| `urlskip.resolve` | E | — |
+| `forget.site` | E | host |
+| `page.recorders` | C | ids |
+| `password.check` | C | — |
+| `password.used` | C | — |
+| `password.clear` | E | — |
+| `https.get` | E | — |
+| `https.clear` | E | — |
 | `myDomains.get` | E | — |
 | `myDomains.add` | E | domains, kind |
 | `myDomains.import` | E | text, kind |

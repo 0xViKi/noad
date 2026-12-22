@@ -7,7 +7,7 @@
  * back to the browser.
  */
 import { useEffect, useState } from 'react';
-import type { BrowserPrivacySetting, PrivacyView } from '@noad/shared-types';
+import type { BrowserPrivacySetting, HttpsView, PrivacyView } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { api, rpc } from './shared/rpc.ts';
@@ -36,6 +36,50 @@ function Row({
       </div>
       {control}
     </div>
+  );
+}
+
+type BoolKey = {
+  [K in keyof PrivacyView['guards']]: PrivacyView['guards'][K] extends boolean ? K : never;
+}[keyof PrivacyView['guards']];
+
+/** A row with an on/off switch for one boolean privacy setting. */
+function Toggle({
+  view,
+  k,
+  title,
+  testId,
+  busy,
+  disabled = false,
+  update,
+  children,
+}: {
+  view: PrivacyView;
+  k: BoolKey;
+  title: string;
+  testId: string;
+  busy: boolean;
+  disabled?: boolean;
+  update: (patch: Partial<Record<BoolKey, boolean>>) => void;
+  children: React.ReactNode;
+}) {
+  const on = view.guards[k];
+  return (
+    <Row
+      title={title}
+      testId={testId}
+      control={
+        <PowerSwitch
+          on={on}
+          size="sm"
+          disabled={busy || disabled}
+          label={`${title}: turn ${on ? 'off' : 'on'}`}
+          onChange={(next) => update({ [k]: next })}
+        />
+      }
+    >
+      {children}
+    </Row>
   );
 }
 
@@ -114,6 +158,94 @@ function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyVi
           time zone and many other details stay visible. No extension can hide them all. A site that draws and
           checks its own images may show small errors; pause NoAd on it if so.
         </Row>
+        <Toggle
+          view={view}
+          k="fingerprintStrong"
+          title="Stronger fingerprint guard"
+          testId="privacy-fingerprint-strong"
+          busy={busy}
+          disabled={!view.guards.fingerprintGuard}
+          update={update}
+        >
+          Needs the fingerprint guard. Also: sound processed by sites gets an inaudible noise, the screen size
+          reads as the window size, and sites cannot list your installed fonts. Still partial: fonts measured
+          from text width stay visible, and the time zone is not changed (sites would show wrong times).
+        </Toggle>
+        <Row
+          title="Session recorders"
+          testId="privacy-recorders"
+          control={
+            <select
+              className="bg-surface2 border-line text-text border px-2 py-1 text-sm"
+              aria-label="Session recorders"
+              value={view.guards.sessionRecorders}
+              disabled={busy}
+              onChange={(e) =>
+                update({ sessionRecorders: e.target.value as PrivacyView['guards']['sessionRecorders'] })
+              }
+            >
+              <option value="off">Ignore</option>
+              <option value="warn">Warn</option>
+              <option value="block">Block</option>
+            </select>
+          }
+        >
+          Services such as Hotjar, FullStory, Microsoft Clarity and LogRocket record your clicks, scrolling
+          and sometimes typing, for the site owner to replay. Warn: the NoAd popup says when a page loads one.
+          Block: NoAd&apos;s session-recorder list stops them (in every mode). EasyPrivacy, on from Medium,
+          already blocks most of them.
+        </Row>
+        <Toggle
+          view={view}
+          k="scamGuard"
+          title="Scam-page guard"
+          testId="privacy-scam"
+          busy={busy}
+          update={update}
+        >
+          Stops the tricks that keep you on a scam page: a Back button that does not work, endless pop-up
+          dialogs, full screen that comes back after you leave it, keyboard lock, and windows that keep
+          opening. Normal sites do not use these.
+        </Toggle>
+        <Toggle
+          view={view}
+          k="passwordWarning"
+          title="Password warning"
+          testId="privacy-password"
+          busy={busy}
+          update={update}
+        >
+          When you click into a password field, NoAd checks the site first. It warns when the site looks like
+          a well-known one or like a site where you used a password before, when the page is not encrypted,
+          and (gently) when you have not used a password on the site before. NoAd keeps only the names of
+          sites where you typed a password ({view.passwordSites} now), in this browser, never the passwords.{' '}
+          {view.passwordSites > 0 && (
+            <button
+              type="button"
+              className="text-cyan underline"
+              data-testid="password-sites-clear"
+              onClick={() =>
+                void rpc
+                  .call('password.clear')
+                  .then(() => rpc.call('privacy.get'))
+                  .then(onChange, (e: unknown) => setError(errorText(e)))
+              }
+            >
+              Clear the list
+            </button>
+          )}
+        </Toggle>
+        <Toggle
+          view={view}
+          k="clipboardGuard"
+          title="Clipboard guard"
+          testId="privacy-clipboard"
+          busy={busy}
+          update={update}
+        >
+          Sites can change your clipboard only right after you click or press a key. When you copy a
+          cryptocurrency address and the page swaps it for another one, you get the address you selected.
+        </Toggle>
         {status.state === 'needs-access' && (
           <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="privacy-needs-access">
             <p className="text-amber">The guards run only with NoAd&apos;s access to all sites.</p>
@@ -276,6 +408,222 @@ function BrowserSettings({ view, onChange }: { view: PrivacyView; onChange: (v: 
   );
 }
 
+/** Site names from free text: one per line or separated by commas or spaces. */
+function parseSites(text: string): { sites: string[]; bad: string[] } {
+  const sites: string[] = [];
+  const bad: string[] = [];
+  for (const raw of text.split(/[\s,]+/)) {
+    const t = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/[/:].*$/, '')
+      .replace(/\.$/, '');
+    if (t === '') continue;
+    if (/^[a-z0-9.-]{1,253}$/.test(t) && t.includes('.')) {
+      if (!sites.includes(t)) sites.push(t);
+    } else bad.push(raw);
+  }
+  return { sites, bad };
+}
+
+/** HTTPS upgrade (S4), with the sites that fell back to http and the browser's own setting. */
+function HttpsUpgradePanel({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
+  const on = view.guards.httpsUpgrade;
+  const [https, setHttps] = useState<HttpsView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const firefox = view.browser.some((b) => b.id === 'httpsOnly');
+  useEffect(() => {
+    rpc.call('https.get').then(setHttps, (e: unknown) => setError(errorText(e)));
+  }, [on]);
+  const run = (p: Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    void p.catch((e: unknown) => setError(errorText(e))).finally(() => setBusy(false));
+  };
+  return (
+    <Panel title="HTTPS upgrade">
+      <div className="flex flex-col gap-2 text-sm" data-testid="https-panel">
+        <Row
+          title="Load pages over https"
+          testId="privacy-https"
+          control={
+            <PowerSwitch
+              on={on}
+              size="sm"
+              disabled={busy}
+              label={`Load pages over https: turn ${on ? 'off' : 'on'}`}
+              onChange={(next) =>
+                run(
+                  rpc.call('privacy.update', { httpsUpgrade: next }).then((v) => {
+                    onChange(v);
+                    return rpc.call('https.get').then(setHttps);
+                  }),
+                )
+              }
+            />
+          }
+        >
+          When a page is asked for over http (a typed address, an old link), NoAd loads it over https. If the
+          https page does not load, NoAd loads it over http again and stops upgrading that site. Only
+          top-level pages of public site names; not IP addresses, localhost or local network names. Off by
+          default: most browsers already try https first.
+        </Row>
+        {on && https?.needsAllSites === true && (
+          <p className="text-amber" data-testid="https-needs-access">
+            The browser applies the upgrade only on sites NoAd can access.{' '}
+            <button
+              type="button"
+              className="text-cyan underline"
+              onClick={() => run(requestAllSitesAccess(api))}
+            >
+              Allow all sites
+            </button>
+          </p>
+        )}
+        {https?.error != null && <p className="text-crimson">{https.error}</p>}
+        {https !== null && https.fallbacks.length > 0 && (
+          <div data-testid="https-fallbacks">
+            <p className="text-muted">Loaded over http (https did not work): {https.fallbacks.join(', ')}</p>
+            <Button onClick={() => run(rpc.call('https.clear').then(setHttps))}>
+              Try https again on these sites
+            </Button>
+          </div>
+        )}
+        <p className="text-muted text-xs" data-testid="https-browser">
+          {firefox
+            ? 'Firefox’s own HTTPS-Only Mode is under Browser settings below. It asks before loading a site over http; NoAd’s upgrade falls back without asking.'
+            : 'The browser’s own setting ("Always use secure connections", in its security settings) cannot be read by extensions in Chromium browsers. With it on, the browser warns before an http page; NoAd’s upgrade does not warn.'}
+        </p>
+        {error !== null && <p className="text-crimson">{error}</p>}
+      </div>
+    </Panel>
+  );
+}
+
+function ForgetSites({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
+  const forget = view.guards.forget;
+  const granted = view.forgetPermission === 'granted';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [site, setSite] = useState('');
+  const [keepText, setKeepText] = useState(forget.keep.join('\n'));
+  const run = (p: Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    return p.catch((e: unknown) => setError(errorText(e))).finally(() => setBusy(false));
+  };
+  const refresh = () => rpc.call('privacy.get').then(onChange);
+  const allow = () =>
+    run(
+      api.permissions.request({ permissions: ['browsingData'] }).then((ok) => (ok ? refresh() : undefined)),
+    );
+  const saveKeep = () => {
+    const { sites, bad } = parseSites(keepText);
+    if (bad.length > 0) return setError(`Not a site name: ${bad.join(', ')}`);
+    void run(
+      rpc.call('privacy.update', { forget: { ...forget, keep: sites } }).then((v) => {
+        onChange(v);
+        setKeepText(sites.join('\n'));
+        setDone('Keep-list saved.');
+      }),
+    );
+  };
+  return (
+    <Panel title="Forget sites">
+      <div className="flex flex-col gap-3" data-testid="forget-sites">
+        <p className="text-muted text-xs">
+          Deletes one site&apos;s cookies and stored data (local storage, databases, caches, service workers),
+          so it no longer recognises you. You are signed out of that site. Other sites and your history are
+          not touched.
+        </p>
+        {!granted && (
+          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="forget-needs-permission">
+            <p className="text-amber">NoAd needs your permission to delete site data.</p>
+            <Button variant="secondary" disabled={busy} onClick={() => void allow()}>
+              Allow
+            </Button>
+          </div>
+        )}
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const { sites, bad } = parseSites(site);
+            if (sites.length !== 1 || bad.length > 0)
+              return setError('Type one site name, for example news.example.com.');
+            void run(
+              rpc.call('forget.site', { host: sites[0]! }).then((r) => {
+                setDone(`Forgot ${r.domain}: ${r.types.join(', ')}.`);
+                setSite('');
+              }),
+            );
+          }}
+        >
+          <input
+            className="bg-surface2 border-line text-text border px-2 py-1.5 font-mono text-sm"
+            value={site}
+            placeholder="news.example.com"
+            aria-label="Site to forget"
+            data-testid="forget-input"
+            onChange={(e) => setSite(e.target.value)}
+          />
+          <Button type="submit" disabled={busy || !granted} data-testid="forget-now">
+            Forget now
+          </Button>
+        </form>
+        <Row
+          title="Forget a site when its last tab closes"
+          testId="forget-on-close"
+          control={
+            <PowerSwitch
+              on={forget.onClose}
+              size="sm"
+              disabled={busy || !granted}
+              label={`Forget a site when its last tab closes: turn ${forget.onClose ? 'off' : 'on'}`}
+              onChange={(onClose) =>
+                void run(rpc.call('privacy.update', { forget: { ...forget, onClose } }).then(onChange))
+              }
+            />
+          }
+        >
+          15 seconds after you close a site&apos;s last tab (or leave it for another site), NoAd deletes its
+          data, unless the site is on the keep-list below. Signed-in sites you use often belong on the
+          keep-list.
+        </Row>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-text font-semibold">Keep-list</span>
+          <span className="text-muted text-xs">One site per line. Covers its subdomains too.</span>
+          <textarea
+            className="bg-surface2 border-line text-text h-24 border px-2 py-1.5 font-mono text-xs"
+            value={keepText}
+            data-testid="forget-keep"
+            onChange={(e) => setKeepText(e.target.value)}
+          />
+        </label>
+        <div>
+          <Button variant="secondary" disabled={busy} onClick={saveKeep} data-testid="forget-keep-save">
+            Save keep-list
+          </Button>
+        </div>
+        {done && (
+          <p className="text-lime text-sm" role="status" data-testid="forget-done">
+            {done}
+          </p>
+        )}
+        {error && (
+          <p className="text-crimson text-sm" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 export function PrivacyPage() {
   const [view, setView] = useState<PrivacyView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -291,6 +639,8 @@ export function PrivacyPage() {
         <p className="text-muted text-sm">Browser privacy settings and the page guards NoAd adds.</p>
       </header>
       <Guards view={view} onChange={setView} />
+      <HttpsUpgradePanel view={view} onChange={setView} />
+      <ForgetSites view={view} onChange={setView} />
       <BrowserSettings view={view} onChange={setView} />
     </div>
   );

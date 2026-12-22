@@ -10,6 +10,10 @@ import {
 import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
 import { registrableDomain } from '@noad/filter-engine';
 import { PopupGuard } from './popups.ts';
+import type { UrlSkipService } from './url-skip.ts';
+import type { ForgetService } from './forget.ts';
+import type { PasswordSites } from './passwords.ts';
+import type { HttpsUpgrade } from './https-upgrade.ts';
 import { parseDomainText } from './my-domains.ts';
 import {
   browserStorageArea,
@@ -60,6 +64,14 @@ export interface BackgroundDeps {
   stats: StatsRecorder;
   /** Cosmetic filtering; without it content scripts get nothing. */
   cosmetics?: CosmeticService;
+  /** HTTPS upgrade (S4). */
+  https?: HttpsUpgrade;
+  /** Password-field warning (S6). */
+  passwords?: PasswordSites;
+  /** Forget a site: delete its cookies and stored data. */
+  forget?: ForgetService;
+  /** Chromium: answers NoAd's skip page (`$urlskip`). */
+  urlSkip?: UrlSkipService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
   /** The request logger; the engine (where there is one) reports its decisions to it. */
@@ -217,6 +229,29 @@ export function createRpcHandlers(
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
+    'password.check': (_p, ctx) => deps.passwords?.check(ctx.url) ?? null,
+    'password.used': async (_p, ctx) => {
+      await deps.passwords?.used(ctx.url);
+      return null;
+    },
+    'https.get': () => {
+      if (!deps.https) throw new Error('HTTPS upgrade is not available in this build.');
+      return deps.https.view();
+    },
+    'https.clear': () => {
+      if (!deps.https) throw new Error('HTTPS upgrade is not available in this build.');
+      return deps.https.clear();
+    },
+    'password.clear': async () => {
+      await deps.passwords?.clear();
+      return { cleared: true as const };
+    },
+    'forget.site': ({ host }) => {
+      if (!deps.forget) throw new Error('Forgetting sites is not available.');
+      return deps.forget.forget(host);
+    },
+    'urlskip.resolve': (_p, ctx) =>
+      deps.urlSkip?.resolve(ctx.tabId) ?? { go: null, original: null, skipped: false },
     'cosmetic.generic': ({ keys }, ctx) => deps.cosmetics?.generic(ctx, keys) ?? { injected: 0 },
     // Probed on every call: permissions can change at any time from browser UI.
     'capabilities.get': () => {
@@ -298,7 +333,14 @@ export function createRpcHandlers(
       };
     },
     'page.info': ({ tabId }) =>
-      deps.pages?.info(tabId) ?? { paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] },
+      deps.pages?.info(tabId) ?? {
+        paywall: false,
+        contentCost: [],
+        firstPartyBlocks: 0,
+        breakage: [],
+        recorders: [],
+      },
+    'page.recorders': ({ ids }, ctx) => deps.pages?.recorders(ctx, ids) ?? null,
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
@@ -319,7 +361,11 @@ export function createRpcHandlers(
     'reader.setDefaults': (patch) => R().setDefaults(patch),
     'reader.setSite': ({ host, patch }) => R().setSite(host, patch),
     'privacy.get': () => V().view(),
-    'privacy.update': (patch) => V().update(patch),
+    'privacy.update': async (patch) => {
+      const view = await V().update(patch);
+      if (patch.httpsUpgrade !== undefined) await deps.https?.sync();
+      return view;
+    },
     'privacy.setBrowser': ({ id, value }) => V().setBrowser(id, value),
     'profiles.get': () => profiles.view(),
     'profiles.saveProtection': ({ name, id }) => profiles.saveProtection(name, id),
@@ -537,9 +583,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   if (lists) protection.selection = (config) => lists.selection(config);
   const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
+  const passwords = deps.passwords;
   const privacy = new PrivacyService({
     api: deps.api,
     config: deps.config,
+    ...(passwords ? { passwordSites: () => passwords.count() } : {}),
     setListEnabled: async (id, enabled) => {
       if (lists) return lists.setEnabled(id, enabled);
       await deps.config.updateLists((l) => ({
@@ -550,6 +598,10 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
+  if (deps.https) {
+    const https = deps.https;
+    protection.afterSync.push(() => https.sync());
+  }
   protection.afterSync.push(async (config) => {
     await deps.stats.setSiteBreakdown(config.stats.perSiteBreakdown);
     await deps.stats.setRetention(config.stats.retentionDays);

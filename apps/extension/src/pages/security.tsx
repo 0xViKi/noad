@@ -15,6 +15,7 @@ import type {
 } from '@noad/shared-types';
 import { Button, Panel } from '@noad/ui-components';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
+import { auditExtensions, type ExtensionAudit, type ExtensionFacts } from '@noad/security-engine';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -363,6 +364,117 @@ function Downloads() {
   );
 }
 
+/** The `management` API, present only once the optional permission is granted. */
+interface Management {
+  getAll(): Promise<(ExtensionFacts & { mayDisable?: boolean })[]>;
+  setEnabled(id: string, enabled: boolean): Promise<void>;
+  uninstall(id: string, options: { showConfirmDialog: boolean }): Promise<void>;
+}
+const management = () => (api as unknown as { management?: Management }).management;
+const MANAGEMENT = { permissions: ['management'] };
+
+/** Extension audit (S3): what the other installed extensions may do, and where they came from. */
+function ExtensionsAudit() {
+  const [granted, setGranted] = useState<boolean | null>(null);
+  const [items, setItems] = useState<(ExtensionAudit & { mayDisable: boolean })[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => {
+    const m = management();
+    if (!m) return;
+    m.getAll().then(
+      (all) => {
+        const may = new Map(all.map((e) => [e.id, e.mayDisable !== false]));
+        setItems(
+          auditExtensions(all, api.runtime.id).map((a) => ({ ...a, mayDisable: may.get(a.id) ?? false })),
+        );
+      },
+      (e: unknown) => setError(errorText(e)),
+    );
+  };
+  useEffect(() => {
+    void api.permissions.contains(MANAGEMENT).then((g) => {
+      setGranted(g);
+      if (g) load();
+    });
+  }, []);
+  const act = (p: Promise<void> | undefined) =>
+    void (p ?? Promise.resolve()).then(load, (e: unknown) => setError(errorText(e)));
+  return (
+    <Panel title="Your extensions">
+      <div className="flex flex-col gap-2 text-sm" data-testid="extensions-audit">
+        <p className="text-muted">
+          Shows what your other extensions may do and where they came from. NoAd does not read their code, so
+          this shows power and origin, not proof of harm. It needs the &quot;management&quot; permission,
+          which you can remove again in the browser&apos;s extension details; NoAd uses it only on this page,
+          when you open it.
+        </p>
+        {granted === false && (
+          <Button
+            data-testid="extensions-allow"
+            onClick={() =>
+              void api.permissions.request(MANAGEMENT).then(
+                (g) => {
+                  setGranted(g);
+                  if (g) load();
+                },
+                (e: unknown) => setError(errorText(e)),
+              )
+            }
+          >
+            Allow and check my extensions
+          </Button>
+        )}
+        {error !== null && <p className="text-crimson">{error}</p>}
+        {items?.length === 0 && <p className="text-muted">No other extensions are installed.</p>}
+        {items !== null && items.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {items.map((a) => (
+              <li key={a.id} className="border-line rounded border p-2" data-testid="extension-item">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-text font-semibold">{a.name}</span>
+                  <span className="text-muted text-xs">{a.enabled ? 'On' : 'Off'}</span>
+                  <span className={`text-xs ${a.level ? CONFIDENCE_CLASS[a.level] : 'text-lime'}`}>
+                    {a.level === null
+                      ? 'Nothing notable'
+                      : a.level === 'low'
+                        ? 'Some access'
+                        : `${a.level === 'high' ? 'High' : 'Medium'} risk`}
+                  </span>
+                  <span className="ml-auto flex gap-2">
+                    {a.enabled && a.mayDisable && (
+                      <Button onClick={() => act(management()?.setEnabled(a.id, false))}>Turn off</Button>
+                    )}
+                    {!a.enabled && (
+                      <Button onClick={() => act(management()?.setEnabled(a.id, true))}>Turn on</Button>
+                    )}
+                    {a.mayDisable && (
+                      <Button onClick={() => act(management()?.uninstall(a.id, { showConfirmDialog: true }))}>
+                        Remove…
+                      </Button>
+                    )}
+                  </span>
+                </div>
+                {a.risks.length > 0 && (
+                  <ul className="text-muted mt-1 list-disc pl-5 text-xs">
+                    {a.risks.map((r) => (
+                      <li key={r.code}>
+                        <span className={CONFIDENCE_CLASS[r.confidence]}>
+                          {CONFIDENCE_LABEL[r.confidence]}:
+                        </span>{' '}
+                        {r.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 /** The tab the popup asked for (`dashboard.html?tab=7#security`). */
 function tabFromQuery(): number | null {
   const raw = new URLSearchParams(window.location.search).get('tab');
@@ -391,6 +503,7 @@ export function SecurityPage() {
       )}
       <AddressChecker />
       <Downloads />
+      <ExtensionsAudit />
     </div>
   );
 }

@@ -14,7 +14,7 @@ import type {
   RpcCallContext,
 } from '@noad/browser-adapters';
 import { isSitePaused } from '@noad/browser-adapters';
-import { type ListSelection, DEFAULT_SELECTION, engineListIds } from '@noad/catalog';
+import { type ListSelection, DEFAULT_SELECTION, engineListIds, trustsUrlSkip } from '@noad/catalog';
 import { type CosmeticBundle, CosmeticIndex, type HtmlFilter, hideCss } from '@noad/cosmetic-engine';
 import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
 import {
@@ -377,6 +377,15 @@ export class CosmeticService {
    * the opener site's mode. Site cosmetic settings do not apply: this is not
    * element hiding.
    */
+  /** Where a page load of `url` goes instead (`$urlskip` from trusted lists); follows on/off and pauses. */
+  async urlSkipTarget(url: string): Promise<{ url: string; rule: NetworkRule } | null> {
+    await this.#ready;
+    const s = this.#settings;
+    const host = hostnameOf(url);
+    if (s === null || !s.enabled || host === null || isSitePaused(s.pausedSites, host)) return null;
+    return (await this.#indexFor(modeForSite(s, host))).urlSkip(url, trustsUrlSkip);
+  }
+
   async popupRule(url: string, opener: string): Promise<NetworkRule | null> {
     await this.#ready;
     const s = this.#settings;

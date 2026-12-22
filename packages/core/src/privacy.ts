@@ -9,7 +9,7 @@ import {
   writeBrowserPrivacy,
   type ExtensionApi,
 } from '@noad/browser-adapters';
-import { URL_CLEANING_RULES } from '@noad/catalog';
+import { SESSION_RECORDER_RULES, URL_CLEANING_RULES } from '@noad/catalog';
 import type { ConfigRepository } from '@noad/storage';
 import type {
   BrowserPrivacyId,
@@ -30,6 +30,20 @@ const GUARDS = [
     on: (c: Config) => c.privacy.blockNotificationPrompts,
   },
   { id: 'fingerprint', file: 'guards/fingerprint.js', on: (c: Config) => c.privacy.fingerprintGuard },
+  {
+    id: 'fingerprint-plus',
+    file: 'guards/fingerprint-plus.js',
+    on: (c: Config) => c.privacy.fingerprintGuard && c.privacy.fingerprintStrong,
+  },
+  { id: 'scam', file: 'guards/scam.js', on: (c: Config) => c.privacy.scamGuard },
+  { id: 'clipboard', file: 'guards/clipboard.js', on: (c: Config) => c.privacy.clipboardGuard },
+  // NoAd's own script world: the page cannot see or undo it.
+  {
+    id: 'copylinks',
+    file: 'guards/copylinks.js',
+    on: (c: Config) => c.privacy.cleanCopiedLinks,
+    world: 'ISOLATED',
+  },
 ] as const;
 
 export interface ContentScriptRegistration {
@@ -39,7 +53,7 @@ export interface ContentScriptRegistration {
   excludeMatches?: string[];
   allFrames: boolean;
   runAt: 'document_start';
-  world: 'MAIN';
+  world: 'MAIN' | 'ISOLATED';
   persistAcrossSessions: boolean;
 }
 
@@ -72,7 +86,7 @@ export function guardRegistrations(config: Config): ContentScriptRegistration[] 
     ...(exclude.length > 0 ? { excludeMatches: exclude } : {}),
     allFrames: true,
     runAt: 'document_start',
-    world: 'MAIN',
+    world: 'world' in g ? g.world : 'MAIN',
     persistAcrossSessions: true,
   }));
 }
@@ -80,6 +94,8 @@ export function guardRegistrations(config: Config): ContentScriptRegistration[] 
 export interface PrivacyDeps {
   api: ExtensionApi;
   config: ConfigRepository;
+  /** Sites on the password-warning list. */
+  passwordSites?: () => Promise<number>;
   /** Turns a list (here: URL cleaning) on or off and re-applies protection. */
   setListEnabled: (id: string, enabled: boolean) => Promise<unknown>;
 }
@@ -90,6 +106,8 @@ export class PrivacyService {
   #status: GuardStatus = { state: 'off', error: null };
   /** What is registered now (JSON), so unchanged settings cost nothing. */
   #registered: string | null = null;
+  /** A sync has finished at least once. */
+  #synced = false;
 
   constructor(deps: PrivacyDeps) {
     this.#d = deps;
@@ -114,6 +132,7 @@ export class PrivacyService {
         this.#status = { state: 'needs-access', error: null };
         wanted = [];
       }
+      this.#synced = true;
       if (!reg) return;
       const key = JSON.stringify(wanted);
       if (key === this.#registered) return;
@@ -136,19 +155,38 @@ export class PrivacyService {
 
   async view(): Promise<PrivacyView> {
     const { config } = await this.#d.config.load();
+    // Right after start, the first registration may not have run yet.
+    if (!this.#synced) await this.syncGuards(config).catch(() => undefined);
+    else await this.#queue;
     const permission = await this.#permission();
+    // The list can also be turned on or off in Dashboard → Lists: the list decides.
+    const blocking = !config.lists.disabled.includes(SESSION_RECORDER_RULES.id);
+    const recorders = config.privacy.sessionRecorders;
     return {
-      guards: config.privacy,
+      guards: {
+        ...config.privacy,
+        sessionRecorders: blocking ? 'block' : recorders === 'block' ? 'warn' : recorders,
+      },
       guardStatus: this.status(),
       urlCleaning: !config.lists.disabled.includes(URL_CLEANING_RULES.id),
       permission,
       browser: permission === 'granted' ? await readBrowserPrivacy(this.#d.api) : [],
+      forgetPermission: (await this.#d.api.permissions
+        .contains({ permissions: ['browsingData'] })
+        .catch(() => false))
+        ? 'granted'
+        : 'not-granted',
+      passwordSites: (await this.#d.passwordSites?.().catch(() => 0)) ?? 0,
     };
   }
 
   async update(patch: PrivacyPatch & { urlCleaning?: boolean | undefined }): Promise<PrivacyView> {
     const { urlCleaning, ...guards } = patch;
     if (urlCleaning !== undefined) await this.#d.setListEnabled(URL_CLEANING_RULES.id, urlCleaning);
+    // "Block" turns NoAd's session-recorder list on.
+    if (guards.sessionRecorders !== undefined) {
+      await this.#d.setListEnabled(SESSION_RECORDER_RULES.id, guards.sessionRecorders === 'block');
+    }
     if (Object.values(guards).some((x) => x !== undefined)) {
       await this.syncGuards(await this.#d.config.updatePrivacy(guards));
     }

@@ -1,4 +1,4 @@
-import type { PrivacySettings } from './config.ts';
+import type { PrivacySettingsV12 } from './config.ts';
 
 /** Browser privacy settings NoAd can show and change (`privacy` API). */
 export const BROWSER_PRIVACY_IDS = [
@@ -12,6 +12,7 @@ export const BROWSER_PRIVACY_IDS = [
   'adMeasurement',
   'trackingProtection',
   'resistFingerprinting',
+  'httpsOnly',
 ] as const;
 export type BrowserPrivacyId = (typeof BROWSER_PRIVACY_IDS)[number];
 export type BrowserPrivacyValue = boolean | string;
@@ -44,7 +45,7 @@ export interface GuardStatus {
 
 /** The dashboard Privacy section. */
 export interface PrivacyView {
-  guards: PrivacySettings;
+  guards: PrivacySettingsV12;
   guardStatus: GuardStatus;
   /** NoAd's URL-cleaning list is on. */
   urlCleaning: boolean;
@@ -52,4 +53,44 @@ export interface PrivacyView {
   permission: 'granted' | 'not-granted' | 'unsupported';
   /** The browser's own settings (empty without the permission). */
   browser: BrowserPrivacySetting[];
+  /** The optional `browsingData` permission, for "Forget a site". */
+  forgetPermission: 'granted' | 'not-granted';
+  /** How many sites are on the password-warning list (sites where you used a password). */
+  passwordSites: number;
+}
+
+/** What "Forget a site" deleted. */
+export interface ForgetResult {
+  /** The site (registrable domain). */
+  domain: string;
+  /** How many origins were cleared (Firefox: host names). */
+  origins: number;
+  /** The kinds of data deleted (cookies, localStorage…). */
+  types: string[];
+}
+
+/** The password-field warning (S6) for the page the user is about to type a password on. */
+export interface PasswordCheck {
+  /**
+   * - `lookalike`: the site imitates a known brand or a site where you used a password.
+   * - `insecure`: the page is not encrypted (http).
+   * - `new`: you have not used a password on this site before.
+   */
+  kind: 'lookalike' | 'insecure' | 'new';
+  /** The site (registrable domain, Unicode). */
+  site: string;
+  /** What it seems to imitate (a brand name or a site), for `lookalike`. */
+  imitates: string | null;
+  insecure: boolean;
+}
+
+/** HTTPS upgrade (S4) state, for Dashboard → Privacy. */
+export interface HttpsView {
+  /** The upgrade rule is in place. */
+  active: boolean;
+  /** NoAd lacks all-sites access, so the browser does not apply the upgrade. */
+  needsAllSites: boolean;
+  /** Sites where https failed: NoAd loads them over http. */
+  fallbacks: string[];
+  error: string | null;
 }

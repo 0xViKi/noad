@@ -42,6 +42,10 @@ import {
   describeDnrRule,
   SESSION_LIST_ID,
   startBackground,
+  UrlSkipService,
+  ForgetService,
+  PasswordSites,
+  HttpsUpgrade,
 } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { type Decision, registrableDomain } from '@noad/filter-engine';
@@ -49,6 +53,7 @@ import {
   type BlockReason,
   type Config,
   type DnsCheck,
+  type NetworkRule,
   type DnsVerdict,
   type DnrVerdict,
   type SimRequest,
@@ -281,6 +286,7 @@ const resolveCname = dnsApi
 
 function engineBackend(t: 'firefox' | 'chromium-full'): WebRequestBackend {
   engine = new WebRequestBackend({
+    onUrlSkip: (details, rule, to) => noteUrlSkip(details.tabId, details.url, to, rule),
     onDocumentBlocked: (details, reason) =>
       blocked.record(details.tabId, details.url, reason) ? blocked.pageUrl() : null,
     api,
@@ -381,6 +387,68 @@ const backend: EnforcementBackend = new WithCosmetics(
   cosmetics,
 );
 backendRef = backend;
+
+// `$urlskip` on Chromium: DNR sends a tracking redirect to NoAd's skip page,
+// which asks here where it would have gone (Firefox: the engine redirects).
+const urlSkip =
+  target === 'firefox'
+    ? undefined
+    : new UrlSkipService({
+        api,
+        target: (url) => cosmetics.urlSkipTarget(url),
+        allowDocument: (tabId, host) =>
+          backend.allowDocument ? backend.allowDocument(tabId, host) : Promise.reject(new Error('n/a')),
+        onSkipped: noteUrlSkip,
+      });
+urlSkip?.start();
+
+// Forget a site (P5): cookies and stored data, by button or when its last tab closes.
+const forget = new ForgetService({
+  api,
+  firefox: target === 'firefox',
+  config: async () => (await configRepo.load()).config,
+  onForgotten: (r) =>
+    void activityLog
+      ?.add(
+        'settings',
+        'info',
+        `Forgot ${r.domain}`,
+        `Deleted its ${r.types.join(', ')} after its last tab closed.`,
+      )
+      .catch(() => undefined),
+});
+forget.start();
+
+// HTTPS upgrade (S4): a DNR session rule, with an http fallback per site.
+const https = new HttpsUpgrade({
+  api,
+  config: async () => (await configRepo.load()).config,
+  onFallback: (site) =>
+    void activityLog
+      ?.add(
+        'protection',
+        'info',
+        `Loaded ${site} over http`,
+        'Its https page did not load, so NoAd stopped upgrading it.',
+      )
+      .catch(() => undefined),
+});
+https.start();
+
+// Password-field warning (S6): site names where you used a password, local only.
+const passwords = new PasswordSites({ api, config: async () => (await configRepo.load()).config });
+
+/** A skipped tracking redirect: counted (its list's category) and logged. */
+function noteUrlSkip(tabId: number, from: string, to: string, rule: NetworkRule): void {
+  let toHost: string | null = null;
+  try {
+    toHost = new URL(to).hostname;
+  } catch {
+    // counted without the site
+  }
+  recordBlock(tabId, from, rule.origin.listId, toHost);
+  logger.urlSkipped(tabId, from, to, rule);
+}
 
 /** A ruleset's rules by id, fetched once (until the logger goes idle). */
 function rulesetRules(rulesetId: string): Promise<Map<number, DnrRule>> {
@@ -638,6 +706,8 @@ if (target === 'chromium') {
       ) {
         onTopFrameQuirk(info.request.tabId, info.request.url);
       }
+      // The exact address DNR matched (server redirects included), for the skip page.
+      if (info.request.type === 'main_frame') urlSkip?.navigated(info.request.tabId, info.request.url);
       if (blocking && info.request.type === 'main_frame') {
         lastPageMatch.set(info.request.tabId, { ...info.rule, time: Date.now() });
       }
@@ -707,6 +777,10 @@ startBackground({
   backend,
   stats,
   cosmetics,
+  ...(urlSkip ? { urlSkip } : {}),
+  forget,
+  passwords,
+  https,
   lists: { manager: listManager, bundledInfo },
   logger,
   blocked,

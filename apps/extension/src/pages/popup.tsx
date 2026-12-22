@@ -12,7 +12,7 @@ import type {
   SiteSecurity,
   StatsSummary,
 } from '@noad/shared-types';
-import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
+import { BLOCK_CATEGORIES, recorderName, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import {
@@ -47,6 +47,53 @@ const BREAKAGE_TEXT: Record<BreakageReason, string> = {
 };
 
 /** "This site may be broken": the signs NoAd saw, and the quick fix (pause on this site). */
+/** The page loads a session-recording service (P8): say so, per the user's setting. */
+function RecordersNote({ ids }: { ids: string[] }) {
+  const [mode, setMode] = useState<'off' | 'warn' | 'block' | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    rpc.call('privacy.get').then(
+      (v) => setMode(v.guards.sessionRecorders),
+      () => setMode(null),
+    );
+  }, []);
+  if (mode === null || mode === 'off') return null;
+  const names = ids.map(recorderName).join(', ');
+  return (
+    <div className="flex flex-col gap-1 text-xs" data-testid="popup-recorders">
+      {mode === 'block' ? (
+        <p className="text-muted">
+          This site tries to record your visit with <span className="text-text">{names}</span>. NoAd blocks
+          it.
+        </p>
+      ) : (
+        <>
+          <p className="text-amber">
+            This site records your visit with <span className="text-text">{names}</span>: your clicks,
+            scrolling and maybe what you type.
+          </p>
+          <div>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                rpc
+                  .call('privacy.update', { sessionRecorders: 'block' })
+                  .then((v) => setMode(v.guards.sessionRecorders))
+                  .catch(() => undefined)
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Block session recorders
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function MayBeBroken(props: {
   reasons: readonly BreakageReason[];
   paused: boolean;
@@ -918,6 +965,9 @@ function Popup() {
                     The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it
                     does not bypass paywalls.
                   </p>
+                )}
+                {page && page.recorders.length > 0 && state.settings.enabled && (
+                  <RecordersNote ids={page.recorders} />
                 )}
                 {page && page.breakage.length > 0 && host !== null && state.settings.enabled && (
                   <MayBeBroken

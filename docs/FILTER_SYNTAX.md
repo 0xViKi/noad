@@ -71,11 +71,12 @@ Rules without a type option apply to every type except top-level documents, exce
 | `rewrite=abp-resource:…` | | mapped to the equivalent redirect resource |
 | `removeparam` | `queryprune` | name, `/regex/flags`, or no value (all). Without a type option: documents and frames only. Inverted `~name` is not supported |
 | `csp=` | | documents and frames unless typed; valueless on exceptions only |
+| `urlskip=` | | top-level pages only. Steps as uBO: `?name`, `&i`, `#`, `/regex/`, `+https`, `-base64`, `-safebase64`, `-uricomponent`, `-blocked`. The result must be an `http(s)` address. **Only from uBO lists and NoAd's own lists** (as uBO, which trusts it only from its own lists); from other lists the rule is dropped (NOAD-K001 on Chromium, ignored by the engine). Valueless on exceptions only (`@@…$urlskip` turns skipping off for the address). Chromium: needs all-sites access; the link goes through NoAd's skip page, see USER_GUIDE |
 | `_`, `___`, `noop`, `reason=` | | no effect on matching |
 
 ### Recognised but not supported (rule dropped, NOAD-P002)
 
-`popunder`, `webrtc`, `inline-script`, `inline-font` (negated forms are accepted and ignored), `genericblock`, `header`, `permissions`, `replace`, `urltransform`, `uritransform`, `urlskip`, `cookie`, `jsonprune`, `hls`, `stealth`, `content`, `extension`, `jsinject`, `network`, `app`, `urlblock`, `cname`, `ipaddress`, `sitekey`, `referrerpolicy`, `removeheader`, regex values in `domain=`/`to=`.
+`popunder`, `webrtc`, `inline-script`, `inline-font` (negated forms are accepted and ignored), `genericblock`, `header`, `permissions`, `replace`, `urltransform`, `uritransform`, `cookie`, `jsonprune`, `hls`, `stealth`, `content`, `extension`, `jsinject`, `network`, `app`, `urlblock`, `cname`, `ipaddress`, `sitekey`, `referrerpolicy`, `removeheader`, regex values in `domain=`/`to=`.
 
 `$popup` is supported (since the pop-up blocking change): a new tab or window that a page opens
 to a matching address is closed, on every build (Chromium Standard too: the rules travel with the
@@ -112,7 +113,7 @@ Parsed in Node 22 on the CI-class container, December 2026 snapshots:
 | EasyList | 81,937 | 53,964 | 24,919 | 2,775 (all but 8 are `$popup`) | 122 ms |
 | EasyPrivacy | 57,851 | 57,017 | 52 | 1 | 84 ms |
 | uBlock filters | 10,496 | 1,644 | 4,140 | 31 | 20 ms |
-| uBlock Privacy | 3,447 | 1,201 | 318 | 244 (217 are `$urlskip`) | 6 ms |
+| uBlock Privacy | 3,447 | 1,201 | 318 | 27 | 6 ms |
 | AdGuard Base | 169,621 | 80,129 | 58,044 | 5,724 (mostly `$popup`, `$stealth`, `$replace`) | 357 ms |
 | StevenBlack hosts | 97,589 | 90,754 | 0 | 5 (IPv6 multicast entries) | 139 ms |
 

@@ -7,7 +7,7 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV11Schema,
+  ConfigV12Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
@@ -22,27 +22,27 @@ import {
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV11Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV12Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV12Schema, bad).success).toBe(false);
   });
 
   it('bounds Reader view preferences', () => {
     const bad = defaultConfig();
     bad.reader.defaults.fontSize = 80;
-    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV12Schema, bad).success).toBe(false);
     const site = defaultConfig();
     site.reader.sites.push({ host: 'Not A Host', auto: true });
-    expect(v.safeParse(ConfigV11Schema, site).success).toBe(false);
+    expect(v.safeParse(ConfigV12Schema, site).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV12Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {
@@ -87,7 +87,7 @@ describe('diagnostic registry', () => {
 
 describe('rpc contract', () => {
   it('exposes only page-scoped methods to content scripts', () => {
-    // All read-only except page.report, which only records (in memory, bounded)
+    // All read-only except page.report and page.recorders, which only record (in memory, bounded)
     // facts about the sender's own frame, and reader.savePrefs, which changes
     // Reader view preferences only (the site is the sender's top frame).
     const csMethods = Object.entries(RPC_METHODS)
@@ -97,6 +97,9 @@ describe('rpc contract', () => {
       'system.ping',
       'cosmetic.page',
       'page.report',
+      'password.check',
+      'password.used',
+      'page.recorders',
       'cosmetic.generic',
       'reader.savePrefs',
     ]);
@@ -169,5 +172,23 @@ describe('site helpers', () => {
     expect(isDefaultSitePolicy(defaultSitePolicy('a.test'))).toBe(true);
     expect(coversHost('a.test', 'b.a.test')).toBe(true);
     expect(coversHost('a.test', 'ba.test')).toBe(false);
+  });
+});
+
+describe('session recorders', () => {
+  it('finds recorder services among a page’s requests, not on the vendor’s own site', async () => {
+    const { recordersIn, recorderOfHost } = await import('./recorders.ts');
+    expect(recorderOfHost('static.hotjar.com')).toBe('hotjar');
+    expect(recorderOfHost('www.clarity.ms')).toBe('clarity');
+    expect(recorderOfHost('nothotjar.com')).toBeNull();
+    expect(
+      recordersIn('shop.example', [
+        'https://static.hotjar.com/c/hotjar-1.js',
+        'https://edge.fullstory.com/s/fs.js',
+        'https://cdn.example/app.js',
+        'not a url',
+      ]),
+    ).toEqual(['hotjar', 'fullstory']);
+    expect(recordersIn('www.hotjar.com', ['https://static.hotjar.com/c.js'])).toEqual([]);
   });
 });

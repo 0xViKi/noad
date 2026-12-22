@@ -8,6 +8,46 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Two more open threat lists, from Medium: HaGeZi's Fake (scams, fake shops and traps; GPL-3.0)
+  and DurableNapkin's Scam Blocklist (MIT). Licence headers are checked on every update.
+- HTTPS upgrade (off by default; Dashboard → Privacy): pages asked for over http load over https.
+  When the https page does not load, NoAd loads it over http and stops upgrading that site (list
+  shown, can be cleared). Public site names only. Needs site access. Firefox's HTTPS-Only Mode is
+  now in Browser settings; Chromium browsers do not let extensions read theirs, and the page says so.
+- Extension audit (Dashboard → Security → Your extensions): lists your other extensions with what
+  they may do (site access, powerful permissions) and where they came from (store, unpacked,
+  side-loaded, policy, off-store updates), riskiest first, with Turn off and Remove. Needs the
+  optional `management` permission, asked for there. Shows power and origin, not proof of harm.
+- Password warning (on by default): when you click into a password field, NoAd warns if the site
+  looks like a known brand or like a site where you used a password before, if the page is not
+  encrypted, or (gently) if you have not used a password there before. Only the site names are
+  kept, in this browser; Dashboard → Privacy shows how many and clears them.
+- Session recorders (Hotjar, FullStory, Microsoft Clarity, LogRocket and 10 more): the popup warns
+  when a page loads one (default). Dashboard → Privacy → Session recorders: Ignore, Warn or Block.
+  Block turns on NoAd's session-recorder list in every mode (third-party, not page loads, so the
+  vendors' own sites work). EasyPrivacy, on from Medium, already blocks most of them.
+- Forget sites (Dashboard → Privacy): delete one site's cookies and stored data with "Forget now",
+  or by itself 15 s after the site's last tab closes (off by default), except sites on the
+  keep-list. Needs the optional `browsingData` permission (asked for with an "Allow" button).
+- Clean copied links (on by default): when you copy a web address, tracking parameters are removed
+  from the copy. Not covered: the browser's "Copy link address" and sites' share buttons.
+- Scam-page guard (on by default): stops Back-button traps (history entries added right after Back,
+  or more than 5 in 2 s without a click), dialog loops (more than 3 in 10 s without a click),
+  re-entering full screen within 3 s of leaving it, keyboard lock, and more than 3 new windows in
+  10 s. Needs all-sites access, like every page guard.
+- Clipboard guard (on by default): pages can write to the clipboard only right after a click or key
+  press; when you copy a cryptocurrency address and the page swaps it for another, you get the
+  address you selected.
+- Stronger fingerprint guard (off; needs the fingerprint guard): audio readouts get inaudible noise,
+  the screen size reads as the window size, the local-font list is refused. The time zone is not
+  changed (sites would show wrong times). Settings version 12.
+- Skip tracking redirects (`$urlskip`): a link that goes through a tracker's redirect page (Google,
+  Facebook, Instagram, YouTube, Outlook Safe Links and the 217 wrappers in uBlock Privacy) now
+  opens its real target directly; the redirect page is never loaded. Firefox and Chromium Full:
+  in the engine. Chromium Standard: DNR sends the link to NoAd's skip page, which goes on to the
+  target (needs all-sites access; without it links load as before). If the target cannot be
+  found, the link opens as is, once. Skips count as trackers in the statistics and show in the
+  Logger. Only uBO lists and NoAd's lists are trusted for `$urlskip`, as in uBO.
 - Pop-up blocking on every build: `$popup` filters (about 2,770 in EasyList, more in the other
   lists) now close the new tab or window a page opens to a matching address. The address is
   checked when the tab opens and for 5 s after, so pop-unders that open a blank tab first are

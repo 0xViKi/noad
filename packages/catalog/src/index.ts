@@ -5,9 +5,10 @@
  * Keep this file free of package imports (relative imports only): build
  * scripts execute it directly with Node.
  */
-import { MODES, type ProtectionMode } from '../../shared-types/src/config.ts';
+import { MODES, type ProtectionMode, SESSION_RECORDER_LIST_ID } from '../../shared-types/src/config.ts';
 import type { BlockCategory } from '../../shared-types/src/stats.ts';
 import { DOMAIN_KINDS, type DomainKind } from '../../shared-types/src/my-domains.ts';
+import { SESSION_RECORDERS } from '../../shared-types/src/recorders.ts';
 
 export type ListCategory = 'ads' | 'privacy' | 'annoyances' | 'security' | 'hosts' | 'unbreak';
 
@@ -136,6 +137,28 @@ export const CATALOG: readonly CatalogEntry[] = [
     licenseHeader: 'https://gitlab.com/malware-filter/phishing-filter#license',
   },
   {
+    id: 'hagezi-fake',
+    title: "HaGeZi's Fake (scams, fake shops, traps)",
+    category: 'security',
+    minMode: 'medium',
+    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/fake.txt',
+    homepage: 'https://github.com/hagezi/dns-blocklists',
+    license: 'GPL-3.0',
+    licenseUrl: 'https://github.com/hagezi/dns-blocklists/blob/main/LICENSE',
+    licenseHeader: 'https://github.com/hagezi/dns-blocklists/blob/main/LICENSE',
+  },
+  {
+    id: 'scam-blocklist',
+    title: 'Scam Blocklist by DurableNapkin',
+    category: 'security',
+    minMode: 'medium',
+    url: 'https://raw.githubusercontent.com/durablenapkin/scamblocklist/master/adguard.txt',
+    homepage: 'https://github.com/durablenapkin/scamblocklist',
+    license: 'MIT',
+    licenseUrl: 'https://github.com/durablenapkin/scamblocklist/blob/master/LICENSE',
+    licenseHeader: 'MIT (https://mit-license.org/)',
+  },
+  {
     id: 'nocoin',
     title: 'NoCoin (cryptomining scripts)',
     category: 'security',
@@ -209,73 +232,29 @@ export const AGGRESSIVE_RULES: GeneratedList = {
   text: '*$script,third-party\n*$subdocument,third-party\n',
 };
 
-/**
- * Tracking parameters NoAd removes from page and frame addresses. Only names
- * no site needs to work: campaign tags (`utm_*`) and click identifiers.
- * uBO's privacy list removes more (gclid, fbclid, msclkid…). Exact names
- * only, because Chromium cannot remove parameters by pattern.
- */
-export const TRACKING_PARAMS: readonly string[] = [
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_term',
-  'utm_content',
-  'utm_id',
-  'utm_name',
-  'utm_cid',
-  'utm_reader',
-  'utm_referrer',
-  'utm_social',
-  'utm_social-type',
-  'utm_brand',
-  'utm_place',
-  'utm_pubreferrer',
-  'utm_swu',
-  'utm_viz_id',
-  'utm_source_platform',
-  'utm_creative_format',
-  'utm_marketing_tactic',
-  'gclid',
-  'gbraid',
-  'wbraid',
-  'dclid',
-  'fbclid',
-  'msclkid',
-  'ttclid',
-  'twclid',
-  'li_fat_id',
-  'igshid',
-  'igsh',
-  'mc_cid',
-  'mc_eid',
-  'mkt_tok',
-  '_hsenc',
-  '_hsmi',
-  '__hssc',
-  '__hstc',
-  '__hsfp',
-  'yclid',
-  'ysclid',
-  'epik',
-  'ref_src',
-  's_kwcid',
-  '_branch_match_id',
-  'oly_enc_id',
-  'oly_anon_id',
-  'vero_id',
-  'vero_conv',
-  'rb_clickid',
-  'wickedid',
-];
+export { TRACKING_PARAMS } from './tracking-params.ts';
+import { TRACKING_PARAMS } from './tracking-params.ts';
 
 /** URL cleaning: removes TRACKING_PARAMS from page and frame addresses (`$removeparam`). */
+/** Link wrappers that record your click before sending you on (`$urlskip`, as in uBO Privacy). */
+const TRACKING_REDIRECTS = [
+  '||www.google.com/url?q=$urlskip=?q',
+  '||www.google.com/url?*q=$urlskip=?q',
+  '||l.facebook.com/l.php?u=$doc,urlskip=?u',
+  '||lm.facebook.com/l.php?u=$doc,urlskip=?u',
+  '||l.instagram.com/?u=$doc,urlskip=?u',
+  '||youtube.com/redirect?*^q=http$urlskip=?q +https',
+  '||safelinks.protection.outlook.com/?url=$urlskip=?url',
+];
+
 export const URL_CLEANING_RULES: GeneratedList = {
   id: 'noad-url-cleaning',
   title: 'NoAd – remove tracking parameters from links',
   category: 'privacy',
   minMode: 'light',
-  text: TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join(''),
+  text:
+    TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join('') +
+    `! Tracking redirects: go straight to the link (from uBO Privacy, so Light mode has them too)\n${TRACKING_REDIRECTS.join('\n')}\n`,
 };
 
 /**
@@ -298,8 +277,28 @@ export const NOAD_EXTRAS: GeneratedList = {
   text: NOAD_EXTRA_DOMAINS.map(({ domain, why }) => `! ${why}\n||${domain}^\n||${domain}^$popup\n`).join(''),
 };
 
+/**
+ * Session recorders (P8): off unless the user picks "Block" in Dashboard →
+ * Privacy (the list's id is in `lists.disabled` by default). Third-party
+ * requests only, so the vendors' own sites work.
+ */
+export const SESSION_RECORDER_RULES: GeneratedList = {
+  id: SESSION_RECORDER_LIST_ID,
+  title: 'NoAd – session recorders',
+  category: 'privacy',
+  minMode: 'light',
+  text: SESSION_RECORDERS.map(
+    (r) => `! ${r.name}\n${r.domains.map((d) => `||${d}^$third-party,~document\n`).join('')}`,
+  ).join(''),
+};
+
 /** Built-in lists, in load order. */
-export const GENERATED_LISTS: readonly GeneratedList[] = [URL_CLEANING_RULES, NOAD_EXTRAS, AGGRESSIVE_RULES];
+export const GENERATED_LISTS: readonly GeneratedList[] = [
+  URL_CLEANING_RULES,
+  NOAD_EXTRAS,
+  SESSION_RECORDER_RULES,
+  AGGRESSIVE_RULES,
+];
 
 export function generatedList(id: string): GeneratedList | undefined {
   return GENERATED_LISTS.find((g) => g.id === id);
@@ -335,9 +334,10 @@ export const redirectRulesetId = (listId: string): string => `${listId}${REDIREC
 
 /** The list a DNR ruleset belongs to. */
 export function listOfRuleset(rulesetId: string): string {
+  const base = rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length);
   return rulesetId.endsWith(REDIRECT_RULESET_SUFFIX) &&
-    isCatalogList(rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length))
-    ? rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length)
+    (isCatalogList(base) || generatedList(base) !== undefined)
+    ? base
     : rulesetId;
 }
 
@@ -348,7 +348,8 @@ export interface ListSelection {
   custom: readonly string[];
 }
 
-export const DEFAULT_SELECTION: ListSelection = { disabled: [], custom: [] };
+/** As a new install: only the opt-in session-recorder list is off. */
+export const DEFAULT_SELECTION: ListSelection = { disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
 
 /** Catalogue lists a mode uses, without those the user turned off. */
 export function catalogIdsFor(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {
@@ -371,6 +372,11 @@ export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT
  */
 export function trustsScriptlets(id: string): boolean {
   return id.startsWith('ubo-') && isCatalogList(id);
+}
+
+/** Lists whose `$urlskip` rules count: uBO's own and NoAd's built-in lists (uBO trusts only its own). */
+export function trustsUrlSkip(id: string): boolean {
+  return trustsScriptlets(id) || generatedList(id) !== undefined;
 }
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
