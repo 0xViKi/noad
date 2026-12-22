@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17. Current phase: **9, Developer tooling: complete**; next is phase 10 (production hardening). P9.1 the shared simulator and DNR model, P9.2 the `noad` CLI and the parity corpus, P9.3 the CodeMirror rule editor with the simulator, P9.4 temporary rules and developer diagnostics, P9.5 export variants, the import report and more restore points._
+_Last updated: 2026-12-22. Version **1.0.0**. All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit, the documentation set and the final report (`docs/FINAL_REPORT.md`)._
 
 ## What works today (verified)
 
@@ -58,15 +58,20 @@ _Last updated: 2026-12-17. Current phase: **9, Developer tooling: complete**; ne
 | Temporary rules (P9.4): allow/block from the logger until the browser closes, tier 1 (above site settings and lists); DNR session rules on Chromium, a session engine on Firefox and Chromium Full; listed in the logger, named by the simulator | unit tests + Chromium and Firefox tests |
 | Developer diagnostics (P9.4): engine and compile state, what Chromium holds, rule budget, in-memory debug log, read-only settings inspector | Chromium browser test |
 | Backup and export (P9.5): export everything, lists, My filters, allowlist, denylist or profiles (JSON or text); a NoAd backup shows its changes, conflicts and duplicates before it replaces anything; restore points before imports, restores, profile changes and repairs; a My filters version before a backup import | unit tests + Chromium browser test |
-| Packaging: `artifacts/noad-chromium-0.1.0.zip`, `artifacts/noad-firefox-0.1.0.zip` (unsigned) | `pnpm package` |
+| Release packages (Phase 10): `artifacts/noad-chromium-1.0.0.zip`, `noad-firefox-1.0.0.zip` (unsigned; `-signed.xpi` when AMO keys are set), `noad-full/` (CRX, policy and update files, installers), `noad-cli-1.0.0.mjs`, `SHA256SUMS`, `release.json`, `RELEASE_NOTES.md`. Reproducible; every package checked against its manifest definition; no source maps or keys | `pnpm release` twice gives identical `SHA256SUMS`; `tests/integration/release.test.ts`; `.github/workflows/release.yml` (tag `v*`) |
 | CI workflow: format, lint, typecheck, unit + integration + differential tests, prod dependency audit, build, package, web-ext lint, Chromium and Firefox end-to-end tests, artifact upload | GitHub Actions, with a manual SHA-256 checkout step |
+| Security suite (Phase 10): message boundaries for all 89 RPC methods and 3 sender kinds, hostile lists, imports and configs, unsafe URLs, manifest least privilege, DOM-sink scan | `tests/security`, 35 tests |
+| Regression suite (Phase 10): 11 fixed bugs, each with a test that fails without its fix | `tests/regression/README.md` |
+| Performance (Phase 10): engine gates in every CI run; report with browser measurements | `tests/performance`; `docs/PERFORMANCE.md` |
+| Documentation set (Phase 10): README, CONTRIBUTING, LICENSE, SECURITY, PRIVACY, CHANGELOG, ARCHITECTURE, DEVELOPMENT (with releasing), TESTING, BROWSER_COMPATIBILITY, FILTER_SYNTAX, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT, FINAL_REPORT | API.md method table checked against the RPC contract by a test |
+| Licence audit (Phase 10): every shipped package and list, licences compatible with GPL-3.0-or-later; the test computes shipped packages from the dependency graph | `docs/LICENSE_AUDIT.md`, `tests/integration/licenses.test.ts` |
 
 ## Partially done
 
 | Item | Gap |
 |---|---|
-| Firefox coverage | Tested on Firefox 162. Firefox 128 ESR, the minimum, has not been run. |
-| Chromium-family coverage | Tested only on bundled Chromium 158. Edge, Brave, Opera and Vivaldi can be run locally with `NOAD_BROWSER_PATH`, but haven't been. |
+| Firefox coverage | Tested on Firefox 162 (24 end-to-end tests). Firefox 128 ESR, the minimum, has not been run. |
+| Chromium-family coverage | Tested on Chrome for Testing 158 and Microsoft Edge 155 (the whole suite). Brave, Opera and Vivaldi were not tested: no download was reachable from the build machine; the suite runs on them with `NOAD_BROWSER_PATH`. |
 | Scriptlets | Before the page's own scripts only once the user allows user scripts; otherwise at commit, which can be too late for a page's first inline scripts. Entity rules (`example.*`) and resource scriptlets (`nofab.js`) always use commit time. `about:blank` frames get none. `$document` exceptions in lists do not stop user-script scriptlets (pause does). Custom lists cannot use `trusted-*` scriptlets yet. On a list change, the new rules start a moment later (index rebuild, then registration). |
 | Redirect resources | Chromium Standard redirects only with all-sites access; without it, those requests are blocked. `$redirect-rule` is not enforced on Chromium Standard (NOAD-K001). |
 | Cosmetic filtering | Works on `http`/`https` frames NoAd has access to; `about:blank` and `srcdoc` frames get nothing yet. Stylesheets are injected when the content script asks at `document_start`, so a heavy page may show an ad for a moment before it is hidden. |
@@ -85,11 +90,11 @@ _Last updated: 2026-12-17. Current phase: **9, Developer tooling: complete**; ne
 | CNAME uncloaking | Firefox only. Tested with a fake DNS API in unit tests; the end-to-end test checks the switch and that pages load, not a real cloaked tracker (the test has no DNS server). The first request to each new host waits for the lookup. Lookups use Firefox's own resolver settings. |
 | HTML filtering | Firefox only. A page is buffered until it has fully arrived before the browser sees it, so a site with HTML filters renders after its whole HTML downloads (as in uBlock Origin). A page with no charset in its header that is not valid UTF-8 passes unfiltered; a filtered page is serialised again, which normalises its markup. uBO's `:content()` (template contents) is not supported. Frames get filters by their own address and their top page's pause and site settings. |
 | Overlays | Scroll restore is a heuristic: it needs a hidden fixed element and no visible one over the centre, and it handles `overflow` locks only (not the `position: fixed` body trick). It runs in the top frame only. Removal itself depends on list rules for each consent tool or site. The paywall note relies on the site's own markup; a paywall without it gets no note. |
-| Content-script budget | Chromium within 2 ms (1.6–1.7 ms median since Phase 8 added the breakage and recommendation checks; 1.3 ms before). Firefox measured 3.2–4.3 ms on the idle page; the Firefox budget was revised to 5 ms, as `docs/BENCHMARKS.md` explains. The first load after the browser starts costs more (2.7 / 4.1 ms). The script's own parse time is not measured. |
+| Content-script budget | Revised in Phase 10 (ARCHITECTURE §10). At load: Chromium 1.2–1.4 ms (budget 2 ms), Firefox 4.2 ms (budget 5 ms). In total, with the top-frame checks run once 2 s after load: Chrome 1.9–2.2 ms, Edge 2.2–2.3 ms (gated at 3 ms), Firefox 4.9–5.5 ms (gated at 7 ms). The first load after the browser starts costs more (3.7–5.6 ms). The script's own parse time is not measured. |
 | Request logger | Records only while the Logger view is open, so a page loaded before opening it is not shown (reload it). Chromium Standard shows the DNR rule as compiled (in words), not the list line; a packed Chromium install would get no rule (NoAd is loaded unpacked). Requests a page sends before the service worker wakes may be missed. Not yet tested on Chromium Full in policy-installed Chrome. |
 | Element picker | Top frame only: elements inside frames cannot be picked. Selector candidates come from ids, classes, `src` and an `nth-of-type` path; there is no slider for specificity yet. On a site without host access the hiding at once uses `activeTab`, which lasts until the tab navigates; the saved filter applies on later loads only where NoAd has access. Selectors on generated class names are left out, so some elements get only the `nth-of-type` path. |
 | Chromium Full list updates | Engine refresh and the `disable-only` backstop delta are unit-tested; not yet run in policy-installed Chrome. |
-| Engine memory and startup | 11 MiB in Medium and 20 MiB in Aggressive (2–3× Ghostery); 14–37 ms to restore from the cache (`docs/BENCHMARKS.md`). The first start after install, or after a list or engine change, still parses and compiles (0.5–1.1 s in Node, slower in a browser); it now yields between lists, but has not been timed inside a browser yet. Single-run match p99 (51–68 µs) is over the 50 µs budget because of GC; steady state is under it. |
+| Engine memory and startup | 12.6 MiB in Medium and 21.3 MiB in Aggressive (about 2–3× Ghostery). Restore from the cache: 25–48 ms in Node, but 278–349 ms in Firefox 162 (IndexedDB reads of 10.6 MiB; budget 50 ms not met in a browser). The first start after install parses every list: 1.6–1.7 s in Firefox; it yields between lists, and Firefox holds requests until the engine is ready. Single-run match p99 (65–92 µs) is over the 50 µs budget because of GC; steady state (37–54 µs) meets it except in Strong. `docs/PERFORMANCE.md`. |
 | Chromium Full statistics | Blocks made by the DNR backstop alone (worker asleep or loading) are counted up to ~30 s late, without a domain, and usually not for the page (ADR-0012). The backstop-only path is covered by unit tests; it was not forced in the real-Chrome check. |
 | Site security report | Page facts (password forms, third parties, mixed content, permissions) need NoAd's access to the site and are read once, 2 s after the page loads; single-page apps are measured as they were then. Redirect chains need access to the site, and on Chromium Standard the request-logger permission. TLS details are Firefox only. The permission audit is read-only and covers the current site only. About 40 brands are known by name. |
 | Download checks | File names, types and sources only; contents are not scanned. Results appear in Dashboard → Security and the activity log; with the optional permission, a system notification too (Phase 8). The list is kept in memory until the browser restarts. A file saved without an extension is judged by the name in its address. |
@@ -98,7 +103,7 @@ _Last updated: 2026-12-17. Current phase: **9, Developer tooling: complete**; ne
 
 ## Not started
 
-Phases 9–10: rule editor and simulator, CLI, developer diagnostics, release hardening. (A NoAd backup format with preview and undo already exists from Phase 8.)
+Nothing in the plan. After 1.0.0: a local API (native messaging, ADR-0008) and a side-panel logger.
 
 ## Unsupported / deferred (by decision or platform limit)
 
@@ -109,7 +114,7 @@ Phases 9–10: rule editor and simulator, CLI, developer diagnostics, release ha
 | `$popup` on Chromium | Not expressible in DNR |
 | Changing system or browser DNS | Out of scope by principle |
 | Local API | Post-v1 (ADR-0008) |
-| Signed Firefox builds / store listings | Personal use first (ADR-0004) |
+| Store listings | Personal use first (ADR-0004). AMO unlisted signing runs in the release workflow when AMO keys are set; none are set yet, so 1.0.0's Firefox package is unsigned. |
 
 ## Known limitations
 
@@ -125,7 +130,7 @@ None known. The differential test found three parser bugs, all now fixed: `host>
 
 ## Test coverage
 
-640 unit and integration tests (including the differential test, parser fuzzing, the ReDoS guard, hostile list input and the security false-positive corpus), 56 Chromium browser tests (with axe accessibility checks and UI budgets) and 21 Firefox end-to-end tests, all passing (`pnpm check`, `pnpm test:browser`, `pnpm test:firefox`). See `docs/TESTING.md`.
+736 unit, integration, security, regression and performance tests (including the differential test, parser fuzzing, the ReDoS guard, hostile list input and the security false-positive corpus), 59 Chromium browser tests (with axe accessibility checks and UI budgets) run on Chrome for Testing 158 and Edge 155, and 24 Firefox end-to-end tests on Firefox 162 (`pnpm check`, `pnpm test:browser`, `pnpm test:firefox`). Results of the last runs: `docs/TESTING.md`.
 
 ## Product-owner decisions after Phase 2 review (2026-12-15)
 

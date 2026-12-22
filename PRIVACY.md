@@ -1,0 +1,89 @@
+# Privacy
+
+NoAd is local-first. It has no account, no server of its own and no telemetry. Everything it
+learns about your browsing stays in your browser, and you can delete it.
+
+This document describes what NoAd stores, what it sends, and to whom. It covers version 1.0.0. The
+source of truth for storage is [ARCHITECTURE §9](docs/ARCHITECTURE.md#9-storage-layout), and for
+permissions [PERMISSIONS.md](docs/PERMISSIONS.md).
+
+## What NoAd sends over the network
+
+NoAd makes only these requests itself:
+
+| Request | To | When | What is sent |
+|---|---|---|---|
+| Filter-list updates | the address of each list: the bundled lists are on `raw.githubusercontent.com` and `malware-filter.gitlab.io`; custom lists are on the hosts you add | when a list is due (each list's `! Expires:` value, 12 hours to 14 days), or when you click Update. You can turn updates off. | an ordinary `GET` for the list file. No cookies (`credentials: 'omit'`), no identifiers, nothing about you or your browsing. |
+
+That is all. NoAd does **not**:
+
+- send telemetry, crash reports, usage statistics or "anonymous" pings;
+- look up addresses with an online reputation service. Threat checks use the downloaded lists, on your device;
+- load remote code, fonts or images in its own pages (CSP `script-src 'self'`);
+- contact the developers.
+
+The list hosts see your IP address and the time of each download, as for any download. A custom
+list on another host lets that host see the same.
+
+Optional features that you start yourself:
+
+- **Firefox CNAME uncloaking** (off by default) uses Firefox's `dns` API. Your browser resolves the
+  names as it does anyway; NoAd sends nothing extra.
+- **Firefox AMO signing** happens on the release machine, not in your browser.
+
+## What NoAd stores on your device
+
+| Data | Where | How long |
+|---|---|---|
+| Settings, profiles, per-site settings, your custom lists' addresses, My filters | `storage.local` | until you change or remove them |
+| Downloaded list versions (up to 3 per list), compiled engine caches | IndexedDB | until the list is removed; caches are rebuilt when needed |
+| Statistics: daily totals by category and list, and the registrable domain of blocked third-party requests | IndexedDB | 30 days by default (Dashboard → Settings); **Clear statistics** deletes them |
+| Per-site statistics (first-party host names) and the tracker graph | IndexedDB | **off by default**; only when you turn them on |
+| Activity log: list updates, threats blocked, risky downloads, setting changes | `storage.local` | at most 500 entries; one-click clear |
+| List-recommendation counts (pages seen, pages with a consent banner, pages per language) | `storage.local` | **off by default**; deleted when you turn it off |
+| Restore points (your settings before an import or a profile change) | `storage.local` | the last 5 |
+| My filters versions | `storage.local` | the last 20 |
+| Temporary rules, per-tab state, blocked-page records | `storage.session` | until the browser closes |
+| Request logger | memory only | only while a logger view is open; emptied 15 s after the last read |
+| Site security facts (password fields, form targets, resource hosts, redirect chains, TLS details on Firefox) and download checks | memory only | forgotten when the tab closes or the browser restarts |
+| Reader view preferences, per-site Reader settings | `storage.local` | until you change them |
+
+NoAd does not store the addresses of the pages you visit, page content, form values, cookies or
+passwords. Statistics keep counts and domains of blocked requests, not page addresses.
+
+## What runs in web pages
+
+- The content script runs in each frame of sites NoAd has access to. It reads class and id names
+  for hiding rules, and (top frame, 2 s after load) facts for the site security report: password
+  fields and where their forms post, the host names of loaded resources, and the site's
+  permission states. It sends these only to NoAd's background, never to a server, and never the
+  values of fields.
+- Scriptlets from filter lists run in the page's own world to stop ads and trackers. They come
+  from NoAd's package only (uBlock Origin's library); list text is never run as code.
+- Reader view reads the page to build its view. Nothing is sent anywhere.
+
+## Permissions
+
+Every permission is listed with its reason in [PERMISSIONS.md](docs/PERMISSIONS.md). Access to all
+sites, `webRequest` for the logger on Chromium Standard, `privacy`, `downloads`, `notifications`
+and (on Firefox) `userScripts` are **optional**: NoAd asks only when you use the feature that needs
+them.
+
+## Exports and backups
+
+Exports (backups, logger CSV/JSON, rule files) are files you save. They can contain your rules,
+custom list addresses, site names you configured and, for logger exports, request addresses. Treat
+them like any file with browsing data.
+
+## Deleting your data
+
+- Dashboard → Overview → Statistics data → **Clear statistics**; Dashboard → Activity → **Clear
+  activity**.
+- Dashboard → Statistics → **Stop keeping per-site data** deletes the per-site data; turning off
+  list recommendations deletes their counts.
+- Removing NoAd deletes all its storage (the browser does this on uninstall).
+
+## Changes
+
+Changes to this document are listed in [CHANGELOG.md](CHANGELOG.md). A new network request or a new
+kind of stored data is a change that must be documented here in the same commit.

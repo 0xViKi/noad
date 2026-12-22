@@ -1,0 +1,153 @@
+# User guide
+
+This guide is for people who use NoAd. For building NoAd, see [DEVELOPMENT.md](DEVELOPMENT.md).
+For problems, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## 1. Install
+
+NoAd is not in any browser store (ADR-0004). Download the package for your browser from the
+GitHub release, or build it yourself (`pnpm install && pnpm build`).
+
+| Browser | Package | How to install |
+|---|---|---|
+| Chrome, Edge, Brave, Opera, Vivaldi (128+) | `noad-chromium-<version>.zip` (Chromium Standard) | Unzip it. Open the extensions page (`chrome://extensions`, `edge://extensions`, …), turn on **Developer mode**, click **Load unpacked** and choose the unzipped folder. |
+| The same browsers, full engine | Chromium Full (`noad-full.crx` and the install scripts) | Installed by browser policy, with blocking webRequest like uBlock Origin. Follow [INSTALL_FULL.md](INSTALL_FULL.md). |
+| Firefox (128+) | `noad-firefox-<version>-signed.xpi` when the release has one; otherwise `noad-firefox-<version>.zip` (unsigned) | Signed: open the file in Firefox. Unsigned: `about:debugging` → **This Firefox** → **Load Temporary Add-on…** (until restart), or Firefox Developer Edition, Nightly or ESR with `xpinstall.signatures.required` set to `false`, then **Install Add-on From File**. |
+
+Check a download with `sha256sum -c SHA256SUMS` (the file is in the release).
+
+### Chromium Standard or Chromium Full?
+
+- **Standard** uses the browser's declarativeNetRequest rules. It installs like any unpacked
+  extension, but the browser limits the number and kind of rules, so some list rules cannot be
+  enforced. The simulator (Rules section) and `noad test-url` show which.
+- **Full** runs NoAd's own engine on every request, like uBlock Origin on Firefox. It needs a
+  browser policy (administrator rights on the computer).
+
+## 2. First start
+
+NoAd opens its setup page after installation.
+
+1. **Grant access to all sites.** Optional, but needed for hiding elements, scriptlets, the
+   logger and site reports. Without it, Chromium Standard still blocks requests; Firefox blocks
+   nothing until you allow it.
+2. **Allow User Scripts** (Chromium: a switch on NoAd's details page; Firefox: a button). It
+   lets scriptlets run before the page's own scripts. Without it they run a little later and can
+   miss some sites' ad code.
+
+You can come back to this page from the dashboard: **Setup & capabilities**. It shows what your
+browser lets NoAd do.
+
+## 3. The toolbar popup
+
+- **On/off switch**: protection everywhere.
+- **Mode**: Light, Medium (default), Strong or Aggressive.
+  - Light: ads, plus the fixes that keep sites working.
+  - Medium: Light, plus trackers and analytics.
+  - Strong: Medium, plus annoyances, cookie notices and badware domains.
+  - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
+    to break.
+- **This site**: pause NoAd on the site (for good or for 1 hour), and the site's settings.
+- **Blocked on this page** and the 7-day statistics.
+- **Hide an element** (element picker) and **Reader view**.
+- **Privacy & security**: the site's grade and any warnings.
+- **This site may be broken**: shown when NoAd sees signs (an anti-adblock message, many blocked
+  first-party requests, quick reloads). Its button pauses NoAd on the site.
+
+## 4. The dashboard
+
+Open it from the popup or with `Alt+Shift+D`. Simple view shows the main sections; turn on
+**Advanced** (bottom of the menu) for all 16. Press `Ctrl+K` (`⌘K`) to search lists, rules,
+sites and activity, or to run an action such as "Set protection mode: Strong".
+
+| Section | What you do there |
+|---|---|
+| Overview | Totals, current mode, capability status, recent activity; **Clear statistics** |
+| Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph |
+| Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
+| Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
+| Filter lists | Turn lists on and off, update, roll back, add a list by address or file, import a uBlock Origin or AdGuard backup |
+| Rules | My filters editor, version history, and the simulator |
+| Sites | Per-site settings and pauses |
+| Profiles | Protection profiles and site profiles; Allowlist-only |
+| Security | Site security report, address check, download checks |
+| DNS | Domain check, CNAME uncloaking (Firefox) |
+| Reader view | Default look and per-site settings |
+| Performance | Engine, page and start-up timings, measured on your device |
+| Activity | List updates, threats, risky downloads, setting changes |
+| Import/Export | NoAd backups, restore points, export of single parts |
+| Settings | Theme, dashboard view, statistics retention, notifications, list recommendations |
+| Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
+
+## 5. Common tasks
+
+### Stop NoAd on one site
+
+Popup → **Pause NoAd on this site** (or **Pause for 1 hour**). `Alt+Shift+O` does the same. Paused
+sites are listed in Sites.
+
+### Hide something NoAd missed
+
+Popup → **Hide an element**, or `Alt+Shift+E`. Move the pointer over the element (arrow keys widen
+or narrow the choice), check the proposed rule and its count, and save. The rule goes to My filters
+and works at once. Esc quits.
+
+### Find out why something was blocked
+
+Dashboard → **Logger**. Each entry names the rule and its list. From an entry you can:
+
+- save an allow or block rule to My filters, or
+- add it **Until the browser closes** (a temporary rule), to try a change without keeping it.
+
+The **Rules** section's simulator answers the same question for any address, also for rules you
+have not saved yet, and per browser build.
+
+### Write your own rules
+
+Dashboard → **Rules**. The editor highlights syntax, completes options, marks problems as you type
+and explains the rule under the cursor. Lines starting with `!## ` make groups you can fold. Each
+save keeps a version (the last 20); **Open in editor** brings an old one back. The syntax NoAd reads
+is in [FILTER_SYNTAX.md](FILTER_SYNTAX.md).
+
+### Add a filter list
+
+Dashboard → **Filter lists** → add by address (https) or from a file. NoAd checks each download and
+keeps earlier versions; **Roll back** returns to the previous one. A list on a host NoAd has no
+access to asks for that access first.
+
+### Move from uBlock Origin or AdGuard
+
+Dashboard → **Filter lists** → import the other extension's backup file. You see what carries over
+before anything changes, and you can undo the import.
+
+### Back up and restore
+
+Dashboard → **Import/Export**. Export everything or one part (settings, My filters, lists, profiles)
+as JSON or text. Importing a NoAd backup first shows what would change (changes, additions,
+removals, conflicts). NoAd keeps restore points before imports and profile changes (the last 5).
+
+### Read an article without clutter
+
+Popup → **Reader view**, or `Alt+Shift+M`. Change the theme, font size and width in the view; the
+change is kept for all sites or for this site. In Dashboard → **Reader view** you can make a site
+open articles in Reader view by itself.
+
+## 6. Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Alt+Shift+M` | Reader view |
+| `Alt+Shift+D` | Open the dashboard |
+| `Alt+Shift+O` | Pause or resume NoAd on this site |
+| `Alt+Shift+E` | Hide an element |
+| (none) | Open the logger; turn protection on or off: set keys in the browser's shortcuts page |
+| `Ctrl+K` / `⌘K` | Command palette (in the dashboard) |
+
+## 7. Privacy
+
+NoAd sends nothing about you anywhere. It downloads filter lists, and that is all. Details:
+[PRIVACY.md](../PRIVACY.md).
+
+## 8. Command-line tool
+
+`noad` checks and compiles lists and tests addresses with the same engine. See [API.md](API.md).

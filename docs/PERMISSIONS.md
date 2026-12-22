@@ -2,7 +2,7 @@
 
 Every permission NoAd declares, with the reason. The source of truth is `apps/extension/manifest.ts`. CI builds the manifest from it, and this document must be updated in the same change as any new permission.
 
-## Current build (v0.1.0, Phase 6)
+## Current build (v1.0.0)
 
 Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** (`chromium-full`, installed by enterprise policy) and **Firefox** (`firefox`).
 
@@ -33,15 +33,18 @@ Three targets (ADR-0012): **Chromium Standard** (`chromium`), **Chromium Full** 
 | `<all_urls>` | **optional** host permission | Chromium Standard, Firefox | Requested only when the user clicks "Grant access to all sites". On Firefox all network blocking needs it; on both, cosmetic filtering needs it (content scripts and `insertCSS` run only where NoAd has access), and so do scriptlets and, on Chromium Standard, `$redirect` rules (without access they block; ADR-0013), and so does the logger: it sees requests only on sites NoAd has access to (ADR-0009). A custom list subscribed by URL on any other host needs access to that host: subscribing is refused until it is granted (all sites, or that origin). | shown at request time |
 | `<all_urls>` | required host permission | Chromium Full | Policy installs grant it at install; blocking webRequest cannot work without it. | none (policy install) |
 
-Not declared: `tabs`, `contentSettings`. Each will be added together with the feature that uses it. The capability report labels them **Not yet requested**.
+| `webRequestFilterResponse` | required | Firefox | HTML filtering: `webRequest.filterResponseData` reads and rewrites the HTML documents of sites that have `##^` rules (only those), in memory. Nothing is stored or sent. | none beyond `<all_urls>` |
+| `dns` | required | Firefox | CNAME uncloaking: looks up the canonical name of a request's host with Firefox's own resolver. Unused until you turn uncloaking on in Dashboard → DNS. | none |
 
-## Planned additions
+## Not declared
 
-| Permission | Phase | Purpose |
-|---|---|---|
-| `webRequestFilterResponse` (Firefox) | 5 | HTML filtering: `webRequest.filterResponseData` reads and rewrites HTML documents of sites that have `##^` rules (only those), in memory. Nothing is stored or sent. |
-| `dns` (Firefox) | 5 | CNAME uncloaking. Declared as required (Firefox shows no install warning for it); unused until you turn uncloaking on in Dashboard → DNS |
-| `contentSettings` (Chromium) | later | A list of every site's permissions. Not needed for the current-site audit (P6.4 uses the Permissions API) |
+| Permission | Why not |
+|---|---|
+| `tabs` | Not needed. The popup uses `activeTab`; the background sees tab ids and addresses only through the events and frames it already has access to. |
+| `contentSettings` | Not needed. The site security report audits the current site's permissions through the Permissions API in the page. A list of every site's settings would need it; that is not a feature. The capability report shows it as **Not yet requested**. |
+| `cookies`, `history`, `bookmarks`, `management`, `proxy`, `nativeMessaging`, `debugger`, `identity` | No feature needs them. `tests/security/surface.test.ts` fails if a build declares any of them. |
+
+`tests/security/surface.test.ts` also checks that every permission a build declares appears in this document.
 
 ## Content Security Policy
 

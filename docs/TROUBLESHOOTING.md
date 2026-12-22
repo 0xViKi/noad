@@ -1,0 +1,111 @@
+# Troubleshooting
+
+Start with Dashboard → **Diagnostics**: it shows NoAd's health, what your browser lets it do, the
+rule limits, and a debug log of recent errors. **Copy report** gives a text you can attach to an
+issue; it holds counts and codes, not your browsing.
+
+## Installing
+
+**"Could not load icon …" or "Could not load manifest"** (Chromium)
+: Load the folder that holds `manifest.json` (the unzipped package, or `dist/chromium`), not its
+  parent and not the zip file.
+
+**Firefox: "This add-on could not be installed because it appears to be corrupt" or "not verified"**
+: Release Firefox installs only signed add-ons. Use the `-signed.xpi` file if the release has one.
+  Otherwise load the zip as a temporary add-on (`about:debugging`), or use Developer Edition,
+  Nightly or ESR with `xpinstall.signatures.required` = `false`.
+
+**Chromium Full does not install, or shows as "blocked by policy"**
+: See [INSTALL_FULL.md](INSTALL_FULL.md). The policy must name the extension id from
+  `extension-id.txt` and an update address the browser can reach. `chrome://policy` shows whether
+  the browser read the policy.
+
+## Ads still show
+
+1. **Is NoAd on, and not paused here?** The popup shows both.
+2. **Does NoAd have access to the site?** Hiding elements, scriptlets and (on Firefox) all
+   blocking need site access. Popup: "Site access not granted" means grant it in **Setup &
+   capabilities** (all sites) or the browser's extension menu (this site).
+3. **Chromium: are user scripts allowed?** Without "Allow User Scripts", scriptlets run after
+   the page's first scripts and some sites' ads get through. Turn it on in NoAd's details page
+   (`chrome://extensions` → NoAd → Details).
+4. **Is the rule enforceable in your build?** Chromium Standard cannot enforce every list rule.
+   Dashboard → Rules → simulator (or `noad test-url <address>`) says what each build does with the
+   request and why. Chromium Full or Firefox run every rule.
+5. **Try a stronger mode** (Strong adds annoyance and cookie-notice lists).
+6. **Use the element picker** to hide what is left, and report the site to the list's maintainers.
+
+An ad that shows for a moment before it disappears: hiding rules are applied as the page starts,
+and a heavy page can paint first. This is a known limit.
+
+## A site is broken
+
+1. Popup → **Pause NoAd on this site** (or **Pause for 1 hour**). If the site works, NoAd caused it.
+2. Dashboard → **Logger**, reload the page, and look for blocked requests to the site's own
+   domain. Make an allow rule from the entry, or try it **Until the browser closes** first.
+3. Lower the mode (Aggressive blocks all third-party scripts and frames).
+4. Site settings (Sites) may block scripts or images on that site: reset them.
+5. The popup's **This site may be broken** hint is a guess from signs (an anti-adblock message,
+   blocked first-party requests, quick reloads); it can be wrong both ways.
+
+## Filter lists
+
+**An update failed or is "held"**
+: Dashboard → Filter lists shows why. NoAd refuses a download that is too large, is not a filter
+  list (an HTML error page, for example), or lost most of its rules; a held version waits for you to
+  accept or discard it. The previous version stays in use. Dashboard → Activity lists failures.
+
+**A list rule is ignored**
+: Dashboard → Filter lists → analyse the list, or `noad validate <file>`. Unsupported rules are
+  listed with their code; [FILTER_SYNTAX.md](FILTER_SYNTAX.md) explains each code.
+
+**Chromium Standard: "not enough room" for a list update**
+: The browser limits dynamic rules. NoAd reports what was dropped per list. Turn off lists you
+  do not need, or use Chromium Full.
+
+**A custom list on another host cannot be added**
+: NoAd needs access to that host: grant it when asked (or grant all sites).
+
+## Logger
+
+**The logger is empty**
+: It records only while the Logger view is open. Open it, then reload the page. On Chromium
+  Standard it needs the optional `webRequest` permission (the section asks for it).
+
+**Chromium Standard shows a rule "in words" instead of the list line**
+: The browser reports the compiled DNR rule, not the list text. The simulator shows the list line.
+
+## Reader view
+
+**"This page does not look like an article"**
+: NoAd found no main text. Search pages, home pages and apps are not articles. Pages that build the
+  text after loading may need a moment: try again.
+
+**The shortcut does nothing**
+: Check the key in the browser's shortcuts page (`chrome://extensions/shortcuts`, or Firefox's
+  add-on manager → gear → Manage Extension Shortcuts). Another extension may use the same key.
+
+## Settings and backups
+
+**"The file was made by a newer version of NoAd"**
+: The backup comes from a later NoAd. Update NoAd first; NoAd never overwrites settings it cannot
+  read.
+
+**Undo an import or a profile change**
+: Dashboard → Import/Export → restore points (the last 5).
+
+**NoAd says its settings were damaged and repaired**
+: NoAd keeps the damaged copy as a restore point and starts from safe values. Restore it from
+  Import/Export if you need something from it, and report the problem.
+
+## Statistics look wrong
+
+Statistics count what NoAd blocked, from the browser's reports. On Chromium Full, blocks made
+while NoAd's background was asleep are counted up to 30 s late, without a domain. Statistics are
+daily totals and keep 30 days by default (Settings). **Clear statistics** is in the Overview.
+
+## Reporting a problem
+
+Open an issue with the NoAd version, the browser and version, the build (Standard, Full, Firefox),
+the mode, the site, and the Diagnostics report. Security problems: see
+[SECURITY.md](../SECURITY.md); do not open a public issue.

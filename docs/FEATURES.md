@@ -3,7 +3,7 @@
 Every feature, including the small ones, with its status. It is updated as each phase lands.
 
 **Legend**
-- ✅ Works now (v0.1.0)
+- ✅ Works now (v1.0.0)
 - 🔜 Planned, with the phase that delivers it
 - 🟡 Planned, but limited by the browser (the limit is stated)
 - ⏳ Later (after v1)
@@ -13,7 +13,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 ---
 
-## 1. Already working (v0.1.0)
+## 1. Foundation (since v0.1.0)
 
 | Feature | Status |
 |---|---|
@@ -200,19 +200,21 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
-| Automated tests on Chrome, Edge, Brave, Opera, Vivaldi and Firefox | 🔜 P10 |
-| Security tests (malicious lists/imports, message boundaries, injection) | 🔜 P10 |
-| Performance report | 🔜 P10 |
-| Complete documentation set (user guide, privacy, security, filter syntax, API, troubleshooting) | 🔜 P10 |
-| Licence audit and third-party notices | 🔜 P10 |
-| Versioned release packages per browser | 🔜 P10 |
+| Automated tests on Chrome, Edge, Brave, Opera, Vivaldi and Firefox | ✅ Chrome for Testing 158, Edge 155 and Firefox 162 run the whole suites. Brave, Opera and Vivaldi were not available on the build machine: the suite runs on them with `NOAD_BROWSER_PATH` (BROWSER_COMPATIBILITY.md) |
+| Security tests (malicious lists/imports, message boundaries, injection) | ✅ `tests/security`: every message method from every sender kind, hostile lists, backups and configs, unsafe URLs, manifest least privilege, a scan for unsafe DOM calls |
+| Regression suite | ✅ `tests/regression`: every fixed bug with the test that guards it |
+| Performance report | ✅ `docs/PERFORMANCE.md`, with engine gates in every test run |
+| Complete documentation set (user guide, privacy, security, filter syntax, API, troubleshooting) | ✅ See the README's documentation table |
+| Licence audit and third-party notices | ✅ `docs/LICENSE_AUDIT.md`; the licence test finds shipped packages by itself |
+| Versioned release packages per browser | ✅ `pnpm release` or a `v*` tag: Chromium zip, Firefox zip (signed by AMO when keys are set), Chromium Full policy package, CLI, checksums. Reproducible |
+| Changelog | ✅ `CHANGELOG.md` |
 
 ## 10. Later (after v1)
 
 | Feature | Status |
 |---|---|
 | Local API (a helper app so scripts on your computer can control NoAd) | ⏳ |
-| Signed Firefox build (permanent install on normal Firefox) | ⏳ when there are users |
+| Signed Firefox build (permanent install on normal Firefox) | ⏳ The release workflow can sign through AMO (unlisted) once API keys are set; 1.0.0 is unsigned |
 | Logger in a browser side panel | ⏳ |
 | Store listings (Chrome Web Store, Firefox Add-ons, Edge Add-ons) | ⏳ |
 
