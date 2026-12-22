@@ -23,12 +23,12 @@ export function markReady(): void {
 
 /** Applies the stored theme before first render, then mounts the page. */
 export async function mount(node: ReactNode): Promise<void> {
-  setTheme('system');
+  setTheme('dark'); // the default, until the stored preference arrives
   try {
     const { config } = await rpc.call('config.get');
     setTheme(config.ui.theme);
   } catch {
-    // Background unavailable: keep the system theme; the page shows its own error state.
+    // Background unavailable: keep the default (dark) theme; the page shows its own error state.
   }
   const root = document.getElementById('root');
   if (!root) throw new Error('missing #root');

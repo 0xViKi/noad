@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV10Schema,
+  ConfigV11Schema,
   defaultPrivacySettings,
   defaultNotificationPrefs,
   defaultReaderSettings,
@@ -16,6 +16,7 @@ import {
   MAX_SITE_POLICIES,
   coversHost,
   defaultSitePolicy,
+  type SitePolicy,
   isDefaultSitePolicy,
   type SitePolicyPatch,
   DEFAULT_MODE,
@@ -101,6 +102,18 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
     describe: 'Add list recommendations: off (opt-in).',
     migrate: (input) => ({ ...input, schemaVersion: 10, recommendations: { enabled: false } }),
   },
+  {
+    from: 10,
+    describe: 'Dark becomes the default theme: "system" (the old default) changes to "dark".',
+    migrate: (input) => {
+      const ui = input['ui'] as { theme?: unknown } | undefined;
+      return {
+        ...input,
+        schemaVersion: 11,
+        ...(ui && ui.theme === 'system' ? { ui: { ...ui, theme: 'dark' } } : {}),
+      };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -112,7 +125,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV10Schema,
+    schema: ConfigV11Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -158,7 +171,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV10Schema,
+      schema: opts.schema ?? ConfigV11Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -355,7 +368,10 @@ export class ConfigRepository {
       const sites = [...(current.protection.sites ?? [])];
       const i = sites.findIndex((p) => p.host === host);
       const before = i >= 0 ? sites[i]! : defaultSitePolicy(host);
-      const next = { ...before, ...stripUndefined(patch) };
+      const { mode, ...rest } = patch;
+      const next: SitePolicy = { ...before, ...stripUndefined(rest) };
+      if (mode === null) delete next.mode;
+      else if (mode !== undefined) next.mode = mode;
       if (i >= 0) sites.splice(i, 1);
       if (!isDefaultSitePolicy(next)) {
         if (sites.length >= MAX_SITE_POLICIES) {

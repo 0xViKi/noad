@@ -62,3 +62,64 @@
     linear-gradient(90deg, color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
 }
+
+/* Motion: short, purposeful, and off with reduced motion (see the base layer). */
+@keyframes noad-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes noad-flash {
+  from {
+    background-color: color-mix(in srgb, var(--noad-volt) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes noad-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes noad-draw {
+  from {
+    stroke-dasharray: 0 10000;
+  }
+}
+@utility animate-rise {
+  animation: noad-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@utility animate-flash {
+  animation: noad-flash 1.2s ease-out both;
+}
+@utility animate-ping-soft {
+  animation: noad-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.noad-ring-seg {
+  transition: stroke-dasharray 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: noad-draw 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* Interactive lift for cards and chips. */
+@utility lift {
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+}

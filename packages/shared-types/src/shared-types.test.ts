@@ -7,7 +7,7 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV10Schema,
+  ConfigV11Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
@@ -22,27 +22,27 @@ import {
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV10Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV11Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV10Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
   });
 
   it('bounds Reader view preferences', () => {
     const bad = defaultConfig();
     bad.reader.defaults.fontSize = 80;
-    expect(v.safeParse(ConfigV10Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
     const site = defaultConfig();
     site.reader.sites.push({ host: 'Not A Host', auto: true });
-    expect(v.safeParse(ConfigV10Schema, site).success).toBe(false);
+    expect(v.safeParse(ConfigV11Schema, site).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV10Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV11Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {

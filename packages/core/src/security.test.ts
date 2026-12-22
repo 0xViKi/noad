@@ -6,7 +6,15 @@ import { distinguishedName, SecurityService, tlsFromSecurityInfo } from './secur
 
 const counts = { ads: 2, trackers: 3, threats: 0, other: 0 };
 const summary = (): Promise<StatsSummary> =>
-  Promise.resolve({ page: counts, today: counts, total: counts, since: 0, last7: [], topDomain: null });
+  Promise.resolve({
+    page: counts,
+    recent: [],
+    today: counts,
+    total: counts,
+    since: 0,
+    last7: [],
+    topDomain: null,
+  });
 
 const facts = (over: Partial<SecurityFacts> = {}): SecurityFacts => ({
   forms: [],

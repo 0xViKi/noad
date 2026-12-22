@@ -57,7 +57,7 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['valibot', 'LICENSE.md', '@noad/shared-types'],
   ['@fontsource-variable/inter', 'LICENSE'],
   ['@fontsource-variable/jetbrains-mono', 'LICENSE'],
-  ['@fontsource/chakra-petch', 'LICENSE'],
+  ['@fontsource-variable/space-grotesk', 'LICENSE'],
   ['tailwindcss', 'LICENSE'],
   ['@mozilla/readability', 'LICENSE.md', '@noad/reader-mode'],
   // CodeMirror 6 (Dashboard → Rules editor) and its dependencies.

@@ -204,3 +204,28 @@ describe('modifiers', () => {
     expect(e.match(req('https://ads.example/x.js')).action).toBe('block');
   });
 });
+
+describe('lists left out of one decision (a site mode)', () => {
+  const parse = (text: string, listId: string) =>
+    parseList(text, { listId, layer: 'subscription', env }).network;
+  const e = new FilterEngine([
+    ...parse('||ads.example^\n||cdn.example^$removeparam=utm_x', 'base'),
+    ...parse('||tracker.example^\n@@||ads.example/ok.js', 'strong-only'),
+  ]);
+
+  it('ignores the rules of skipped lists, blocks and exceptions alike', () => {
+    expect(e.match(req('https://tracker.example/t.js')).action).toBe('block');
+    expect(e.match(req('https://tracker.example/t.js'), new Set(['strong-only'])).action).toBe('none');
+    expect(e.match(req('https://ads.example/ok.js')).action).toBe('allow');
+    expect(e.match(req('https://ads.example/ok.js'), new Set(['strong-only'])).action).toBe('block');
+    // An unknown list name changes nothing; the next call sees every list again.
+    expect(e.match(req('https://tracker.example/t.js'), new Set(['nope'])).action).toBe('block');
+    expect(e.match(req('https://tracker.example/t.js')).action).toBe('block');
+  });
+
+  it('applies to $removeparam too', () => {
+    const r = req('https://cdn.example/a?utm_x=1', 'document');
+    expect(e.removeParams(r)?.names).toEqual(['utm_x']);
+    expect(e.removeParams(r, new Set(['base']))).toBeNull();
+  });
+});

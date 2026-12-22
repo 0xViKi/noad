@@ -45,6 +45,8 @@ import { type SimulateRules, simulateRequest } from './simulate.ts';
 export const ONBOARDING_PAGE = 'onboarding.html';
 
 export interface BackgroundDeps {
+  /** Receives the activity log once it exists (events the caller watches itself). */
+  onActivity?: (log: ActivityLog) => void;
   api: ExtensionApi;
   target: BuildTarget;
   config: ConfigRepository;
@@ -213,7 +215,10 @@ export function createRpcHandlers(
     'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
     'cosmetic.generic': ({ keys }, ctx) => deps.cosmetics?.generic(ctx, keys) ?? { injected: 0 },
     // Probed on every call: permissions can change at any time from browser UI.
-    'capabilities.get': () => probeCapabilities({ api, target, env }),
+    'capabilities.get': () => {
+      deps.cosmetics?.recheckUserScripts();
+      return probeCapabilities({ api, target, env });
+    },
     'config.get': async () => {
       const { config: current, diagnostics } = await config.load();
       return { config: current, diagnostics };
@@ -480,6 +485,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     ...(deps.now ? { now: deps.now } : {}),
     onEntry: (e) => void notifier.maybeNotify(e).catch(() => undefined),
   });
+  deps.onActivity?.(activity);
   // Settings repaired at load (damaged or unreadable data).
   void deps.config
     .load()

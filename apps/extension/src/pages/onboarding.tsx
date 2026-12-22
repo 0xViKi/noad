@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ThemePreference } from '@noad/shared-types';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { BRAND } from '@noad/shared-types';
-import { Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
+import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
 import { mount, setTheme } from './shared/bootstrap.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
@@ -69,11 +69,36 @@ function SiteAccessStep({ onChange }: { onChange: () => void }) {
 function UserScriptsStep({ onChange }: { onChange: () => void }) {
   const [caps, refresh] = useRpcQuery('capabilities.get');
   const [message, setMessage] = useState<string | null>(null);
+  // The browser told this page that user scripts work, while the background
+  // still reports them off (some Chromium browsers apply the switch only
+  // after the extension restarts).
+  const [stale, setStale] = useState(false);
   if (caps.status !== 'ready') return null;
   const entry = caps.data.entries.find((e) => e.id === 'userScripts');
   if (entry === undefined || entry.level === 'not-requested') return null;
   const on = entry.level === 'full';
   const firefox = caps.data.target === 'firefox';
+
+  async function checkAgain() {
+    refresh();
+    onChange();
+    let here = false;
+    try {
+      const us = (api as unknown as { userScripts?: { getScripts?: () => Promise<unknown> } }).userScripts;
+      if (typeof us?.getScripts === 'function') {
+        await us.getScripts();
+        here = true;
+      }
+    } catch {
+      here = false;
+    }
+    setStale(here && !on);
+    setMessage(
+      here
+        ? null
+        : 'The browser still reports user scripts as not allowed. Check that "Allow User Scripts" is on for NoAd (in some browsers it also needs Developer mode on), then check again.',
+    );
+  }
 
   async function allow() {
     try {
@@ -111,8 +136,13 @@ function UserScriptsStep({ onChange }: { onChange: () => void }) {
             </Button>
           )}
           {!on && !firefox && (
-            <Button variant="secondary" onClick={refresh}>
+            <Button variant="secondary" onClick={() => void checkAgain()} data-testid="user-scripts-check">
               Check again
+            </Button>
+          )}
+          {!on && stale && (
+            <Button onClick={() => api.runtime.reload?.()} data-testid="user-scripts-reload">
+              Reload NoAd
             </Button>
           )}
           <span className="text-text flex items-center gap-2" data-testid="user-scripts-state">
@@ -124,6 +154,12 @@ function UserScriptsStep({ onChange }: { onChange: () => void }) {
                 : 'Not allowed'}
           </span>
         </div>
+        {!on && stale && (
+          <p className="text-muted text-xs" data-testid="user-scripts-stale">
+            The browser allows user scripts, but NoAd&apos;s background has not seen the change yet. Reload
+            NoAd to apply it. This page closes; open it again from the dashboard.
+          </p>
+        )}
         {message !== null && <p className="text-muted text-xs">{message}</p>}
       </div>
     </Panel>
@@ -141,7 +177,7 @@ function AppearanceStep() {
   return (
     <Panel title="3 · Appearance">
       <div role="radiogroup" aria-label="Theme" className="flex gap-2">
-        {(['system', 'dark', 'light'] as const).map((t) => (
+        {(['dark', 'light', 'system'] as const).map((t) => (
           <Button
             key={t}
             role="radio"
@@ -229,9 +265,13 @@ function Onboarding() {
           {caps.status === 'ready' && (
             <>
               <p className="text-muted text-sm">
-                Measured live in {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''} at{' '}
-                {new Date(caps.data.generatedAt).toLocaleString()}. “Not yet requested” means this build
-                doesn’t ask for that permission because the feature isn’t implemented yet.
+                Measured live in {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''}
+                {caps.data.browser.engineVersion !== null &&
+                caps.data.browser.engineVersion !== caps.data.browser.majorVersion
+                  ? ` (Chromium ${caps.data.browser.engineVersion})`
+                  : ''}{' '}
+                at {new Date(caps.data.generatedAt).toLocaleString()}. “Not used” means this build does not
+                ask for that permission: NoAd does the job another way, or does not need it.
               </p>
               <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
                 <Panel title="Capabilities">
@@ -244,6 +284,7 @@ function Onboarding() {
             </>
           )}
         </section>
+        <BrandFooter version={api.runtime.getManifest().version} className="mt-4" />
       </main>
     </div>
   );

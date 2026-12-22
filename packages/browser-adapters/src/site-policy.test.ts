@@ -1,4 +1,5 @@
 import { defaultSitePolicy, type SitePolicy, sitePolicyFor } from '@noad/shared-types';
+import type { DnrRule } from '@noad/rule-compiler';
 import { describe, expect, it } from 'vitest';
 import {
   ALLOWLIST_ONLY_RULE_ID,
@@ -10,6 +11,9 @@ import {
   siteBlockFor,
   siteRuleInfo,
   siteRules,
+  siteModeRules,
+  isTopFrameQuirk,
+  MODE_RULE_ID_BASE,
 } from './site-policy.ts';
 
 const site = (host: string, p: Partial<SitePolicy>): SitePolicy => ({ ...defaultSitePolicy(host), ...p });
@@ -133,5 +137,70 @@ describe('site policies', () => {
       action: { type: 'block' },
       condition: { domainType: 'thirdParty', excludedRequestDomains: ['cdn.test'] },
     });
+  });
+});
+
+describe('site modes on Chromium Standard (Aggressive rules)', () => {
+  const cond = (r: DnrRule) => r.condition;
+
+  it('leaves the static ruleset in charge while no site has a mode', () => {
+    expect(
+      siteModeRules({ mode: 'aggressive', sites: [site('a.test', { images: true })] }, 'top'),
+    ).toBeNull();
+  });
+
+  it('global Aggressive: blocks third-party scripts and frames except on sites set lower', () => {
+    const rules = siteModeRules(
+      {
+        mode: 'aggressive',
+        sites: [site('calm.test', { mode: 'medium' }), site('x.calm.test', { mode: 'aggressive' })],
+      },
+      'top',
+    )!;
+    expect(rules.map((r) => r.id)).toEqual([0, 1, 2, 3].map((i) => MODE_RULE_ID_BASE + i));
+    expect(cond(rules[0]!)).toEqual({
+      excludedTopDomains: ['calm.test'],
+      domainType: 'thirdParty',
+      resourceTypes: ['script'],
+    });
+    expect(cond(rules[1]!)).toMatchObject({ resourceTypes: ['sub_frame'] });
+    // A subdomain set back to Aggressive under a calmer site.
+    expect(cond(rules[2]!)).toEqual({
+      topDomains: ['x.calm.test'],
+      domainType: 'thirdParty',
+      resourceTypes: ['script'],
+    });
+  });
+
+  it('global Medium: blocks them only on sites set to Aggressive, minus their own exceptions', () => {
+    const rules = siteModeRules(
+      {
+        mode: 'medium',
+        sites: [site('hard.test', { mode: 'aggressive' }), site('ok.hard.test', { mode: 'light' })],
+      },
+      'initiator',
+    )!;
+    expect(rules).toHaveLength(2);
+    expect(cond(rules[0]!)).toEqual({
+      initiatorDomains: ['hard.test'],
+      excludedInitiatorDomains: ['ok.hard.test'],
+      domainType: 'thirdParty',
+      resourceTypes: ['script'],
+    });
+    expect(siteModeRules({ mode: 'medium', sites: [site('a.test', { mode: 'light' })] }, 'top')).toEqual([]);
+  });
+});
+
+describe('top-frame quirk', () => {
+  it('recognises a page in a tab reported as a frame', () => {
+    expect(isTopFrameQuirk({ type: 'sub_frame', frameId: 0, tabId: 4 })).toBe(true);
+    expect(isTopFrameQuirk({ type: 'sub_frame', frameId: 12, tabId: 4 })).toBe(false);
+    expect(isTopFrameQuirk({ type: 'main_frame', frameId: 0, tabId: 4 })).toBe(false);
+    expect(isTopFrameQuirk({ type: 'sub_frame', frameId: 0, tabId: -1 })).toBe(false);
+  });
+
+  it('drops the frame rules, keeps the script rules', () => {
+    const rules = siteModeRules({ mode: 'aggressive' }, 'top', { noFrames: true })!;
+    expect(rules.map((r) => r.condition.resourceTypes)).toEqual([['script']]);
   });
 });

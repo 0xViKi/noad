@@ -74,7 +74,7 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
 };
 
 export const FONTS = {
-  display: "'Chakra Petch', 'Inter Variable', system-ui, sans-serif",
+  display: "'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif",
   body: "'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",
   mono: "'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
 };

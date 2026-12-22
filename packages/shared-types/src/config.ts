@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 10;
+export const CONFIG_SCHEMA_VERSION = 11;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -136,6 +136,12 @@ export const SitePolicySchema = v.strictObject({
    * are kept for when the profile is removed). The denylist stays per site.
    */
   profile: v.optional(SiteProfileIdSchema),
+  /**
+   * The site's own protection mode; absent: the global mode. Fully applied by
+   * the engine backends (Firefox, Chromium Full); on Chromium Standard only
+   * to cosmetic filtering, scriptlets and the Aggressive-mode rules.
+   */
+  mode: v.optional(ProtectionMode),
 });
 export type SitePolicy = v.InferOutput<typeof SitePolicySchema>;
 
@@ -362,7 +368,13 @@ export const ConfigV10Schema = v.strictObject({
   recommendations: RecommendationPrefsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV10Schema>;
+/** Version 11 changes no shape: the stored "system" theme became "dark" (the new default). */
+export const ConfigV11Schema = v.strictObject({
+  ...ConfigV10Schema.entries,
+  schemaVersion: v.literal(11),
+});
+
+export type Config = v.InferOutput<typeof ConfigV11Schema>;
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -416,9 +428,9 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     onboarding: { completedAt: null },
-    ui: { theme: 'system', mode: 'simple' },
+    ui: { theme: 'dark', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
     protection: {
@@ -488,6 +500,8 @@ export const SitePolicyPatchSchema = v.partial(
     thirdParty: v.boolean(),
     cosmetic: v.boolean(),
     deny: v.boolean(),
+    /** Null: follow the global mode again. */
+    mode: v.nullable(ProtectionMode),
   }),
 );
 export type SitePolicyPatch = v.InferOutput<typeof SitePolicyPatchSchema>;
@@ -509,8 +523,48 @@ export function sitePolicyFor(sites: readonly SitePolicy[] | undefined, hostname
 /** True if a policy changes nothing (it can be dropped). */
 export function isDefaultSitePolicy(p: SitePolicy): boolean {
   return (
-    !p.scripts && !p.images && !p.frames && !p.thirdParty && p.cosmetic && !p.deny && p.profile === undefined
+    !p.scripts &&
+    !p.images &&
+    !p.frames &&
+    !p.thirdParty &&
+    p.cosmetic &&
+    !p.deny &&
+    p.profile === undefined &&
+    p.mode === undefined
   );
+}
+
+const MODE_RANK = new Map<ProtectionMode, number>(MODES.map((m, i) => [m, i]));
+
+/** The protection mode for pages on `hostname`: its site's own, else the global one. */
+export function modeForSite(
+  settings: { mode: ProtectionMode; sites?: readonly SitePolicy[] | undefined },
+  hostname: string | null,
+): ProtectionMode {
+  if (hostname === null) return settings.mode;
+  return sitePolicyFor(settings.sites, hostname)?.mode ?? settings.mode;
+}
+
+/** The weakest mode in use: the global one or any site's. */
+export function lowestMode(settings: {
+  mode: ProtectionMode;
+  sites?: readonly SitePolicy[] | undefined;
+}): ProtectionMode {
+  let best = settings.mode;
+  for (const p of settings.sites ?? [])
+    if (p.mode !== undefined && (MODE_RANK.get(p.mode) ?? 0) < (MODE_RANK.get(best) ?? 0)) best = p.mode;
+  return best;
+}
+
+/** The strongest mode in use: the global one or any site's. */
+export function highestMode(settings: {
+  mode: ProtectionMode;
+  sites?: readonly SitePolicy[] | undefined;
+}): ProtectionMode {
+  let best = settings.mode;
+  for (const p of settings.sites ?? [])
+    if (p.mode !== undefined && (MODE_RANK.get(p.mode) ?? 0) > (MODE_RANK.get(best) ?? 0)) best = p.mode;
+  return best;
 }
 
 /** Site policies with their site profiles applied (what the backends enforce). */

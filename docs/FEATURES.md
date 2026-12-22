@@ -21,7 +21,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Firefox build (temporary add-on or Developer Edition/Nightly/ESR) | ✅ passes Mozilla's linter; blocking, modes, pause and statistics tested in Firefox 162 |
 | Setup page opens automatically on first install | ✅ |
 | "Grant access to all sites" button (optional permission) | ✅ |
-| Theme: System / Dark / Light, saved | ✅ |
+| Theme: Dark (default) / Light / System, saved | ✅ |
 | "Finish setup", saved | ✅ |
 | Live browser capability report (what this browser can and can't do) | ✅ |
 | Live rule-budget table (Chromium's real blocking-rule limits) | ✅ |
@@ -111,6 +111,11 @@ Every feature, including the small ones, with its status. It is updated as each 
 | CNAME uncloaking (catch trackers disguised as first-party) | ✅ Firefox, P5.5c: off by default; switch in Dashboard → DNS. A request no rule matched is matched again under its host's canonical name when that name is on another site; answers kept 10 minutes. The logger notes "CNAME: a → b". ❌ Chromium (no DNS API) |
 | Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | ✅ P5.5a. Popup ("Site settings") and Dashboard → Sites. A setting covers the site and its subdomains; the most specific listed site applies. "Block scripts" also stops inline scripts (a page CSP). Site settings come before every list and rule; a paused site gets nothing. Chromium Standard: DNR rules at the top-level site (`topDomains`); a Chromium too old for that uses the requesting frame instead, and NoAd says so |
 | Per-site allowlist and denylist | ✅ Allowlist = paused sites. Denylist blocks a site as a page and wherever other pages load it (a page opens NoAd's blocked page) |
+| Per-site protection mode | ✅ (after 1.0.0) Popup → Mode → All sites / This site; Dashboard → Sites. Firefox and Chromium Full: the engine loads the lists of the strongest mode in use and leaves out, per page, the lists above the site's mode (the Full DNR backstop runs the weakest mode in use). Chromium Standard: ⚠️ partial — the site's mode sets element hiding, scriptlets and the Aggressive third-party script and frame block (dynamic rules); network lists follow the global mode, as DNR cannot switch a ruleset on for one site |
+| Popup live feed (latest 5 blocks on the page) | ✅ (after 1.0.0) Memory only. Chromium Standard: ⚠️ category in place of the domain (the browser does not report it) |
+| Popup quick chips: Pause 1 h, Block scripts, Reader view, Hide an element | ✅ (after 1.0.0) |
+| Dashboard Overview band: status, mode, today by category (ring), 7 days | ✅ (after 1.0.0) |
+| Author credit (0xViKi) in the dashboard and setup footers | ✅ (after 1.0.0) |
 | Temporary per-site exceptions with expiry | ✅ "Pause for 1 hour" in the popup; any length from 1 minute to 30 days through RPC. An alarm ends the pause on time, also after a restart |
 | Reset a site to defaults | ✅ Removes the site's settings and its pause (subdomain entries stay) |
 | Custom and Allowlist-only modes | ✅ P5.5b. Custom: a protection profile with your own list choice. Allowlist-only (Dashboard → Profiles): blocks every third-party request except to trusted hosts you list (subdomains included); first-party requests follow your lists; paused sites are not affected. It comes before list exceptions, so trust a host instead of writing `@@` rules for it |

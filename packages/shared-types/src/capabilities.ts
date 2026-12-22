@@ -66,6 +66,12 @@ export interface BrowserInfo {
   name: string;
   /** Major version, or null if unknown. */
   majorVersion: number | null;
+  /**
+   * Major version of the browser engine (Chromium or Gecko): what API
+   * availability depends on. Differs from `majorVersion` in browsers with
+   * their own numbering (Vivaldi 7 runs Chromium 13x, Opera 11x Chromium 13x).
+   */
+  engineVersion: number | null;
 }
 
 export interface CapabilityReport {

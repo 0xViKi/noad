@@ -24,6 +24,8 @@ import {
   type ProtectionSettings,
   type RuleBudget,
   sitePolicyFor,
+  modeForSite,
+  type ProtectionMode,
   type NetworkRule,
 } from '@noad/shared-types';
 import { USER_SCRIPT_PREFIX, type UserScriptStatus, UserScriptSync } from './user-scripts.ts';
@@ -42,6 +44,18 @@ interface ScriptingApi {
     world?: 'MAIN' | 'ISOLATED';
     injectImmediately?: boolean;
   }): Promise<unknown>;
+}
+
+/**
+ * The browser's error for a frame or tab that went away between the request
+ * and the injection (the user navigated, the frame was removed). Normal on
+ * busy pages; not a failure.
+ */
+export function isGoneTarget(error: unknown): boolean {
+  const m = error instanceof Error ? error.message : String(error);
+  return /^(Frame with ID \d+ was removed|No tab with id|No frame with id|Tab \d+ was (removed|closed))/i.test(
+    m,
+  );
 }
 
 export type FrameTarget = { tabId: number; frameId: number; url: string; tabUrl?: string | undefined };
@@ -103,6 +117,10 @@ export class CosmeticService {
       this.#ids = ids;
       this.#index = null;
     }
+    if (lists !== this.#lists) {
+      this.#lists = lists;
+      this.#modeIndexes.clear();
+    }
     this.#configured();
     this.#warm();
   }
@@ -121,7 +139,14 @@ export class CosmeticService {
     // Sites with cosmetic filtering off get no scriptlets either. A subdomain
     // listed with it back on is excluded with its parent here (an edge case:
     // it still gets scriptlets through the later injection path).
-    const off = [...s.pausedSites, ...(s.sites ?? []).filter((p) => !p.cosmetic).map((p) => p.host)];
+    // Sites with a mode of their own get their scriptlets when a frame commits,
+    // from their mode's lists (registrations follow the global mode).
+    const off = [
+      ...s.pausedSites,
+      ...(s.sites ?? [])
+        .filter((p) => !p.cosmetic || (p.mode !== undefined && p.mode !== s.mode))
+        .map((p) => p.host),
+    ];
     const paused = off.join('\n');
     const f = this.#userScriptsFor;
     if (f !== null && f.index === index && f.paused === paused) return;
@@ -143,6 +168,7 @@ export class CosmeticService {
   /** New versions of these lists are active: reload their bundles. */
   invalidate(ids: readonly string[]): void {
     for (const id of ids) this.#bundles.delete(id);
+    this.#modeIndexes.clear();
     if (ids.some((id) => this.#ids.includes(id))) {
       this.#index = null;
       this.#warm();
@@ -196,13 +222,32 @@ export class CosmeticService {
     return this.#index;
   }
 
+  #lists: ListSelection = DEFAULT_SELECTION;
+  /** Indexes of site modes other than the global one, built when a page needs one. */
+  readonly #modeIndexes = new Map<ProtectionMode, Promise<CosmeticIndex>>();
+
+  /** The index for pages in `mode`: the global one, or a site mode's. */
+  #indexFor(mode: ProtectionMode): Promise<CosmeticIndex> {
+    if (this.#settings === null || mode === this.#settings.mode) return this.index();
+    let p = this.#modeIndexes.get(mode);
+    if (p === undefined) {
+      const ids = engineListIds(mode, this.#lists);
+      p = Promise.allSettled(ids.map((id) => this.#bundle(id))).then(
+        (results) => new CosmeticIndex(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))),
+      );
+      this.#modeIndexes.set(mode, p);
+      p.catch(() => this.#modeIndexes.delete(mode));
+    }
+    return p;
+  }
+
   /** Top-level page address per tab, from navigations (frames' pause check). */
   readonly #tabUrls = new Map<number, string>();
 
   /** Null when cosmetic filtering is off for this frame (protection off, site paused, not a web page). */
   async #context(
     ctx: RpcCallContext | FrameTarget,
-  ): Promise<{ tabId: number; frameId: number; url: string; host: string } | null> {
+  ): Promise<{ tabId: number; frameId: number; url: string; host: string; mode: ProtectionMode } | null> {
     await this.#ready;
     const s = this.#settings;
     const host = hostnameOf(ctx.url);
@@ -215,7 +260,7 @@ export class CosmeticService {
     const top = hostnameOf(tabUrl) ?? (ctx.frameId === 0 ? host : null);
     if (top !== null && isSitePaused(s.pausedSites, top)) return null;
     if (top !== null && sitePolicyFor(s.sites, top)?.cosmetic === false) return null;
-    return { tabId: ctx.tabId, frameId: ctx.frameId ?? 0, url: ctx.url, host };
+    return { tabId: ctx.tabId, frameId: ctx.frameId ?? 0, url: ctx.url, host, mode: modeForSite(s, top) };
   }
 
   #scripting(): ScriptingApi {
@@ -224,9 +269,18 @@ export class CosmeticService {
     return scripting;
   }
 
-  async #insert(tabId: number, frameId: number, css: string): Promise<void> {
-    if (css === '') return;
-    await this.#scripting().insertCSS({ target: { tabId, frameIds: [frameId] }, css, origin: 'USER' });
+  /** Inserts `css` into the frame. False: the frame or its tab is gone (navigated away, closed). */
+  async #insert(tabId: number, frameId: number, css: string): Promise<boolean> {
+    if (css === '') return true;
+    return this.#scripting()
+      .insertCSS({ target: { tabId, frameIds: [frameId] }, css, origin: 'USER' })
+      .then(
+        () => true,
+        (error: unknown) => {
+          if (isGoneTarget(error)) return false;
+          throw error;
+        },
+      );
   }
 
   /**
@@ -242,7 +296,7 @@ export class CosmeticService {
     this.#userScripts.probe();
     // Calls registered as user scripts already ran, at document start.
     const covered = this.#userScripts.covered(c.host);
-    const calls = (await this.index())
+    const calls = (await this.#indexFor(c.mode))
       .page(c.url, c.host)
       .scriptlets.filter((call) => !covered.has(JSON.stringify(call)));
     if (calls.length === 0) return 0;
@@ -281,7 +335,9 @@ export class CosmeticService {
       }
       pending.push(scripting.executeScript({ target, files: [...w.files], world, injectImmediately: true }));
     }
-    await Promise.all(pending);
+    // A frame removed meanwhile needs nothing more.
+    const results = await Promise.allSettled(pending);
+    for (const r of results) if (r.status === 'rejected' && !isGoneTarget(r.reason)) throw r.reason;
     return calls.length;
   }
 
@@ -292,7 +348,12 @@ export class CosmeticService {
   async htmlFilters(target: FrameTarget): Promise<HtmlFilter[]> {
     const c = await this.#context(target);
     if (c === null) return [];
-    return (await this.index()).html(c.url, c.host);
+    return (await this.#indexFor(c.mode)).html(c.url, c.host);
+  }
+
+  /** The user may just have allowed user scripts: register now rather than at the next page load. */
+  recheckUserScripts(): void {
+    this.#userScripts.probe(Date.now(), true);
   }
 
   forgetTab(tabId: number): void {
@@ -303,7 +364,7 @@ export class CosmeticService {
   async frame(ctx: RpcCallContext): Promise<FrameCosmetics | null> {
     const c = await this.#context(ctx);
     if (c === null) return null;
-    const page = (await this.index()).page(c.url, c.host);
+    const page = (await this.#indexFor(c.mode)).page(c.url, c.host);
     const token = randomToken();
     let css = hideCss(page.hide);
     for (const [sel, decls] of page.styles) css += `${sel}{${decls}}\n`;
@@ -313,8 +374,8 @@ export class CosmeticService {
         if (f.action.type === 'style') css += `[${token}-${i}]{${f.action.decls}}\n`;
       });
     }
-    await this.#insert(c.tabId, c.frameId, css);
-    const mode = this.#settings?.mode;
+    if (!(await this.#insert(c.tabId, c.frameId, css))) return null;
+    const mode = c.mode;
     return {
       token,
       procedural: page.procedural,
@@ -327,8 +388,8 @@ export class CosmeticService {
   async generic(ctx: RpcCallContext, keys: readonly string[]): Promise<{ injected: number }> {
     const c = await this.#context(ctx);
     if (c === null) return { injected: 0 };
-    const selectors = (await this.index()).generic(c.url, c.host, keys);
-    await this.#insert(c.tabId, c.frameId, hideCss(selectors));
+    const selectors = (await this.#indexFor(c.mode)).generic(c.url, c.host, keys);
+    if (!(await this.#insert(c.tabId, c.frameId, hideCss(selectors)))) return { injected: 0 };
     return { injected: selectors.length };
   }
 }

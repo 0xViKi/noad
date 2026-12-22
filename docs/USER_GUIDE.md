@@ -47,9 +47,19 @@ browser lets NoAd do.
   - Strong: Medium, plus annoyances, cookie notices and badware domains.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
-- **This site**: pause NoAd on the site (for good or for 1 hour), and the site's settings.
+  - **All sites / This site**: choose **This site** to give the site its own mode (it covers the
+    site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
+    sites with their own mode.
+  - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
+    element hiding, scriptlets and the Aggressive third-party block; network filter lists follow
+    the mode for all sites, because the browser cannot turn a list on for one site only.
+- **This site**: pause NoAd on the site, and the site's settings.
+- **Quick chips**: **Pause 1 h**, **Block scripts** (on this site; press again to undo),
+  **Reader view** and **Hide an element** (element picker).
 - **Blocked on this page** and the 7-day statistics.
-- **Hide an element** (element picker) and **Reader view**.
+- **Live**: the latest 5 blocks on this page, newest first, with the list that blocked each and its
+  age. Kept in memory only. On Chromium Standard the browser does not tell NoAd the blocked
+  address, so a row shows the category (Ads, Trackers…) in place of the domain.
 - **Privacy & security**: the site's grade and any warnings.
 - **This site may be broken**: shown when NoAd sees signs (an anti-adblock message, many blocked
   first-party requests, quick reloads). Its button pauses NoAd on the site.
@@ -62,7 +72,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
 |---|---|
-| Overview | Totals, current mode, capability status, recent activity; **Clear statistics** |
+| Overview | Status and mode; today's blocks as a ring by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
 | Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph |
 | Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
@@ -76,14 +86,19 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Performance | Engine, page and start-up timings, measured on your device |
 | Activity | List updates, threats, risky downloads, setting changes |
 | Import/Export | NoAd backups, restore points, export of single parts |
-| Settings | Theme, dashboard view, statistics retention, notifications, list recommendations |
+| Settings | Theme (Dark by default; Light or System), dashboard view, statistics retention, notifications, list recommendations |
 | Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
 
 ## 5. Common tasks
 
+### Use a different mode on one site
+
+Popup → Mode → **This site**, then choose the mode. Use a lower mode on a site that breaks, or
+Aggressive on a site that shows too much. Dashboard → Sites → **Edit** shows and changes it.
+
 ### Stop NoAd on one site
 
-Popup → **Pause NoAd on this site** (or **Pause for 1 hour**). `Alt+Shift+O` does the same. Paused
+Popup → **Pause NoAd on this site** (or the **Pause 1 h** chip). `Alt+Shift+O` does the same. Paused
 sites are listed in Sites.
 
 ### Hide something NoAd missed

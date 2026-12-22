@@ -4,6 +4,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
+  MODES,
+  type ProtectionMode,
   type ProtectionState,
   type SitePolicy,
   type SiteProfile,
@@ -11,7 +13,7 @@ import {
   defaultSitePolicy,
   hostnameFromInput,
 } from '@noad/shared-types';
-import { Button, Panel, PowerSwitch } from '@noad/ui-components';
+import { Button, MODE_INFO, Panel, PowerSwitch } from '@noad/ui-components';
 import { ProfilePicker, SITE_SETTINGS, SiteSwitches, scopeNote, untilText } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
 
@@ -26,7 +28,48 @@ function summary(p: SitePolicy): string {
   const parts = SITE_SETTINGS.filter((s) => (s.blocks ? p[s.key] : !p[s.key])).map((s) =>
     s.blocks ? s.label.replace(/^Block /, '') : 'no cosmetic filtering',
   );
-  return parts.length > 0 ? `Blocks ${parts.join(', ')}`.replace('Blocks no cosmetic', 'No cosmetic') : '';
+  const blocks =
+    parts.length > 0 ? `Blocks ${parts.join(', ')}`.replace('Blocks no cosmetic', 'No cosmetic') : '';
+  const mode = p.mode === undefined ? '' : `Mode: ${MODE_INFO[p.mode].label}`;
+  return [mode, blocks].filter(Boolean).join(' · ');
+}
+
+/** A site's own protection mode, or the global one. */
+function SiteModePicker({
+  policy,
+  busy,
+  onChange,
+}: {
+  policy: SitePolicy;
+  busy: boolean;
+  onChange: (patch: SitePolicyPatch) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3" data-testid="dash-site-mode">
+      <span>
+        <span className="text-text block text-sm">Protection mode</span>
+        <span className="text-muted block text-xs">
+          This site and its subdomains. On Chromium Standard it changes element hiding, scriptlets and the
+          Aggressive third-party block; network lists follow the global mode.
+        </span>
+      </span>
+      <select
+        className="border-line bg-surface2 text-text border px-2 py-1 text-sm"
+        disabled={busy}
+        value={policy.mode ?? ''}
+        onChange={(e) =>
+          onChange({ mode: e.target.value === '' ? null : (e.target.value as ProtectionMode) })
+        }
+      >
+        <option value="">Global mode</option>
+        {MODES.map((m) => (
+          <option key={m} value={m}>
+            {MODE_INFO[m].label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 function AddSite({
@@ -113,6 +156,7 @@ function SiteEditor({
         onAssign={onAssign}
         testId="dash-site-profile"
       />
+      <SiteModePicker policy={policy} busy={busy} onChange={onChange} />
       <SiteSwitches
         policy={profile ? { ...policy, ...profile.settings } : policy}
         disabled={busy || profile !== undefined}

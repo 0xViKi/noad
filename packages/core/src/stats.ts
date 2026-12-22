@@ -1,5 +1,6 @@
 import type { KeyValueArea } from '@noad/browser-adapters';
 import {
+  RECENT_BLOCKS_PER_TAB,
   STATS_DOMAINS_PER_DAY,
   STATS_MAX_BYTES,
   STATS_RETENTION_DAYS,
@@ -16,6 +17,7 @@ import {
   type TrackerGraph,
   type StatsStore,
   type StatsSummary,
+  type RecentBlock,
 } from '@noad/shared-types';
 
 export const STATS_KEY = 'stats';
@@ -118,6 +120,8 @@ export class StatsRecorder {
   readonly #ready: Promise<void>;
   #store: StatsStore | null = null;
   readonly #tabs = new Map<number, Counts>();
+  /** Latest blocks per tab, newest first: memory only (the popup's live feed). */
+  readonly #recent = new Map<number, RecentBlock[]>();
   #timer: ReturnType<typeof setTimeout> | null = null;
   #dirtyLocal = false;
   #dirtySession = false;
@@ -159,6 +163,10 @@ export class StatsRecorder {
       const tab = this.#tabs.get(e.tabId) ?? zeroCounts();
       tab[e.category]++;
       this.#tabs.set(e.tabId, tab);
+      const recent = this.#recent.get(e.tabId) ?? [];
+      recent.unshift({ at: this.#now(), domain: e.domain, category: e.category, list: e.list ?? null });
+      if (recent.length > RECENT_BLOCKS_PER_TAB) recent.length = RECENT_BLOCKS_PER_TAB;
+      this.#recent.set(e.tabId, recent);
       this.#dirtySession = true;
       this.#deps.onTabCount?.(e.tabId, sumCounts(tab));
     }
@@ -171,6 +179,7 @@ export class StatsRecorder {
 
   /** A new page started loading in the tab. */
   resetTab(tabId: number): void {
+    this.#recent.delete(tabId);
     if (!this.#tabs.delete(tabId)) return;
     this.#dirtySession = true;
     this.#deps.onTabCount?.(tabId, 0);
@@ -178,6 +187,7 @@ export class StatsRecorder {
   }
 
   removeTab(tabId: number): void {
+    this.#recent.delete(tabId);
     if (this.#tabs.delete(tabId)) {
       this.#dirtySession = true;
       this.#schedule();
@@ -202,6 +212,7 @@ export class StatsRecorder {
     const todayDay = byDate.get(today);
     return {
       page: tabId === undefined ? null : this.page(tabId),
+      recent: tabId === undefined ? [] : (this.#recent.get(tabId) ?? []).map((r) => ({ ...r })),
       today: todayDay
         ? { ads: todayDay.ads, trackers: todayDay.trackers, threats: todayDay.threats, other: todayDay.other }
         : zeroCounts(),

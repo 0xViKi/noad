@@ -3,6 +3,7 @@ const STARTED_AT = { perf: performance.now(), epoch: Date.now() };
 import {
   type BlockingIdIndex,
   DnrBackend,
+  isTopFrameQuirk,
   DnrBlockPoller,
   RecentEngineBlocks,
   SITE_SETTINGS_LIST,
@@ -30,6 +31,7 @@ import {
 import { filterHtml } from '@noad/cosmetic-engine/html';
 import type { WebRequestDetails } from '@noad/browser-adapters';
 import {
+  type ActivityLog,
   BlockedPageService,
   PageReports,
   CosmeticService,
@@ -589,6 +591,37 @@ if (target !== 'firefox') {
   });
 }
 
+// Some Chromium browsers (seen with tabs shown as web views in the browser's
+// own interface) report a page in a tab as a frame. Aggressive mode's
+// third-party frame block then blocks navigations between sites: on the first
+// sign of it, NoAd stops blocking third-party frames and loads the page again.
+const NO_FRAME_BLOCK_KEY = 'aggressiveNoFrameBlock';
+let activityLog: ActivityLog | null = null;
+let noFrameBlock = false;
+if (target === 'chromium' && dnrBackend) {
+  void api.storage.local.get(NO_FRAME_BLOCK_KEY).then((r) => {
+    if (r[NO_FRAME_BLOCK_KEY] === true) {
+      noFrameBlock = true;
+      void dnrBackend.setNoFrameBlock(true).catch(() => undefined);
+    }
+  });
+}
+function onTopFrameQuirk(tabId: number, url: string): void {
+  if (noFrameBlock || !dnrBackend) return;
+  noFrameBlock = true;
+  void (async () => {
+    await api.storage.local.set({ [NO_FRAME_BLOCK_KEY]: true });
+    await dnrBackend.setNoFrameBlock(true);
+    await api.tabs.update?.(tabId, { url });
+    await activityLog?.add(
+      'protection',
+      'warning',
+      'Aggressive mode no longer blocks third-party frames',
+      'This browser reports pages in tabs as frames, so the block also stopped pages from loading. Third-party scripts are still blocked.',
+    );
+  })().catch(() => undefined);
+}
+
 if (target === 'chromium') {
   watchDnrBlocks(
     api,
@@ -596,6 +629,13 @@ if (target === 'chromium') {
     (r) => recordBlock(r.tabId, r.url, r.listId),
     (ruleId) => dnrBackend!.dynamicRuleList(ruleId),
     (info, blocking) => {
+      if (
+        blocking &&
+        isTopFrameQuirk(info.request) &&
+        dnrBackend?.isAggressiveRule(info.rule.rulesetId, info.rule.ruleId)
+      ) {
+        onTopFrameQuirk(info.request.tabId, info.request.url);
+      }
       if (blocking && info.request.type === 'main_frame') {
         lastPageMatch.set(info.request.tabId, { ...info.rule, time: Date.now() });
       }
@@ -654,6 +694,9 @@ if (target === 'chromium-full') {
 
 const configRepo = new ConfigRepository(browserStorageArea(api.storage.local));
 startBackground({
+  onActivity: (log) => {
+    activityLog = log;
+  },
   startedAt: STARTED_AT,
   api,
   target,
