@@ -252,9 +252,6 @@ function Onboarding() {
             <Button onClick={() => void finish()} disabled={done} data-testid="finish">
               {done ? 'Setup complete' : 'Finish setup'}
             </Button>
-            <span className="text-muted text-sm">
-              Filtering itself arrives in the next release (Phase 3).
-            </span>
           </div>
         </Panel>
 
