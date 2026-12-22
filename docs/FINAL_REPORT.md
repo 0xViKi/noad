@@ -171,7 +171,7 @@ Full; [DEVELOPMENT.md](DEVELOPMENT.md) to build from source. In short:
   `policy.json`, installers, `extension-id.txt`), `noad-cli-1.0.0.mjs`, `SHA256SUMS`,
   `release.json`, `RELEASE_NOTES.md`.
 - GitHub: pushing the tag `v1.0.0` runs `.github/workflows/release.yml`, which drafts the release
-  at https://github.com/0xViKi/noad/releases with the same files. The tag has not been pushed yet.
+  at https://github.com/0xViKi/noad/releases with the same files. The release is a draft until a maintainer publishes it.
 - CI: every push uploads the Chromium and Firefox zips and the CLI as the `noad-packages` artifact.
 
 ## 11. Definition of Done (brief §33)
