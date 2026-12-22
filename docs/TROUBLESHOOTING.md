@@ -43,10 +43,26 @@ and a heavy page can paint first. This is a known limit.
 1. Popup → **Pause NoAd on this site** (or **Pause for 1 hour**). If the site works, NoAd caused it.
 2. Dashboard → **Logger**, reload the page, and look for blocked requests to the site's own
    domain. Make an allow rule from the entry, or try it **Until the browser closes** first.
-3. Lower the mode (Aggressive blocks all third-party scripts and frames).
+3. Lower the mode for this site only: popup → Mode → **This site** (Aggressive blocks all
+   third-party scripts and frames).
 4. Site settings (Sites) may block scripts or images on that site: reset them.
 5. The popup's **This site may be broken** hint is a guess from signs (an anti-adblock message,
    blocked first-party requests, quick reloads); it can be wrong both ways.
+
+## Vivaldi and other Chromium browsers
+
+- **"Check again" still says user scripts are not allowed.** NoAd now checks by calling the
+  browser's user-scripts API. If the switch is on and the page still says not allowed, the
+  browser has not passed the change to NoAd: the onboarding page then shows **Reload NoAd**, which
+  restarts the extension. In Vivaldi, Developer mode must be on at `vivaldi://extensions`.
+- **Pages do not load in Aggressive mode.** Some browsers show tabs inside their own interface and
+  report the page in a tab as a frame; Aggressive mode's third-party frame block then blocks
+  navigation between sites. When NoAd sees this (a blocked "frame" that is the tab's page), it
+  stops blocking third-party frames, loads the page again and writes an entry in Dashboard →
+  Activity. Third-party scripts stay blocked. This was not reproduced in a test browser; if pages
+  still do not load, set the site (or all sites) to Strong and report it.
+- **`cosmetic.page failed: Frame with ID … was removed`** in the background console: a frame went
+  away before NoAd could style it. Fixed: NoAd now ignores frames that are gone.
 
 ## Filter lists
 

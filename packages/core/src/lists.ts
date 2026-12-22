@@ -33,6 +33,7 @@ import type {
   MyFiltersView,
 } from '@noad/shared-types';
 import {
+  highestMode,
   MAX_CUSTOM_LISTS,
   MAX_MY_FILTERS_HISTORY_CHARS,
   MAX_MY_FILTERS_VERSIONS,
@@ -136,7 +137,11 @@ export class ListService {
   /** Lists that are subscribed now: the mode's catalogue lists plus enabled custom ones. */
   #subscribed(config: Config): ListSource[] {
     const out: ListSource[] = [];
-    for (const id of catalogIdsFor(config.protection.mode, { disabled: config.lists.disabled, custom: [] })) {
+    // The strongest mode in use: a site's own mode can need lists the global one does not.
+    for (const id of catalogIdsFor(highestMode(config.protection), {
+      disabled: config.lists.disabled,
+      custom: [],
+    })) {
       const s = this.source(id, config);
       if (s) out.push(s);
     }
@@ -717,7 +722,7 @@ export class ListService {
   async overview(): Promise<ListsOverview> {
     const { config } = await this.#d.config.load();
     const selection = await this.selection(config);
-    const inUse = new Set([...catalogIdsFor(config.protection.mode, selection), ...selection.custom]);
+    const inUse = new Set([...catalogIdsFor(highestMode(config.protection), selection), ...selection.custom]);
     const enforcing = config.protection.enabled;
     const rows: ListRow[] = [];
     const base = async (

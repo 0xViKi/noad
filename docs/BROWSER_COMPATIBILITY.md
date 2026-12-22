@@ -117,7 +117,11 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 
 - **Brave:** Shields runs its own blocker. Requests that Shields blocks never reach our observers, so our counts and logger won't show them. Tests must cover both Shields on and off.
 - **Opera:** has a built-in ad blocker with the same interaction as Brave's Shields. ⚑ Its MV3 API surface must be probed.
-- **Vivaldi:** has a built-in tracker and ad blocker, same interaction. ⚑
+- **Vivaldi:** has a built-in tracker and ad blocker, same interaction. ⚑ User reports (not
+  reproduced here): "Allow User Scripts" was not seen until NoAd restarted (onboarding now offers
+  **Reload NoAd**); "Frame with ID … was removed" errors (fixed); pages not loading in Aggressive
+  mode (NoAd turns off the third-party frame block when the browser reports a tab's page as a
+  frame). See `docs/TROUBLESHOOTING.md`.
 - **Edge:** has its own Tracking Prevention, same interaction.
 
 The request logger labels a request that failed with `ERR_BLOCKED_BY_CLIENT` without a NoAd rule as "No NoAd rule was reported for this block: the browser, another extension, or a missed report."

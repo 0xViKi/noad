@@ -16,6 +16,7 @@ import {
   redirectRulesetId,
   rulesetIdsForMode,
   trustsScriptlets,
+  AGGRESSIVE_RULES,
 } from '@noad/catalog';
 import { type HtmlTransform, type StreamFilter, planHtmlFilter } from './response-filter.ts';
 import { TimingWindow } from './timings.ts';
@@ -59,7 +60,7 @@ import type {
   ResourceType,
   RuleBudget,
 } from '@noad/shared-types';
-import { listLayer } from '@noad/shared-types';
+import { highestMode, listLayer, lowestMode, modeForSite, type SitePolicy } from '@noad/shared-types';
 import type { EventLike, ExtensionApi } from './api.ts';
 import { readDnrLimits } from './capabilities.ts';
 import { getHostAccess } from './permissions.ts';
@@ -75,6 +76,9 @@ import {
   siteBlockFor,
   siteRuleInfo,
   siteRules,
+  siteModeRules,
+  MODE_RULE_ID_BASE,
+  MODE_RULE_ID_END,
 } from './site-policy.ts';
 
 export interface EnforcementBackend {
@@ -321,6 +325,29 @@ export class DnrBackend implements EnforcementBackend {
     void this.#dnr.updateSessionRules?.({ removeRuleIds: [id] }).catch(() => undefined);
   }
 
+  #noFrameBlock = false;
+
+  /**
+   * The browser reports pages in tabs as frames (`isTopFrameQuirk`): from now
+   * on the Aggressive rules leave third-party frames alone, so navigations
+   * load. Applies at once.
+   */
+  setNoFrameBlock(on: boolean): Promise<void> {
+    if (this.#noFrameBlock === on) return Promise.resolve();
+    this.#noFrameBlock = on;
+    return this.#enqueue(async () => {
+      if (this.#last) await this.#apply(this.#last.settings, this.#last.lists);
+    });
+  }
+
+  /** True for a static or dynamic rule that is one of the Aggressive rules. */
+  isAggressiveRule(rulesetId: string, ruleId: number): boolean {
+    return (
+      rulesetId === AGGRESSIVE_RULES.id ||
+      (rulesetId === '_dynamic' && ruleId >= MODE_RULE_ID_BASE && ruleId < MODE_RULE_ID_END)
+    );
+  }
+
   /** The site setting behind a matched dynamic rule id (the logger). */
   siteRule(ruleId: number): SiteBlock | null {
     return this.#siteOwner.get(ruleId) ?? null;
@@ -380,9 +407,17 @@ export class DnrBackend implements EnforcementBackend {
   async #apply(settings: ProtectionSettings, lists: ListSelection): Promise<void> {
     this.#last = { settings, lists };
     try {
+      const scope = await this.siteScope();
+      // Sites with a mode of their own: the Aggressive rules become dynamic (below).
+      const modeRules = settings.enabled
+        ? siteModeRules(settings, scope, { noFrames: this.#noFrameBlock })
+        : null;
       const want = settings.enabled
         ? rulesetIdsForMode(settings.mode).filter(
-            (id) => this.#available.has(id) && !lists.disabled.includes(id),
+            (id) =>
+              this.#available.has(id) &&
+              !lists.disabled.includes(id) &&
+              !(modeRules !== null && id === AGGRESSIVE_RULES.id),
           )
         : [];
       // Chromium applies a redirect only with access to the request's site, and
@@ -419,9 +454,9 @@ export class DnrBackend implements EnforcementBackend {
       const dynamic = await this.#dnr.getDynamicRules();
       const add =
         settings.enabled && settings.pausedSites.length > 0 ? [pauseRule(settings.pausedSites)] : [];
-      const scope = await this.siteScope();
       const sites = settings.enabled ? siteRules(settings.sites, scope) : [];
       add.push(...sites);
+      if (modeRules !== null && !lists.disabled.includes(AGGRESSIVE_RULES.id)) add.push(...modeRules);
       const strict = settings.enabled ? allowlistOnlyRule(settings.allowlistOnly) : null;
       if (strict) add.push(strict);
       add.push(...alloc.addRules);
@@ -430,7 +465,8 @@ export class DnrBackend implements EnforcementBackend {
           r.id === PAUSE_RULE_ID ||
           r.id === ALLOWLIST_ONLY_RULE_ID ||
           r.id >= DELTA_ID_BASE ||
-          (r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END),
+          (r.id >= SITE_RULE_ID_BASE && r.id < SITE_RULE_ID_END) ||
+          (r.id >= MODE_RULE_ID_BASE && r.id < MODE_RULE_ID_END),
       );
       const same =
         ours.length === add.length &&
@@ -461,6 +497,8 @@ export class DnrBackend implements EnforcementBackend {
           return rule !== undefined && isBlockingAction(rule.action);
         }),
       );
+      // The Aggressive rules, when dynamic, count for their list (statistics, logger).
+      if (modeRules !== null) for (const r of modeRules) this.#owner.set(r.id, AGGRESSIVE_RULES.id);
       this.#report = alloc.report;
       this.#siteOwner = new Map();
       if (strict) this.#siteOwner.set(strict.id, { site: '*', setting: 'allowlistOnly' });
@@ -735,15 +773,44 @@ export class WebRequestBackend implements EnforcementBackend {
     return this.#engine;
   }
 
+  /** The mode the engine is built for: the strongest in use (global, or a site's own). */
+  #engineModeWanted(): ProtectionMode {
+    return this.#settings ? highestMode(this.#settings) : 'medium';
+  }
+
   #currentKey(): string {
-    return `${selectionKey(this.#settings?.mode ?? 'medium', this.#lists)}#${this.#generation}`;
+    return `${selectionKey(this.#engineModeWanted(), this.#lists)}#${this.#generation}`;
+  }
+
+  /** The engine, when it fits the current settings. */
+  #readyEngine(): FilterEngine | null {
+    return this.#settings && this.#engineMode === this.#engineModeWanted() ? this.#engine : null;
+  }
+
+  /** Per mode: the engine's lists a page in that mode leaves out. */
+  #skipCache = new Map<string, ReadonlySet<string> | undefined>();
+
+  /** Lists that do not count on pages of `topHost` (its mode is below the engine's). */
+  #skipFor(topHost: string | null): ReadonlySet<string> | undefined {
+    const settings = this.#settings;
+    if (!settings || this.#engineMode === null) return undefined;
+    const mode = modeForSite(settings, topHost);
+    if (mode === this.#engineMode) return undefined;
+    const cacheKey = `${mode}|${this.#engineKey ?? ''}`;
+    if (this.#skipCache.has(cacheKey)) return this.#skipCache.get(cacheKey);
+    const keep = new Set(engineListIds(mode, this.#lists));
+    const skip = new Set(this.#engineLists.filter((id) => !keep.has(id)));
+    const result = skip.size > 0 ? skip : undefined;
+    if (this.#skipCache.size > 16) this.#skipCache.clear();
+    this.#skipCache.set(cacheKey, result);
+    return result;
   }
 
   #ensureEngine(): Promise<FilterEngine> {
     const key = this.#currentKey();
     if (this.#engine && this.#engineKey === key) return Promise.resolve(this.#engine);
     if (this.#building && this.#buildingKey === key) return this.#building;
-    const mode = this.#settings?.mode ?? 'medium';
+    const mode = this.#engineModeWanted();
     const build = this.#build(mode, engineListIds(mode, this.#lists), key);
     this.#building = build;
     this.#buildingKey = key;
@@ -874,7 +941,7 @@ export class WebRequestBackend implements EnforcementBackend {
       if (registrableDomain(cname) === registrableDomain(host)) return undefined;
       const u = new URL(d.url);
       u.hostname = cname;
-      const decision = engine.match({ ...req, url: u.href });
+      const decision = engine.match({ ...req, url: u.href }, this.#skipFor(topHost));
       if (decision.action !== 'block' && decision.action !== 'redirect') return undefined;
       this.#opts.onCnameBlock?.(d, decision, cname, topHost);
       return { cancel: true };
@@ -900,7 +967,8 @@ export class WebRequestBackend implements EnforcementBackend {
     const req: FilterRequest = { url: d.url, type: mapResourceType(d.type), method: d.method };
     const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
     if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
-    const decision = engine.match(req);
+    const skip = this.#skipFor(topHost);
+    const decision = engine.match(req, skip);
     this.#opts.onDecision?.(d, decision, topHost);
     if (decision.action === 'none' && d.type !== 'main_frame' && this.#settings?.cnameUncloak === true) {
       const r = this.#uncloak(engine, d, req, topHost);
@@ -929,7 +997,7 @@ export class WebRequestBackend implements EnforcementBackend {
       return { cancel: true };
     }
     if (req.type === 'document' || req.type === 'subdocument') {
-      const params = engine.removeParams(req);
+      const params = engine.removeParams(req, skip);
       const stripped = params ? stripParams(d.url, params) : null;
       if (stripped !== null) return { redirectUrl: stripped };
     }
@@ -941,14 +1009,19 @@ export class WebRequestBackend implements EnforcementBackend {
    * requests the DNR backstop blocked first). Null while no engine is ready.
    */
   explain(d: Pick<WebRequestDetails, 'url' | 'type'> & Partial<WebRequestDetails>): Decision | null {
-    const settings = this.#settings;
-    const engine = settings && this.#engineMode === settings.mode ? this.#engine : null;
+    const engine = this.#readyEngine();
     if (!engine) return null;
     const req: FilterRequest = { url: d.url, type: mapResourceType(d.type) };
     if (d.method !== undefined) req.method = d.method;
     const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
     if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
-    return engine.match(req);
+    const topHost =
+      d.type === 'main_frame'
+        ? hostOf(d.url)
+        : d.tabId !== undefined
+          ? this.#topHost(d as WebRequestDetails)
+          : null;
+    return engine.match(req, this.#skipFor(topHost));
   }
 
   #onBeforeRequest(d: WebRequestDetails): BlockingResponse | Promise<BlockingResponse> | undefined {
@@ -1013,7 +1086,7 @@ export class WebRequestBackend implements EnforcementBackend {
       }
     }
 
-    const engine = this.#engineMode === settings.mode ? this.#engine : null;
+    const engine = this.#readyEngine();
     if (engine) return this.#decide(engine, d, topHost);
     // Engine still loading. Firefox can wait (async blocking listeners);
     // Chromium needs an answer now, so the request passes.
@@ -1063,12 +1136,12 @@ export class WebRequestBackend implements EnforcementBackend {
     // "Block scripts" on the site: inline scripts too.
     const host = hostOf(d.url);
     if (host !== null && scriptsOffFor(settings.sites, host)) directives.push(SCRIPTS_OFF_CSP);
-    const engine = this.#engineMode === settings.mode ? this.#engine : null;
+    const engine = this.#readyEngine();
     if (engine) {
       const req: FilterRequest = { url: d.url, type: mapResourceType(d.type) };
       const initiator = d.type === 'main_frame' ? undefined : (d.documentUrl ?? d.initiator);
       if (initiator !== undefined && initiator !== 'null') req.initiator = initiator;
-      directives.push(...engine.cspDirectives(req).directives);
+      directives.push(...engine.cspDirectives(req, this.#skipFor(topHost)).directives);
     }
     if (directives.length === 0) return undefined;
     const headers = [...(d.responseHeaders ?? [])];
@@ -1159,6 +1232,9 @@ export function watchDnrBlocks(
   return true;
 }
 
+const withoutModes = (sites: readonly SitePolicy[] | undefined): SitePolicy[] | undefined =>
+  sites?.map(({ mode: _mode, ...p }) => p);
+
 // ------------------------------------------------ Chromium Full layering ----
 
 /**
@@ -1180,7 +1256,12 @@ export class LayeredBackend implements EnforcementBackend {
 
   async apply(settings: ProtectionSettings, lists: ListSelection = DEFAULT_SELECTION): Promise<void> {
     const [dnr, engine] = await Promise.allSettled([
-      this.#dnr.apply(settings, lists),
+      // The backstop must not block what a site's lower mode allows: it runs
+      // the weakest mode in use, without site modes; the engine does the rest.
+      this.#dnr.apply(
+        { ...settings, mode: lowestMode(settings), sites: withoutModes(settings.sites) },
+        lists,
+      ),
       this.#engine.apply(settings, lists),
     ]);
     if (engine.status === 'rejected') throw engine.reason;

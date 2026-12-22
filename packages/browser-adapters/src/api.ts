@@ -58,6 +58,8 @@ export interface ExtensionApi {
     sendMessage(message: unknown): Promise<unknown>;
     onMessage: EventLike<OnMessageListener>;
     onInstalled: EventLike<(details: { reason: string }) => void>;
+    /** Restarts the extension (closes its pages). */
+    reload?(): void;
     /** Firefox only. */
     getBrowserInfo?: () => Promise<{ name: string; version: string }>;
   };

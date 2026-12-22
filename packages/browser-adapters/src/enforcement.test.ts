@@ -250,6 +250,30 @@ describe('DnrBackend', () => {
     await new DnrBackend(f.api).apply({ enabled: true, mode: 'aggressive', pausedSites: [] });
     expect(f.enabled()).toEqual(['easylist']);
   });
+  it('per-site modes and the top-frame quirk swap the static Aggressive ruleset for dynamic rules', async () => {
+    const f = fakeDnr(all);
+    const b = new DnrBackend(f.api);
+    const on = { enabled: true, mode: 'aggressive' as const, pausedSites: [] };
+    await b.apply(on);
+    expect(f.enabled()).toContain('noad-aggressive');
+    expect(f.dynamic()).toEqual([]);
+
+    const calm = { ...defaultSitePolicy('calm.test'), mode: 'medium' as const };
+    await b.apply({ ...on, sites: [calm] });
+    expect(f.enabled()).not.toContain('noad-aggressive');
+    expect(f.dynamic().map((r) => r.condition.resourceTypes)).toEqual([['script'], ['sub_frame']]);
+    expect(f.dynamic().every((r) => b.isAggressiveRule('_dynamic', r.id))).toBe(true);
+    expect(b.dynamicRuleList(f.dynamic()[0]!.id)).toBe('noad-aggressive');
+
+    // The browser reported a page in a tab as a frame: third-party frames are left alone.
+    await b.apply(on);
+    await b.setNoFrameBlock(true);
+    expect(f.enabled()).not.toContain('noad-aggressive');
+    expect(f.dynamic().map((r) => r.condition.resourceTypes)).toEqual([['script']]);
+    await b.apply({ ...on, mode: 'medium' });
+    expect(f.dynamic()).toEqual([]);
+  });
+
   it('maintains one allowAllRequests rule for paused sites', async () => {
     const f = fakeDnr(all);
     const b = new DnrBackend(f.api);
@@ -353,6 +377,37 @@ describe('WebRequestBackend', () => {
     await b.apply({ enabled: false, mode: 'medium', pausedSites: [] });
     expect(f.before({ url: 'https://ads.example/a.js', documentUrl: 'https://other.test/' })).toBeUndefined();
     expect(decisions).toContain('block');
+  });
+
+  it('applies a site mode: its lists only, higher or lower than the global mode', async () => {
+    const f = fakeWebRequest({ easyprivacy: '||ads.example^\n', 'fanboy-annoyance': '||annoy.example^\n' });
+    const b = new WebRequestBackend({ api: f.api, target: 'chromium-full', loadList: f.loadList });
+    const req = (host: string, top: string) =>
+      f.before({ url: `https://${host}/x.js`, initiator: `https://${top}`, documentUrl: `https://${top}/` });
+    const site = (host: string, mode: 'light' | 'strong') => ({
+      host,
+      scripts: false,
+      images: false,
+      frames: false,
+      thirdParty: false,
+      cosmetic: true,
+      deny: false,
+      mode,
+    });
+    await b.apply({
+      enabled: true,
+      mode: 'medium',
+      pausedSites: [],
+      sites: [site('strict.test', 'strong'), site('calm.test', 'light')],
+    });
+    // The engine holds the strongest mode's lists.
+    expect(b.status().active).toContain('fanboy-annoyance');
+    expect(req('annoy.example', 'strict.test')).toEqual({ cancel: true });
+    expect(req('annoy.example', 'news.test')).toBeUndefined();
+    expect(req('ads.example', 'news.test')).toEqual({ cancel: true });
+    // Light does not use EasyPrivacy.
+    expect(req('ads.example', 'calm.test')).toBeUndefined();
+    expect(req('ads.example', 'www.calm.test')).toBeUndefined();
   });
 
   it('applies the list selection and picks up new list versions on refresh', async () => {

@@ -47,6 +47,12 @@ browser lets NoAd do.
   - Strong: Medium, plus annoyances, cookie notices and badware domains.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
+  - **All sites / This site**: choose **This site** to give the site its own mode (it covers the
+    site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
+    sites with their own mode.
+  - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
+    element hiding, scriptlets and the Aggressive third-party block; network filter lists follow
+    the mode for all sites, because the browser cannot turn a list on for one site only.
 - **This site**: pause NoAd on the site (for good or for 1 hour), and the site's settings.
 - **Blocked on this page** and the 7-day statistics.
 - **Hide an element** (element picker) and **Reader view**.
@@ -80,6 +86,11 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
 
 ## 5. Common tasks
+
+### Use a different mode on one site
+
+Popup → Mode → **This site**, then choose the mode. Use a lower mode on a site that breaks, or
+Aggressive on a site that shows too much. Dashboard → Sites → **Edit** shows and changes it.
 
 ### Stop NoAd on one site
 

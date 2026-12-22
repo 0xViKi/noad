@@ -101,6 +101,37 @@ describe('CosmeticService', () => {
   });
 });
 
+describe('frames that go away', () => {
+  it('treats a frame or tab removed before injection as done, not as an error', async () => {
+    for (const message of [
+      'Frame with ID 218 was removed.',
+      'No tab with id: 7.',
+      'No frame with id 3 in tab 7.',
+    ]) {
+      const service = new CosmeticService({
+        api: createFakeApi({ extra: { scripting: { insertCSS: () => Promise.reject(new Error(message)) } } }),
+        loadBundle: (id) => Promise.resolve(compileListCosmetics(id, '##.ad\nexample.com##.x', 'chromium')),
+      });
+      service.configure({ ...defaultConfig().protection, mode: 'light' });
+      await expect(service.frame(ctx('https://example.com/'))).resolves.toBeNull();
+      await expect(service.generic(ctx('https://example.com/'), ['.ad'])).resolves.toEqual({ injected: 0 });
+    }
+  });
+
+  it('still reports other injection errors', async () => {
+    const service = new CosmeticService({
+      api: createFakeApi({
+        extra: {
+          scripting: { insertCSS: () => Promise.reject(new Error('Cannot access contents of the page.')) },
+        },
+      }),
+      loadBundle: (id) => Promise.resolve(compileListCosmetics(id, '##.ad\nexample.com##.x', 'chromium')),
+    });
+    service.configure({ ...defaultConfig().protection, mode: 'light' });
+    await expect(service.frame(ctx('https://example.com/'))).rejects.toThrow('Cannot access');
+  });
+});
+
 describe('HTML filters', () => {
   it('serves them on Firefox bundles, and not on paused sites or with cosmetic filtering off', async () => {
     const service = new CosmeticService({

@@ -221,6 +221,21 @@ describe('ConfigRepository', () => {
     expect((await repo.setSitePaused('e.test', false)).protection.pauseUntil).toEqual({});
   });
 
+  it('keeps a site mode; null returns the site to the global mode', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    let sites = (await repo.setSitePolicy('news.test', { mode: 'light' })).protection.sites ?? [];
+    expect(sites).toEqual([expect.objectContaining({ host: 'news.test', mode: 'light' })]);
+    sites =
+      (await repo.setSitePolicy('news.test', { mode: 'aggressive', images: true })).protection.sites ?? [];
+    expect(sites[0]).toMatchObject({ mode: 'aggressive', images: true });
+    sites = (await repo.setSitePolicy('news.test', { mode: null })).protection.sites ?? [];
+    expect(sites[0]).not.toHaveProperty('mode');
+    // Only the mode was left: the entry goes.
+    sites = (await repo.setSitePolicy('news.test', { images: false })).protection.sites ?? [];
+    expect(sites).toEqual([]);
+    expect((await repo.load()).config.protection.sites ?? []).toEqual([]);
+  });
+
   it('keeps per-site settings: set, drop when default, deny ends a pause, reset', async () => {
     const repo = new ConfigRepository(memoryStorageArea());
     await repo.setSitePolicy('news.test', { scripts: true });

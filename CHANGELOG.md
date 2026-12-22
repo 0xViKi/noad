@@ -6,6 +6,28 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Added
+
+- Per-site protection mode: popup → Mode → **All sites / This site**, and Dashboard → Sites. On
+  Firefox and Chromium Full the site's mode decides which lists apply to its pages (the engine
+  loads the lists of the strongest mode in use). On Chromium Standard it changes element hiding,
+  scriptlets and the Aggressive third-party block; network lists follow the global mode.
+
+### Changed
+
+- Popup: smaller text and controls (14 px base size); smaller "blocked on this page" figure.
+
+### Fixed
+
+- `cosmetic.page` and scriptlet injection no longer fail when a frame or tab goes away first
+  ("Frame with ID … was removed", seen in Vivaldi).
+- User scripts: NoAd checks them with a call to the API, not by the API's presence, re-registers
+  scriptlets as soon as the check succeeds, and offers **Reload NoAd** when the browser allows
+  user scripts but NoAd's background has not seen it (reported in Vivaldi).
+- Aggressive mode, Chromium Standard: when the browser reports a page in a tab as a frame (a
+  likely cause of pages not loading in Vivaldi), NoAd stops blocking third-party frames and logs
+  it. Not reproduced in a test browser.
+
 ## [1.0.0] - 2026-12-22
 
 First complete release (implementation phases 1–10). Self-distributed: there is no store listing

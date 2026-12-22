@@ -15,6 +15,7 @@ import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import {
   Button,
+  MODE_INFO,
   ModeSelector,
   Panel,
   PowerSwitch,
@@ -229,6 +230,97 @@ function SiteRow({
   );
 }
 
+/**
+ * The protection mode, for all sites or for this site only. A site's own
+ * mode is kept with its site settings (the most specific listed site).
+ */
+function ModeControl({
+  state,
+  hostname,
+  target,
+  busy,
+  onGlobal,
+  onSite,
+}: {
+  state: ProtectionState;
+  hostname: string | null;
+  target: CapabilityReport['target'] | null;
+  busy: boolean;
+  onGlobal: (mode: ProtectionMode) => void;
+  onSite: (host: string, mode: ProtectionMode | null) => void;
+}) {
+  const site = hostname === null ? null : effectivePolicy(state, hostname);
+  const siteMode = site?.own ? site.policy.mode : undefined;
+  const [scope, setScope] = useState<'all' | 'site'>(siteMode !== undefined ? 'site' : 'all');
+  const host = site === null ? null : site.own ? site.policy.host : hostname;
+  const forSite = scope === 'site' && host !== null;
+  const disabled = busy || !state.settings.enabled;
+  const tabClass = (on: boolean) =>
+    `px-2 py-0.5 text-[11px] tracking-wider uppercase ${on ? 'bg-surface2 text-text' : 'text-muted hover:text-text'}`;
+  return (
+    <div className="flex flex-col gap-2" data-testid="mode-control">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted text-[11px] tracking-wider uppercase">Mode</span>
+        {host !== null && (
+          <div className="border-line flex border" role="group" aria-label="Apply the mode to">
+            <button
+              type="button"
+              className={tabClass(!forSite)}
+              aria-pressed={!forSite}
+              data-testid="mode-scope-all"
+              onClick={() => setScope('all')}
+            >
+              All sites
+            </button>
+            <button
+              type="button"
+              className={tabClass(forSite)}
+              aria-pressed={forSite}
+              data-testid="mode-scope-site"
+              onClick={() => setScope('site')}
+            >
+              This site
+            </button>
+          </div>
+        )}
+      </div>
+      <ModeSelector
+        compact
+        value={forSite ? (siteMode ?? state.settings.mode) : state.settings.mode}
+        disabled={disabled}
+        onChange={(mode: ProtectionMode) => (forSite ? onSite(host, mode) : onGlobal(mode))}
+      />
+      {forSite && (
+        <p className="text-muted text-[11px] leading-snug" data-testid="site-mode-note">
+          {siteMode === undefined ? (
+            <>This site follows the mode for all sites. Choose a mode to give {host} its own.</>
+          ) : (
+            <>
+              {host} uses its own mode.{' '}
+              <button
+                type="button"
+                className="text-cyan underline-offset-2 hover:underline disabled:opacity-50"
+                disabled={disabled}
+                data-testid="site-mode-clear"
+                onClick={() => onSite(host, null)}
+              >
+                Use the mode for all sites
+              </button>
+            </>
+          )}
+          {target === 'chromium' &&
+            ' On this build the site mode changes element hiding, scriptlets and the Aggressive third-party block; network lists follow the mode for all sites.'}
+        </p>
+      )}
+      {!forSite && siteMode !== undefined && (
+        <p className="text-muted text-[11px] leading-snug">
+          {host} has its own mode: {MODE_INFO[siteMode].label}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Stats({ stats }: { stats: StatsSummary }) {
   const page = stats.page ?? zeroCounts();
   const pageTotal = sumCounts(page);
@@ -238,7 +330,7 @@ function Stats({ stats }: { stats: StatsSummary }) {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Blocked on this page</p>
-          <p className="font-display text-text text-4xl leading-none font-bold" data-testid="page-blocked">
+          <p className="font-display text-text text-3xl leading-none font-bold" data-testid="page-blocked">
             {formatCount(pageTotal)}
           </p>
         </div>
@@ -468,12 +560,14 @@ function Popup() {
                 {profiles.modified && <span className="text-amber"> (changed)</span>}
               </p>
             )}
-            <ModeSelector
-              compact
-              value={state.settings.mode}
-              disabled={busy || !state.settings.enabled}
-              onChange={(mode: ProtectionMode) =>
-                void mutate(() => rpc.call('protection.update', { mode }), true)
+            <ModeControl
+              state={state}
+              hostname={tab.hostname}
+              target={caps?.target ?? null}
+              busy={busy}
+              onGlobal={(mode) => void mutate(() => rpc.call('protection.update', { mode }), true)}
+              onSite={(host, mode) =>
+                void mutate(() => rpc.call('sites.set', { host, patch: { mode } }), true)
               }
             />
           </div>

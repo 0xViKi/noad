@@ -136,6 +136,12 @@ export const SitePolicySchema = v.strictObject({
    * are kept for when the profile is removed). The denylist stays per site.
    */
   profile: v.optional(SiteProfileIdSchema),
+  /**
+   * The site's own protection mode; absent: the global mode. Fully applied by
+   * the engine backends (Firefox, Chromium Full); on Chromium Standard only
+   * to cosmetic filtering, scriptlets and the Aggressive-mode rules.
+   */
+  mode: v.optional(ProtectionMode),
 });
 export type SitePolicy = v.InferOutput<typeof SitePolicySchema>;
 
@@ -488,6 +494,8 @@ export const SitePolicyPatchSchema = v.partial(
     thirdParty: v.boolean(),
     cosmetic: v.boolean(),
     deny: v.boolean(),
+    /** Null: follow the global mode again. */
+    mode: v.nullable(ProtectionMode),
   }),
 );
 export type SitePolicyPatch = v.InferOutput<typeof SitePolicyPatchSchema>;
@@ -509,8 +517,48 @@ export function sitePolicyFor(sites: readonly SitePolicy[] | undefined, hostname
 /** True if a policy changes nothing (it can be dropped). */
 export function isDefaultSitePolicy(p: SitePolicy): boolean {
   return (
-    !p.scripts && !p.images && !p.frames && !p.thirdParty && p.cosmetic && !p.deny && p.profile === undefined
+    !p.scripts &&
+    !p.images &&
+    !p.frames &&
+    !p.thirdParty &&
+    p.cosmetic &&
+    !p.deny &&
+    p.profile === undefined &&
+    p.mode === undefined
   );
+}
+
+const MODE_RANK = new Map<ProtectionMode, number>(MODES.map((m, i) => [m, i]));
+
+/** The protection mode for pages on `hostname`: its site's own, else the global one. */
+export function modeForSite(
+  settings: { mode: ProtectionMode; sites?: readonly SitePolicy[] | undefined },
+  hostname: string | null,
+): ProtectionMode {
+  if (hostname === null) return settings.mode;
+  return sitePolicyFor(settings.sites, hostname)?.mode ?? settings.mode;
+}
+
+/** The weakest mode in use: the global one or any site's. */
+export function lowestMode(settings: {
+  mode: ProtectionMode;
+  sites?: readonly SitePolicy[] | undefined;
+}): ProtectionMode {
+  let best = settings.mode;
+  for (const p of settings.sites ?? [])
+    if (p.mode !== undefined && (MODE_RANK.get(p.mode) ?? 0) < (MODE_RANK.get(best) ?? 0)) best = p.mode;
+  return best;
+}
+
+/** The strongest mode in use: the global one or any site's. */
+export function highestMode(settings: {
+  mode: ProtectionMode;
+  sites?: readonly SitePolicy[] | undefined;
+}): ProtectionMode {
+  let best = settings.mode;
+  for (const p of settings.sites ?? [])
+    if (p.mode !== undefined && (MODE_RANK.get(p.mode) ?? 0) > (MODE_RANK.get(best) ?? 0)) best = p.mode;
+  return best;
 }
 
 /** Site policies with their site profiles applied (what the backends enforce). */

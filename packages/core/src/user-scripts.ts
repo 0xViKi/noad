@@ -71,9 +71,9 @@ export class UserScriptSync {
    * After the user allows user scripts, nothing tells the extension: check
    * again now and then (on navigation) while they are unavailable.
    */
-  probe(now = Date.now()): void {
-    if (this.#status.state !== 'unavailable' || this.#wanted === null || now - this.#lastProbe < 10_000)
-      return;
+  probe(now = Date.now(), force = false): void {
+    if (this.#status.state !== 'unavailable' || this.#wanted === null) return;
+    if (!force && now - this.#lastProbe < 10_000) return;
     this.#lastProbe = now;
     if (userScriptsApi(this.#api)) void this.sync(this.#wanted).catch(() => undefined);
   }

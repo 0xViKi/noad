@@ -16,6 +16,7 @@ import {
   MAX_SITE_POLICIES,
   coversHost,
   defaultSitePolicy,
+  type SitePolicy,
   isDefaultSitePolicy,
   type SitePolicyPatch,
   DEFAULT_MODE,
@@ -355,7 +356,10 @@ export class ConfigRepository {
       const sites = [...(current.protection.sites ?? [])];
       const i = sites.findIndex((p) => p.host === host);
       const before = i >= 0 ? sites[i]! : defaultSitePolicy(host);
-      const next = { ...before, ...stripUndefined(patch) };
+      const { mode, ...rest } = patch;
+      const next: SitePolicy = { ...before, ...stripUndefined(rest) };
+      if (mode === null) delete next.mode;
+      else if (mode !== undefined) next.mode = mode;
       if (i >= 0) sites.splice(i, 1);
       if (!isDefaultSitePolicy(next)) {
         if (sites.length >= MAX_SITE_POLICIES) {

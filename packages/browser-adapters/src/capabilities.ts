@@ -330,12 +330,14 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
     const name = 'Scriptlets at document start (userScripts)';
     const minVersion = isFirefox ? 136 : 120;
     const state = await perm('userScripts');
-    const available = ((): boolean => {
+    // Chromium hides the namespace until the user allows user scripts, and some
+    // Chromium browsers show it before calls work: a call is the only proof.
+    const available = await (async (): Promise<boolean> => {
       try {
-        // Chromium hides the namespace until the user allows user scripts.
-        return (
-          (api as unknown as { userScripts?: { getScripts?: unknown } }).userScripts?.getScripts !== undefined
-        );
+        const us = (api as unknown as { userScripts?: { getScripts?: () => Promise<unknown> } }).userScripts;
+        if (typeof us?.getScripts !== 'function') return false;
+        await us.getScripts();
+        return true;
       } catch {
         return false;
       }

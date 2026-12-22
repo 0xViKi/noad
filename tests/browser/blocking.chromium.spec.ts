@@ -172,4 +172,33 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     await rpc(ui, 'config.update', { stats: { perSiteBreakdown: true } });
     expect(((await rpc(ui, 'stats.graph')) as Graph).nodes).toEqual([]);
   });
+
+  test('a site mode: Aggressive on one site, popup scope switch', async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('popup.html');
+    type State = { backend: { ready: boolean } };
+    await expect.poll(async () => ((await rpc(ui, 'protection.get')) as State).backend.ready).toBe(true);
+    await rpc(ui, 'sites.set', { host: 'strict.test', patch: { mode: 'aggressive' } });
+
+    const strict = await context.newPage();
+    await strict.goto(`http://strict.test:${port}/`);
+    const other = await context.newPage();
+    await other.goto(`http://news.test:${port}/`);
+    // Third-party scripts: blocked on the Aggressive site only.
+    expect(await loadScript(strict, `${THIRD_PARTY_LIB()}?s1`)).toBe('blocked');
+    expect(await loadScript(other, `${THIRD_PARTY_LIB()}?s2`)).toBe('loaded');
+    // Network lists follow the global mode on Chromium Standard (documented).
+    expect(await loadScript(strict, `${AD()}?s3`)).toBe('blocked');
+
+    // Back to the global mode.
+    await rpc(ui, 'sites.set', { host: 'strict.test', patch: { mode: null } });
+    expect(await loadScript(strict, `${THIRD_PARTY_LIB()}?s4`)).toBe('loaded');
+
+    // Global Aggressive, one site set lower: that site loads third-party scripts.
+    await rpc(ui, 'protection.update', { mode: 'aggressive' });
+    await rpc(ui, 'sites.set', { host: 'news.test', patch: { mode: 'medium' } });
+    expect(await loadScript(other, `${THIRD_PARTY_LIB()}?s5`)).toBe('loaded');
+    expect(await loadScript(strict, `${THIRD_PARTY_LIB()}?s6`)).toBe('blocked');
+    await rpc(ui, 'sites.set', { host: 'news.test', patch: { mode: null } });
+    await rpc(ui, 'protection.update', { mode: 'medium' });
+  });
 });

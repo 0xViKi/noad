@@ -532,9 +532,34 @@ export class FilterEngine {
     }
   }
 
+  /** Segments the current call leaves out (a site's lower mode), or null. */
+  #skip: Uint8Array | null = null;
+
+  /** Runs `fn` with the rules of `lists` left out. */
+  #without<T>(lists: ReadonlySet<string> | undefined, fn: () => T): T {
+    if (lists === undefined || lists.size === 0) return fn();
+    const skip = new Uint8Array(this.#segments.length);
+    let any = false;
+    this.#segments.forEach((s, i) => {
+      if (lists.has(s.listId)) {
+        skip[i] = 1;
+        any = true;
+      }
+    });
+    if (!any) return fn();
+    const prev = this.#skip;
+    this.#skip = skip;
+    try {
+      return fn();
+    } finally {
+      this.#skip = prev;
+    }
+  }
+
   #visit(id: number, serial: number, c: Ctx, out: number[]): void {
     if (this.#visited[id] === serial) return;
     this.#visited[id] = serial;
+    if (this.#skip !== null && this.#skip[this.#segOf[id] as number] === 1) return;
     if (this.#entryMatches(id, c)) out.push(id);
   }
 
@@ -624,7 +649,12 @@ export class FilterEngine {
     return page === null ? [] : this.#collect('documents', page);
   }
 
-  match(req: FilterRequest): Decision {
+  /** The decision for a request. `skipLists`: lists whose rules do not count (a site's own mode). */
+  match(req: FilterRequest, skipLists?: ReadonlySet<string>): Decision {
+    return this.#without(skipLists, () => this.#matchAll(req));
+  }
+
+  #matchAll(req: FilterRequest): Decision {
     const c = this.#context(req.url, req.type, req.initiator, req.method);
     if (c === null) return { action: 'none', overridden: [] };
     const ids = this.#collect('plain', c);
@@ -655,7 +685,11 @@ export class FilterEngine {
   }
 
   /** `$removeparam` for an allowed request (used by the webRequest backend). */
-  removeParams(req: FilterRequest): RemoveParamResult | null {
+  removeParams(req: FilterRequest, skipLists?: ReadonlySet<string>): RemoveParamResult | null {
+    return this.#without(skipLists, () => this.#removeParams(req));
+  }
+
+  #removeParams(req: FilterRequest): RemoveParamResult | null {
     const c = this.#context(req.url, req.type, req.initiator, req.method);
     if (c === null) return null;
     const mods = this.#collect('modifiers', c).filter((id) => this.#opts(id)?.removeparam !== undefined);
@@ -687,7 +721,14 @@ export class FilterEngine {
   }
 
   /** `$csp` directives to add to a document or frame response. */
-  cspDirectives(req: FilterRequest): { directives: string[]; rules: NetworkRule[] } {
+  cspDirectives(
+    req: FilterRequest,
+    skipLists?: ReadonlySet<string>,
+  ): { directives: string[]; rules: NetworkRule[] } {
+    return this.#without(skipLists, () => this.#cspDirectives(req));
+  }
+
+  #cspDirectives(req: FilterRequest): { directives: string[]; rules: NetworkRule[] } {
     const c = this.#context(req.url, req.type, req.initiator, req.method);
     const none = { directives: [], rules: [] };
     if (c === null) return none;

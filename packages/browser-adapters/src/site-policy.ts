@@ -208,3 +208,79 @@ export function siteRuleInfo(
               : 'frames';
   return { site, setting };
 }
+
+/** Dynamic rule ids of per-site modes (Chromium Standard): [MODE_RULE_ID_BASE, MODE_RULE_ID_END). */
+export const MODE_RULE_ID_BASE = 200_000;
+export const MODE_RULE_ID_END = 210_000;
+
+/** The priority of the Aggressive-mode rules, as in their static ruleset. */
+const AGGRESSIVE_PRIORITY = 1000;
+
+/**
+ * Chromium Standard, when some site has its own mode: the Aggressive-mode
+ * rules (block third-party scripts and frames) as dynamic rules, on the pages
+ * whose mode is Aggressive. Null while no site has a mode: the static
+ * ruleset serves. Lists cannot be switched per site on DNR, so this is the
+ * part of a site mode that reaches network blocking there.
+ */
+export function siteModeRules(
+  settings: { mode: string; sites?: readonly SitePolicy[] | undefined },
+  scope: 'top' | 'initiator',
+  opts: {
+    /**
+     * Leave out the third-party frame block: the browser reports pages in tabs
+     * as frames (see `isTopFrameQuirk`), so it would block navigations.
+     */
+    noFrames?: boolean;
+  } = {},
+): DnrRule[] | null {
+  const withMode = (settings.sites ?? []).filter((p) => p.mode !== undefined);
+  if (withMode.length === 0 && opts.noFrames !== true) return null;
+  const types = opts.noFrames === true ? (['script'] as const) : (['script', 'sub_frame'] as const);
+  const rules: DnrRule[] = [];
+  let id = MODE_RULE_ID_BASE;
+  const pageOf = (hosts: string[], excluded: string[]) =>
+    scope === 'top'
+      ? {
+          ...(hosts.length > 0 ? { topDomains: hosts } : {}),
+          ...(excluded.length > 0 ? { excludedTopDomains: excluded } : {}),
+        }
+      : {
+          ...(hosts.length > 0 ? { initiatorDomains: hosts } : {}),
+          ...(excluded.length > 0 ? { excludedInitiatorDomains: excluded } : {}),
+        };
+  const block = (hosts: string[], excluded: string[]) => {
+    for (const type of types) {
+      if (id >= MODE_RULE_ID_END) return;
+      rules.push({
+        id: id++,
+        priority: AGGRESSIVE_PRIORITY,
+        action: { type: 'block' },
+        condition: { ...pageOf(hosts, excluded), domainType: 'thirdParty', resourceTypes: [type] },
+      });
+    }
+  };
+  if (settings.mode === 'aggressive') {
+    block(
+      [],
+      withMode.filter((p) => p.mode !== 'aggressive').map((p) => p.host),
+    );
+  }
+  for (const p of withMode) {
+    if (p.mode !== 'aggressive') continue;
+    // Subdomains with a mode of their own decide for themselves.
+    const inner = withMode.filter((o) => o.host !== p.host && coversHost(p.host, o.host)).map((o) => o.host);
+    block([p.host], inner);
+  }
+  return rules;
+}
+
+/**
+ * A DNR match that shows the browser reports a page in a tab (frame 0) as a
+ * frame (`sub_frame`). Chromium never does; a browser whose tabs are web views
+ * inside its own interface can. Then a third-party frame block also blocks
+ * navigations between sites.
+ */
+export function isTopFrameQuirk(request: { type?: string; frameId?: number; tabId: number }): boolean {
+  return request.type === 'sub_frame' && request.frameId === 0 && request.tabId >= 0;
+}

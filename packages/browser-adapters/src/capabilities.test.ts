@@ -111,4 +111,21 @@ describe('probeCapabilities', () => {
     expect(r.hostAccess).toEqual({ allSites: false, origins: ['https://example.com/*'] });
     expect(byId(r)['hostAccess']?.level).toBe('partial');
   });
+
+  it('reports user scripts as allowed only when a call to the API works', async () => {
+    const probe = async (userScripts?: Record<string, unknown>) => {
+      const api = createFakeApi({
+        manifest: { permissions: ['userScripts'] },
+        granted: { permissions: ['userScripts'] },
+        extra: userScripts === undefined ? {} : { userScripts },
+      });
+      return byId(await probeCapabilities({ api, target: 'chromium', env: {} }))['userScripts']?.level;
+    };
+    expect(await probe(undefined)).toBe('needs-permission');
+    // Shown before calls work (seen in some Chromium browsers).
+    expect(await probe({ getScripts: () => Promise.reject(new Error('not allowed')) })).toBe(
+      'needs-permission',
+    );
+    expect(await probe({ getScripts: () => Promise.resolve([]) })).toBe('full');
+  });
 });
