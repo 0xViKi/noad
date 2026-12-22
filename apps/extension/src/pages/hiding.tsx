@@ -74,8 +74,8 @@ export function HidingPage() {
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Hiding</h1>
         <p className="text-muted text-sm">
-          Elements NoAd hides for you: saved filters, zapped ones in open tabs, annoyances by site, and
-          sites where hiding is off. Popup → Hide adds to them.
+          Elements NoAd hides for you: saved filters, zapped ones in open tabs, annoyances by site, and sites
+          where hiding is off. Popup → Hide adds to them.
         </p>
       </header>
       {error && (
