@@ -61,6 +61,8 @@ describe('manifests', () => {
         'proxy',
         'management',
         'bookmarks',
+        'identity',
+        'contentSettings',
       ]) {
         expect([...m.permissions, ...(m.optional_permissions ?? [])], p).not.toContain(p);
       }
