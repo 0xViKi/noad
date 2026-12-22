@@ -281,12 +281,24 @@ export const ConfigV7Schema = v.strictObject({
 });
 
 /** Reader view (Phase 7): reading preferences and per-site settings. */
-export const READER_THEMES = ['auto', 'light', 'dark', 'sepia'] as const;
+export const READER_THEMES = [
+  'auto',
+  'light',
+  'paper',
+  'sepia',
+  'dark',
+  'oled',
+  'contrast',
+  'cyberpunk',
+] as const;
 export const READER_FONTS = ['serif', 'sans', 'mono', 'system'] as const;
 export const READER_WIDTHS = ['narrow', 'medium', 'wide'] as const;
 export const READER_IMAGES = ['full', 'small', 'none'] as const;
 export const READER_FONT_SIZE = { min: 12, max: 32 } as const;
 export const READER_LINE_HEIGHT = { min: 1.2, max: 2.4 } as const;
+/** Focus mode: dim all but the block being read; `ruler` also marks the reading line. */
+export const READER_FOCUS = ['off', 'dim', 'ruler'] as const;
+export const READER_SPEECH_RATE = { min: 0.5, max: 2 } as const;
 export const MAX_READER_SITES = 1000;
 
 export const ReaderPrefsSchema = v.strictObject({
@@ -303,6 +315,14 @@ export const ReaderPrefsSchema = v.strictObject({
   width: v.picklist(READER_WIDTHS),
   /** `none` is the text-only view. */
   images: v.picklist(READER_IMAGES),
+  /** Optional, so older settings and backups stay valid: `off` when absent. */
+  focus: v.optional(v.picklist(READER_FOCUS)),
+  /** Read aloud speed, 1 when absent. */
+  speechRate: v.optional(
+    v.pipe(v.number(), v.minValue(READER_SPEECH_RATE.min), v.maxValue(READER_SPEECH_RATE.max)),
+  ),
+  /** Read aloud: the name of a voice on this computer; the browser's default when absent. */
+  speechVoice: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(200))),
 });
 export type ReaderPrefs = v.InferOutput<typeof ReaderPrefsSchema>;
 export const ReaderPrefsPatchSchema = v.partial(ReaderPrefsSchema);

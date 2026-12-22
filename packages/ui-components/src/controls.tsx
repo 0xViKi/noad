@@ -14,7 +14,11 @@ export const MODE_INFO: Record<ProtectionMode, { label: string; adds: string }> 
   },
 };
 
-/** A large on/off switch (role="switch"). */
+/**
+ * An on/off switch (role="switch") drawn as a two-part ON | OFF button: the
+ * lit half shows the state, so the state does not depend on colour alone.
+ * Styles: `.noad-switch` in theme.css.
+ */
 export function PowerSwitch({
   on,
   onChange,
@@ -36,20 +40,17 @@ export function PowerSwitch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={cx(
-        'chamfer-sm relative shrink-0 border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'md' ? 'h-8 w-16' : 'h-6 w-12',
-        on ? 'border-lime bg-lime/15' : 'border-line bg-surface2',
-      )}
+      data-size={size}
+      className="noad-switch group shrink-0"
     >
-      <span
-        aria-hidden="true"
-        className={cx(
-          'chamfer-sm absolute top-1/2 left-1 -translate-y-1/2 transition-[translate,background-color] duration-150',
-          size === 'md' ? 'size-6' : 'size-4',
-          on ? cx('bg-lime', size === 'md' ? 'translate-x-8' : 'translate-x-6') : 'bg-muted translate-x-0',
-        )}
-      />
+      <span aria-hidden="true" className="noad-switch-track">
+        <span className="noad-switch-half" data-lit={on || undefined}>
+          ON
+        </span>
+        <span className="noad-switch-half" data-lit={!on || undefined}>
+          OFF
+        </span>
+      </span>
     </button>
   );
 }
@@ -127,13 +128,13 @@ export function ModeSelector({
                     ? 'border-volt bg-volt light:border-text'
                     : reached
                       ? 'border-volt bg-surface light:border-text'
-                      : 'border-line bg-surface group-hover:border-muted',
+                      : 'border-line bg-surface group-hover:border-volt/60 group-hover:bg-volt/10',
                 )}
               />
               <span
                 className={cx(
                   'font-display text-[11px] font-semibold tracking-wider uppercase',
-                  selected ? 'text-text' : 'text-muted',
+                  selected ? 'text-text' : 'text-muted group-hover:text-text transition-colors duration-150',
                 )}
               >
                 {MODE_INFO[mode].label}

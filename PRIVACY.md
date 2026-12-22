@@ -71,7 +71,10 @@ passwords (the password warning keeps site names only, as above). Statistics kee
   send nothing.
 - Scriptlets from filter lists run in the page's own world to stop ads and trackers. They come
   from NoAd's package only (uBlock Origin's library); list text is never run as code.
-- Reader view reads the page to build its view. Nothing is sent anywhere.
+- Reader view reads the page to build its view. Nothing is sent anywhere. Its fonts come from
+  NoAd's package and are added to the page's font list only while the view is open (the page could
+  see them there, as it can see that Reader view is open). Read aloud uses only speech voices
+  installed on your computer, so the text is not sent to an online speech service.
 - The zapper and the picker run in the top frame only when you start them. The zapper sends the
   selector of each element you hide to NoAd's background. **Unlock scroll** and the annoyance
   checks change only the page's styles; they send nothing.

@@ -6,6 +6,37 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Added
+
+- Reader view: four new themes: **Paper** (warm, faint texture), **OLED black**, **High contrast**
+  (black, white and yellow, underlined links) and **Cyberpunk** (NoAd's neon palette, Space Grotesk
+  headings, chamfered controls, faint scanlines; no motion in the text).
+- Reader view fonts bundled with NoAd (OFL-1.1): Literata (serif), Atkinson Hyperlegible Next (sans)
+  and JetBrains Mono (mono and code). Each is loaded only when the view needs it, from NoAd's package,
+  and works on pages with a strict Content Security Policy.
+- Reader view toolbar: **Contents** (articles with 3 or more headings), minutes left as you scroll,
+  and **Read aloud** with pause, stop, speed and voice; it uses only speech voices installed on the
+  computer.
+- Reader view **Focus** setting: dim every paragraph except the one being read, optionally with a
+  reading ruler.
+- Popup: an **Undo** bar after you pause a site or turn NoAd off (5 s; pointing at it stops the
+  clock), with **Reload** while the page needs it.
+- Popup → Security: a letter-grade card with up to three items that took points off, and a **Why**
+  list of every score item.
+
+### Changed
+
+- Reader view: Light, Dark and Sepia retuned for long reading (body text at least 7:1); better
+  typography (kerning, ligatures, hyphenation, balanced headings, styled quotes, code and tables).
+- Popup and dashboard: the count ring is now a hexagon shield split by category, tinted with the
+  status colour; point at a part of its edge to see that kind's count and share.
+- Switches are now two-part **ON | OFF** buttons with a neon glow (smaller: 64×24 and 52×20); the
+  lit half shows the state.
+- Popup header is more compact (status, site, mode, site switch and counts beside the shield);
+  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover.
+- Hover and keyboard-focus effects across the popup and dashboard (glow, tint, tooltips); with
+  "reduce motion" on, only colours change. Dashboard menu items have icons.
+
 ## [1.1.0] - 2026-12-22
 
 Hiding elements (zapper, Unlock scroll, annoyances by site), a redesigned popup, more privacy and

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import {
   hostnameFromInput,
+  READER_FOCUS,
   READER_FONT_SIZE,
   READER_FONTS,
   READER_IMAGES,
@@ -27,10 +28,17 @@ const LABELS: Record<string, string> = {
   auto: 'Follow the system',
   light: 'Light',
   dark: 'Dark',
+  paper: 'Paper',
   sepia: 'Sepia',
-  serif: 'Serif',
-  sans: 'Sans-serif',
-  mono: 'Monospace',
+  oled: 'OLED black',
+  contrast: 'High contrast',
+  cyberpunk: 'Cyberpunk',
+  serif: 'Serif (Literata)',
+  sans: 'Sans-serif (Atkinson Hyperlegible)',
+  mono: 'Monospace (JetBrains Mono)',
+  off: 'Off',
+  dim: 'Dim other paragraphs',
+  ruler: 'Dim + reading ruler',
   system: 'System font',
   narrow: 'Narrow',
   medium: 'Medium',
@@ -42,7 +50,7 @@ const LABELS: Record<string, string> = {
 
 const field = 'bg-surface2 border-line text-text border px-2 py-1.5 text-sm';
 
-function Choice<K extends 'theme' | 'fontFamily' | 'width' | 'images'>({
+function Choice<K extends 'theme' | 'fontFamily' | 'width' | 'images' | 'focus'>({
   name,
   label,
   values,
@@ -52,7 +60,7 @@ function Choice<K extends 'theme' | 'fontFamily' | 'width' | 'images'>({
 }: {
   name: K;
   label: string;
-  values: readonly ReaderPrefs[K][];
+  values: readonly NonNullable<ReaderPrefs[K]>[];
   prefs: ReaderPrefs;
   onChange: (patch: ReaderPrefsPatch) => void;
   disabled: boolean;
@@ -62,7 +70,7 @@ function Choice<K extends 'theme' | 'fontFamily' | 'width' | 'images'>({
       <span className="text-muted">{label}</span>
       <select
         className={field}
-        value={prefs[name]}
+        value={prefs[name] ?? (name === 'focus' ? 'off' : '')}
         disabled={disabled}
         data-testid={`reader-${name}`}
         onChange={(e) => onChange({ [name]: e.target.value })}
@@ -93,7 +101,9 @@ function Defaults({
           Used on every site that has no preferences of its own. Open Reader view from the NoAd button or with{' '}
           <kbd className="font-mono">Alt+Shift+M</kbd> (change the shortcut in the browser&apos;s extension
           shortcut settings). In Reader view: <kbd className="font-mono">Esc</kbd> closes,{' '}
-          <kbd className="font-mono">+</kbd> and <kbd className="font-mono">-</kbd> change the text size.
+          <kbd className="font-mono">+</kbd> and <kbd className="font-mono">-</kbd> change the text size. The
+          toolbar also has Contents (articles with 3 or more headings) and Read aloud, which uses only the
+          speech voices installed on this computer.
         </p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Choice
@@ -161,6 +171,14 @@ function Defaults({
             onChange={onChange}
             disabled={busy}
           />
+          <Choice
+            name="focus"
+            label="Focus mode"
+            values={READER_FOCUS}
+            prefs={prefs}
+            onChange={onChange}
+            disabled={busy}
+          />
         </div>
       </div>
     </Panel>
@@ -174,9 +192,15 @@ function prefsSummary(p: ReaderSite['prefs']): string {
     .map(([k, v]) =>
       k === 'fontSize'
         ? `${String(v)} px`
-        : k === 'lineHeight'
-          ? `spacing ${String(v)}`
-          : (LABELS[String(v)] ?? String(v)),
+        : k === 'speechRate'
+          ? `speech ${String(v)}×`
+          : k === 'speechVoice'
+            ? `voice ${String(v)}`
+            : k === 'focus'
+              ? `focus ${LABELS[String(v)] ?? String(v)}`
+              : k === 'lineHeight'
+                ? `spacing ${String(v)}`
+                : (LABELS[String(v)] ?? String(v)),
     );
   return parts.length > 0 ? parts.join(', ') : '—';
 }

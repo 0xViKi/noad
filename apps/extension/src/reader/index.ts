@@ -9,10 +9,11 @@ import {
   extractArticle,
   openOverlay,
   probablyReaderable,
+  ReaderFonts,
   type ReaderOverlay,
   showNotice,
 } from '@noad/reader-mode';
-import type { ReaderPageConfig, ReaderPrefs, ReaderTabState } from '@noad/shared-types';
+import type { ReaderFontFile, ReaderPageConfig, ReaderPrefs, ReaderTabState } from '@noad/shared-types';
 
 interface RuntimeLike {
   sendMessage(message: unknown): Promise<unknown>;
@@ -20,7 +21,12 @@ interface RuntimeLike {
 const g = globalThis as {
   browser?: { runtime?: RuntimeLike };
   chrome?: { runtime?: RuntimeLike };
-  __noadReader?: { run(cfg: ReaderPageConfig): ReaderTabState; state(): ReaderTabState };
+  __noadReader?: {
+    run(cfg: ReaderPageConfig): ReaderTabState;
+    state(): ReaderTabState;
+    /** Font scripts already in this world (the background injects the others with reader.js). */
+    fonts(): ReaderFontFile[];
+  };
 };
 const runtime = g.browser?.runtime ?? g.chrome?.runtime;
 
@@ -28,6 +34,12 @@ const runtime = g.browser?.runtime ?? g.chrome?.runtime;
 const SAVE_DELAY_MS = 400;
 
 let overlay: ReaderOverlay | null = null;
+let fonts: ReaderFonts | null = null;
+
+/** Asks the background to inject the font scripts this world does not have yet. */
+async function requestFonts(names: ReaderFontFile[]): Promise<void> {
+  await runtime?.sendMessage({ noad: 1, method: 'reader.fonts', params: { names } });
+}
 let dismissNotice: (() => void) | null = null;
 let last: ReaderTabState = {
   active: false,
@@ -78,6 +90,8 @@ function open(cfg: ReaderPageConfig): ReaderTabState {
     return last;
   }
   const { article } = result;
+  const faces = new ReaderFonts(document, requestFonts);
+  fonts = faces;
   overlay = openOverlay(document, article, {
     prefs: cfg.prefs,
     siteOnly: cfg.siteOnly,
@@ -86,7 +100,10 @@ function open(cfg: ReaderPageConfig): ReaderTabState {
       last = { ...last, prefs };
       save(prefs, siteOnly);
     },
+    onFonts: (names) => void faces.ensure(names),
     onClose: () => {
+      faces.dispose();
+      if (fonts === faces) fonts = null;
       overlay = null;
       last = { ...last, active: false };
     },
@@ -112,5 +129,6 @@ if (!g.__noadReader && document instanceof HTMLDocument) {
       return open(cfg);
     },
     state: () => ({ ...last, active: overlay !== null }),
+    fonts: () => ReaderFonts.present(),
   };
 }

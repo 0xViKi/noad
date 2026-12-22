@@ -120,12 +120,13 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Per-site allowlist and denylist | ✅ Allowlist = paused sites. Denylist blocks a site as a page and wherever other pages load it (a page opens NoAd's blocked page) |
 | Per-site protection mode | ✅ (after 1.0.0) Popup → Mode → All sites / This site; Dashboard → Sites. Firefox and Chromium Full: the engine loads the lists of the strongest mode in use and leaves out, per page, the lists above the site's mode (the Full DNR backstop runs the weakest mode in use). Chromium Standard: ⚠️ partial — the site's mode sets element hiding, scriptlets and the Aggressive third-party script and frame block (dynamic rules); network lists follow the global mode, as DNR cannot switch a ruleset on for one site |
 | Popup live feed (latest 5 blocks on the page) | ✅ (after 1.0.0) Memory only. Chromium: domains when loaded unpacked (as installed); a packed install shows the category |
-| Popup tabs (Site, Stats, Security), 380 px, no page scroll; count ring by category | ✅ (after 1.0.0) |
+| Popup tabs (Site, Hide, Stats, Security), 380 px, no page scroll; count shield split by category (hover a part for its count and share) | ✅ (after 1.0.0; shield after 1.1.0) |
+| Popup Undo bar (pause, off: 5 s), letter-grade card with reasons, icon footer | ✅ (after 1.1.0) |
 | Popup blocked-domains list with Allow / Undo (exception for the site in My filters) | ✅ (after 1.0.0) |
 | Popup "Loaded from others" list with Block / Undo (`||domain^$domain=site` in My filters) | ✅ Read from the page's Resource Timing entries (top frame only; the browser keeps up to 250 entries unless the page raises it); needs access to the tab (site access, or the popup's `activeTab` on Chromium). Requests NoAd blocked are not listed there |
 | Popup "Site broken?" (lower site mode, pause, Logger) and Logger filtered to the tab | ✅ (after 1.0.0) |
 | Popup quick chips: Pause 1 h, Block scripts, Reader view, Hide an element | ✅ (after 1.0.0) |
-| Dashboard Overview band: status, mode, today by category (ring), 7 days | ✅ (after 1.0.0) |
+| Dashboard Overview band: status, mode, today by category (shield), 7 days | ✅ (after 1.0.0; shield after 1.1.0) |
 | Author credit (0xViKi) in the dashboard and setup footers | ✅ (after 1.0.0) |
 | Temporary per-site exceptions with expiry | ✅ "Pause for 1 hour" in the popup; any length from 1 minute to 30 days through RPC. An alarm ends the pause on time, also after a restart |
 | Reset a site to defaults | ✅ Removes the site's settings and its pause (subdomain entries stay) |
@@ -176,9 +177,13 @@ Every feature, including the small ones, with its status. It is updated as each 
 | One-click Reader Mode toggle (popup) and keyboard shortcut | ✅ Popup "Reader view" button; `Alt+Shift+M` (change it in the browser's extension shortcut settings). Both give NoAd access to that tab only (`activeTab`) |
 | Extracts title, author, date, text, headings, lists, images, captions, tables, quotes, links | ✅ Mozilla Readability on a pruned copy of the page, plus NoAd's metadata (JSON-LD, OpenGraph, `<time>`), lead-image and title layers; measured on a 38-page corpus (`docs/TESTING.md`) |
 | Removes ads, nav bars, sidebars, popups, social widgets | ✅ Elements the page hides (also by NoAd's cosmetic filters), page chrome and in-text ad slots are removed before extraction; the result is rebuilt from an allowlist (no scripts, handlers, styles, frames or forms) |
-| Themes: light, dark, sepia | ✅ Plus "follow the system" |
-| Font size, font family, line spacing, content width | ✅ 12–32 px; serif, sans-serif, monospace, system font (local fonts only); spacing 1.2–2.4; narrow, medium, wide |
+| Themes: light, dark, sepia | ✅ Eight: Follow the system, Light, Paper (faint texture), Sepia, Dark, OLED black, High contrast (black, white and yellow, underlined links), Cyberpunk (NoAd's neon palette, Space Grotesk headings, chamfered controls, faint scanlines; no motion in the text). Body text is at least 7:1 against the background in every theme (WCAG AAA), secondary text at least 6:1 |
+| Font size, font family, line spacing, content width | ✅ 12–32 px; spacing 1.2–2.4; narrow, medium, wide. Bundled fonts (OFL-1.1, Latin and Latin Extended): Literata (serif), Atkinson Hyperlegible Next (sans), JetBrains Mono (mono and code), Space Grotesk (Cyberpunk headings); or the system font. Each font is a separate script, injected only when Reader view needs it, and added to the page's font set from memory only while the view is open (so the page's CSP cannot block it). Other scripts (Cyrillic, Greek, Arabic…) use system fonts |
 | Text-only mode, image controls, reading progress bar | ✅ Images full, small or none (text only); progress bar at the top |
+| Reading time | ✅ "N min read" before you start and "N min left" as you scroll (from the article's word count) |
+| Contents | ✅ Toolbar button for articles with 3 or more headings: the headings in a panel, the current one marked; click one to go to it |
+| Focus mode | ✅ Off, Dim (every block except the one on the reading line is dimmed) or Dim + ruler (a band marks the reading line). Saved with the other preferences |
+| Read aloud | ✅ Toolbar button: reads from the first block on screen, block by block, marking and following the block being read; pause, stop, speed 0.5–2×, voice. Uses only the browser's voices installed on this computer (`localService`); online voices, which send text to a server, are never used, and the button is off when there is no local voice. Not tested with real voices here (the test browsers have none): the logic is tested with a stand-in speech engine |
 | Turns off instantly without reloading the page | ✅ Esc, the × button, the popup or the shortcut; the page's DOM is restored exactly (tested by a snapshot diff on every corpus page in Chromium and Firefox) |
 | Per-site preferences; auto-open on chosen sites | ✅ "This site only" in Reader view; Dashboard → Reader view for defaults, auto-open sites and per-site article selectors. Auto-open needs NoAd's access to the site |
 | Clear message when a page can't be converted | ✅ A short message in the page: no article, too little text, mostly links, or a list of short items |

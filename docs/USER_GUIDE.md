@@ -40,7 +40,7 @@ browser lets NoAd do.
 
 ## 3. The toolbar popup
 
-- **On/off switch**: protection everywhere.
+- **On/off switch** (ON | OFF, the lit half is the state): protection everywhere.
 - **Mode**: Light, Medium (default), Strong or Aggressive.
   - Light: ads, plus the fixes that keep sites working.
   - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
@@ -53,8 +53,11 @@ browser lets NoAd do.
   - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
     element hiding, scriptlets and the Aggressive third-party block; network filter lists follow
     the mode for all sites, because the browser cannot turn a list on for one site only.
-- **Top band**: the number blocked on this page, as a ring by kind (ads, trackers, threats,
-  other); the status; the site with its pause switch; and the mode in use on the site.
+- **Top band**: the number blocked on this page inside a hexagon shield. The shield's edge is
+  split by kind (ads, trackers, threats, other) and its inside takes the status colour (green
+  protected, amber paused or loading, grey off). Point at a part of the edge to see that kind's
+  count and share. Beside it: the status, the site, the mode in use on the site, the site's pause
+  switch and the counts by kind.
 - **Site** tab:
   - **Mode** (above).
   - **Quick chips**: **Pause 1 h**, **Block scripts** (on this site; press again to undo),
@@ -82,8 +85,14 @@ browser lets NoAd do.
     in memory only. Chromium reports the blocked address only to an extension loaded unpacked;
     a packed install shows the kind (Ads, Trackers…) in place of the domain.
   - Today, total, the last 7 days and the top domain.
-- **Security** tab (its grade shows on the tab): the site's score and any warnings.
-- **Dashboard**, **Logger** (filtered to this tab) and **Setup** buttons.
+- **Security** tab (its grade shows on the tab): a card with the site's letter grade, its score
+  and up to three items that took points off; **Why** lists every score item (✓ or !) and what was
+  not measured; then any warnings.
+- **Undo bar** (above the footer): after you pause the site or turn NoAd off, **Undo** for 5
+  seconds (the line under the bar shows the time left; pointing at the bar stops it), and
+  **Reload** while the page needs a reload to apply a change.
+- **Footer**: **Dashboard**, and icons for **Logger** (filtered to this tab), **Settings** and
+  **Setup & capabilities** (their names show on hover and keyboard focus).
 - **This site may be broken**: shown when NoAd sees signs (an anti-adblock message, many blocked
   first-party requests, quick reloads). Its button pauses NoAd on the site.
 
@@ -95,7 +104,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
 |---|---|
-| Overview | Status and mode; today's blocks as a ring by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
+| Overview | Status and mode; today's blocks as a shield split by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
 | Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph |
 | Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
@@ -236,9 +245,21 @@ removals, conflicts). NoAd keeps restore points before imports and profile chang
 
 ### Read an article without clutter
 
-Popup → **Reader view**, or `Alt+Shift+M`. Change the theme, font size and width in the view; the
-change is kept for all sites or for this site. In Dashboard → **Reader view** you can make a site
-open articles in Reader view by itself.
+Popup → **Reader view**, or `Alt+Shift+M`. In the view:
+
+- **Aa** (settings): theme (Light, Paper, Sepia, Dark, OLED black, High contrast, Cyberpunk, or
+  follow the system), text size, font, line spacing, width, images and **Focus** (dim everything but
+  the paragraph you are reading, optionally with a reading ruler). Changes are kept for all sites,
+  or for this site with "Save these settings for … only".
+- **Contents** (left of the site name, on articles with 3 or more headings): jump to a heading.
+- **Read aloud** (speaker button): reads the article from the first paragraph on screen. Pause,
+  stop, speed and voice are in the bar below the toolbar. It uses only the speech voices installed
+  on your computer; if there are none, the button is off (on Linux, install a voice for
+  speech-dispatcher, for example espeak-ng).
+- The toolbar shows the minutes left as you scroll.
+
+In Dashboard → **Reader view** you set the same defaults and can make a site open articles in
+Reader view by itself.
 
 ## 6. Keyboard shortcuts
 

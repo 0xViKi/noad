@@ -32,3 +32,15 @@ export const ReaderSitePatchSchema = v.strictObject({
   prefs: v.optional(v.nullable(ReaderPrefsPatchSchema)),
 });
 export type ReaderSitePatch = v.InferOutput<typeof ReaderSitePatchSchema>;
+
+/** Reader view font scripts (`reader-fonts/<name>.js`, bundled OFL fonts). */
+export const READER_FONT_FILES = ['serif', 'sans', 'mono', 'display'] as const;
+export type ReaderFontFile = (typeof READER_FONT_FILES)[number];
+
+/** The font scripts a page needs for these preferences (code blocks ask for `mono` themselves). */
+export function readerFontFiles(prefs: Pick<ReaderPrefs, 'fontFamily' | 'theme'>): ReaderFontFile[] {
+  const out: ReaderFontFile[] = [];
+  if (prefs.fontFamily !== 'system') out.push(prefs.fontFamily);
+  if (prefs.theme === 'cyberpunk' && !out.includes('display')) out.push('display');
+  return out;
+}

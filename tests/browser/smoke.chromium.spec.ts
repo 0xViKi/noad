@@ -19,7 +19,7 @@ test.describe('Chromium build: foundation smoke test', () => {
     await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
     const power = popup.getByRole('switch', { name: 'Turn NoAd off everywhere' });
     await power.click();
-    await expect(popup.getByTestId('protection-status')).toHaveText('Protection is off everywhere');
+    await expect(popup.getByTestId('protection-status')).toHaveText('Off everywhere');
     await popup.getByRole('switch', { name: 'Turn NoAd on' }).click();
     await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
     await popup.reload();

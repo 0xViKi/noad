@@ -112,6 +112,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'reader.toggle': notInTest,
     'reader.state': notInTest,
     'reader.savePrefs': notInTest,
+    'reader.fonts': notInTest,
     'reader.get': notInTest,
     'reader.setDefaults': notInTest,
     'reader.setSite': notInTest,
