@@ -106,7 +106,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     id: 'ubo-badware',
     title: 'uBlock filters – Badware risks',
     category: 'security',
-    minMode: 'strong',
+    minMode: 'medium',
     url: `${UASSETS}/badware.txt`,
     homepage: 'https://github.com/uBlockOrigin/uAssets',
     ...UASSETS_LICENSE,

@@ -43,8 +43,8 @@ browser lets NoAd do.
 - **On/off switch**: protection everywhere.
 - **Mode**: Light, Medium (default), Strong or Aggressive.
   - Light: ads, plus the fixes that keep sites working.
-  - Medium: Light, plus trackers and analytics.
-  - Strong: Medium, plus annoyances, cookie notices and badware domains.
+  - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
+  - Strong: Medium, plus annoyances and cookie notices.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
   - **All sites / This site**: choose **This site** to give the site its own mode (it covers the

@@ -102,6 +102,8 @@ export interface CompileResult {
     emitted: number;
     regexRules: number;
     packedHostnames: number;
+    /** Rules folded into others by `mergeRules` (same effect, fewer rules). */
+    mergedRules: number;
     notEnforced: number;
   };
 }
@@ -306,6 +308,77 @@ function pack(protos: Proto[]): { packed: Proto[]; packedHostnames: number } {
   return { packed: out, packedHostnames };
 }
 
+type ListField = 'initiatorDomains' | 'requestDomains' | 'topDomains' | 'resourceTypes';
+
+/**
+ * Folds rules that differ in one list condition only into one rule with the
+ * union of the lists: `||x.com/ad.js$domain=a.com` and the same filter for
+ * `b.com` become one rule for both sites. A DNR list condition matches when
+ * any entry matches, so the union matches the same requests. A rule without
+ * a domain list already matches every domain, so it absorbs the rules that
+ * name some. Lists stay sorted, and no longer than a packed hostname rule.
+ * Fewer rules make the browser's index smaller and quicker to load.
+ */
+function mergeRules(protos: Proto[]): { merged: Proto[]; mergedRules: number } {
+  const fields: ListField[] = ['initiatorDomains', 'requestDomains', 'topDomains', 'resourceTypes'];
+  let current = protos;
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const field of fields) {
+      const next = mergeOn(current, field);
+      if (next.length < current.length) changed = true;
+      current = next;
+    }
+  }
+  return { merged: current, mergedRules: protos.length - current.length };
+}
+
+function mergeOn(protos: Proto[], field: ListField): Proto[] {
+  const keyOf = (p: Proto): string => {
+    const { [field]: _omit, ...rest } = p.condition;
+    return JSON.stringify([p.priority, p.action, rest]);
+  };
+  // A rule without the list matches all of it (except resourceTypes, whose
+  // absence leaves out main_frame), so it absorbs the rules that have one.
+  const absorbing = new Set<string>();
+  if (field !== 'resourceTypes') {
+    for (const p of protos) if (p.condition[field] === undefined) absorbing.add(keyOf(p));
+  }
+  // Each merged rule takes the place of the first rule of its group, so the
+  // order (and the ids) of the rules around it stay as before.
+  const groups = new Map<string, Proto[]>();
+  const slots: (Proto | Proto[])[] = [];
+  for (const p of protos) {
+    if (p.condition[field] === undefined) {
+      slots.push(p);
+      continue;
+    }
+    const key = keyOf(p);
+    if (absorbing.has(key)) continue;
+    const g = groups.get(key);
+    if (g) g.push(p);
+    else {
+      const group = [p];
+      groups.set(key, group);
+      slots.push(group);
+    }
+  }
+  return slots.flatMap((slot) => {
+    if (!Array.isArray(slot)) return [slot];
+    const first = slot[0]!;
+    if (slot.length === 1) return [first];
+    const values = [...new Set(slot.flatMap((p) => p.condition[field] as string[]))].sort();
+    const out: Proto[] = [];
+    for (let i = 0; i < values.length; i += MAX_PACKED_DOMAINS) {
+      out.push({
+        ...first,
+        condition: { ...first.condition, [field]: values.slice(i, i + MAX_PACKED_DOMAINS) },
+      });
+    }
+    return out;
+  });
+}
+
 /** The parameter names a `$removeparam` redirect removes, or null for any other action. */
 function removedParams(action: DnrAction): readonly string[] | null {
   if (action.type !== 'redirect' || !('transform' in action.redirect)) return null;
@@ -374,7 +447,8 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
       redirect: { transform: { queryTransform: { removeParams: [...r.names].sort() } } },
     };
   }
-  const ordered = [...unique.values()].sort((a, b) => b.priority - a.priority);
+  const { merged, mergedRules } = mergeRules([...unique.values()]);
+  const ordered = merged.sort((a, b) => b.priority - a.priority);
   const rules: DnrRule[] = [];
   const redirects: DnrRule[] = [];
   let regexRules = 0;
@@ -419,6 +493,7 @@ export function compileDnr(input: readonly NetworkRule[], opts: CompileOptions):
       emitted: rules.length,
       regexRules,
       packedHostnames,
+      mergedRules,
       notEnforced: new Set(warnings.map((d) => d.rule)).size,
     },
   };

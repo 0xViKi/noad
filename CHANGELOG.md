@@ -35,6 +35,18 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Changed
 
+- Medium (the default mode) now includes **uBlock filters – Badware risks** (scam, fake-update and
+  malware pages), as uBlock Origin does by default. Before, it came with Strong only. Medium uses
+  20,383 DNR rules on Chromium Standard (the browser guarantees 30,000) and 283 regex rules (the
+  limit is 1,000).
+- Chromium Standard: the DNR compiler merges rules that differ in one list condition only (sites,
+  request domains, top-level sites or resource types) into one rule with the union of the lists,
+  and drops site-specific copies of a rule that already applies on every site. The bundled
+  rulesets go from 24,679 to 23,800 rules (uBlock filters: 4,126 to 3,536; Unbreak: 1,488 to
+  1,236). Checked against the old rulesets with 1.87 million requests, including one aimed at
+  each site of each site-specific rule: the same decision for all but one request. That request
+  matches two redirects of equal priority from uBlock filters (`p2pplay.pro`), where Chromium does
+  not define the winner.
 - Popup: smaller text and controls (14 px base size); smaller "blocked on this page" figure.
 - Dark is the default theme. Settings saved with the old default ("System") change to Dark
   (settings version 11); a chosen Light or Dark stays.

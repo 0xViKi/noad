@@ -29,6 +29,8 @@ export interface RulesetReport {
   redirects: number;
   regexRules: number;
   packedHostnames: number;
+  /** Rules folded into others that match the same requests. */
+  mergedRules: number;
   /** Source rules not enforced on Chromium Standard, by diagnostic code. */
   notEnforced: number;
   diagnostics: Record<string, number>;
@@ -85,6 +87,7 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
       redirects: out.redirects.length,
       regexRules: out.stats.regexRules,
       packedHostnames: out.stats.packedHostnames,
+      mergedRules: out.stats.mergedRules,
       notEnforced: out.stats.notEnforced,
       diagnostics,
     });

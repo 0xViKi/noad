@@ -85,8 +85,8 @@ One control, four levels. Set it for all sites, or save a mode for one site (for
 | Mode | Blocks |
 |---|---|
 | **Light** | Ads, plus the fixes that keep sites working. |
-| **Medium** · *default* | Light, plus trackers and analytics. |
-| **Strong** | Medium, plus annoyances, cookie notices and badware domains. |
+| **Medium** · *default* | Light, plus trackers, analytics and badware (scam and malware) sites. |
+| **Strong** | Medium, plus annoyances and cookie notices. |
 | **Aggressive** | Strong, plus hosts lists and all third-party scripts and frames. Expect some sites to break. |
 
 ## ◆ Three builds
