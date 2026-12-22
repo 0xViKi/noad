@@ -6,6 +6,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+A Reader view upgrade (new themes, bundled fonts, Contents, Focus mode, Read aloud with local voices)
+and a refreshed popup and dashboard (count shield, ON | OFF switches, Undo bar, letter-grade card,
+hover effects). No configuration migration: settings from 1.1.0 are kept as they are.
+
 ### Added
 
 - Reader view: four new themes: **Paper** (warm, faint texture), **OLED black**, **High contrast**
@@ -23,6 +29,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   clock), with **Reload** while the page needs it.
 - Popup → Security: a letter-grade card with up to three items that took points off, and a **Why**
   list of every score item.
+- Popup footer: a **Settings** icon that opens Dashboard → Settings.
+- Dashboard menu: an icon for each section.
 
 ### Changed
 
@@ -33,9 +41,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Switches are now two-part **ON | OFF** buttons with a neon glow (smaller: 64×24 and 52×20); the
   lit half shows the state.
 - Popup header is more compact (status, site, mode, site switch and counts beside the shield);
-  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover.
-- Hover and keyboard-focus effects across the popup and dashboard (glow, tint, tooltips); with
-  "reduce motion" on, only colours change. Dashboard menu items have icons.
+  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover
+  and keyboard focus.
+- Popup status texts are shorter: **Paused** (the site follows on the same line) and **Off
+  everywhere**.
+- Popup: the "Reload the page to apply" button is now part of the Undo bar.
+- Popup → Security: the letter grade and score replace the small score badge; warnings stay below.
+- Popup → Stats: **Allow** and **Block** in the domain rows show on hover or keyboard focus (always
+  on touch screens); after a click, **Undo** stays visible.
+- Hover and keyboard-focus effects across the popup and dashboard: glow on switches and buttons,
+  tinted list rows and menu items, a volt edge on count tiles, a cyan edge on panels, brighter
+  bars in the daily chart. With "reduce motion" on, only colours change.
 
 ## [1.1.0] - 2026-12-22
 
@@ -276,6 +292,7 @@ keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, 
 content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
 Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
 
-[Unreleased]: https://github.com/0xViKi/noad/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/0xViKi/noad/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/0xViKi/noad/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/0xViKi/noad/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/0xViKi/noad/releases/tag/v1.0.0
