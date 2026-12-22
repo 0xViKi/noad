@@ -23,6 +23,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   clock), with **Reload** while the page needs it.
 - Popup → Security: a letter-grade card with up to three items that took points off, and a **Why**
   list of every score item.
+- Popup footer: a **Settings** icon that opens Dashboard → Settings.
+- Dashboard menu: an icon for each section.
 
 ### Changed
 
@@ -33,9 +35,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Switches are now two-part **ON | OFF** buttons with a neon glow (smaller: 64×24 and 52×20); the
   lit half shows the state.
 - Popup header is more compact (status, site, mode, site switch and counts beside the shield);
-  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover.
-- Hover and keyboard-focus effects across the popup and dashboard (glow, tint, tooltips); with
-  "reduce motion" on, only colours change. Dashboard menu items have icons.
+  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover
+  and keyboard focus.
+- Popup status texts are shorter: **Paused** (the site follows on the same line) and **Off
+  everywhere**.
+- Popup: the "Reload the page to apply" button is now part of the Undo bar.
+- Popup → Security: the letter grade and score replace the small score badge; warnings stay below.
+- Popup → Stats: **Allow** and **Block** in the domain rows show on hover or keyboard focus (always
+  on touch screens); after a click, **Undo** stays visible.
+- Hover and keyboard-focus effects across the popup and dashboard: glow on switches and buttons,
+  tinted list rows and menu items, a volt edge on count tiles, a cyan edge on panels, brighter
+  bars in the daily chart. With "reduce motion" on, only colours change.
 
 ## [1.1.0] - 2026-12-22
 
