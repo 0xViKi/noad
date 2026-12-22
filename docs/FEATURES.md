@@ -112,7 +112,10 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Per-site settings: block scripts / images / 3rd-party / frames, cosmetic toggle | ✅ P5.5a. Popup ("Site settings") and Dashboard → Sites. A setting covers the site and its subdomains; the most specific listed site applies. "Block scripts" also stops inline scripts (a page CSP). Site settings come before every list and rule; a paused site gets nothing. Chromium Standard: DNR rules at the top-level site (`topDomains`); a Chromium too old for that uses the requesting frame instead, and NoAd says so |
 | Per-site allowlist and denylist | ✅ Allowlist = paused sites. Denylist blocks a site as a page and wherever other pages load it (a page opens NoAd's blocked page) |
 | Per-site protection mode | ✅ (after 1.0.0) Popup → Mode → All sites / This site; Dashboard → Sites. Firefox and Chromium Full: the engine loads the lists of the strongest mode in use and leaves out, per page, the lists above the site's mode (the Full DNR backstop runs the weakest mode in use). Chromium Standard: ⚠️ partial — the site's mode sets element hiding, scriptlets and the Aggressive third-party script and frame block (dynamic rules); network lists follow the global mode, as DNR cannot switch a ruleset on for one site |
-| Popup live feed (latest 5 blocks on the page) | ✅ (after 1.0.0) Memory only. Chromium Standard: ⚠️ category in place of the domain (the browser does not report it) |
+| Popup live feed (latest 5 blocks on the page) | ✅ (after 1.0.0) Memory only. Chromium: domains when loaded unpacked (as installed); a packed install shows the category |
+| Popup tabs (Site, Stats, Security), 380 px, no page scroll; count ring by category | ✅ (after 1.0.0) |
+| Popup blocked-domains list with Allow / Undo (exception for the site in My filters) | ✅ (after 1.0.0) |
+| Popup "Site broken?" (lower site mode, pause, Logger) and Logger filtered to the tab | ✅ (after 1.0.0) |
 | Popup quick chips: Pause 1 h, Block scripts, Reader view, Hide an element | ✅ (after 1.0.0) |
 | Dashboard Overview band: status, mode, today by category (ring), 7 days | ✅ (after 1.0.0) |
 | Author credit (0xViKi) in the dashboard and setup footers | ✅ (after 1.0.0) |

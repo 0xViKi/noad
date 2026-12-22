@@ -53,14 +53,24 @@ browser lets NoAd do.
   - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
     element hiding, scriptlets and the Aggressive third-party block; network filter lists follow
     the mode for all sites, because the browser cannot turn a list on for one site only.
-- **This site**: pause NoAd on the site, and the site's settings.
-- **Quick chips**: **Pause 1 h**, **Block scripts** (on this site; press again to undo),
-  **Reader view** and **Hide an element** (element picker).
-- **Blocked on this page** and the 7-day statistics.
-- **Live**: the latest 5 blocks on this page, newest first, with the list that blocked each and its
-  age. Kept in memory only. On Chromium Standard the browser does not tell NoAd the blocked
-  address, so a row shows the category (Ads, Trackers…) in place of the domain.
-- **Privacy & security**: the site's grade and any warnings.
+- **Top band**: the number blocked on this page, as a ring by kind (ads, trackers, threats,
+  other); the status; the site with its pause switch; and the mode in use on the site.
+- **Site** tab:
+  - **Mode** (above).
+  - **Quick chips**: **Pause 1 h**, **Block scripts** (on this site; press again to undo),
+    **Reader view** and **Hide an element** (element picker).
+  - **Site settings**: the site's profile and switches.
+  - **Site broken?**: use the next lower mode on this site, pause NoAd on it, or find the request
+    in the Logger.
+- **Stats** tab:
+  - **Blocked domains** on this page, most blocked first. **Allow** lets a domain load on this site
+    (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
+  - **Live**: the latest 5 blocks, newest first, with the list that blocked each and its age. Kept
+    in memory only. Chromium reports the blocked address only to an extension loaded unpacked;
+    a packed install shows the kind (Ads, Trackers…) in place of the domain.
+  - Today, total, the last 7 days and the top domain.
+- **Security** tab (its grade shows on the tab): the site's score and any warnings.
+- **Dashboard**, **Logger** (filtered to this tab) and **Setup** buttons.
 - **This site may be broken**: shown when NoAd sees signs (an anti-adblock message, many blocked
   first-party requests, quick reloads). Its button pauses NoAd on the site.
 

@@ -1,5 +1,6 @@
 import type { KeyValueArea } from '@noad/browser-adapters';
 import {
+  PAGE_DOMAINS_PER_TAB,
   RECENT_BLOCKS_PER_TAB,
   STATS_DOMAINS_PER_DAY,
   STATS_MAX_BYTES,
@@ -18,6 +19,7 @@ import {
   type StatsStore,
   type StatsSummary,
   type RecentBlock,
+  type PageDomain,
 } from '@noad/shared-types';
 
 export const STATS_KEY = 'stats';
@@ -122,6 +124,8 @@ export class StatsRecorder {
   readonly #tabs = new Map<number, Counts>();
   /** Latest blocks per tab, newest first: memory only (the popup's live feed). */
   readonly #recent = new Map<number, RecentBlock[]>();
+  /** Blocked domains per tab (the popup's list): memory only. */
+  readonly #domains = new Map<number, { byDomain: Map<string, PageDomain>; unlisted: number }>();
   #timer: ReturnType<typeof setTimeout> | null = null;
   #dirtyLocal = false;
   #dirtySession = false;
@@ -167,6 +171,15 @@ export class StatsRecorder {
       recent.unshift({ at: this.#now(), domain: e.domain, category: e.category, list: e.list ?? null });
       if (recent.length > RECENT_BLOCKS_PER_TAB) recent.length = RECENT_BLOCKS_PER_TAB;
       this.#recent.set(e.tabId, recent);
+      const page = this.#domains.get(e.tabId) ?? { byDomain: new Map<string, PageDomain>(), unlisted: 0 };
+      const known = e.domain === null ? undefined : page.byDomain.get(e.domain);
+      if (known) {
+        known.count++;
+        known.category = e.category;
+      } else if (e.domain !== null && page.byDomain.size < PAGE_DOMAINS_PER_TAB) {
+        page.byDomain.set(e.domain, { domain: e.domain, count: 1, category: e.category });
+      } else page.unlisted++;
+      this.#domains.set(e.tabId, page);
       this.#dirtySession = true;
       this.#deps.onTabCount?.(e.tabId, sumCounts(tab));
     }
@@ -180,6 +193,7 @@ export class StatsRecorder {
   /** A new page started loading in the tab. */
   resetTab(tabId: number): void {
     this.#recent.delete(tabId);
+    this.#domains.delete(tabId);
     if (!this.#tabs.delete(tabId)) return;
     this.#dirtySession = true;
     this.#deps.onTabCount?.(tabId, 0);
@@ -188,6 +202,7 @@ export class StatsRecorder {
 
   removeTab(tabId: number): void {
     this.#recent.delete(tabId);
+    this.#domains.delete(tabId);
     if (this.#tabs.delete(tabId)) {
       this.#dirtySession = true;
       this.#schedule();
@@ -213,6 +228,13 @@ export class StatsRecorder {
     return {
       page: tabId === undefined ? null : this.page(tabId),
       recent: tabId === undefined ? [] : (this.#recent.get(tabId) ?? []).map((r) => ({ ...r })),
+      pageDomains:
+        tabId === undefined
+          ? []
+          : [...(this.#domains.get(tabId)?.byDomain.values() ?? [])]
+              .map((d) => ({ ...d }))
+              .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain)),
+      pageUnlisted: tabId === undefined ? 0 : (this.#domains.get(tabId)?.unlisted ?? 0),
       today: todayDay
         ? { ads: todayDay.ads, trackers: todayDay.trackers, threats: todayDay.threats, other: todayDay.other }
         : zeroCounts(),

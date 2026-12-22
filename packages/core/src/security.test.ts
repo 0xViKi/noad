@@ -9,6 +9,8 @@ const summary = (): Promise<StatsSummary> =>
   Promise.resolve({
     page: counts,
     recent: [],
+    pageDomains: [],
+    pageUnlisted: 0,
     today: counts,
     total: counts,
     since: 0,

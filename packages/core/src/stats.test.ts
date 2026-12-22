@@ -1,5 +1,6 @@
 import { memoryStorageArea } from '@noad/browser-adapters';
 import {
+  PAGE_DOMAINS_PER_TAB,
   RECENT_BLOCKS_PER_TAB,
   STATS_DOMAINS_PER_DAY,
   STATS_RETENTION_DAYS,
@@ -94,6 +95,27 @@ describe('StatsRecorder', () => {
     rec.resetTab(3);
     expect((await rec.summary(3)).recent).toEqual([]);
     expect((await rec.summary(4)).recent).toMatchObject([{ domain: 'other.example', list: null }]);
+  });
+
+  it('counts blocked domains per page, most blocked first; unknown domains apart', async () => {
+    const { rec } = setup();
+    rec.record({ tabId: 5, category: 'ads', domain: 'a.example' });
+    rec.record({ tabId: 5, category: 'trackers', domain: 'b.example' });
+    rec.record({ tabId: 5, category: 'trackers', domain: 'b.example' });
+    rec.record({ tabId: 5, category: 'ads', domain: null });
+    const s = await rec.summary(5);
+    expect(s.pageDomains).toEqual([
+      { domain: 'b.example', count: 2, category: 'trackers' },
+      { domain: 'a.example', count: 1, category: 'ads' },
+    ]);
+    expect(s.pageUnlisted).toBe(1);
+    for (let i = 0; i < PAGE_DOMAINS_PER_TAB + 3; i++)
+      rec.record({ tabId: 6, category: 'ads', domain: `d${i}.example` });
+    const big = await rec.summary(6);
+    expect(big.pageDomains).toHaveLength(PAGE_DOMAINS_PER_TAB);
+    expect(big.pageUnlisted).toBe(3);
+    rec.resetTab(5);
+    expect((await rec.summary(5)).pageDomains).toEqual([]);
   });
 
   it('keeps 30 days, zero-fills the overview and keeps the running total', async () => {

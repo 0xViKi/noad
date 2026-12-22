@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type {
   BreakageReason,
   CapabilityReport,
@@ -17,6 +17,7 @@ import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { CATALOG } from '@noad/catalog';
 import {
   Button,
+  CategoryRing,
   CountUp,
   MODE_INFO,
   ModeSelector,
@@ -29,7 +30,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { markReady, mount } from './shared/bootstrap.tsx';
-import { FindingList, ScoreBadge } from './security.tsx';
+import { FindingList, ScoreBadge, gradeClass } from './security.tsx';
 import {
   ProfilePicker,
   SiteSwitches,
@@ -109,65 +110,40 @@ function StatusLine({ state, sitePaused }: { state: ProtectionState; sitePaused:
   );
 }
 
-function SiteRow({
+/** The site's pause timer, its settings (profile and switches) and the reload hint. */
+function SiteDetails({
   tab,
   state,
-  onPause,
   onSite,
   onAssign,
   siteProfiles,
   onReset,
   busy,
-  needsReload,
 }: {
   onAssign: (host: string, id: string | null) => void;
   siteProfiles: SiteProfile[];
-  tab: ActiveTab;
+  tab: ActiveTab & { hostname: string };
   state: ProtectionState;
-  onPause: (paused: boolean, minutes?: number) => void;
   onSite: (host: string, patch: SitePolicyPatch) => void;
   onReset: (host: string) => void;
   busy: boolean;
-  needsReload: boolean;
 }) {
   const [now] = useState(() => Date.now());
-  if (!tab.hostname) {
-    return <p className="text-muted text-xs">NoAd does not filter this page.</p>;
-  }
   const paused = isSitePaused(state.settings.pausedSites, tab.hostname);
-  const pauseEntry = state.settings.pausedSites.find((h) => isSitePaused([h], tab.hostname!));
+  const pauseEntry = state.settings.pausedSites.find((h) => isSitePaused([h], tab.hostname));
   const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
   const { policy, own } = effectivePolicy(state, tab.hostname);
   const profile = siteProfiles.find((p) => p.id === policy.profile);
   const note = scopeNote(state.siteScope);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-muted text-[11px] tracking-wider uppercase">This site</p>
-          <p
-            className="text-text truncate font-mono text-sm"
-            title={tab.hostname}
-            data-testid="site-hostname"
-          >
-            {tab.hostname}
-          </p>
-        </div>
-        <PowerSwitch
-          size="sm"
-          on={!paused}
-          disabled={!state.settings.enabled}
-          label={paused ? `Resume NoAd on ${tab.hostname}` : `Pause NoAd on ${tab.hostname}`}
-          onChange={(on) => onPause(!on)}
-        />
-      </div>
+    <>
       {paused && until !== undefined && (
         <p className="text-amber text-xs" data-testid="pause-until">
           Paused for {untilText(until, now)} more.
         </p>
       )}
-      <details className="group" data-testid="site-settings">
-        <summary className="text-muted cursor-pointer text-xs tracking-wider uppercase select-none">
+      <details className="group border-line border-t pt-2" data-testid="site-settings">
+        <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
           Site settings{own ? ` · ${profile ? profile.name : policy.host}` : ''}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
@@ -182,13 +158,13 @@ function SiteRow({
             profiles={siteProfiles}
             busy={busy || !state.settings.enabled}
             testId="site-profile"
-            onAssign={(id) => onAssign(own ? policy.host : tab.hostname!, id)}
+            onAssign={(id) => onAssign(own ? policy.host : tab.hostname, id)}
           />
           <SiteSwitches
             policy={profile ? { ...policy, ...profile.settings } : policy}
             disabled={busy || !state.settings.enabled || profile !== undefined}
             testPrefix="site"
-            onChange={(patch) => onSite(own ? policy.host : tab.hostname!, patch)}
+            onChange={(patch) => onSite(own ? policy.host : tab.hostname, patch)}
           />
           {profile && (
             <p className="text-muted text-xs">
@@ -202,23 +178,86 @@ function SiteRow({
               className="text-cyan self-start text-xs underline-offset-2 hover:underline disabled:opacity-50"
               disabled={busy}
               data-testid="site-reset"
-              onClick={() => onReset(own ? policy.host : (pauseEntry ?? tab.hostname!))}
+              onClick={() => onReset(own ? policy.host : (pauseEntry ?? tab.hostname))}
             >
               Reset {own ? policy.host : (pauseEntry ?? tab.hostname)} to defaults
             </button>
           )}
         </div>
       </details>
-      {needsReload && tab.id !== null && (
+    </>
+  );
+}
+
+const MODE_ORDER: readonly ProtectionMode[] = ['light', 'medium', 'strong', 'aggressive'];
+
+/**
+ * "Site broken?": the fixes in the order to try them: a lower mode for this
+ * site, a pause, then the Logger to find the request.
+ */
+function ReportBroken({
+  state,
+  hostname,
+  tabId,
+  busy,
+  onPause,
+  onSiteMode,
+}: {
+  state: ProtectionState;
+  hostname: string;
+  tabId: number;
+  busy: boolean;
+  onPause: () => void;
+  onSiteMode: (host: string, mode: ProtectionMode) => void;
+}) {
+  const { policy, own } = effectivePolicy(state, hostname);
+  const current = (own ? policy.mode : undefined) ?? state.settings.mode;
+  const lower = MODE_ORDER[MODE_ORDER.indexOf(current) - 1];
+  const paused = isSitePaused(state.settings.pausedSites, hostname);
+  const off = busy || !state.settings.enabled;
+  const action =
+    'lift chamfer-sm bg-surface2 border-line hover:border-volt text-text border px-2.5 py-1.5 text-left text-xs disabled:opacity-50';
+  return (
+    <details className="border-line border-t pt-2" data-testid="report-broken">
+      <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
+        Site broken?
+      </summary>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {lower !== undefined && (
+          <button
+            type="button"
+            className={action}
+            disabled={off}
+            data-testid="report-lower"
+            onClick={() => onSiteMode(own ? policy.host : hostname, lower)}
+          >
+            Use <span className="font-semibold">{MODE_INFO[lower].label}</span> on this site{' '}
+            <span className="text-muted">(now {MODE_INFO[current].label})</span>
+          </button>
+        )}
+        {!paused && (
+          <button
+            type="button"
+            className={action}
+            disabled={off}
+            data-testid="report-pause"
+            onClick={onPause}
+          >
+            Pause NoAd on this site
+          </button>
+        )}
         <button
           type="button"
-          className="text-cyan self-start text-xs underline-offset-2 hover:underline"
-          onClick={() => void api.tabs.reload?.(tab.id!).then(() => window.close())}
+          className={action}
+          data-testid="report-logger"
+          onClick={() =>
+            void openExtensionPage(api, `dashboard.html?tab=${tabId}#logger`).then(() => window.close())
+          }
         >
-          Reload the page to apply
+          Find the request in the Logger
         </button>
-      )}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -390,61 +429,297 @@ function LiveFeed({ recent, pageTotal }: { recent: readonly RecentBlock[]; pageT
   );
 }
 
-function Stats({ stats }: { stats: StatsSummary }) {
-  const page = stats.page ?? zeroCounts();
-  const pageTotal = sumCounts(page);
-  const sum = sumCounts;
+/**
+ * Domains blocked on this page, most blocked first. "Allow" adds an exception
+ * for this site to My filters (`@@||domain^$domain=site`); "Undo" removes it.
+ */
+function BlockedDomains({
+  stats,
+  hostname,
+  onChanged,
+}: {
+  stats: StatsSummary;
+  hostname: string | null;
+  onChanged: () => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [allowed, setAllowed] = useState<ReadonlyMap<string, string>>(new Map());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rows = all ? stats.pageDomains : stats.pageDomains.slice(0, 5);
+  const toggle = (domain: string) => {
+    if (hostname === null) return;
+    const existing = allowed.get(domain);
+    const filter = existing ?? `@@||${domain}^$domain=${hostname}`;
+    setBusy(domain);
+    setError(null);
+    rpc
+      .call(existing ? 'myFilters.remove' : 'myFilters.add', { filter })
+      .then(
+        () => {
+          const next = new Map(allowed);
+          if (existing) next.delete(domain);
+          else next.set(domain, filter);
+          setAllowed(next);
+          onChanged();
+        },
+        (e: unknown) => setError(errorText(e)),
+      )
+      .finally(() => setBusy(null));
+  };
   return (
-    <div className="flex flex-col gap-3" data-testid="popup-stats">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-muted text-[11px] tracking-wider uppercase">Blocked on this page</p>
-          <p className="font-display text-text text-3xl leading-none font-bold">
-            <CountUp value={pageTotal} testId="page-blocked" />
-          </p>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-xs">
-          {BLOCK_CATEGORIES.map((c) => (
-            <li key={c} className="flex items-center justify-end gap-1.5">
-              <span className="text-muted">{SERIES[c].label}</span>
-              <span className="text-text min-w-6 text-right font-mono" data-testid={`page-${c}`}>
-                {formatCount(page[c])}
-              </span>
-              <span
-                aria-hidden="true"
-                className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`}
-              />
-            </li>
-          ))}
+    <section
+      className="flex flex-col gap-1.5"
+      aria-label="Blocked on this page"
+      data-testid="blocked-domains"
+    >
+      <h3 className="text-muted text-[11px] tracking-wider uppercase">
+        Blocked domains · {stats.pageDomains.length}
+      </h3>
+      {stats.pageDomains.length === 0 ? (
+        <p className="text-muted text-xs">
+          {stats.pageUnlisted > 0
+            ? 'The browser did not report the blocked addresses on this page.'
+            : 'Nothing blocked on this page yet.'}
+        </p>
+      ) : (
+        <ul className="flex flex-col">
+          {rows.map((d) => {
+            const isAllowed = allowed.has(d.domain);
+            return (
+              <li
+                key={d.domain}
+                className="hover:bg-surface2 flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs"
+                data-testid="blocked-domain"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-block size-2 shrink-0 rounded-[2px] ${SERIES[d.category].className}`}
+                />
+                <span
+                  className={`min-w-0 flex-1 truncate font-mono ${isAllowed ? 'text-muted line-through' : 'text-text'}`}
+                  title={d.domain}
+                >
+                  {d.domain}
+                </span>
+                <span className="text-muted font-mono tabular-nums">{formatCount(d.count)}</span>
+                {hostname !== null && (
+                  <button
+                    type="button"
+                    className={`w-14 shrink-0 border px-1.5 py-0.5 text-[11px] disabled:opacity-50 ${
+                      isAllowed ? 'border-amber text-amber' : 'border-line text-cyan hover:border-cyan'
+                    }`}
+                    disabled={busy !== null}
+                    aria-label={`${isAllowed ? 'Undo allowing' : 'Allow'} ${d.domain} on ${hostname}`}
+                    data-testid="domain-allow"
+                    onClick={() => toggle(d.domain)}
+                  >
+                    {isAllowed ? 'Undo' : 'Allow'}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
-      </div>
-      <div className="border-line grid grid-cols-2 gap-3 border-t pt-3">
+      )}
+      {stats.pageDomains.length > 5 && (
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline-offset-2 hover:underline"
+          onClick={() => setAll((x) => !x)}
+        >
+          {all ? 'Show fewer' : `Show all ${stats.pageDomains.length}`}
+        </button>
+      )}
+      {stats.pageUnlisted > 0 && stats.pageDomains.length > 0 && (
+        <p className="text-muted text-[11px]">
+          And {formatCount(stats.pageUnlisted)} more without a reported address.
+        </p>
+      )}
+      {allowed.size > 0 && (
+        <p className="text-muted text-[11px]" data-testid="domain-allow-note">
+          Saved to My filters as an exception for {hostname}. Reload the page to apply.
+        </p>
+      )}
+      {error && (
+        <p className="text-crimson text-xs" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Today, total, the last 7 days and the top domain. */
+function Totals({ stats }: { stats: StatsSummary }) {
+  return (
+    <div className="border-line flex flex-col gap-2 border-t pt-2">
+      <div className="grid grid-cols-2 gap-3">
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Today</p>
-          <p className="text-text font-mono text-lg">
-            <CountUp value={sum(stats.today)} testId="today-blocked" />
+          <p className="text-text font-mono text-base">
+            <CountUp value={sumCounts(stats.today)} testId="today-blocked" />
           </p>
         </div>
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Total</p>
-          <p className="text-text font-mono text-lg">
+          <p className="text-text font-mono text-base">
             <CountUp
-              value={sum(stats.total)}
+              value={sumCounts(stats.total)}
               title={`Since ${new Date(stats.since).toLocaleDateString()}`}
               testId="total-blocked"
             />
           </p>
         </div>
       </div>
-      {stats.page !== null && <LiveFeed recent={stats.recent} pageTotal={pageTotal} />}
       <Sparkline points={stats.last7} />
-      <div className="border-line flex flex-col gap-0.5 border-t pt-3">
-        <span className="text-muted text-[11px] tracking-wider uppercase">Top blocked domain · 7 days</span>
-        <span className="flex justify-between gap-3 font-mono text-sm" data-testid="top-domain">
-          <span className="text-text truncate">{stats.topDomain?.domain ?? 'none yet'}</span>
-          {stats.topDomain && <span className="text-muted">{formatCount(stats.topDomain.count)}</span>}
-        </span>
+      <p className="flex justify-between gap-3 text-xs" data-testid="top-domain">
+        <span className="text-muted shrink-0">Top · 7 days</span>
+        <span className="text-text truncate font-mono">{stats.topDomain?.domain ?? 'none yet'}</span>
+        {stats.topDomain && (
+          <span className="text-muted font-mono">{formatCount(stats.topDomain.count)}</span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** The count for this page as a ring by category, the status, the site and its switch. */
+function Hero({
+  state,
+  tab,
+  stats,
+  busy,
+  onPause,
+}: {
+  state: ProtectionState;
+  tab: ActiveTab;
+  stats: StatsSummary | null;
+  busy: boolean;
+  onPause: (paused: boolean) => void;
+}) {
+  const page = stats?.page ?? zeroCounts();
+  const total = sumCounts(page);
+  const paused = tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname);
+  const site = tab.hostname === null ? null : effectivePolicy(state, tab.hostname);
+  const siteMode = site?.own ? site.policy.mode : undefined;
+  return (
+    <section className="flex flex-col gap-2" aria-label="This page">
+      <div className="flex items-center gap-3">
+        <CategoryRing counts={page} label="Blocked on this page" size={88}>
+          <CountUp
+            value={total}
+            testId="page-blocked"
+            className="font-display text-text text-2xl font-bold leading-none"
+          />
+          <span className="text-muted mt-0.5 text-[9px] tracking-[0.2em] uppercase">blocked</span>
+        </CategoryRing>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <StatusLine state={state} sitePaused={paused} />
+          {tab.hostname === null ? (
+            <p className="text-muted text-xs">NoAd does not filter this page.</p>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className="text-text min-w-0 truncate font-mono text-sm"
+                title={tab.hostname}
+                data-testid="site-hostname"
+              >
+                {tab.hostname}
+              </p>
+              <PowerSwitch
+                size="sm"
+                on={!paused}
+                disabled={busy || !state.settings.enabled}
+                label={paused ? `Resume NoAd on ${tab.hostname}` : `Pause NoAd on ${tab.hostname}`}
+                onChange={(on) => onPause(!on)}
+              />
+            </div>
+          )}
+          {state.settings.enabled && (
+            <p className="text-muted text-xs" data-testid="hero-mode">
+              Mode{' '}
+              <span className="text-text font-semibold">
+                {MODE_INFO[siteMode ?? state.settings.mode].label}
+              </span>
+              {siteMode !== undefined && ' · this site'}
+            </p>
+          )}
+        </div>
       </div>
+      <ul className="flex justify-between text-[11px]" aria-label="Blocked on this page by kind">
+        {BLOCK_CATEGORIES.map((c) => (
+          <li key={c} className="flex items-center gap-1">
+            <span aria-hidden="true" className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`} />
+            <span className="text-muted">{SERIES[c].label}</span>
+            <span className="text-text font-mono tabular-nums" data-testid={`page-${c}`}>
+              {formatCount(page[c])}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type PopupTab = 'site' | 'stats' | 'security';
+const TAB_KEY = 'noad.popupTab';
+const TAB_LABEL: Record<PopupTab, string> = { site: 'Site', stats: 'Stats', security: 'Security' };
+
+function storedTab(): PopupTab {
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    return v === 'stats' || v === 'security' ? v : 'site';
+  } catch {
+    return 'site';
+  }
+}
+
+/** Tab strip (arrow keys move between tabs, as the ARIA pattern asks). */
+function Tabs({
+  current,
+  onChange,
+  badge,
+}: {
+  current: PopupTab;
+  onChange: (t: PopupTab) => void;
+  badge: Partial<Record<PopupTab, ReactNode>>;
+}) {
+  const order: PopupTab[] = ['site', 'stats', 'security'];
+  return (
+    <div
+      role="tablist"
+      aria-label="Popup sections"
+      className="border-line grid grid-cols-3 border-b"
+      onKeyDown={(e) => {
+        const i = order.indexOf(current);
+        const next =
+          e.key === 'ArrowRight' ? order[(i + 1) % 3] : e.key === 'ArrowLeft' ? order[(i + 2) % 3] : null;
+        if (!next) return;
+        e.preventDefault();
+        onChange(next);
+        document.getElementById(`popup-tab-${next}`)?.focus();
+      }}
+    >
+      {order.map((t) => (
+        <button
+          key={t}
+          id={`popup-tab-${t}`}
+          type="button"
+          role="tab"
+          aria-selected={current === t}
+          aria-controls={`popup-panel-${t}`}
+          tabIndex={current === t ? 0 : -1}
+          data-testid={`popup-tab-${t}`}
+          onClick={() => onChange(t)}
+          className={`-mb-px flex items-center justify-center gap-1.5 border-b-2 py-2 text-[11px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+            current === t ? 'border-volt text-text' : 'text-muted hover:text-text border-transparent'
+          }`}
+        >
+          {TAB_LABEL[t]}
+          {badge[t]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -463,6 +738,15 @@ function Popup() {
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
   const [profiles, setProfiles] = useState<ProfilesView | null>(null);
+  const [section, setSectionState] = useState<PopupTab>(storedTab);
+  const setSection = (t: PopupTab) => {
+    setSectionState(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      // Storage unavailable: the choice lasts while the popup is open.
+    }
+  };
 
   useEffect(() => {
     void activeTab().then(setTab, () => setTab({ id: null, hostname: null }));
@@ -536,10 +820,24 @@ function Popup() {
       ? caps.entries.find((e) => e.id === 'webRequest.blocking' && e.level === 'unsupported')
       : undefined;
   const noHostAccess = caps !== null && caps.target === 'firefox' && !caps.hostAccess.allSites;
+  const host = tab?.hostname ?? null;
+  const tabId = tab?.id ?? null;
+  const pauseSite = (paused: boolean, minutes?: number) =>
+    host &&
+    void mutate(
+      () =>
+        rpc.call('protection.pauseSite', {
+          hostname: host,
+          paused,
+          ...(minutes === undefined ? {} : { minutes }),
+        }),
+      true,
+    );
+  const warnings = security?.findings.filter((f) => f.confidence !== 'low') ?? [];
 
   return (
-    <main className="bg-bg flex w-[360px] flex-col gap-3 p-4">
-      <header className="flex items-center justify-between gap-3">
+    <main className="bg-bg flex max-h-[600px] w-[380px] flex-col">
+      <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
         <Wordmark subtitle={caps ? `v${caps.extensionVersion}` : undefined} />
         {state && (
           <PowerSwitch
@@ -551,137 +849,197 @@ function Popup() {
         )}
       </header>
 
-      {error && (
-        <Panel accent="crimson">
-          <p className="text-crimson text-sm" role="alert">
+      <div className="flex flex-col gap-2 px-4">
+        {error && (
+          <p className="text-crimson border-crimson/50 border px-2 py-1 text-xs" role="alert">
             {error}
           </p>
-        </Panel>
-      )}
-      {blockingUnsupported && (
-        <Panel accent="crimson">
-          <p className="text-crimson text-sm">{blockingUnsupported.detail}</p>
-        </Panel>
-      )}
-      {noHostAccess && (
-        <Panel accent="amber">
-          <p className="text-sm">
+        )}
+        {blockingUnsupported && (
+          <p className="text-crimson border-crimson/50 border px-2 py-1 text-xs">
+            {blockingUnsupported.detail}
+          </p>
+        )}
+        {noHostAccess && (
+          <p className="border-amber/50 border px-2 py-1 text-xs">
             <span className="text-amber font-semibold">Site access not granted.</span>{' '}
             <span className="text-muted">Firefox shows NoAd no requests until you allow it.</span>
           </p>
-        </Panel>
-      )}
+        )}
+        {!state && !error && <p className="text-muted text-sm">Loading…</p>}
+        {state && tab && (
+          <Panel accent={state.settings.enabled ? 'volt' : 'line'} className="animate-rise">
+            <Hero state={state} tab={tab} stats={stats} busy={busy} onPause={(p) => pauseSite(p)} />
+          </Panel>
+        )}
+      </div>
 
-      {!state && !error && <p className="text-muted text-sm">Loading…</p>}
       {state && tab && (
-        <Panel accent={state.settings.enabled ? 'volt' : 'line'}>
-          <div className="flex flex-col gap-4">
-            <StatusLine
-              state={state}
-              sitePaused={tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname)}
-            />
-            {paywall && (
-              <p className="text-muted text-xs" data-testid="popup-paywall">
-                The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it does
-                not bypass paywalls.
-              </p>
-            )}
-            {page && page.breakage.length > 0 && tab.hostname !== null && state.settings.enabled && (
-              <MayBeBroken
-                reasons={page.breakage}
-                paused={isSitePaused(state.settings.pausedSites, tab.hostname)}
-                busy={busy}
-                onPause={() =>
-                  void mutate(
-                    () => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused: true }),
-                    true,
-                  )
-                }
-              />
-            )}
-            <SiteRow
-              tab={tab}
-              state={state}
-              needsReload={needsReload}
-              busy={busy}
-              onPause={(paused, minutes) =>
-                tab.hostname &&
-                void mutate(
-                  () =>
-                    rpc.call('protection.pauseSite', {
-                      hostname: tab.hostname!,
-                      paused,
-                      ...(minutes === undefined ? {} : { minutes }),
-                    }),
-                  true,
-                )
-              }
-              onSite={(host, patch) => void mutate(() => rpc.call('sites.set', { host, patch }), true)}
-              siteProfiles={profiles?.site ?? []}
-              onAssign={(host, id) => void mutate(() => rpc.call('profiles.assign', { host, id }), true)}
-              onReset={(host) => void mutate(() => rpc.call('sites.reset', { host }), true)}
-            />
-            {profiles?.active && (
-              <p className="text-muted -mb-2 text-xs" data-testid="popup-profile">
-                Protection profile:{' '}
-                <span className="text-text">
-                  {profiles.protection.find((p) => p.id === profiles.active)?.name}
-                </span>
-                {profiles.modified && <span className="text-amber"> (changed)</span>}
-              </p>
-            )}
-            <ModeControl
-              state={state}
-              hostname={tab.hostname}
-              target={caps?.target ?? null}
-              busy={busy}
-              onGlobal={(mode) => void mutate(() => rpc.call('protection.update', { mode }), true)}
-              onSite={(host, mode) =>
-                void mutate(() => rpc.call('sites.set', { host, patch: { mode } }), true)
-              }
+        <>
+          <div className="mt-2 px-4">
+            <Tabs
+              current={section}
+              onChange={setSection}
+              badge={{
+                stats:
+                  stats && stats.pageDomains.length > 0 ? (
+                    <span className="text-muted font-mono text-[10px] tracking-normal">
+                      {stats.pageDomains.length}
+                    </span>
+                  ) : undefined,
+                security: security ? (
+                  <span
+                    className={`font-display text-xs tracking-normal ${gradeClass(security.score.grade)}`}
+                  >
+                    {security.score.grade}
+                  </span>
+                ) : undefined,
+              }}
             />
           </div>
-        </Panel>
+          <div
+            id={`popup-panel-${section}`}
+            role="tabpanel"
+            aria-labelledby={`popup-tab-${section}`}
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3"
+          >
+            {section === 'site' && (
+              <>
+                {paywall && (
+                  <p className="text-muted text-xs" data-testid="popup-paywall">
+                    The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it
+                    does not bypass paywalls.
+                  </p>
+                )}
+                {page && page.breakage.length > 0 && host !== null && state.settings.enabled && (
+                  <MayBeBroken
+                    reasons={page.breakage}
+                    paused={isSitePaused(state.settings.pausedSites, host)}
+                    busy={busy}
+                    onPause={() => pauseSite(true)}
+                  />
+                )}
+                {profiles?.active && (
+                  <p className="text-muted text-xs" data-testid="popup-profile">
+                    Protection profile:{' '}
+                    <span className="text-text">
+                      {profiles.protection.find((p) => p.id === profiles.active)?.name}
+                    </span>
+                    {profiles.modified && <span className="text-amber"> (changed)</span>}
+                  </p>
+                )}
+                <ModeControl
+                  state={state}
+                  hostname={host}
+                  target={caps?.target ?? null}
+                  busy={busy}
+                  onGlobal={(mode) => void mutate(() => rpc.call('protection.update', { mode }), true)}
+                  onSite={(h, mode) =>
+                    void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
+                  }
+                />
+                {host !== null && tabId !== null && (
+                  <>
+                    <QuickChips
+                      state={state}
+                      hostname={host}
+                      tabId={tabId}
+                      busy={busy}
+                      onPause={() => pauseSite(true, 60)}
+                      onSite={(h, patch) =>
+                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
+                      }
+                      onError={(e) => setError(errorText(e))}
+                    />
+                    <SiteDetails
+                      tab={{ ...tab, hostname: host }}
+                      state={state}
+                      busy={busy}
+                      onSite={(h, patch) =>
+                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
+                      }
+                      siteProfiles={profiles?.site ?? []}
+                      onAssign={(h, id) =>
+                        void mutate(() => rpc.call('profiles.assign', { host: h, id }), true)
+                      }
+                      onReset={(h) => void mutate(() => rpc.call('sites.reset', { host: h }), true)}
+                    />
+                    <ReportBroken
+                      state={state}
+                      hostname={host}
+                      tabId={tabId}
+                      busy={busy}
+                      onPause={() => pauseSite(true)}
+                      onSiteMode={(h, mode) =>
+                        void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
+                      }
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {section === 'stats' &&
+              (stats ? (
+                <div className="flex flex-col gap-3" data-testid="popup-stats">
+                  {stats.page !== null && (
+                    <BlockedDomains stats={stats} hostname={host} onChanged={() => setNeedsReload(true)} />
+                  )}
+                  {stats.page !== null && (
+                    <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />
+                  )}
+                  <Totals stats={stats} />
+                </div>
+              ) : (
+                <p className="text-muted text-sm">Loading…</p>
+              ))}
+            {section === 'security' &&
+              (security && tabId !== null ? (
+                <SecurityTab site={security} warnings={warnings} tabId={tabId} />
+              ) : (
+                <p className="text-muted text-sm">
+                  {host === null ? 'NoAd does not check this page.' : 'Checking this page…'}
+                </p>
+              ))}
+          </div>
+        </>
       )}
 
-      {state && tab?.hostname && tab.id !== null && (
-        <QuickChips
-          state={state}
-          hostname={tab.hostname}
-          tabId={tab.id}
-          busy={busy}
-          onPause={() =>
-            void mutate(
-              () => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused: true, minutes: 60 }),
-              true,
-            )
-          }
-          onSite={(host, patch) => void mutate(() => rpc.call('sites.set', { host, patch }), true)}
-          onError={(e) => setError(errorText(e))}
-        />
-      )}
-
-      {stats && (
-        <Panel>
-          <Stats stats={stats} />
-        </Panel>
-      )}
-
-      {security && tab?.id !== null && tab?.id !== undefined && (
-        <SecurityCard site={security} tabId={tab.id} />
-      )}
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}>
-          Dashboard
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
-        >
-          Setup
-        </Button>
-      </div>
+      <footer className="border-line flex flex-col gap-2 border-t px-4 pt-2 pb-3">
+        {needsReload && tabId !== null && (
+          <button
+            type="button"
+            className="bg-volt/10 text-volt light:text-text border-volt/40 border px-2 py-1 text-xs"
+            data-testid="reload-page"
+            onClick={() => void api.tabs.reload?.(tabId).then(() => window.close())}
+          >
+            Reload the page to apply
+          </button>
+        )}
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+          <Button onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}>
+            Dashboard
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="open-logger"
+            onClick={() =>
+              void openExtensionPage(
+                api,
+                tabId === null ? 'dashboard.html#logger' : `dashboard.html?tab=${tabId}#logger`,
+              ).then(() => window.close())
+            }
+          >
+            Logger
+          </Button>
+          <Button
+            variant="secondary"
+            title="Setup & capabilities"
+            onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
+          >
+            Setup
+          </Button>
+        </div>
+      </footer>
     </main>
   );
 }
@@ -774,32 +1132,37 @@ function QuickChips({
 }
 
 /** Score and the warnings that count (medium and high); details open in the dashboard. */
-function SecurityCard({ site, tabId }: { site: SiteSecurity; tabId: number }) {
-  const warnings = site.findings.filter((f) => f.confidence !== 'low');
+function SecurityTab({
+  site,
+  warnings,
+  tabId,
+}: {
+  site: SiteSecurity;
+  warnings: SiteSecurity['findings'];
+  tabId: number;
+}) {
   return (
-    <Panel
-      accent={
-        warnings.some((f) => f.confidence === 'high') ? 'crimson' : warnings.length > 0 ? 'amber' : 'line'
-      }
-    >
-      <div className="flex flex-col gap-2" data-testid="popup-security">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-muted text-xs tracking-wide uppercase">Privacy &amp; security</p>
-          <ScoreBadge score={site.score} />
-        </div>
-        {warnings.length > 0 && <FindingList findings={warnings.slice(0, 3)} testId="popup-findings" />}
-        <button
-          type="button"
-          className="text-cyan self-start text-xs underline"
-          data-testid="popup-security-details"
-          onClick={() =>
-            void openExtensionPage(api, `dashboard.html?tab=${tabId}#security`).then(() => window.close())
-          }
-        >
-          Security details and score breakdown
-        </button>
+    <div className="flex flex-col gap-3" data-testid="popup-security">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-muted text-[11px] tracking-wider uppercase">Privacy &amp; security</p>
+        <ScoreBadge score={site.score} />
       </div>
-    </Panel>
+      {warnings.length > 0 ? (
+        <FindingList findings={warnings.slice(0, 4)} testId="popup-findings" />
+      ) : (
+        <p className="text-lime text-sm">No security warning.</p>
+      )}
+      <button
+        type="button"
+        className="text-cyan self-start text-xs underline"
+        data-testid="popup-security-details"
+        onClick={() =>
+          void openExtensionPage(api, `dashboard.html?tab=${tabId}#security`).then(() => window.close())
+        }
+      >
+        Security details and score breakdown
+      </button>
+    </div>
   );
 }
 

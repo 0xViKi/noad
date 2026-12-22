@@ -13,8 +13,18 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   loads the lists of the strongest mode in use). On Chromium Standard it changes element hiding,
   scriptlets and the Aggressive third-party block; network lists follow the global mode.
 - Popup: **Live** feed of the latest 5 blocks on the page (domain, list, age; kept in memory
-  only). On Chromium Standard the browser does not report the blocked address, so a row shows the
-  category instead of the domain.
+  only). Chromium reports the blocked address only to an extension loaded unpacked (as NoAd is
+  installed); a packed Chromium Standard install shows the category instead of the domain.
+- Popup layout: 380 px wide, no page scroll. A top band shows the page count as a ring by
+  category, the status, the site with its pause switch and the mode. Three tabs below: **Site**
+  (mode, quick chips, site settings, **Site broken?**), **Stats** (blocked domains, live feed,
+  today/total, 7 days) and **Security** (grade on the tab). The last tab is remembered.
+- Popup → Stats: **Blocked domains** on the page with counts; **Allow** adds an exception for the
+  site to My filters (`@@||domain^$domain=site`), **Undo** removes it.
+- Popup → Site → **Site broken?**: use the next lower mode on this site, pause NoAd on it, or open
+  the Logger for this tab.
+- Popup **Logger** button: opens the Logger filtered to the current tab, with **Reload that tab**
+  (the Logger records requests only while it is open).
 - Popup: quick chips for the site: **Pause 1 h**, **Block scripts**, **Reader view**, **Hide an
   element**.
 - Dashboard Overview: a top band with the brand, the protection status and mode, today's blocks as
