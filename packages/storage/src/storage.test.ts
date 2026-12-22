@@ -6,6 +6,7 @@ import {
   CONFIG_BACKUP_PREFIX,
   CONFIG_KEY,
   ConfigRepository,
+  migrateConfigData,
   MAX_CONFIG_BACKUPS,
 } from './config-repository.ts';
 import { assertMigrationChain, migrate, type Migration } from './migrations.ts';
@@ -81,12 +82,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 10, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 11, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 10, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 11, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -103,7 +104,7 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 10,
+      schemaVersion: 11,
       notifications: { security: true, listFailures: true },
       recommendations: { enabled: false },
       protection: {
@@ -337,5 +338,15 @@ describe('ConfigRepository', () => {
     }
     const backups = (await area.keys()).filter((k) => k.startsWith(CONFIG_BACKUP_PREFIX));
     expect(backups).toHaveLength(MAX_CONFIG_BACKUPS);
+  });
+});
+
+describe('config v11: dark becomes the default theme', () => {
+  const v10 = (theme: string) => ({ ...defaultConfig(), schemaVersion: 10, ui: { theme, mode: 'simple' } });
+  it('turns the old default "system" into "dark", keeps an explicit light or dark', () => {
+    expect(defaultConfig().ui.theme).toBe('dark');
+    expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
+    expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
+    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 11, ui: { theme: 'dark' } });
   });
 });

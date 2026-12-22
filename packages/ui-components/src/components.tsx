@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { BRAND, type SupportLevel } from '@noad/shared-types';
 
-const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
+export const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
 /** Chamfered panel with a hairline border that follows the cut corners. */
 export function Panel({
@@ -42,7 +42,7 @@ const LEVEL_STYLE: Record<SupportLevel, { label: string; className: string }> = 
   full: { label: 'Full', className: 'text-lime border-lime' },
   partial: { label: 'Partial', className: 'text-amber border-amber' },
   'needs-permission': { label: 'Needs access', className: 'text-cyan border-cyan' },
-  'not-requested': { label: 'Not yet requested', className: 'text-muted border-line' },
+  'not-requested': { label: 'Not used', className: 'text-muted border-line' },
   unsupported: { label: 'Unsupported', className: 'text-crimson border-crimson' },
   unknown: { label: 'Unknown', className: 'text-muted border-line' },
 };

@@ -1,5 +1,10 @@
 import { memoryStorageArea } from '@noad/browser-adapters';
-import { STATS_DOMAINS_PER_DAY, STATS_RETENTION_DAYS, sumCounts } from '@noad/shared-types';
+import {
+  RECENT_BLOCKS_PER_TAB,
+  STATS_DOMAINS_PER_DAY,
+  STATS_RETENTION_DAYS,
+  sumCounts,
+} from '@noad/shared-types';
 import { describe, expect, it } from 'vitest';
 import { STATS_KEY, StatsRecorder, TAB_STATS_KEY, addDays, localDate } from './stats.ts';
 
@@ -72,6 +77,23 @@ describe('StatsRecorder', () => {
     expect(badges.at(-1)).toEqual([7, 0]);
     expect((await rec.summary(7)).page).toEqual({ ads: 0, trackers: 0, threats: 0, other: 0 });
     expect((await rec.summary(7)).today.ads).toBe(1);
+  });
+
+  it('keeps the latest blocks per tab for the live feed, newest first, capped', async () => {
+    const { rec, advance } = setup();
+    for (let i = 0; i < RECENT_BLOCKS_PER_TAB + 5; i++) {
+      rec.record({ tabId: 3, category: 'trackers', domain: `t${i}.example`, list: 'easyprivacy' });
+      advance(10);
+    }
+    rec.record({ tabId: 4, category: 'ads', domain: 'other.example' });
+    const recent = (await rec.summary(3)).recent;
+    expect(recent).toHaveLength(RECENT_BLOCKS_PER_TAB);
+    expect(recent[0]).toMatchObject({ domain: `t${RECENT_BLOCKS_PER_TAB + 4}.example`, list: 'easyprivacy' });
+    expect(recent[0]!.at).toBeGreaterThan(recent[1]!.at);
+    expect((await rec.summary()).recent).toEqual([]);
+    rec.resetTab(3);
+    expect((await rec.summary(3)).recent).toEqual([]);
+    expect((await rec.summary(4)).recent).toMatchObject([{ domain: 'other.example', list: null }]);
   });
 
   it('keeps 30 days, zero-fills the overview and keeps the running total', async () => {

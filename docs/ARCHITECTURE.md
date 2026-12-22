@@ -496,7 +496,7 @@ The decision ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)) is to use 
 - **Visual language: a "cyberpunk-inspired command centre"**, chosen by the product owner, with legibility rules so the style never obscures data:
   - Dark: near-black blue-tinted base (`#07080D` / surfaces `#0F1219`, `#161A24`) with high-voltage accents: **volt yellow** (primary action), **cyan** (allowed / info), **magenta** (blocked), **lime** (protected / OK), **amber** (warning), **crimson** (threat).
   - Light: an off-white base with the same hues darkened for text contrast. Yellow is used as a fill with dark ink, never as text.
-  - Angular motifs: chamfered panel corners (`clip-path`), hairline borders, corner-bracket focus rings, a condensed techno display face for headings (Chakra Petch, OFL), Inter for body text and JetBrains Mono for data. All fonts are bundled locally and never loaded from a CDN.
+  - Angular motifs: chamfered panel corners (`clip-path`), hairline borders, corner-bracket focus rings, a geometric display face for headings and the wordmark (Space Grotesk, OFL), Inter for body text and JetBrains Mono for data. All fonts are bundled locally and never loaded from a CDN.
   - Glow and motion only on interaction and state changes (120–200 ms). No glitch or scanline effects on data. `prefers-reduced-motion` and `prefers-contrast` are honoured. WCAG 2.2 AA contrast is enforced in token tests, and colour is never the only carrier of meaning.
   - The look is original: it uses no CD PROJEKT assets, fonts or logos.
 

@@ -51,6 +51,16 @@ and a heavy page can paint first. This is a known limit.
 
 ## Vivaldi and other Chromium browsers
 
+- **"Scriptlets at document start: Needs version 120 or later"** (NoAd before this fix). Vivaldi
+  and Opera have their own version numbers (Vivaldi 7.x). NoAd compared them with Chromium
+  version numbers. It now uses the Chromium version the browser is built on; the setup page shows
+  both, for example "Vivaldi 7 (Chromium 134)".
+- **Capabilities marked Unsupported on Chromium Standard** (blocking webRequest, HTML filtering,
+  TLS certificate details, DNS/CNAME uncloaking). Chromium gives extensions no API for these. This
+  is a browser limit, not a fault: Standard blocks with declarativeNetRequest. Firefox has all
+  four; blocking webRequest on Chromium needs the policy-installed Full build.
+- **Request logger: Needs access.** The logger asks for its permission the first time you open
+  Dashboard → Logger. Allow it there.
 - **"Check again" still says user scripts are not allowed.** NoAd now checks by calling the
   browser's user-scripts API. If the switch is on and the page still says not allowed, the
   browser has not passed the change to NoAd: the onboarding page then shows **Reload NoAd**, which

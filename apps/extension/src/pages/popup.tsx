@@ -6,6 +6,7 @@ import type {
   ProtectionMode,
   ProfilesView,
   ProtectionState,
+  RecentBlock,
   SitePolicyPatch,
   SiteProfile,
   SiteSecurity,
@@ -13,8 +14,10 @@ import type {
 } from '@noad/shared-types';
 import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
+import { CATALOG } from '@noad/catalog';
 import {
   Button,
+  CountUp,
   MODE_INFO,
   ModeSelector,
   Panel,
@@ -163,17 +166,6 @@ function SiteRow({
           Paused for {untilText(until, now)} more.
         </p>
       )}
-      {!paused && state.settings.enabled && (
-        <button
-          type="button"
-          className="text-cyan self-start text-xs underline-offset-2 hover:underline disabled:opacity-50"
-          disabled={busy}
-          data-testid="pause-hour"
-          onClick={() => onPause(true, 60)}
-        >
-          Pause for 1 hour
-        </button>
-      )}
       <details className="group" data-testid="site-settings">
         <summary className="text-muted cursor-pointer text-xs tracking-wider uppercase select-none">
           Site settings{own ? ` · ${profile ? profile.name : policy.host}` : ''}
@@ -321,6 +313,83 @@ function ModeControl({
   );
 }
 
+const LIST_TITLE = new Map(CATALOG.map((l) => [l.id, l.title]));
+const listTitle = (id: string | null) =>
+  id === null ? null : (LIST_TITLE.get(id) ?? (id.startsWith('custom-') ? 'Custom list' : id));
+
+function ago(at: number, now: number): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m}m` : `${Math.round(m / 60)}h`;
+}
+
+/**
+ * The latest blocks on this page, newest first: a live dot while the popup
+ * follows the page, and a short flash on rows that arrive while it is open.
+ */
+function LiveFeed({ recent, pageTotal }: { recent: readonly RecentBlock[]; pageTotal: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [seen] = useState(() => new Set(recent.map((r) => r.at)));
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const rows = recent.slice(0, 5);
+  return (
+    <section
+      className="flex flex-col gap-1.5"
+      data-testid="live-feed"
+      aria-label="Latest blocks on this page"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-muted flex items-center gap-2 text-[11px] tracking-wider uppercase">
+          <span className="relative inline-flex size-2" aria-hidden="true">
+            <span className="bg-lime animate-ping-soft absolute inline-flex size-full rounded-full" />
+            <span className="bg-lime relative inline-flex size-2 rounded-full" />
+          </span>
+          Live
+        </span>
+        {pageTotal > rows.length && rows.length > 0 && (
+          <span className="text-muted text-[11px]">latest {rows.length}</span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-muted text-xs" data-testid="live-feed-empty">
+          Nothing blocked on this page yet.
+        </p>
+      ) : (
+        <ul className="flex flex-col">
+          {rows.map((r, i) => (
+            <li
+              key={`${r.at}-${i}`}
+              className={`flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs ${seen.has(r.at) ? '' : 'animate-flash'}`}
+              data-testid="live-feed-row"
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block size-2 shrink-0 rounded-[2px] ${SERIES[r.category].className}`}
+              />
+              <span className="sr-only">{SERIES[r.category].label}:</span>
+              <span className="text-text min-w-0 flex-1 truncate font-mono" title={r.domain ?? undefined}>
+                {r.domain ?? SERIES[r.category].label}
+              </span>
+              {r.list !== null && (
+                <span className="text-muted max-w-[40%] truncate" title={listTitle(r.list) ?? undefined}>
+                  {listTitle(r.list)}
+                </span>
+              )}
+              <span className="text-muted w-7 shrink-0 text-right font-mono tabular-nums">
+                {ago(r.at, now)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Stats({ stats }: { stats: StatsSummary }) {
   const page = stats.page ?? zeroCounts();
   const pageTotal = sumCounts(page);
@@ -330,8 +399,8 @@ function Stats({ stats }: { stats: StatsSummary }) {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Blocked on this page</p>
-          <p className="font-display text-text text-3xl leading-none font-bold" data-testid="page-blocked">
-            {formatCount(pageTotal)}
+          <p className="font-display text-text text-3xl leading-none font-bold">
+            <CountUp value={pageTotal} testId="page-blocked" />
           </p>
         </div>
         <ul className="flex flex-col gap-0.5 text-xs">
@@ -352,21 +421,22 @@ function Stats({ stats }: { stats: StatsSummary }) {
       <div className="border-line grid grid-cols-2 gap-3 border-t pt-3">
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Today</p>
-          <p className="text-text font-mono text-lg" data-testid="today-blocked">
-            {formatCount(sum(stats.today))}
+          <p className="text-text font-mono text-lg">
+            <CountUp value={sum(stats.today)} testId="today-blocked" />
           </p>
         </div>
         <div>
           <p className="text-muted text-[11px] tracking-wider uppercase">Total</p>
-          <p
-            className="text-text font-mono text-lg"
-            title={`Since ${new Date(stats.since).toLocaleDateString()}`}
-            data-testid="total-blocked"
-          >
-            {formatCount(sum(stats.total))}
+          <p className="text-text font-mono text-lg">
+            <CountUp
+              value={sum(stats.total)}
+              title={`Since ${new Date(stats.since).toLocaleDateString()}`}
+              testId="total-blocked"
+            />
           </p>
         </div>
       </div>
+      {stats.page !== null && <LiveFeed recent={stats.recent} pageTotal={pageTotal} />}
       <Sparkline points={stats.last7} />
       <div className="border-line flex flex-col gap-0.5 border-t pt-3">
         <span className="text-muted text-[11px] tracking-wider uppercase">Top blocked domain · 7 days</span>
@@ -574,6 +644,23 @@ function Popup() {
         </Panel>
       )}
 
+      {state && tab?.hostname && tab.id !== null && (
+        <QuickChips
+          state={state}
+          hostname={tab.hostname}
+          tabId={tab.id}
+          busy={busy}
+          onPause={() =>
+            void mutate(
+              () => rpc.call('protection.pauseSite', { hostname: tab.hostname!, paused: true, minutes: 60 }),
+              true,
+            )
+          }
+          onSite={(host, patch) => void mutate(() => rpc.call('sites.set', { host, patch }), true)}
+          onError={(e) => setError(errorText(e))}
+        />
+      )}
+
       {stats && (
         <Panel>
           <Stats stats={stats} />
@@ -582,39 +669,6 @@ function Popup() {
 
       {security && tab?.id !== null && tab?.id !== undefined && (
         <SecurityCard site={security} tabId={tab.id} />
-      )}
-
-      {tab?.hostname && tab.id !== null && (
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="secondary"
-            disabled={busy}
-            data-testid="reader-toggle"
-            title="Show this article without clutter (Alt+Shift+M)"
-            onClick={() =>
-              void rpc.call('reader.toggle', { tabId: tab.id! }).then(
-                () => window.close(), // a page that is not an article shows its own message
-                (e: unknown) => setError(errorText(e)),
-              )
-            }
-          >
-            Reader view
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            data-testid="start-picker"
-            title="Click an element on this page to hide it from now on"
-            onClick={() =>
-              void rpc.call('picker.start', { tabId: tab.id! }).then(
-                () => window.close(),
-                (e: unknown) => setError(errorText(e)),
-              )
-            }
-          >
-            Hide an element
-          </Button>
-        </div>
       )}
 
       <div className="grid grid-cols-2 gap-2">
@@ -629,6 +683,93 @@ function Popup() {
         </Button>
       </div>
     </main>
+  );
+}
+
+/** One-tap actions for this site: pause for an hour, block its scripts, Reader view, hide an element. */
+function QuickChips({
+  state,
+  hostname,
+  tabId,
+  busy,
+  onPause,
+  onSite,
+  onError,
+}: {
+  state: ProtectionState;
+  hostname: string;
+  tabId: number;
+  busy: boolean;
+  onPause: () => void;
+  onSite: (host: string, patch: SitePolicyPatch) => void;
+  onError: (e: unknown) => void;
+}) {
+  const paused = isSitePaused(state.settings.pausedSites, hostname);
+  const { policy, own } = effectivePolicy(state, hostname);
+  const off = busy || !state.settings.enabled;
+  const chip = (on = false) =>
+    `lift chamfer-sm border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+      on ? 'bg-volt text-on-volt border-volt' : 'bg-surface2 border-line text-text hover:border-volt'
+    }`;
+  return (
+    <nav
+      aria-label="Quick actions for this site"
+      className="grid grid-cols-2 gap-1.5"
+      data-testid="quick-chips"
+    >
+      {!paused && (
+        <button
+          type="button"
+          className={chip()}
+          disabled={off}
+          data-testid="pause-hour"
+          title={`Pause NoAd on ${hostname} for 1 hour`}
+          onClick={onPause}
+        >
+          Pause 1 h
+        </button>
+      )}
+      <button
+        type="button"
+        className={chip(policy.scripts)}
+        aria-pressed={policy.scripts}
+        disabled={off || policy.profile !== undefined}
+        data-testid="chip-scripts"
+        title={
+          policy.profile !== undefined
+            ? 'A site profile sets this site: change it in Site settings'
+            : `Block every script on ${own ? policy.host : hostname}`
+        }
+        onClick={() => onSite(own ? policy.host : hostname, { scripts: !policy.scripts })}
+      >
+        {policy.scripts ? 'Scripts blocked' : 'Block scripts'}
+      </button>
+      <button
+        type="button"
+        className={chip()}
+        disabled={busy}
+        data-testid="reader-toggle"
+        title="Show this article without clutter (Alt+Shift+M)"
+        onClick={() =>
+          void rpc.call('reader.toggle', { tabId }).then(
+            () => window.close(), // a page that is not an article shows its own message
+            onError,
+          )
+        }
+      >
+        Reader view
+      </button>
+      <button
+        type="button"
+        className={chip()}
+        disabled={busy}
+        data-testid="start-picker"
+        title="Click an element on this page to hide it from now on"
+        onClick={() => void rpc.call('picker.start', { tabId }).then(() => window.close(), onError)}
+      >
+        Hide an element
+      </button>
+    </nav>
   );
 }
 

@@ -59,9 +59,25 @@ export interface DomainCount {
 }
 
 /** What the popup shows. */
+/** One block on a page, for the popup's live feed (memory only, never stored). */
+export interface RecentBlock {
+  /** ms since epoch. */
+  at: number;
+  /** Registrable domain of the blocked request, or null when unknown. */
+  domain: string | null;
+  category: BlockCategory;
+  /** The list whose rule blocked it, when known. */
+  list: string | null;
+}
+
+/** Recent blocks kept per tab. */
+export const RECENT_BLOCKS_PER_TAB = 20;
+
 export interface StatsSummary {
   /** Blocked on the given tab since its last page load; null without a tab. */
   page: Counts | null;
+  /** The tab's latest blocks, newest first (empty without a tab). */
+  recent: RecentBlock[];
   today: Counts;
   total: Counts;
   since: number;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ThemePreference } from '@noad/shared-types';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { BRAND } from '@noad/shared-types';
-import { Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
+import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
 import { mount, setTheme } from './shared/bootstrap.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
@@ -177,7 +177,7 @@ function AppearanceStep() {
   return (
     <Panel title="3 · Appearance">
       <div role="radiogroup" aria-label="Theme" className="flex gap-2">
-        {(['system', 'dark', 'light'] as const).map((t) => (
+        {(['dark', 'light', 'system'] as const).map((t) => (
           <Button
             key={t}
             role="radio"
@@ -265,9 +265,13 @@ function Onboarding() {
           {caps.status === 'ready' && (
             <>
               <p className="text-muted text-sm">
-                Measured live in {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''} at{' '}
-                {new Date(caps.data.generatedAt).toLocaleString()}. “Not yet requested” means this build
-                doesn’t ask for that permission because the feature isn’t implemented yet.
+                Measured live in {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''}
+                {caps.data.browser.engineVersion !== null &&
+                caps.data.browser.engineVersion !== caps.data.browser.majorVersion
+                  ? ` (Chromium ${caps.data.browser.engineVersion})`
+                  : ''}{' '}
+                at {new Date(caps.data.generatedAt).toLocaleString()}. “Not used” means this build does not
+                ask for that permission: NoAd does the job another way, or does not need it.
               </p>
               <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
                 <Panel title="Capabilities">
@@ -280,6 +284,7 @@ function Onboarding() {
             </>
           )}
         </section>
+        <BrandFooter version={api.runtime.getManifest().version} className="mt-4" />
       </main>
     </div>
   );

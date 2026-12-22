@@ -7,7 +7,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 10;
+export const CONFIG_SCHEMA_VERSION = 11;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -368,7 +368,13 @@ export const ConfigV10Schema = v.strictObject({
   recommendations: RecommendationPrefsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV10Schema>;
+/** Version 11 changes no shape: the stored "system" theme became "dark" (the new default). */
+export const ConfigV11Schema = v.strictObject({
+  ...ConfigV10Schema.entries,
+  schemaVersion: v.literal(11),
+});
+
+export type Config = v.InferOutput<typeof ConfigV11Schema>;
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -422,9 +428,9 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     onboarding: { completedAt: null },
-    ui: { theme: 'system', mode: 'simple' },
+    ui: { theme: 'dark', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
     protection: {

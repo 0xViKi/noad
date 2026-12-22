@@ -288,7 +288,7 @@ function Picker() {
   );
 }
 
-applyTheme('system');
+applyTheme('dark');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Picker />

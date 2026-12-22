@@ -12,13 +12,32 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   Firefox and Chromium Full the site's mode decides which lists apply to its pages (the engine
   loads the lists of the strongest mode in use). On Chromium Standard it changes element hiding,
   scriptlets and the Aggressive third-party block; network lists follow the global mode.
+- Popup: **Live** feed of the latest 5 blocks on the page (domain, list, age; kept in memory
+  only). On Chromium Standard the browser does not report the blocked address, so a row shows the
+  category instead of the domain.
+- Popup: quick chips for the site: **Pause 1 h**, **Block scripts**, **Reader view**, **Hide an
+  element**.
+- Dashboard Overview: a top band with the brand, the protection status and mode, today's blocks as
+  a ring by category, and the last 7 days.
+- Footer on the dashboard and the setup page: version, author credit (0xViKi, linked to the GitHub
+  profile) and the tagline.
+- Counters count up to new values; they show the value at once with "reduce motion".
 
 ### Changed
 
 - Popup: smaller text and controls (14 px base size); smaller "blocked on this page" figure.
+- Dark is the default theme. Settings saved with the old default ("System") change to Dark
+  (settings version 11); a chosen Light or Dark stays.
+- Heading and wordmark font: Space Grotesk (bundled, OFL-1.1), replacing Chakra Petch.
+- Capabilities: "Not yet requested" is now "Not used", with the reason (TLS details, site
+  permission settings). No more "(Phase 6)" texts.
+- Dashboard Overview: "Today", "30 days" and "Total" include threats.
 
 ### Fixed
 
+- Browsers with their own version numbers (Vivaldi 7, Opera): NoAd checked API versions against
+  the browser's version, not the Chromium version, so it reported "Scriptlets at document start:
+  Needs version 120 or later" in Vivaldi. It now uses the Chromium engine version.
 - `cosmetic.page` and scriptlet injection no longer fail when a frame or tab goes away first
   ("Frame with ID … was removed", seen in Vivaldi).
 - User scripts: NoAd checks them with a call to the API, not by the API's presence, re-registers

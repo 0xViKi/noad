@@ -37,7 +37,7 @@ The malware-filter lists (URLhaus, phishing) are dedicated to the public domain 
 | `valibot` | 1.6 | MIT | Fabian Hiller |
 | `@fontsource-variable/inter` (Inter) | 5.3 | OFL-1.1 | 2016 The Inter Project Authors |
 | `@fontsource-variable/jetbrains-mono` (JetBrains Mono) | 5.3 | OFL-1.1 | 2020 The JetBrains Mono Project Authors |
-| `@fontsource/chakra-petch` (Chakra Petch) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
+| `@fontsource-variable/space-grotesk` (Space Grotesk) | 5.3 | OFL-1.1 | 2020 The Space Grotesk Project Authors |
 | `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |
 | `@mozilla/readability` (Reader view extraction, in `reader.js`) | 0.6 | Apache-2.0 | 2010 Arc90 Inc; Mozilla and contributors |
 | `@codemirror/state` | 6.7 | MIT | 2018-2021 by Marijn Haverbeke and others |

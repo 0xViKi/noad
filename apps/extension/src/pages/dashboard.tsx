@@ -1,15 +1,21 @@
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { Config, ProtectionState, StatsOverview, UiMode } from '@noad/shared-types';
+import { BRAND, sumCounts } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
 import {
+  BrandFooter,
   Button,
+  CategoryRing,
+  CountUp,
   DailyBars,
   FullName,
+  MODE_INFO,
   ModeSelector,
   Panel,
   Pillars,
   PowerSwitch,
   SERIES,
+  Sparkline,
   StatusDot,
   Wordmark,
   formatCount,
@@ -19,7 +25,99 @@ import { CommandPalette } from './shared/palette.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const sum = (c: { ads: number; trackers: number; other: number }) => c.ads + c.trackers + c.other;
+const sum = sumCounts;
+
+/**
+ * The Overview's top band: the brand, the protection status, and today's
+ * blocks as a ring by category with the last 7 days beside it.
+ */
+function Hero({ state, overview }: { state: ProtectionState | null; overview: StatsOverview | null }) {
+  const today = overview?.days.at(-1);
+  const counts = today ?? { ads: 0, trackers: 0, threats: 0, other: 0 };
+  const on = state?.settings.enabled ?? false;
+  const status = !state
+    ? null
+    : !on
+      ? { tone: 'muted' as const, text: 'Protection is off' }
+      : state.backend.error
+        ? { tone: 'crimson' as const, text: 'Filtering failed' }
+        : state.backend.ready
+          ? { tone: 'lime' as const, text: 'Protected' }
+          : { tone: 'amber' as const, text: 'Loading filters…' };
+  return (
+    <section
+      className={`chamfer animate-rise p-px ${on ? 'bg-volt' : 'bg-line'}`}
+      aria-labelledby="overview-title"
+      data-testid="dash-hero"
+    >
+      <div className="chamfer bg-surface relative overflow-hidden p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full opacity-25 blur-3xl"
+          style={{ background: 'radial-gradient(circle, var(--noad-volt), transparent 70%)' }}
+        />
+        <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h1
+              id="overview-title"
+              className="font-display text-volt light:text-muted text-xs font-semibold tracking-[0.32em] uppercase"
+            >
+              Overview
+            </h1>
+            <p className="font-display text-text text-3xl font-bold tracking-tight md:text-4xl">
+              {BRAND.tagline}
+            </p>
+            <Pillars className="text-muted" />
+            {status && (
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" role="status">
+                <span className="flex items-center gap-2">
+                  <StatusDot tone={status.tone} />
+                  <span className="text-text font-semibold">{status.text}</span>
+                </span>
+                {state && on && (
+                  <span className="text-muted">
+                    Mode{' '}
+                    <span className="text-text font-semibold">{MODE_INFO[state.settings.mode].label}</span>
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          {overview && (
+            <div className="flex items-center gap-6">
+              <CategoryRing counts={counts} label="Blocked today" size={148}>
+                <span className="text-muted text-[10px] tracking-[0.2em] uppercase">Today</span>
+                <CountUp value={sum(counts)} className="font-display text-text text-3xl font-bold" />
+              </CategoryRing>
+              <div className="flex w-44 flex-col gap-2">
+                <ul className="flex flex-col gap-1 text-xs">
+                  {(['ads', 'trackers', 'threats', 'other'] as const).map((c) => (
+                    <li key={c} className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`}
+                      />
+                      <span className="text-muted">{SERIES[c].label}</span>
+                      <span className="text-text ml-auto font-mono tabular-nums">
+                        {formatCount(counts[c])}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="border-line border-t pt-2">
+                  <span className="text-muted text-[10px] tracking-[0.2em] uppercase">7 days</span>
+                  <Sparkline
+                    points={overview.days.slice(-7).map((d) => ({ date: d.date, blocked: sum(d) }))}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Tile({
   label,
@@ -239,10 +337,7 @@ function Overview() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Overview</h1>
-        <Pillars className="text-muted" />
-      </header>
+      <Hero state={state} overview={overview} />
       {error && (
         <Panel accent="crimson">
           <p className="text-crimson text-sm" role="alert">
@@ -475,7 +570,7 @@ function Dashboard() {
             />
           </div>
         </nav>
-        <main id={current} className="min-w-0 flex-1">
+        <main id={current} className="flex min-w-0 flex-1 flex-col gap-8">
           <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
             {current === 'overview' ? (
               <Overview />
@@ -485,6 +580,7 @@ function Dashboard() {
               <active.Page />
             ) : null}
           </Suspense>
+          <BrandFooter version={api.runtime.getManifest().version} className="mt-auto" />
         </main>
       </div>
       <CommandPalette openSignal={palette} sections={SECTIONS} />

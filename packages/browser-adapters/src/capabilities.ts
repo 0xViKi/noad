@@ -30,26 +30,39 @@ export async function detectBrowser(api: ExtensionApi, env: UserAgentEnv): Promi
   if (api.runtime.getBrowserInfo) {
     try {
       const info = await api.runtime.getBrowserInfo();
-      return { name: info.name, majorVersion: parseMajor(info.version) };
+      const v = parseMajor(info.version);
+      return { name: info.name, majorVersion: v, engineVersion: v };
     } catch {
       // fall through to UA-based detection
     }
   }
   const brands = env.brands ?? [];
+  const ua = env.userAgent ?? '';
+  // The engine: the "Chromium" brand, else the Chrome/NNN token (brands with
+  // their own numbering, like Vivaldi or Opera, still send it).
+  const engineVersion =
+    parseMajor(brands.find((b) => b.brand === 'Chromium')?.version) ??
+    parseMajor(/Chrome\/(\d+)/.exec(ua)?.[1]) ??
+    parseMajor(/Firefox\/(\d+)/.exec(ua)?.[1]);
+  const result = (name: string, version: string | undefined): BrowserInfo => {
+    const majorVersion = parseMajor(version);
+    return { name, majorVersion, engineVersion: engineVersion ?? majorVersion };
+  };
   for (const known of KNOWN_BRANDS) {
     const hit = brands.find((b) => b.brand === known);
-    if (hit) return { name: known, majorVersion: parseMajor(hit.version) };
+    if (hit) return result(known, hit.version);
   }
-  const ua = env.userAgent ?? '';
+  const vivaldi = /Vivaldi\/(\d+)/.exec(ua);
+  if (vivaldi) return result('Vivaldi', vivaldi[1]);
   const edge = /Edg\/(\d+)/.exec(ua);
-  if (edge) return { name: 'Microsoft Edge', majorVersion: parseMajor(edge[1]) };
+  if (edge) return result('Microsoft Edge', edge[1]);
   const opr = /OPR\/(\d+)/.exec(ua);
-  if (opr) return { name: 'Opera', majorVersion: parseMajor(opr[1]) };
+  if (opr) return result('Opera', opr[1]);
   const chrome = /Chrome\/(\d+)/.exec(ua);
-  if (chrome) return { name: 'Chromium-based', majorVersion: parseMajor(chrome[1]) };
+  if (chrome) return result('Chromium-based', chrome[1]);
   const firefox = /Firefox\/(\d+)/.exec(ua);
-  if (firefox) return { name: 'Firefox', majorVersion: parseMajor(firefox[1]) };
-  return { name: 'Unknown', majorVersion: null };
+  if (firefox) return result('Firefox', firefox[1]);
+  return { name: 'Unknown', majorVersion: null, engineVersion: null };
 }
 
 function parseMajor(version: string | undefined): number | null {
@@ -115,7 +128,8 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
   const [browser, hostAccess] = await Promise.all([detectBrowser(api, env), getHostAccess(api)]);
   const perm = (p: string): Promise<PermissionState> => getPermissionState(api, manifest, p);
   const isFirefox = target === 'firefox';
-  const v = browser.majorVersion;
+  // API availability follows the engine, not the browser's own version number.
+  const v = browser.engineVersion;
   const entries: CapabilityEntry[] = [];
 
   // Declarative Net Request
@@ -243,11 +257,7 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
             'HTML filters (##^) remove elements from documents before they are parsed.',
           ),
     );
-    const si = gated(
-      blocking,
-      has(api.webRequest, 'getSecurityInfo'),
-      'Requested with TLS assistance (Phase 6).',
-    );
+    const si = gated(blocking, has(api.webRequest, 'getSecurityInfo'), 'Not used by this build.');
     entries.push(
       si
         ? entry('webRequest.securityInfo', 'TLS certificate details', si.level, si.detail)
@@ -407,14 +417,14 @@ export async function probeCapabilities(opts: ProbeOptions): Promise<CapabilityR
         'contentSettings',
         'Site permission settings',
         'unsupported',
-        'Firefox has no contentSettings API; NoAd audits the current site via the Permissions API instead (Phase 6).',
+        "Firefox has no contentSettings API. NoAd checks the current site's permissions with the page's Permissions API instead (Dashboard → Security).",
       ),
     );
   } else {
     const g = gated(
       await perm('contentSettings'),
       has(api, 'contentSettings'),
-      'Requested with permission auditing (Phase 6).',
+      "Not needed: NoAd checks the current site's permissions with the page's Permissions API instead (Dashboard → Security).",
     );
     entries.push(
       g
