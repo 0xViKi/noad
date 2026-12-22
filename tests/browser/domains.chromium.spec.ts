@@ -73,6 +73,7 @@ test.describe('with all-sites access', () => {
     const bad = await context.newPage();
     await bad.goto(`http://www.bad.mine.test:${port}/`).catch(() => undefined);
     await bad.waitForURL(/blocked\.html/);
+    await bad.getByTestId('blocked-stay').click(); // or the tab closes after 3 s
     await expect(bad.getByTestId('blocked-host')).toHaveText('www.bad.mine.test');
 
     // Unblock: requests go through again.

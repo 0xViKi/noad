@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Blocked page leaves by itself after 3 s: back to the page before, or the tab closes when there is
+  none (pop-ups, new tabs). **Stay on this page** keeps it, with the usual choices.
 - Hiding elements: a **Hide** tab in the popup and a **Hiding** section in the Dashboard.
   - **Zapper**: click to hide things until the tab closes; kept after reloads in that tab, with
     undo, and **Keep** to save one to My filters for the site, its domain or all sites.
@@ -123,6 +125,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
+- Blocked page, Chromium: **Go back** loaded the blocked address again (the browser's error page
+  is the entry before NoAd's page), which opened the blocked page again. It now skips both.
 - Pop-ups from a tab loaded before the background started (browser start, or after Chrome put
   the background to sleep) were not checked: the opener's address now comes from
   `webNavigation.getFrame`, which needs no site access.

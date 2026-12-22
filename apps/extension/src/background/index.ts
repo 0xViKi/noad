@@ -660,7 +660,7 @@ if (target !== 'firefox') {
       }
       lastPageMatch.delete(nav.tabId);
       if (!reason) return; // not NoAd's block (another extension), or unknown
-      if (blocked.record(nav.tabId, nav.url, reason)) {
+      if (blocked.record(nav.tabId, nav.url, reason, true)) {
         await api.tabs.update?.(nav.tabId, { url: blocked.pageUrl() });
       }
     })().catch(() => undefined);

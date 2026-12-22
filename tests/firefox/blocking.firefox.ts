@@ -699,6 +699,8 @@ void test('blocked page: the reason, proceed once; domain check; CNAME setting',
     }
     throw new Error(`no ${id}`);
   };
+  await text('blocked-stay');
+  await ff.click('[data-testid="blocked-stay"]'); // or the tab closes after 3 s
   assert.equal(await text('blocked-host'), 'customads.test');
   assert.match(await text('blocked-reason'), /Your site settings/);
   await ff.click('[data-testid="blocked-proceed"]');
@@ -843,6 +845,14 @@ void test('Phase 6: a phishing site opens the blocked page with a security warni
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(url.startsWith(`${EXT}/blocked.html`), url);
+  for (let i = 0; i < 50; i++) {
+    const has = await ff.run<boolean>(
+      `return document.querySelector('[data-testid="blocked-stay"]') !== null;`,
+    );
+    if (has) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ff.click('[data-testid="blocked-stay"]'); // or the tab closes after 3 s
   let warning: string | null = null;
   for (let i = 0; i < 50 && warning === null; i++) {
     warning = await ff.run<string | null>(
