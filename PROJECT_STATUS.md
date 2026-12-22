@@ -7,7 +7,7 @@ _Last updated: 2026-12-22. Version **1.0.0**. All ten phases are complete; Phase
 | Item | Verification |
 |---|---|
 | Monorepo: pnpm workspace, strict TypeScript, ESLint (with architecture and security rules), Prettier, Vitest, Playwright | `pnpm check` passes |
-| `shared-types`: config schema v10 (custom lists, auto-update, turned-off lists, site settings, temporary pauses, profiles, Allowlist-only, CNAME uncloaking, privacy guards, Reader view, notification preferences, list recommendations), RPC contract with per-method sender permissions, diagnostic code registry | unit tests |
+| `shared-types`: config schema v12 (custom lists, auto-update, turned-off lists, site settings, per-site modes, temporary pauses, profiles, Allowlist-only, CNAME uncloaking, privacy guards and their v12 additions, Reader view, notification preferences, list recommendations), RPC contract with per-method sender permissions, diagnostic code registry | unit tests |
 | `browser-adapters`: typed API facade, capability probe (reads DNR limits, permissions and API presence live), RPC server/client with sender classification and schema validation, storage drivers, permission helpers | unit tests + Chromium browser test |
 | `storage`: config repository with migration runner, corruption backup and reset, newer-version read-only protection, serialised writes, bounded backups | unit tests |
 | `core`: background wiring (RPC handlers, onboarding on first install) | unit tests + browser test |
