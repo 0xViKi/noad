@@ -20,3 +20,4 @@ export * from './url-skip.ts';
 export * from './forget.ts';
 export * from './passwords.ts';
 export * from './https-upgrade.ts';
+export * from './temp-cosmetics.ts';

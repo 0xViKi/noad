@@ -140,9 +140,10 @@ export class PickerService {
     ctx: RpcCallContext,
     token: string,
     filter: string,
+    generic = false,
   ): Promise<{ filter: string; kind: 'cosmetic' | 'network' }> {
     const { tabId, host } = this.#session(ctx, token);
-    const check = checkPickerFilter(filter, host);
+    const check = checkPickerFilter(filter, host, { allowGeneric: generic });
     if (!check.ok) throw new Error(check.error);
     await this.#d.myFilters.addMyFilter(check.filter);
     // Hide it on this page now; the saved filter covers later loads.
@@ -156,7 +157,7 @@ export class PickerService {
 
   async undo(ctx: RpcCallContext, token: string, filter: string): Promise<{ removed: boolean }> {
     const { tabId, host } = this.#session(ctx, token);
-    const check = checkPickerFilter(filter, host);
+    const check = checkPickerFilter(filter, host, { allowGeneric: true });
     if (!check.ok) throw new Error(check.error);
     const after = await this.#d.myFilters.removeMyFilter(check.filter);
     if (check.kind === 'cosmetic' && !check.procedural) {

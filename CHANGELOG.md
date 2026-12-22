@@ -8,6 +8,14 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Hiding elements: a **Hide** tab in the popup and a **Hiding** section in the Dashboard.
+  - **Zapper**: click to hide things until the tab closes; kept after reloads in that tab, with
+    undo, and **Keep** to save one to My filters for the site, its domain or all sites.
+  - **Unlock scroll** after each zap and as a button: scrolling back, page-covering backdrops gone.
+  - **Annoyances per site** (off by default): sticky headers and footers, floating video players,
+    newsletter pop-ups, chat widgets. Config version 13.
+  - Per-site hiding on/off in the tab, and this site's saved hiding filters with Delete.
+  - Picker: **Preview** is a button now; **Hide on** this site, the whole domain or all sites.
 - Two more open threat lists, from Medium: HaGeZi's Fake (scams, fake shops and traps; GPL-3.0)
   and DurableNapkin's Scam Blocklist (MIT). Licence headers are checked on every update.
 - HTTPS upgrade (off by default; Dashboard → Privacy): pages asked for over http load over https.

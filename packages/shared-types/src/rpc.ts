@@ -19,6 +19,7 @@ import {
   ListIdSchema,
   ListUrlSchema,
   ProtectionPatchSchema,
+  type AnnoyanceSite,
   type Config,
   ReaderPrefsPatchSchema,
   ReaderPrefsSchema,
@@ -47,6 +48,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
+import { ANNOYANCE_KINDS, COSMETIC_SCOPES, type TempCosmeticsView } from './hiding.ts';
 import {
   BROWSER_PRIVACY_IDS,
   type ForgetResult,
@@ -82,6 +84,9 @@ export const MAX_IMPORT_CHARS = 16 * 1024 * 1024;
 const ListIdParams = v.strictObject({ id: ListIdSchema });
 const PickerToken = v.pipe(v.string(), v.regex(/^[a-z0-9]{32}$/));
 const PickerFilter = v.pipe(v.string(), v.minLength(1), v.maxLength(2048));
+const Selector = v.pipe(v.string(), v.minLength(1), v.maxLength(2000));
+const TabId = v.pipe(v.number(), v.integer(), v.minValue(0));
+const Scope = v.picklist(COSMETIC_SCOPES);
 /** Classes and ids one `cosmetic.generic` call may report. */
 export const MAX_GENERIC_KEYS = 1000;
 
@@ -328,8 +333,44 @@ export const RPC_METHODS = {
     allowedFrom: ['extension-page'],
   },
   'picker.save': {
-    params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
+    // generic: the user chose "All sites" (a filter without a site name).
+    params: v.strictObject({ token: PickerToken, filter: PickerFilter, generic: v.optional(v.boolean()) }),
     allowedFrom: ['embedded-page'],
+  },
+  // Zapper (temporary hiding until the tab closes) and "Unlock scroll".
+  'zapper.start': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  'zapper.zap': {
+    params: v.strictObject({ token: PickerToken, selector: Selector }),
+    allowedFrom: ['content-script'],
+  },
+  'zapper.undo': {
+    params: v.strictObject({ token: PickerToken, selector: Selector }),
+    allowedFrom: ['content-script'],
+  },
+  'hiding.temp': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  'hiding.tempAll': { params: NoParams, allowedFrom: ['extension-page'] },
+  'hiding.tempRemove': {
+    params: v.strictObject({ tabId: TabId, host: v.optional(HostnameSchema), selector: Selector }),
+    allowedFrom: ['extension-page'],
+  },
+  'hiding.tempClear': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  'hiding.tempKeep': {
+    params: v.strictObject({
+      tabId: TabId,
+      host: v.optional(HostnameSchema),
+      selector: Selector,
+      scope: Scope,
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  'hiding.unlock': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  // Per-site annoyance kinds; the Dashboard lists them with config.get.
+  'hiding.setAnnoyances': {
+    params: v.strictObject({
+      host: HostnameSchema,
+      kinds: v.pipe(v.array(v.picklist(ANNOYANCE_KINDS)), v.maxLength(ANNOYANCE_KINDS.length)),
+    }),
+    allowedFrom: ['extension-page'],
   },
   'picker.undo': {
     params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
@@ -476,6 +517,16 @@ export interface RpcResults {
   'picker.start': { started: true };
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
+  'zapper.start': { started: true };
+  'zapper.zap': { count: number };
+  'zapper.undo': { removed: boolean };
+  'hiding.temp': TempCosmeticsView;
+  'hiding.tempAll': { tabId: number; host: string; selectors: string[] }[];
+  'hiding.tempRemove': TempCosmeticsView;
+  'hiding.tempClear': TempCosmeticsView;
+  'hiding.tempKeep': { filter: string };
+  'hiding.unlock': { unlocked: boolean; backdrops: number };
+  'hiding.setAnnoyances': { sites: AnnoyanceSite[] };
   'myFilters.get': { filters: string[] };
   'myFilters.view': MyFiltersView;
   'myFilters.save': MyFiltersSaveResult;

@@ -31,6 +31,7 @@ import {
 } from '@noad/ui-components';
 import { markReady, mount } from './shared/bootstrap.tsx';
 import { FindingList, ScoreBadge, gradeClass } from './security.tsx';
+import { HideTab } from './popup-hide.tsx';
 import {
   ProfilePicker,
   SiteSwitches,
@@ -714,14 +715,20 @@ function Hero({
   );
 }
 
-type PopupTab = 'site' | 'stats' | 'security';
+type PopupTab = 'site' | 'hide' | 'stats' | 'security';
 const TAB_KEY = 'noad.popupTab';
-const TAB_LABEL: Record<PopupTab, string> = { site: 'Site', stats: 'Stats', security: 'Security' };
+const TAB_LABEL: Record<PopupTab, string> = {
+  site: 'Site',
+  hide: 'Hide',
+  stats: 'Stats',
+  security: 'Security',
+};
+const TAB_ORDER: PopupTab[] = ['site', 'hide', 'stats', 'security'];
 
 function storedTab(): PopupTab {
   try {
     const v = localStorage.getItem(TAB_KEY);
-    return v === 'stats' || v === 'security' ? v : 'site';
+    return TAB_ORDER.includes(v as PopupTab) ? (v as PopupTab) : 'site';
   } catch {
     return 'site';
   }
@@ -737,16 +744,17 @@ function Tabs({
   onChange: (t: PopupTab) => void;
   badge: Partial<Record<PopupTab, ReactNode>>;
 }) {
-  const order: PopupTab[] = ['site', 'stats', 'security'];
+  const order = TAB_ORDER;
+  const n = order.length;
   return (
     <div
       role="tablist"
       aria-label="Popup sections"
-      className="border-line grid grid-cols-3 border-b"
+      className="border-line grid grid-cols-4 border-b"
       onKeyDown={(e) => {
         const i = order.indexOf(current);
         const next =
-          e.key === 'ArrowRight' ? order[(i + 1) % 3] : e.key === 'ArrowLeft' ? order[(i + 2) % 3] : null;
+          e.key === 'ArrowRight' ? order[(i + 1) % n] : e.key === 'ArrowLeft' ? order[(i + n - 1) % n] : null;
         if (!next) return;
         e.preventDefault();
         onChange(next);
@@ -787,6 +795,7 @@ function Popup() {
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [caps, setCaps] = useState<CapabilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const onHideError = useCallback((e: unknown) => setError(errorText(e)), []);
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
   const [profiles, setProfiles] = useState<ProfilesView | null>(null);
@@ -1036,6 +1045,19 @@ function Popup() {
                 )}
               </>
             )}
+            {section === 'hide' &&
+              (host !== null && tabId !== null ? (
+                <HideTab
+                  state={state}
+                  hostname={host}
+                  tabId={tabId}
+                  busy={busy}
+                  onSite={(h, patch) => void mutate(() => rpc.call('sites.set', { host: h, patch }), true)}
+                  onError={onHideError}
+                />
+              ) : (
+                <p className="text-muted text-sm">Hiding works on web pages only.</p>
+              ))}
             {section === 'stats' &&
               (stats ? (
                 <div className="flex flex-col gap-3" data-testid="popup-stats">

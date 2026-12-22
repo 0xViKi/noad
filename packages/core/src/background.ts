@@ -42,6 +42,7 @@ import { checkLoggerFilter, checkUserRule, observeRequests } from './logger.ts';
 import { PrivacyService } from './privacy.ts';
 import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
+import { TempCosmetics } from './temp-cosmetics.ts';
 import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
@@ -171,6 +172,7 @@ export function createRpcHandlers(
     notifier?: Notifier;
     recommendations?: RecommendationService;
     sessionRules?: SessionRules;
+    hiding?: TempCosmetics;
   } = {},
 ): RpcHandlers {
   const sessionRules =
@@ -221,6 +223,10 @@ export function createRpcHandlers(
   const R = (): ReaderService => {
     if (!reader) throw new Error('Reader view is not available.');
     return reader;
+  };
+  const H = (): TempCosmetics => {
+    if (!extra.hiding) throw new Error('Hiding elements is not available in this build.');
+    return extra.hiding;
   };
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
@@ -440,7 +446,20 @@ export function createRpcHandlers(
       return recommendationsView();
     },
     'picker.start': ({ tabId }) => P().start(tabId),
-    'picker.save': ({ token, filter }, ctx) => P().save(ctx, token, filter),
+    'picker.save': ({ token, filter, generic }, ctx) => P().save(ctx, token, filter, generic === true),
+    'zapper.start': ({ tabId }) => H().startZapper(tabId),
+    'zapper.zap': ({ token, selector }, ctx) => H().zap(ctx, token, selector),
+    'zapper.undo': ({ token, selector }, ctx) => H().undoZap(ctx, token, selector),
+    'hiding.temp': ({ tabId }) => H().view(tabId),
+    'hiding.tempAll': () => H().all(),
+    'hiding.tempRemove': ({ tabId, host, selector }) => H().removeTemp(tabId, host, selector),
+    'hiding.tempClear': ({ tabId }) => H().clear(tabId),
+    'hiding.tempKeep': ({ tabId, host, selector, scope }) => H().keep(tabId, host, selector, scope),
+    'hiding.unlock': ({ tabId }) => H().unlock(tabId),
+    'hiding.setAnnoyances': async ({ host, kinds }) => {
+      const c = await config.setAnnoyances(host, kinds);
+      return { sites: c.hiding.annoyances };
+    },
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.view': () => L().myFiltersView(),
@@ -658,6 +677,8 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     api: deps.api,
     ...(deps.backend.setSessionRules ? { apply: (r) => deps.backend.setSessionRules!(r) } : {}),
   });
+  const hiding = lists && deps.api.scripting ? new TempCosmetics({ api: deps.api, myFilters: lists }) : null;
+  hiding?.start();
   void sessionRules.restore().catch((e: unknown) => debugLog.add('error', 'session-rules', errorMessage(e)));
   listenForRpc(
     deps.api,
@@ -666,6 +687,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       notifier,
       recommendations: new RecommendationService(deps.api.storage.local),
       sessionRules,
+      ...(hiding ? { hiding } : {}),
     }),
   );
   // Scheduled list updates: one alarm checks which lists are due.

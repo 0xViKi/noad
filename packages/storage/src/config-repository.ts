@@ -1,7 +1,8 @@
+import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV12Schema,
+  ConfigV13Schema,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
   SESSION_RECORDER_LIST_ID,
@@ -135,6 +136,11 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    from: 12,
+    describe: 'Add per-site annoyance hiding (none set).',
+    migrate: (input) => ({ ...input, schemaVersion: 13, hiding: { annoyances: [] } }),
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -146,7 +152,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV12Schema,
+    schema: ConfigV13Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -192,7 +198,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV12Schema,
+      schema: opts.schema ?? ConfigV13Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -263,6 +269,18 @@ export class ConfigRepository {
   /** The privacy guards. */
   updatePrivacy(patch: PrivacyPatch): Promise<Config> {
     return this.#mutate((c) => ({ ...c, privacy: { ...c.privacy, ...stripUndefined(patch) } }));
+  }
+
+  /** A site's annoyance kinds (none: the site's entry is removed). */
+  setAnnoyances(host: string, kinds: readonly AnnoyanceKind[]): Promise<Config> {
+    return this.#mutate((c) => {
+      const others = c.hiding.annoyances.filter((s) => s.host !== host);
+      const unique = ANNOYANCE_KINDS.filter((k) => kinds.includes(k));
+      return {
+        ...c,
+        hiding: { annoyances: unique.length > 0 ? [...others, { host, kinds: unique }] : others },
+      };
+    });
   }
 
   /** Default Reader view preferences. */

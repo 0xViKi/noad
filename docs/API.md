@@ -155,7 +155,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `backup.importPreview` | E | text |
 | `backup.import` | E | text |
 | `picker.start` | E | tabId |
-| `picker.save` | F | token, filter |
+| `picker.save` | F | token, filter, generic |
 | `picker.undo` | F | token, filter |
 | `myFilters.get` | E | — |
 | `myFilters.view` | E | — |
@@ -171,6 +171,16 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `password.used` | C | — |
 | `password.clear` | E | — |
 | `https.get` | E | — |
+| `zapper.start` | E | tabId |
+| `zapper.zap` | C | token, selector |
+| `zapper.undo` | C | token, selector |
+| `hiding.temp` | E | tabId |
+| `hiding.tempAll` | E | — |
+| `hiding.tempRemove` | E | tabId, host, selector |
+| `hiding.tempClear` | E | tabId |
+| `hiding.tempKeep` | E | tabId, host, selector, scope |
+| `hiding.unlock` | E | tabId |
+| `hiding.setAnnoyances` | E | host, kinds |
 | `https.clear` | E | — |
 | `myDomains.get` | E | — |
 | `myDomains.add` | E | domains, kind |

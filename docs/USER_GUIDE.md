@@ -62,6 +62,17 @@ browser lets NoAd do.
   - **Site settings**: the site's profile and switches.
   - **Site broken?**: use the next lower mode on this site, pause NoAd on it, or find the request
     in the Logger.
+- **Hide** tab:
+  - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
+    reloads). `Ctrl+Z` undoes, Esc stops. Scrolling is unlocked after each zap.
+  - **Picker**: the element picker; the filter it saves stays.
+  - **Unlock scroll**: gives scrolling back and removes a page-covering backdrop.
+  - **Hide elements on this site**: turn element hiding off where it breaks a site.
+  - **Also hide on this site**: sticky headers and footers, floating video players, newsletter
+    pop-ups, chat widgets. Reload the page to apply.
+  - **Zapped in this tab**: **Keep** saves one to My filters (choose this site, the whole domain or
+    all sites); **Show** brings it back; **Undo last**, **Show all**.
+  - **Saved for this site**: hiding filters in My filters that name the site, with **Delete**.
 - **Stats** tab:
   - **Blocked domains** on this page, most blocked first. **Allow** lets a domain load on this site
     (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
@@ -77,7 +88,7 @@ browser lets NoAd do.
 ## 4. The dashboard
 
 Open it from the popup or with `Alt+Shift+D`. Simple view shows the main sections; turn on
-**Advanced** (bottom of the menu) for all 17. Press `Ctrl+K` (`⌘K`) to search lists, rules,
+**Advanced** (bottom of the menu) for all 18. Press `Ctrl+K` (`⌘K`) to search lists, rules,
 sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
@@ -88,6 +99,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
 | Filter lists | Turn lists on and off, update, roll back, add a list by address or file, import a uBlock Origin or AdGuard backup |
 | Blocked domains | Block a domain (and its subdomains) as Ads, Privacy or Malware; change the type, unblock, import and export |
+| Hiding | Saved hiding filters by site, zapped filters in open tabs, annoyance kinds by site, sites with hiding off |
 | Rules | My filters editor, version history, and the simulator |
 | Sites | Per-site settings and pauses |
 | Profiles | Protection profiles and site profiles; Allowlist-only |
@@ -115,8 +127,12 @@ sites are listed in Sites.
 ### Hide something NoAd missed
 
 Popup → **Hide an element**, or `Alt+Shift+E`. Move the pointer over the element (arrow keys widen
-or narrow the choice), check the proposed rule and its count, and save. The rule goes to My filters
-and works at once. Esc quits.
+or narrow the choice), check the proposed rule and its count, press **Preview** to see the page
+without it, choose **Hide on** (this site, the whole domain, or all sites), and save. The rule goes
+to My filters and works at once. Esc quits.
+
+For a quick clean-up that ends with the tab, use Popup → Hide → **Zapper** and click each thing to
+hide. A page that will not scroll: Popup → Hide → **Unlock scroll**.
 
 ### Find out why something was blocked
 

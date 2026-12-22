@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkPickerFilter, networkFilterFor } from './index.ts';
+import {
+  annoyanceCss,
+  CHAT_SELECTORS,
+  checkPickerFilter,
+  isSafeSelector,
+  NEWSLETTER_SELECTORS,
+  networkFilterFor,
+} from './index.ts';
 import { looksRandom } from './content/picker.ts';
 
 describe('checkPickerFilter', () => {
@@ -57,5 +64,35 @@ describe('picker helpers', () => {
     for (const name of ['ad-banner', 'top_promo', 'sidebar', 'col-md-4', 'h2']) {
       expect(looksRandom(name), name).toBe(false);
     }
+  });
+});
+
+describe('checkPickerFilter: all sites', () => {
+  it('refuses a filter without a site unless the user chose all sites', () => {
+    expect(checkPickerFilter('##.ad-slot', 'example.com').ok).toBe(false);
+    expect(checkPickerFilter('##.ad-slot', 'example.com', { allowGeneric: true })).toMatchObject({
+      ok: true,
+      kind: 'cosmetic',
+      filter: '##.ad-slot',
+    });
+  });
+  it('still refuses exceptions and unsafe selectors with all sites', () => {
+    expect(checkPickerFilter('#@#.ad-slot', 'example.com', { allowGeneric: true }).ok).toBe(false);
+    expect(checkPickerFilter('##div{}', 'example.com', { allowGeneric: true }).ok).toBe(false);
+  });
+});
+
+describe('annoyanceCss', () => {
+  it('hides known chat and sign-up vendors only for the kinds turned on', () => {
+    expect(annoyanceCss([])).toBe('');
+    expect(annoyanceCss(['sticky', 'floatingVideo'])).toBe('');
+    const chat = annoyanceCss(['chat']);
+    expect(chat).toContain('#intercom-container');
+    expect(chat).not.toContain('.mc-modal');
+    expect(chat.trim().endsWith('{display:none!important}')).toBe(true);
+    expect(annoyanceCss(['newsletter'])).toContain('.mc-modal');
+  });
+  it('uses only safe selectors', () => {
+    for (const s of [...CHAT_SELECTORS, ...NEWSLETTER_SELECTORS]) expect(isSafeSelector(s), s).toBe(true);
   });
 });

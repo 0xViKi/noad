@@ -209,6 +209,26 @@ for (const target of targets) {
     },
   });
 
+  // 2c''. Zapper page script (injected on demand, isolated world).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/zapper/index.ts`,
+        formats: ['iife'],
+        name: 'noadZapper',
+        fileName: () => 'zapper.js',
+      },
+    },
+  });
+
   // 2c'. Reader view page script (injected on demand, isolated world).
   await build({
     ...shared,

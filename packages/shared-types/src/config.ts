@@ -1,3 +1,4 @@
+import { ANNOYANCE_KINDS, type AnnoyanceKind } from './hiding.ts';
 import * as v from 'valibot';
 
 /**
@@ -7,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 12;
+export const CONFIG_SCHEMA_VERSION = 13;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -420,7 +421,35 @@ export const ConfigV12Schema = v.strictObject({
   privacy: PrivacySettingsV12Schema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV12Schema>;
+/** A site's annoyance switches (Popup → Hide). */
+export const AnnoyanceSiteSchema = v.strictObject({
+  host: HostnameSchema,
+  kinds: v.pipe(v.array(v.picklist(ANNOYANCE_KINDS)), v.minLength(1), v.maxLength(ANNOYANCE_KINDS.length)),
+});
+export type AnnoyanceSite = v.InferOutput<typeof AnnoyanceSiteSchema>;
+
+/** Hiding elements: per-site annoyance kinds. */
+export const HidingSettingsSchema = v.strictObject({
+  annoyances: v.pipe(v.array(AnnoyanceSiteSchema), v.maxLength(5000)),
+});
+export type HidingSettings = v.InferOutput<typeof HidingSettingsSchema>;
+
+/** Version 13: per-site annoyance kinds (sticky bars, floating video, sign-up pop-ups, chat widgets). */
+export const ConfigV13Schema = v.strictObject({
+  ...ConfigV12Schema.entries,
+  schemaVersion: v.literal(13),
+  hiding: HidingSettingsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV13Schema>;
+
+/** The annoyance kinds hidden on `hostname` (the most specific listed site). */
+export function annoyancesFor(sites: readonly AnnoyanceSite[], hostname: string): AnnoyanceKind[] {
+  let best: AnnoyanceSite | null = null;
+  for (const s of sites)
+    if (coversHost(s.host, hostname) && (best === null || s.host.length > best.host.length)) best = s;
+  return best ? [...best.kinds] : [];
+}
 
 export function defaultReaderPrefs(): ReaderPrefs {
   return {
@@ -493,7 +522,7 @@ export type UiMode = v.InferOutput<typeof UiMode>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 12,
+    schemaVersion: 13,
     onboarding: { completedAt: null },
     ui: { theme: 'dark', mode: 'simple' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -510,6 +539,7 @@ export function defaultConfig(): Config {
     lists: defaultListSettings(),
     profiles: defaultProfiles(),
     privacy: defaultPrivacySettings(),
+    hiding: { annoyances: [] },
     reader: defaultReaderSettings(),
     notifications: defaultNotificationPrefs(),
     recommendations: { enabled: false },

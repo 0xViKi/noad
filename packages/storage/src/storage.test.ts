@@ -82,12 +82,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 12, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 13, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 12, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 13, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -104,7 +104,7 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 12,
+      schemaVersion: 13,
       notifications: { security: true, listFailures: true },
       recommendations: { enabled: false },
       protection: {
@@ -130,6 +130,7 @@ describe('ConfigRepository', () => {
         },
         sites: [],
       },
+      hiding: { annoyances: [] },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
   });
@@ -348,7 +349,7 @@ describe('config v11: dark becomes the default theme', () => {
     expect(defaultConfig().ui.theme).toBe('dark');
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
-    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 12, ui: { theme: 'dark' } });
+    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 13, ui: { theme: 'dark' } });
   });
 });
 
@@ -360,12 +361,31 @@ describe('config v12: privacy and security additions', () => {
       privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
     };
     const { config } = migrateConfigData(v11);
-    expect(config.schemaVersion).toBe(12);
+    expect(config.schemaVersion).toBe(13);
     expect(config.privacy).toEqual({
       ...defaultPrivacySettings(),
       blockNotificationPrompts: true,
       fingerprintGuard: true,
     });
     expect(config.privacy).toMatchObject({ scamGuard: true, clipboardGuard: true, httpsUpgrade: false });
+  });
+});
+
+describe('config v13: per-site annoyance hiding', () => {
+  it('adds an empty annoyance list and keeps the rest', () => {
+    const { hiding: _drop, ...rest } = defaultConfig();
+    const v12 = { ...rest, schemaVersion: 12, ui: { theme: 'light', mode: 'advanced' } };
+    const { config } = migrateConfigData(v12);
+    expect(config.schemaVersion).toBe(13);
+    expect(config.hiding).toEqual({ annoyances: [] });
+    expect(config.ui).toEqual({ theme: 'light', mode: 'advanced' });
+  });
+
+  it("sets and clears a site's kinds, in a fixed order, without duplicates", async () => {
+    const repo = new ConfigRepository(memoryStorageArea(), { now: clock() });
+    let c = await repo.setAnnoyances('example.com', ['chat', 'sticky', 'chat']);
+    expect(c.hiding.annoyances).toEqual([{ host: 'example.com', kinds: ['sticky', 'chat'] }]);
+    c = await repo.setAnnoyances('example.com', []);
+    expect(c.hiding.annoyances).toEqual([]);
   });
 });

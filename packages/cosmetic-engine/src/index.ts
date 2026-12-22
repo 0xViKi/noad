@@ -17,6 +17,7 @@ export {
   type ScriptletPlan,
 } from './cosmetic-index.ts';
 export { hideCss, isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
+export { annoyanceCss, CHAT_SELECTORS, NEWSLETTER_SELECTORS } from './annoyance-css.ts';
 export {
   containsProcedural,
   parseProcedural,

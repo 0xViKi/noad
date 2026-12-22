@@ -8,6 +8,8 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PageToUi, PickedMessage, TestedMessage, UiToPage } from '@noad/cosmetic-engine/picker-page';
+import { registrableDomain } from '@noad/filter-engine';
+import type { CosmeticScope } from '@noad/shared-types';
 import { applyTheme, Button, Wordmark } from '@noad/ui-components';
 import { rpc } from './shared/rpc.ts';
 import './styles.css';
@@ -74,7 +76,16 @@ function Editor({
   tested: TestedMessage | null;
 }) {
   const first = picked.candidates[0]?.selector;
+  const [scope, setScope] = useState<CosmeticScope>('site');
+  const scopeHost = (s: CosmeticScope) =>
+    s === 'all' ? '' : s === 'domain' ? registrableDomain(picked.host) : picked.host;
   const [filter, setFilter] = useState(first ? `${picked.host}##${first}` : '');
+  /** Sets the site part of a cosmetic filter to the chosen scope. */
+  const withScope = (text: string, s: CosmeticScope) => {
+    const sel = cosmeticBody(text);
+    return sel === null ? text : `${scopeHost(s)}##${sel}`;
+  };
+  const pick = (selector: string) => setFilter(`${scopeHost(scope)}##${selector}`);
   const [preview, setPreview] = useState(false);
   /** The selector the user confirmed to hide main content for. */
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
@@ -100,7 +111,8 @@ function Editor({
     setBusy(true);
     setError(null);
     try {
-      const r = await rpc.call('picker.save', { token, filter });
+      const generic = body !== null && filter.trim().startsWith('##');
+      const r = await rpc.call('picker.save', { token, filter, ...(generic ? { generic: true } : {}) });
       setSaved(r.filter);
       setPreview(false);
       if (body !== null) send({ type: 'saved', selector: body });
@@ -197,7 +209,7 @@ function Editor({
                   type="button"
                   className="hover:bg-surface2 w-full truncate text-left font-mono text-xs"
                   title={c.selector}
-                  onClick={() => setFilter(`${picked.host}##${c.selector}`)}
+                  onClick={() => pick(c.selector)}
                 >
                   <span className="text-muted">{c.count}×</span> {c.selector}
                 </button>
@@ -225,16 +237,52 @@ function Editor({
           </ul>
         </div>
       )}
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={preview}
-          disabled={body === null}
-          onChange={(e) => setPreview(e.target.checked)}
+      {body !== null && (
+        <div className="flex flex-col gap-1">
+          <span className="text-muted text-xs tracking-wider uppercase">Hide on</span>
+          <div className="flex gap-1" role="radiogroup" aria-label="Where to hide" data-testid="picker-scope">
+            {(
+              [
+                ['site', picked.host],
+                ['domain', `All of ${registrableDomain(picked.host)}`],
+                ['all', 'All sites'],
+              ] as const
+            ).map(([s, label]) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={scope === s}
+                className={`border-line truncate border px-2 py-1 text-xs ${scope === s ? 'border-volt bg-volt/15 text-text' : 'text-muted hover:bg-surface2'}`}
+                title={label}
+                onClick={() => {
+                  setScope(s);
+                  setFilter((f) => withScope(f, s));
+                }}
+                data-testid={`picker-scope-${s}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {scope === 'all' && (
+            <p className="text-amber text-xs">
+              All sites: this selector hides matching elements on every site.
+            </p>
+          )}
+        </div>
+      )}
+      <div>
+        <Button
+          variant="secondary"
+          disabled={body === null || body === ''}
+          aria-pressed={preview}
+          onClick={() => setPreview((p) => !p)}
           data-testid="picker-preview"
-        />
-        Preview (hide the matches now)
-      </label>
+        >
+          {preview ? 'Stop preview' : 'Preview'}
+        </Button>
+      </div>
       {error && (
         <p className="text-crimson text-xs" role="alert" data-testid="picker-error">
           {error}

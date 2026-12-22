@@ -1,3 +1,4 @@
+import type { AnnoyanceKind } from './hiding.ts';
 /**
  * Cosmetic filtering data shared by the background (which compiles and serves
  * it) and the content script (which evaluates it). Procedural filters are
@@ -56,4 +57,6 @@ export interface FrameCosmetics {
    * NoAd hid an overlay that had locked the page. Top frame only.
    */
   overlays: boolean;
+  /** Per-site annoyance kinds to check in the page (top frame; Popup → Hide). */
+  annoyances?: AnnoyanceKind[];
 }

@@ -52,6 +52,8 @@ const CONTENT_SCRIPT = [
   'password.used',
   'reader.savePrefs',
   'system.ping',
+  'zapper.undo',
+  'zapper.zap',
 ];
 const EMBEDDED_PAGE = ['picker.save', 'picker.undo'];
 
