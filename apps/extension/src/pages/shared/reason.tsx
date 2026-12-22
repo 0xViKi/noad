@@ -1,11 +1,13 @@
 import { CATALOG } from '@noad/catalog';
 import type { BlockReason } from '@noad/shared-types';
 
-/** A list's title for people: catalogue title, "My filters", or the id. */
+const TITLES = new Map(CATALOG.map((e) => [e.id, e.title]));
+
+/** A list's title for people: catalogue title, "My filters", "Custom list", or the id. */
 export function listTitle(id: string | null): string | null {
   if (id === null) return null;
   if (id === 'custom-myfilters') return 'My filters';
-  return CATALOG.find((e) => e.id === id)?.title ?? id;
+  return TITLES.get(id) ?? (id.startsWith('custom-') ? 'Custom list' : id);
 }
 
 /** The rule (as written or described), its list and line, and how NoAd knows. */

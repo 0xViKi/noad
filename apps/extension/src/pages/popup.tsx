@@ -14,7 +14,7 @@ import type {
 } from '@noad/shared-types';
 import { BLOCK_CATEGORIES, sumCounts, zeroCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
-import { CATALOG } from '@noad/catalog';
+import { listTitle } from './shared/reason.tsx';
 import {
   Button,
   CategoryRing,
@@ -352,10 +352,6 @@ function ModeControl({
   );
 }
 
-const LIST_TITLE = new Map(CATALOG.map((l) => [l.id, l.title]));
-const listTitle = (id: string | null) =>
-  id === null ? null : (LIST_TITLE.get(id) ?? (id.startsWith('custom-') ? 'Custom list' : id));
-
 function ago(at: number, now: number): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
   if (s < 60) return `${s}s`;
@@ -367,6 +363,15 @@ function ago(at: number, now: number): string {
  * The latest blocks on this page, newest first: a live dot while the popup
  * follows the page, and a short flash on rows that arrive while it is open.
  */
+/**
+ * A state setter for polled values: an answer equal to the current one keeps
+ * the current object, so React skips the re-render (the popup polls every 1 to 2 s).
+ */
+function keepIfSame<T>(set: (update: (prev: T | null) => T | null) => void): (next: T | null) => void {
+  return (next) =>
+    set((prev) => (prev !== null && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+}
+
 function LiveFeed({ recent, pageTotal }: { recent: readonly RecentBlock[]; pageTotal: number }) {
   const [now, setNow] = useState(() => Date.now());
   const [seen] = useState(() => new Set(recent.map((r) => r.at)));
@@ -770,7 +775,7 @@ function Popup() {
   useEffect(() => {
     if (tab?.id === null || tab?.id === undefined) return;
     const id = tab.id;
-    const load = () => rpc.call('page.info', { tabId: id }).then(setPage, () => undefined);
+    const load = () => rpc.call('page.info', { tabId: id }).then(keepIfSame(setPage), () => undefined);
     void load();
     const timer = setInterval(() => void load(), 2000);
     return () => clearInterval(timer);
@@ -782,7 +787,8 @@ function Popup() {
   useEffect(() => {
     if (tab?.id === null || tab?.id === undefined) return;
     const id = tab.id;
-    const load = () => rpc.call('security.site', { tabId: id }).then(setSecurity, () => undefined);
+    const load = () =>
+      rpc.call('security.site', { tabId: id }).then(keepIfSame(setSecurity), () => undefined);
     void load();
     const timer = setInterval(() => void load(), 2000);
     return () => clearInterval(timer);
@@ -792,7 +798,9 @@ function Popup() {
   useEffect(() => {
     if (!tab) return;
     const load = () =>
-      rpc.call('stats.summary', tab.id === null ? {} : { tabId: tab.id }).then(setStats, () => undefined);
+      rpc
+        .call('stats.summary', tab.id === null ? {} : { tabId: tab.id })
+        .then(keepIfSame(setStats), () => undefined);
     void load();
     const timer = setInterval(() => void load(), 1000);
     return () => clearInterval(timer);

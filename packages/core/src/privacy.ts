@@ -23,7 +23,7 @@ import type {
 export const GUARD_PREFIX = 'noad-guard-';
 
 /** The page guards and the setting that turns each on. */
-export const GUARDS = [
+const GUARDS = [
   {
     id: 'notifications',
     file: 'guards/notifications.js',

@@ -42,9 +42,18 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Capabilities: "Not yet requested" is now "Not used", with the reason (TLS details, site
   permission settings). No more "(Phase 6)" texts.
 - Dashboard Overview: "Today", "30 days" and "Total" include threats.
+- Code clean-up: removed the empty `apps/dashboard` and `packages/dns-filtering` skeleton packages
+  (the dashboard is an extension page; hostname sets are in `filter-engine`). Unused exports made
+  file-local. One list-title function for the popup and the dashboard; catalogue look-ups by id
+  use a map. The popup skips re-rendering when a poll returns the same data.
 
 ### Fixed
 
+- Chromium, with user scripts allowed: after a pause, a mode change or a list change, the next
+  page load waited about 5 s (up to 10 s) while the browser re-registered the scriptlets. NoAd
+  wrote two match patterns per site (`*://d/*` and `*://*.d/*`); the second alone matches both.
+  With one pattern per site the wait is about 1.2 s (measured with the bundled lists, 19,248
+  sites). A likely cause of slow page loads in Aggressive mode.
 - Browsers with their own version numbers (Vivaldi 7, Opera): NoAd checked API versions against
   the browser's version, not the Chromium version, so it reported "Scriptlets at document start:
   Needs version 120 or later" in Vivaldi. It now uses the Chromium engine version.

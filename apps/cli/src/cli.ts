@@ -57,7 +57,7 @@ import {
 import { migrateConfigData } from '@noad/storage';
 import { type Io, UsageError, readInput } from './io.ts';
 
-export const CLI_VERSION = '1.0.0';
+const CLI_VERSION = '1.0.0';
 
 const HELP = `noad ${CLI_VERSION}: NoAd filter tools (same engine as the extension)
 
@@ -651,7 +651,7 @@ async function testUrl(io: Io, args: string[], values: Values): Promise<number> 
 }
 
 /** One line per request in corpus mode: the decision and the deciding rule per build. */
-export function compact(r: SimulationResult): Record<string, unknown> {
+function compact(r: SimulationResult): Record<string, unknown> {
   const out: Record<string, unknown> = { url: r.request.url, type: r.request.type };
   if (r.request.initiator) out['initiator'] = r.request.initiator;
   for (const [t, v] of Object.entries(r.engine))

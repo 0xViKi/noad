@@ -5,7 +5,7 @@
  */
 
 /** Containers of widely used consent-management platforms. */
-export const CONSENT_SELECTORS = [
+const CONSENT_SELECTORS = [
   '#onetrust-banner-sdk',
   '#onetrust-consent-sdk',
   '#CybotCookiebotDialog',

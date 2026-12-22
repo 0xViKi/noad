@@ -7,7 +7,7 @@
  * The backup is untrusted input: it is size-limited by the caller, parsed as
  * JSON only, and every field is type-checked before use.
  */
-import { CATALOG, type CatalogEntry } from '@noad/catalog';
+import { CATALOG, type CatalogEntry, catalogEntry } from '@noad/catalog';
 import {
   type BackupImportItem,
   type BackupImportPlan,
@@ -237,13 +237,10 @@ function fromUbo(b: Json): BackupImportPlan {
     const catalogId = own(UBO_TO_CATALOG, id);
     const known = own(UBO_LISTS, id);
     if (catalogId) {
-      p.catalogList(
-        CATALOG.find((e) => e.id === catalogId)!,
-        id,
-      );
+      p.catalogList(catalogEntry(catalogId)!, id);
     } else if (UBO_IN_FANBOY.has(id)) {
       p.catalogList(
-        CATALOG.find((e) => e.id === 'fanboy-annoyance')!,
+        catalogEntry('fanboy-annoyance')!,
         id,
         'approximated',
         ` It contains ${known?.title ?? id}, together with the other EasyList annoyance lists.`,
@@ -342,14 +339,10 @@ function fromAdguard(b: Json): BackupImportPlan {
     const known = own(ADGUARD_FILTERS, id);
     const label = known ? `${known.title} (#${id})` : `Filter #${id}`;
     const catalogId = own(ADGUARD_TO_CATALOG, id);
-    if (catalogId)
-      p.catalogList(
-        CATALOG.find((e) => e.id === catalogId)!,
-        label,
-      );
+    if (catalogId) p.catalogList(catalogEntry(catalogId)!, label);
     else if (ADGUARD_IN_FANBOY.has(id)) {
       p.catalogList(
-        CATALOG.find((e) => e.id === 'fanboy-annoyance')!,
+        catalogEntry('fanboy-annoyance')!,
         label,
         'approximated',
         ' It contains this list together with the other EasyList annoyance lists.',

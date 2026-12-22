@@ -71,6 +71,10 @@ and a heavy page can paint first. This is a known limit.
   stops blocking third-party frames, loads the page again and writes an entry in Dashboard →
   Activity. Third-party scripts stay blocked. This was not reproduced in a test browser; if pages
   still do not load, set the site (or all sites) to Strong and report it.
+- **Pages wait a few seconds after a pause, a mode change or a list change** (user scripts
+  allowed). The browser re-registers NoAd's scriptlets and holds page loads until it is done.
+  Fixed in part: about 1.2 s with the bundled lists (was about 5 s). Each list with many
+  scriptlet sites adds to it.
 - **`cosmetic.page failed: Frame with ID … was removed`** in the background console: a frame went
   away before NoAd could style it. Fixed: NoAd now ignores frames that are gone.
 

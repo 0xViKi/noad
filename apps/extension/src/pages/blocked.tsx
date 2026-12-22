@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import type { BlockedInfo } from '@noad/shared-types';
 import { Button, Panel, Wordmark } from '@noad/ui-components';
 import { openExtensionPage } from '@noad/browser-adapters';
-import { CATALOG, listCategory } from '@noad/catalog';
+import { listCategory, catalogEntry } from '@noad/catalog';
 import { mount } from './shared/bootstrap.tsx';
 import { ReasonView } from './shared/reason.tsx';
 import { api, rpc } from './shared/rpc.ts';
@@ -18,7 +18,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function threatList(info: BlockedInfo | null | undefined): string | null {
   const id = info?.reason?.listId;
   if (!id || listCategory(id) !== 'security') return null;
-  return CATALOG.find((e) => e.id === id)?.title ?? id;
+  return catalogEntry(id)?.title ?? id;
 }
 
 function Blocked() {

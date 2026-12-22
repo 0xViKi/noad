@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { Config, StatsDetails, TrackerGraph } from '@noad/shared-types';
-import { CATALOG, generatedList } from '@noad/catalog';
+import { generatedList, catalogEntry } from '@noad/catalog';
 import {
   DailyBars,
   ForceGraph,
@@ -24,7 +24,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function listName(id: string, config: Config | null): string {
   if (id === 'site-settings') return 'Your site settings';
   if (id === 'custom-myfilters') return 'My filters';
-  const known = CATALOG.find((e) => e.id === id)?.title ?? generatedList(id)?.title;
+  const known = catalogEntry(id)?.title ?? generatedList(id)?.title;
   if (known) return known;
   return config?.lists.custom.find((c) => c.id === id)?.title ?? id;
 }

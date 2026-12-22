@@ -78,8 +78,8 @@ flowchart TB
       POP["popup (React)"]
       PICKUI["picker UI iframe<br/>(extension origin)"]
       BLK["blocked-page"]
+      DASH["dashboard (React)"]
     end
-    DASH["apps/dashboard<br/>(React, extension page)"]
     CLI["apps/cli (Node)"]
   end
 
@@ -90,7 +90,6 @@ flowchart TB
     RC["rule-compiler"]
     CE["cosmetic-engine"]
     SC["scriptlets"]
-    DNS["dns-filtering"]
     FLM["filter-list-manager"]
     CAT["catalog"]
     SEC["security-engine"]
@@ -102,16 +101,15 @@ flowchart TB
   end
 
   BG --> CORE
-  CORE --> FLM & FE & RC & CE & DNS & SEC & STO & BA
+  CORE --> FLM & FE & RC & CE & SEC & STO & BA
   FLM --> RP & CAT & STO
   RC --> RP & FE
   FE --> RP
   CE --> RP & SC
-  DNS --> RP & FE
   CS --> CE & RM & BA
   POP & DASH --> UI & BA
-  CLI --> RP & FE & RC & FLM & DNS
-  RP & FE & RC & CE & DNS & FLM & SEC & STO & BA & CORE --> ST
+  CLI --> RP & FE & RC & FLM
+  RP & FE & RC & CE & FLM & SEC & STO & BA & CORE --> ST
 ```
 
 ### 3.1 Package responsibilities
@@ -124,7 +122,6 @@ flowchart TB
 | `rule-compiler` | IR to target artefacts: Chromium DNR rulesets (static and dynamic), engine snapshots, cosmetic bundles. Dedupe, `$badfilter`, optimisation, budget allocation, compile diagnostics. | No |
 | `cosmetic-engine` | Cosmetic IR to per-hostname stylesheets, the generic selector index, procedural operators (run in the content script) and scriptlet invocation plans. | DOM only |
 | `scriptlets` | uBlock Origin's scriptlets and redirect resources, vendored at a pinned release with a hash lock (ADR-0013); the catalogue, the injection protocol and the user-script builder. Lists can only reference them by name and pass string arguments. | DOM only |
-| `dns-filtering` | Compact hostname sets (hosts files, DNS blocklists, wildcard domains), allowlists, CNAME uncloaking orchestration (Firefox), DNS view models. | No (adapter for `dns.resolve`) |
 | `filter-list-manager` | Subscriptions, the safe update pipeline, version retention, rollback, list intelligence (overlap, duplicates, staleness). | Via `storage` / `fetch` |
 | `catalog` | Auditable JSON catalogue of known lists, with its schema and validation. Data only. | No |
 | `security-engine` | Look-alike host names (confusable skeleton, scripts, brands), login-page, redirect-chain and download heuristics with a confidence level on every finding, and the privacy score (`docs/PRIVACY_SCORE.md`). Pure: it judges facts other contexts collect. Threat feeds are ordinary lists in `catalog`. | No |
@@ -138,7 +135,7 @@ flowchart TB
 
 Facts are collected where they are visible and judged in one place. The top frame's content script reports password forms, loaded resource hosts, HTTP references and permission states with `page.report`, 2 s after load. Observe-only `webRequest` listeners in `core` record each tab's main-frame redirect chain; on Firefox one blocking `onHeadersReceived` listener reads `getSecurityInfo` and changes nothing. Each fact is stored per tab with the page URL it belongs to, so a late event from an earlier page is never mixed in. `security.site` combines them with the tab's blocking counters and asks `security-engine` for findings and the score. Everything stays in memory and is forgotten with the tab. Download checks (`downloads` optional permission) follow the same pattern: the background reads the item, `security-engine` judges it.
 
-`apps/dashboard` is built into the extension bundle as an extension page. It is a separate app only for development ergonomics (its own dev server, with a mocked RPC).
+The dashboard is an extension page in `apps/extension/src/pages/` (`dashboard.html`), built with the popup. Hosts files and domain lists compile into `filter-engine` hostname tables; CNAME uncloaking (Firefox) is in `browser-adapters` (`enforcement.ts`) and the DNS view (`dns.check` in `core`) asks the background's enforcement backend.
 
 ---
 
@@ -353,7 +350,7 @@ Packaging:
 
 Injection:
 
-- **User scripts.** When the user has allowed them, `UserScriptSync` (`packages/core/src/user-scripts.ts`) registers each scriptlet with the sites its rules name. The registration is the packaged file plus a dispatcher with the rules; it runs at `document_start` in the MAIN world, in every frame, and excludes paused sites. The dispatcher re-checks includes, excludes and exceptions in the page.
+- **User scripts.** When the user has allowed them, `UserScriptSync` (`packages/core/src/user-scripts.ts`) registers each scriptlet with the sites its rules name. The registration is the packaged file plus a dispatcher with the rules; it runs at `document_start` in the MAIN world, in every frame, and excludes paused sites. The dispatcher re-checks includes, excludes and exceptions in the page. Each site gets one match pattern, `*://*.d/*` (it matches `d` too; an IP address gets `*://d/*`): Chromium rebuilds its index of all the patterns on every register or update and holds page loads until it is done, so the pattern count sets that delay (48,500 patterns: 5 s; 24,000 of this kind: 1.2 s). `includeGlobs` would make updates cheap, but Chromium ignored them in testing (the scripts ran on every page), so NoAd does not use them.
 - **Commit time.** On `webNavigation.onCommitted`, the background injects the rest with two `executeScript` calls that do not wait for each other (files, then the calls). Whichever runs second performs the calls, once each. This covers entity rules, resource scriptlets, and everything when user scripts are not allowed.
 - No call runs twice: the background subtracts what the user scripts cover for that host.
 - In both paths, the registry key is removed once the calls have run.
