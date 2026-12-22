@@ -8,6 +8,16 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Scam-page guard (on by default): stops Back-button traps (history entries added right after Back,
+  or more than 5 in 2 s without a click), dialog loops (more than 3 in 10 s without a click),
+  re-entering full screen within 3 s of leaving it, keyboard lock, and more than 3 new windows in
+  10 s. Needs all-sites access, like every page guard.
+- Clipboard guard (on by default): pages can write to the clipboard only right after a click or key
+  press; when you copy a cryptocurrency address and the page swaps it for another, you get the
+  address you selected.
+- Stronger fingerprint guard (off; needs the fingerprint guard): audio readouts get inaudible noise,
+  the screen size reads as the window size, the local-font list is refused. The time zone is not
+  changed (sites would show wrong times). Settings version 12.
 - Skip tracking redirects (`$urlskip`): a link that goes through a tracker's redirect page (Google,
   Facebook, Instagram, YouTube, Outlook Safe Links and the 217 wrappers in uBlock Privacy) now
   opens its real target directly; the redirect page is never loaded. Firefox and Chromium Full:

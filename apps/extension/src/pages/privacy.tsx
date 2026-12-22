@@ -39,6 +39,50 @@ function Row({
   );
 }
 
+type BoolKey = {
+  [K in keyof PrivacyView['guards']]: PrivacyView['guards'][K] extends boolean ? K : never;
+}[keyof PrivacyView['guards']];
+
+/** A row with an on/off switch for one boolean privacy setting. */
+function Toggle({
+  view,
+  k,
+  title,
+  testId,
+  busy,
+  disabled = false,
+  update,
+  children,
+}: {
+  view: PrivacyView;
+  k: BoolKey;
+  title: string;
+  testId: string;
+  busy: boolean;
+  disabled?: boolean;
+  update: (patch: Partial<Record<BoolKey, boolean>>) => void;
+  children: React.ReactNode;
+}) {
+  const on = view.guards[k];
+  return (
+    <Row
+      title={title}
+      testId={testId}
+      control={
+        <PowerSwitch
+          on={on}
+          size="sm"
+          disabled={busy || disabled}
+          label={`${title}: turn ${on ? 'off' : 'on'}`}
+          onChange={(next) => update({ [k]: next })}
+        />
+      }
+    >
+      {children}
+    </Row>
+  );
+}
+
 function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +158,42 @@ function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyVi
           time zone and many other details stay visible. No extension can hide them all. A site that draws and
           checks its own images may show small errors; pause NoAd on it if so.
         </Row>
+        <Toggle
+          view={view}
+          k="fingerprintStrong"
+          title="Stronger fingerprint guard"
+          testId="privacy-fingerprint-strong"
+          busy={busy}
+          disabled={!view.guards.fingerprintGuard}
+          update={update}
+        >
+          Needs the fingerprint guard. Also: sound processed by sites gets an inaudible noise, the screen size
+          reads as the window size, and sites cannot list your installed fonts. Still partial: fonts measured
+          from text width stay visible, and the time zone is not changed (sites would show wrong times).
+        </Toggle>
+        <Toggle
+          view={view}
+          k="scamGuard"
+          title="Scam-page guard"
+          testId="privacy-scam"
+          busy={busy}
+          update={update}
+        >
+          Stops the tricks that keep you on a scam page: a Back button that does not work, endless pop-up
+          dialogs, full screen that comes back after you leave it, keyboard lock, and windows that keep
+          opening. Normal sites do not use these.
+        </Toggle>
+        <Toggle
+          view={view}
+          k="clipboardGuard"
+          title="Clipboard guard"
+          testId="privacy-clipboard"
+          busy={busy}
+          update={update}
+        >
+          Sites can change your clipboard only right after you click or press a key. When you copy a
+          cryptocurrency address and the page swaps it for another one, you get the address you selected.
+        </Toggle>
         {status.state === 'needs-access' && (
           <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="privacy-needs-access">
             <p className="text-amber">The guards run only with NoAd&apos;s access to all sites.</p>

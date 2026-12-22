@@ -46,13 +46,23 @@ function harness(opts: { allSites?: boolean; privacy?: boolean } = {}) {
 describe('page guards', () => {
   it('registers the guards that are on, in the page world, except on paused sites', () => {
     const c = defaultConfig();
+    // On by default: the scam-page and clipboard guards.
+    expect(guardRegistrations(c).map((r) => r.id)).toEqual([
+      `${GUARD_PREFIX}scam`,
+      `${GUARD_PREFIX}clipboard`,
+    ]);
+    c.privacy = { ...c.privacy, scamGuard: false, clipboardGuard: false };
     expect(guardRegistrations(c)).toEqual([]);
-    c.privacy = { blockNotificationPrompts: true, fingerprintGuard: true };
+    // The stronger fingerprint guard needs the basic one.
+    c.privacy = { ...c.privacy, fingerprintStrong: true };
+    expect(guardRegistrations(c)).toEqual([]);
+    c.privacy = { ...c.privacy, blockNotificationPrompts: true, fingerprintGuard: true };
     c.protection.pausedSites = ['bank.example'];
     const regs = guardRegistrations(c);
     expect(regs.map((r) => [r.id, r.js, r.world, r.runAt, r.allFrames])).toEqual([
       [`${GUARD_PREFIX}notifications`, ['guards/notifications.js'], 'MAIN', 'document_start', true],
       [`${GUARD_PREFIX}fingerprint`, ['guards/fingerprint.js'], 'MAIN', 'document_start', true],
+      [`${GUARD_PREFIX}fingerprint-plus`, ['guards/fingerprint-plus.js'], 'MAIN', 'document_start', true],
     ]);
     expect(regs[0]?.excludeMatches).toEqual(['*://bank.example/*', '*://*.bank.example/*']);
     c.protection.enabled = false;
@@ -62,7 +72,7 @@ describe('page guards', () => {
 
   it('keeps registrations in step with the settings, and leaves other scripts alone', async () => {
     const h = harness();
-    let view = await h.service.update({ fingerprintGuard: true });
+    let view = await h.service.update({ fingerprintGuard: true, scamGuard: false, clipboardGuard: false });
     expect(view.guardStatus).toEqual({ state: 'active', error: null });
     expect(h.registered().map((r) => r.id)).toEqual(['other-script', `${GUARD_PREFIX}fingerprint`]);
     // Same settings again: nothing re-registered.

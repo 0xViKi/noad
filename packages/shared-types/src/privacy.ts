@@ -1,4 +1,4 @@
-import type { PrivacySettings } from './config.ts';
+import type { PrivacySettingsV12 } from './config.ts';
 
 /** Browser privacy settings NoAd can show and change (`privacy` API). */
 export const BROWSER_PRIVACY_IDS = [
@@ -44,7 +44,7 @@ export interface GuardStatus {
 
 /** The dashboard Privacy section. */
 export interface PrivacyView {
-  guards: PrivacySettings;
+  guards: PrivacySettingsV12;
   guardStatus: GuardStatus;
   /** NoAd's URL-cleaning list is on. */
   urlCleaning: boolean;

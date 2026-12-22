@@ -6,6 +6,7 @@ import type { MyFiltersSaveResult, MyFiltersView, TempRulesView } from './my-fil
 import { DOMAIN_KINDS, MAX_MY_DOMAINS, type MyDomainsChange, type MyDomainsView } from './my-domains.ts';
 import {
   ConfigPatchSchema,
+  PrivacyPatchSchema,
   CustomListSchema,
   HostnameSchema,
   SitePolicyPatchSchema,
@@ -163,8 +164,7 @@ export const RPC_METHODS = {
   'privacy.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'privacy.update': {
     params: v.strictObject({
-      blockNotificationPrompts: v.optional(v.boolean()),
-      fingerprintGuard: v.optional(v.boolean()),
+      ...PrivacyPatchSchema.entries,
       urlCleaning: v.optional(v.boolean()),
     }),
     allowedFrom: ['extension-page'],

@@ -30,6 +30,13 @@ const GUARDS = [
     on: (c: Config) => c.privacy.blockNotificationPrompts,
   },
   { id: 'fingerprint', file: 'guards/fingerprint.js', on: (c: Config) => c.privacy.fingerprintGuard },
+  {
+    id: 'fingerprint-plus',
+    file: 'guards/fingerprint-plus.js',
+    on: (c: Config) => c.privacy.fingerprintGuard && c.privacy.fingerprintStrong,
+  },
+  { id: 'scam', file: 'guards/scam.js', on: (c: Config) => c.privacy.scamGuard },
+  { id: 'clipboard', file: 'guards/clipboard.js', on: (c: Config) => c.privacy.clipboardGuard },
 ] as const;
 
 export interface ContentScriptRegistration {

@@ -230,7 +230,7 @@ for (const target of targets) {
   });
 
   // 2d. Page guards (registered in the page's own world when turned on, P6.2).
-  for (const name of ['notifications', 'fingerprint']) {
+  for (const name of ['notifications', 'fingerprint', 'fingerprint-plus', 'scam', 'clipboard']) {
     await build({
       ...shared,
       root: extDir,
@@ -244,7 +244,7 @@ for (const target of targets) {
         lib: {
           entry: `${extDir}/src/guards/${name}.ts`,
           formats: ['iife'],
-          name: `noadGuard_${name}`,
+          name: `noadGuard_${name.replace(/-/g, '_')}`,
           fileName: () => `guards/${name}.js`,
         },
       },

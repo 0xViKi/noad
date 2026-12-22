@@ -1,8 +1,9 @@
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV11Schema,
+  ConfigV12Schema,
   defaultPrivacySettings,
+  defaultPrivacyV12Additions,
   defaultNotificationPrefs,
   defaultReaderSettings,
   isDefaultReaderSite,
@@ -114,6 +115,15 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    from: 11,
+    describe:
+      'Add the privacy and security additions: scam-page and clipboard guards, clean copied links, password warning on; session recorders: warn; stronger fingerprint guard, HTTPS upgrade and forgetting sites off.',
+    migrate: (input) => {
+      const privacy = (input['privacy'] ?? {}) as Record<string, unknown>;
+      return { ...input, schemaVersion: 12, privacy: { ...privacy, ...defaultPrivacyV12Additions() } };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -125,7 +135,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV11Schema,
+    schema: ConfigV12Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -171,7 +181,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV11Schema,
+      schema: opts.schema ?? ConfigV12Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }

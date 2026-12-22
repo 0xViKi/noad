@@ -10,6 +10,16 @@ import { rpc, waitReady } from './helpers.ts';
  * blocked page with a security warning; tracking parameters are removed from
  * page addresses (needs all-sites access, like every DNR redirect).
  */
+/** A page whose own scripts try the tricks at load (no click: no user activation). */
+const SCAM_PAGE = `<!doctype html><title>scam</title><textarea>evil</textarea><script>
+const len0 = history.length;
+for (let i = 0; i < 20; i++) history.pushState({ i }, '', '#trap' + i);
+const ta = document.querySelector('textarea');
+ta.select();
+window.result = { pushed: history.length - len0, copied: document.execCommand('copy') };
+for (let i = 0; i < 6; i++) alert('loop');
+</script>`;
+
 let server: Server;
 let port = 0;
 
@@ -25,10 +35,14 @@ const phishingHost = (() => {
 })();
 
 test.beforeAll(async () => {
-  server = createServer((_req, res) => {
+  server = createServer((req, res) => {
     res
       .writeHead(200, { 'content-type': 'text/html' })
-      .end('<!doctype html><title>landed</title><p>landed<canvas width="120" height="40"></canvas>');
+      .end(
+        req.url === '/scam'
+          ? SCAM_PAGE
+          : '<!doctype html><title>landed</title><p>landed<canvas width="120" height="40"></canvas>',
+      );
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;
@@ -117,6 +131,57 @@ test.describe('page guards and browser settings', () => {
       })
       .toBe(before.cores);
     expect((await probe(page)).canvas[0]).toBe(before.canvas[0]);
+  });
+
+  test('scam-page, clipboard and stronger fingerprint guards', async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('dashboard.html#privacy');
+    await waitReady(ui);
+    // Scam-page and clipboard guards are on by default.
+    await rpc(ui, 'privacy.update', { fingerprintGuard: true, fingerprintStrong: true });
+    await ui.reload();
+    await expect(ui.getByTestId('privacy-guard-status')).toBeVisible();
+    await expect(ui.getByRole('switch', { name: 'Stronger fingerprint guard: turn off' })).toBeVisible();
+    const page = await context.newPage();
+    await page.goto(`http://guard.test:${port}/s`);
+    const r = await page.evaluate(async () => ({
+      ids: [window.open, window.alert, history.pushState].map((f) => Function.prototype.toString.call(f)),
+      screen: [screen.width === (outerWidth || innerWidth), screen.colorDepth],
+      fonts: await (window as unknown as { queryLocalFonts?: () => Promise<unknown> })
+        .queryLocalFonts?.()
+        .then(
+          () => 'listed',
+          (e: Error) => e.name,
+        ),
+    }));
+    let dialogs = 0;
+    page.on('dialog', (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    await page.goto(`http://guard.test:${port}/scam`);
+    const loaded = await page.evaluate(
+      () => (window as unknown as { result: { pushed: number; copied: boolean } }).result,
+    );
+    expect(loaded).toEqual({ pushed: 5, copied: false });
+    expect(dialogs).toBe(3);
+    for (const id of r.ids) expect(id).toContain('[native code]');
+    expect(r.screen).toEqual([true, 24]);
+    if (r.fonts !== undefined) expect(r.fonts).toBe('NotAllowedError');
+
+    // Crypto-address swap in a copy handler: the selected address is kept.
+    const btc = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+    const evil = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
+    await page.setContent(
+      `<p id="a">${btc}</p><script>document.addEventListener('copy', (e) => { e.clipboardData.setData('text/plain', '${evil}'); e.preventDefault(); window.copied = e.clipboardData.getData('text/plain'); });</script>`,
+    );
+    await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById('a')!);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+    });
+    await page.keyboard.press('Control+C');
+    expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(btc);
   });
 
   test("shows and changes the browser's own privacy settings", async ({ openExtensionPage }) => {

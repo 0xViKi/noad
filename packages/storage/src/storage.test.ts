@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { memoryStorageArea } from '@noad/browser-adapters';
-import { defaultConfig } from '@noad/shared-types';
+import { defaultConfig, defaultPrivacySettings } from '@noad/shared-types';
 import {
   CONFIG_BACKUP_PREFIX,
   CONFIG_KEY,
@@ -82,12 +82,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 11, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 12, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 11, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 12, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -104,7 +104,7 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 11,
+      schemaVersion: 12,
       notifications: { security: true, listFailures: true },
       recommendations: { enabled: false },
       protection: {
@@ -118,7 +118,7 @@ describe('ConfigRepository', () => {
       },
       lists: { autoUpdate: true, disabled: [], custom: [] },
       profiles: { protection: [], active: null, site: [] },
-      privacy: { blockNotificationPrompts: false, fingerprintGuard: false },
+      privacy: defaultPrivacySettings(),
       reader: {
         defaults: {
           theme: 'auto',
@@ -157,9 +157,10 @@ describe('ConfigRepository', () => {
 
   it('updates the privacy guards', async () => {
     const repo = new ConfigRepository(memoryStorageArea());
-    expect((await repo.updatePrivacy({ fingerprintGuard: true })).privacy).toEqual({
-      blockNotificationPrompts: false,
+    expect((await repo.updatePrivacy({ fingerprintGuard: true, scamGuard: false })).privacy).toEqual({
+      ...defaultPrivacySettings(),
       fingerprintGuard: true,
+      scamGuard: false,
     });
   });
 
@@ -347,6 +348,24 @@ describe('config v11: dark becomes the default theme', () => {
     expect(defaultConfig().ui.theme).toBe('dark');
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
-    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 11, ui: { theme: 'dark' } });
+    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 12, ui: { theme: 'dark' } });
+  });
+});
+
+describe('config v12: privacy and security additions', () => {
+  it('adds the new settings at their defaults and keeps the old ones', () => {
+    const v11 = {
+      ...defaultConfig(),
+      schemaVersion: 11,
+      privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
+    };
+    const { config } = migrateConfigData(v11);
+    expect(config.schemaVersion).toBe(12);
+    expect(config.privacy).toEqual({
+      ...defaultPrivacySettings(),
+      blockNotificationPrompts: true,
+      fingerprintGuard: true,
+    });
+    expect(config.privacy).toMatchObject({ scamGuard: true, clipboardGuard: true, httpsUpgrade: false });
   });
 });
