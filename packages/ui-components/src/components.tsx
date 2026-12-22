@@ -25,7 +25,9 @@ export function Panel({
     crimson: 'bg-crimson',
   };
   return (
-    <section className={cx('chamfer p-px', border[accent], className)}>
+    <section
+      className={cx('chamfer p-px', border[accent], accent === 'line' && 'noad-panel-hover', className)}
+    >
       <div className="chamfer bg-surface h-full p-4">
         {title !== undefined && (
           <h2 className="font-display text-muted mb-3 text-xs font-semibold tracking-[0.18em] uppercase">
@@ -75,10 +77,10 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'chamfer-sm font-display px-4 py-2 text-sm font-semibold tracking-wider uppercase transition-[filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+        'chamfer-sm font-display px-4 py-2 text-sm font-semibold tracking-wider uppercase transition-[filter,background-color,color,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary'
-          ? 'bg-volt text-on-volt hover:brightness-110'
-          : 'bg-surface2 text-text hover:bg-line',
+          ? 'noad-btn-primary bg-volt text-on-volt'
+          : 'bg-surface2 text-text hover:bg-line hover:text-cyan focus-visible:text-cyan',
         className,
       )}
     />

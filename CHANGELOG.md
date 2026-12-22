@@ -19,11 +19,23 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   computer.
 - Reader view **Focus** setting: dim every paragraph except the one being read, optionally with a
   reading ruler.
+- Popup: an **Undo** bar after you pause a site or turn NoAd off (5 s; pointing at it stops the
+  clock), with **Reload** while the page needs it.
+- Popup → Security: a letter-grade card with up to three items that took points off, and a **Why**
+  list of every score item.
 
 ### Changed
 
 - Reader view: Light, Dark and Sepia retuned for long reading (body text at least 7:1); better
   typography (kerning, ligatures, hyphenation, balanced headings, styled quotes, code and tables).
+- Popup and dashboard: the count ring is now a hexagon shield split by category, tinted with the
+  status colour; point at a part of its edge to see that kind's count and share.
+- Switches are now two-part **ON | OFF** buttons with a neon glow (smaller: 64×24 and 52×20); the
+  lit half shows the state.
+- Popup header is more compact (status, site, mode, site switch and counts beside the shield);
+  the footer keeps **Dashboard** and shows Logger, Settings and Setup as icons with names on hover.
+- Hover and keyboard-focus effects across the popup and dashboard (glow, tint, tooltips); with
+  "reduce motion" on, only colours change. Dashboard menu items have icons.
 
 ## [1.1.0] - 2026-12-22
 

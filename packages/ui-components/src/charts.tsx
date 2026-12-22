@@ -181,7 +181,10 @@ export function DailyBars({ days }: { days: ({ date: string } & Counts)[] }) {
               return (
                 <div
                   key={d.date}
-                  className={cx('flex h-full flex-1 flex-col justify-end', hover === i && 'bg-surface2')}
+                  className={cx(
+                    'flex h-full flex-1 flex-col justify-end transition-[filter] duration-150',
+                    hover === i && 'bg-surface2 brightness-125',
+                  )}
                   onMouseEnter={() => setHover(i)}
                 >
                   {t > 0 && (

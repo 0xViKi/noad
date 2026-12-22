@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BRAND, BLOCK_CATEGORIES, sumCounts, type Counts } from '@noad/shared-types';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { BRAND, BLOCK_CATEGORIES, sumCounts, type BlockCategory, type Counts } from '@noad/shared-types';
 import { cx } from './components.tsx';
 import { formatCount, SERIES } from './charts.tsx';
 
@@ -67,71 +67,201 @@ export function CountUp({
   );
 }
 
+/** Hexagon outline, pointy top, in a 100 x 104 box. Segments start at the top and run clockwise. */
+const HEX_PATH = 'M50 3 L93 27 L93 77 L50 101 L7 77 L7 27 Z';
+
+const HEX_POINTS: readonly [number, number][] = [
+  [50, 3],
+  [93, 27],
+  [93, 77],
+  [50, 101],
+  [7, 77],
+  [7, 27],
+];
+
 /**
- * Share of each block category as a ring, with the total inside. One segment
- * per non-zero category, a gap between segments, an empty ring for zero.
+ * Where a point lies along the hexagon outline: 0–100 from the top, clockwise
+ * (the segments' own measure), with its distance from the outline.
  */
-export function CategoryRing({
+export function hexPosition(x: number, y: number): { at: number; distance: number } {
+  const sides = HEX_POINTS.map((p, i) => [p, HEX_POINTS[(i + 1) % HEX_POINTS.length]!] as const);
+  const lengths = sides.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]));
+  const perimeter = lengths.reduce((n, l) => n + l, 0);
+  let best = { at: 0, distance: Infinity };
+  let walked = 0;
+  sides.forEach(([a, b], i) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+    const distance = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
+    if (distance < best.distance) best = { at: ((walked + t * lengths[i]!) / perimeter) * 100, distance };
+    walked += lengths[i]!;
+  });
+  return best;
+}
+
+const seriesVar = (k: BlockCategory) => `var(--noad-series${k[0]!.toUpperCase()}${k.slice(1)})`;
+
+/** Lengths (of 100) for each non-zero category, with a small gap between segments. */
+export function shieldSegments(counts: Counts): { k: BlockCategory; dash: number; offset: number }[] {
+  const total = sumCounts(counts);
+  if (total <= 0) return [];
+  const shown = BLOCK_CATEGORIES.filter((k) => counts[k] > 0);
+  const gap = shown.length > 1 ? 1.2 : 0;
+  let offset = 0;
+  return shown.map((k) => {
+    const share = (counts[k] / total) * 100;
+    const seg = { k, dash: Math.max(0.4, share - gap), offset };
+    offset += share;
+    return seg;
+  });
+}
+
+/** The category whose count rose most recently (it glows), or null. */
+function useNewest(counts: Counts): BlockCategory | null {
+  const prev = useRef(counts);
+  const [newest, setNewest] = useState<BlockCategory | null>(null);
+  useEffect(() => {
+    const rose = BLOCK_CATEGORIES.find((k) => counts[k] > prev.current[k]);
+    prev.current = counts;
+    if (rose) setNewest(rose);
+  }, [counts]);
+  return newest;
+}
+
+export type ShieldTone = 'lime' | 'amber' | 'crimson' | 'muted';
+
+/**
+ * Blocked counts as a hexagon shield. The outline is split by category share
+ * (as a ring would be); the inside is tinted with the status colour. Hover a
+ * segment: it thickens, the others fade, the centre shows that category's
+ * count and a tooltip gives its share. Assistive technology reads the counts
+ * from the accessible name.
+ */
+export function CategoryShield({
   counts,
   label,
-  size = 160,
+  size = 96,
+  tone = 'lime',
   children,
+  onHover,
+  testId,
+  tooltip = 'right',
 }: {
+  /** Where the hover tooltip goes (beside or under the shield). */
+  tooltip?: 'right' | 'bottom';
   counts: Counts;
-  /** Accessible name, e.g. "Blocked today". */
+  /** Accessible name, e.g. "Blocked on this page". */
   label: string;
+  /** Width in pixels; the height follows the hexagon. */
   size?: number;
+  tone?: ShieldTone;
+  /** Centre content when no segment is hovered. */
   children?: ReactNode;
+  onHover?: (k: BlockCategory | null) => void;
+  testId?: string;
 }) {
+  const [hover, setHover] = useState<BlockCategory | null>(null);
+  const newest = useNewest(counts);
   const total = sumCounts(counts);
-  const stroke = 12;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const gap = total > 0 && BLOCK_CATEGORIES.filter((k) => counts[k] > 0).length > 1 ? 4 : 0;
-  const shown = BLOCK_CATEGORIES.filter((k) => counts[k] > 0);
-  const lengths = shown.map((k) => (counts[k] / total) * c);
-  const segments = shown.map((k, i) => ({
-    k,
-    dash: Math.max(0, lengths[i]! - gap),
-    offset: lengths.slice(0, i).reduce((a, b) => a + b, 0),
-  }));
+  const segments = shieldSegments(counts);
+  const enter = (k: BlockCategory | null) => {
+    if (k === hover) return;
+    setHover(k);
+    onHover?.(k);
+  };
+  // The segment under the pointer: the nearest point on the outline, if the
+  // pointer is within 9 units of it (a dashed stroke is not hit-tested reliably).
+  const move = (e: MouseEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * 112 - 6;
+    const y = ((e.clientY - box.top) / box.height) * 116 - 6;
+    const { at, distance } = hexPosition(x, y);
+    const seg =
+      distance <= 9 ? segments.find((s) => at >= s.offset && at <= s.offset + s.dash + 1.2) : undefined;
+    enter(seg?.k ?? null);
+  };
+  const toneVar = `var(--noad-${tone})`;
+  const height = Math.round(size * 1.04);
   return (
-    <figure className="relative grid place-items-center" style={{ width: size, height: size }}>
+    <figure
+      className="relative m-0 grid shrink-0 place-items-center"
+      style={{ width: size, height }}
+      data-testid={testId}
+      onMouseLeave={() => enter(null)}
+    >
       <svg
-        viewBox={`0 0 ${size} ${size}`}
+        viewBox="-6 -6 112 116"
         width={size}
-        height={size}
+        height={height}
         role="img"
         aria-label={`${label}: ${BLOCK_CATEGORIES.map((k) => `${SERIES[k].label} ${formatCount(counts[k])}`).join(', ')}`}
-        className="absolute inset-0 -rotate-90"
+        className="absolute inset-0 overflow-visible"
+        onMouseMove={move}
       >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke="var(--noad-surface2)"
-          strokeWidth={stroke}
-        />
-        {segments.map((s) => (
-          <circle
-            key={s.k}
-            className="noad-ring-seg"
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={`var(--noad-series${s.k[0]!.toUpperCase()}${s.k.slice(1)})`}
-            strokeWidth={stroke}
-            strokeDasharray={`${s.dash} ${c - s.dash}`}
-            strokeDashoffset={-s.offset}
-            strokeLinecap="butt"
-          >
-            <title>{`${SERIES[s.k].label}: ${formatCount(counts[s.k])}`}</title>
-          </circle>
-        ))}
+        <defs>
+          <filter id="noad-shield-glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="2.2" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <path d={HEX_PATH} fill={toneVar} fillOpacity={0.13} className="transition-[fill] duration-300" />
+        <path d={HEX_PATH} pathLength={100} fill="none" stroke="var(--noad-surface2)" strokeWidth={6} />
+        {segments.map((s) => {
+          const lit = hover === null ? newest === s.k : hover === s.k;
+          return (
+            <path
+              key={s.k}
+              className="noad-ring-seg noad-shield-seg"
+              d={HEX_PATH}
+              pathLength={100}
+              fill="none"
+              stroke={seriesVar(s.k)}
+              strokeWidth={hover === s.k ? 9 : 6}
+              strokeOpacity={hover !== null && hover !== s.k ? 0.35 : 1}
+              strokeDasharray={`${s.dash} ${100 - s.dash}`}
+              strokeDashoffset={-s.offset}
+              filter={lit ? 'url(#noad-shield-glow)' : undefined}
+            />
+          );
+        })}
       </svg>
-      <div className="relative flex flex-col items-center text-center">{children}</div>
+      <div className="pointer-events-none relative flex flex-col items-center text-center">
+        {hover ? (
+          <>
+            <span className="font-display text-text text-2xl leading-none font-bold tabular-nums">
+              {formatCount(counts[hover])}
+            </span>
+            <span
+              className="font-display mt-1 text-[8px] font-semibold tracking-[0.2em] uppercase"
+              style={{ color: seriesVar(hover) }}
+            >
+              {SERIES[hover].label}
+            </span>
+          </>
+        ) : (
+          children
+        )}
+      </div>
+      {hover && (
+        <div
+          role="tooltip"
+          className={cx(
+            'bg-surface2 text-text pointer-events-none absolute z-20 border px-2 py-1 text-[11px] whitespace-nowrap',
+            tooltip === 'right' ? 'top-1 left-full ml-2' : 'top-full left-1/2 mt-1 -translate-x-1/2',
+          )}
+          style={{ borderColor: seriesVar(hover) }}
+        >
+          <span className="font-semibold" style={{ color: seriesVar(hover) }}>
+            {SERIES[hover].label}
+          </span>{' '}
+          {formatCount(counts[hover])} of {formatCount(total)} ·{' '}
+          {Math.round((counts[hover] / Math.max(1, total)) * 100)}%
+        </div>
+      )}
     </figure>
   );
 }

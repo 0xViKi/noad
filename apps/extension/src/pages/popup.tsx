@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
   BreakageReason,
   CapabilityReport,
@@ -12,17 +12,22 @@ import type {
   SiteSecurity,
   StatsSummary,
 } from '@noad/shared-types';
-import { BLOCK_CATEGORIES, recorderName, sumCounts, zeroCounts } from '@noad/shared-types';
+import {
+  BLOCK_CATEGORIES,
+  recorderName,
+  sumCounts,
+  zeroCounts,
+  type BlockCategory,
+} from '@noad/shared-types';
 import type { LoadedDomain } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import {
   Button,
-  CategoryRing,
+  CategoryShield,
   CountUp,
   MODE_INFO,
   ModeSelector,
-  Panel,
   PowerSwitch,
   SERIES,
   Sparkline,
@@ -31,7 +36,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { markReady, mount } from './shared/bootstrap.tsx';
-import { FindingList, ScoreBadge, gradeClass } from './security.tsx';
+import { FindingList, gradeClass } from './security.tsx';
 import { HideTab } from './popup-hide.tsx';
 import {
   ProfilePicker,
@@ -143,20 +148,15 @@ async function activeTab(): Promise<ActiveTab> {
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function StatusLine({ state, sitePaused }: { state: ProtectionState; sitePaused: boolean }) {
+type Tone = 'lime' | 'amber' | 'crimson' | 'muted';
+
+function protectionStatus(state: ProtectionState, sitePaused: boolean): { tone: Tone; text: string } {
   const { settings, backend } = state;
-  let tone: 'lime' | 'amber' | 'crimson' | 'muted' = 'lime';
-  let text = 'Protected';
-  if (!settings.enabled) [tone, text] = ['muted', 'Protection is off everywhere'];
-  else if (backend.error) [tone, text] = ['crimson', `Filtering failed: ${backend.error}`];
-  else if (!backend.ready) [tone, text] = ['amber', 'Loading filters…'];
-  else if (sitePaused) [tone, text] = ['amber', 'Paused on this site'];
-  return (
-    <p className="flex items-center gap-2 text-sm" data-testid="protection-status" role="status">
-      <StatusDot tone={tone} />
-      <span className={tone === 'crimson' ? 'text-crimson' : 'text-text'}>{text}</span>
-    </p>
-  );
+  if (!settings.enabled) return { tone: 'muted', text: 'Off everywhere' };
+  if (backend.error) return { tone: 'crimson', text: `Filtering failed: ${backend.error}` };
+  if (!backend.ready) return { tone: 'amber', text: 'Loading filters…' };
+  if (sitePaused) return { tone: 'amber', text: 'Paused' };
+  return { tone: 'lime', text: 'Protected' };
 }
 
 /** The site's pause timer, its settings (profile and switches) and the reload hint. */
@@ -265,7 +265,7 @@ function ReportBroken({
   const paused = isSitePaused(state.settings.pausedSites, hostname);
   const off = busy || !state.settings.enabled;
   const action =
-    'lift chamfer-sm bg-surface2 border-line hover:border-volt text-text border px-2.5 py-1.5 text-left text-xs disabled:opacity-50';
+    'lift chamfer-sm bg-surface2 border-line hover:border-volt hover:bg-volt/10 text-text border px-2.5 py-1.5 text-left text-xs disabled:opacity-50';
   return (
     <details className="border-line border-t pt-2" data-testid="report-broken">
       <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
@@ -540,7 +540,8 @@ function BlockedDomains({
             return (
               <li
                 key={d.domain}
-                className="hover:bg-surface2 flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs"
+                className="noad-row group flex items-center gap-2 px-1 py-0.5 text-xs"
+                style={{ '--row': SERIES[d.category].color } as CSSProperties}
                 data-testid="blocked-domain"
               >
                 <span
@@ -558,7 +559,9 @@ function BlockedDomains({
                   <button
                     type="button"
                     className={`w-14 shrink-0 border px-1.5 py-0.5 text-[11px] disabled:opacity-50 ${
-                      isAllowed ? 'border-amber text-amber' : 'border-line text-cyan hover:border-cyan'
+                      isAllowed
+                        ? 'neon border-amber text-amber'
+                        : 'neon noad-row-action border-cyan text-cyan'
                     }`}
                     disabled={busy !== null}
                     aria-label={`${isAllowed ? 'Undo allowing' : 'Allow'} ${d.domain} on ${hostname}`}
@@ -662,7 +665,7 @@ function LoadedDomains({
             return (
               <li
                 key={d.domain}
-                className="hover:bg-surface2 flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs"
+                className="noad-row group flex items-center gap-2 px-1 py-0.5 text-xs"
                 data-testid="loaded-domain"
               >
                 <span className="min-w-0 flex-1 truncate font-mono" title={d.domain}>
@@ -672,7 +675,9 @@ function LoadedDomains({
                 <button
                   type="button"
                   className={`w-14 shrink-0 border px-1.5 py-0.5 text-[11px] disabled:opacity-50 ${
-                    isBlocked ? 'border-amber text-amber' : 'border-line text-crimson hover:border-crimson'
+                    isBlocked
+                      ? 'neon border-amber text-amber'
+                      : 'neon noad-row-action border-crimson text-crimson'
                   }`}
                   disabled={busy}
                   aria-label={`${isBlocked ? 'Undo blocking' : 'Block'} ${d.domain} on ${hostname}`}
@@ -810,61 +815,91 @@ function Hero({
   const paused = tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname);
   const site = tab.hostname === null ? null : effectivePolicy(state, tab.hostname);
   const siteMode = site?.own ? site.policy.mode : undefined;
+  const status = protectionStatus(state, paused);
+  const [hover, setHover] = useState<BlockCategory | null>(null);
   return (
-    <section className="flex flex-col gap-2" aria-label="This page">
-      <div className="flex items-center gap-3">
-        <CategoryRing counts={page} label="Blocked on this page" size={88}>
-          <CountUp
-            value={total}
-            testId="page-blocked"
-            className="font-display text-text text-2xl font-bold leading-none"
-          />
-          <span className="text-muted mt-0.5 text-[9px] tracking-[0.2em] uppercase">blocked</span>
-        </CategoryRing>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <StatusLine state={state} sitePaused={paused} />
-          {tab.hostname === null ? (
-            <p className="text-muted text-xs">NoAd does not filter this page.</p>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <p
-                className="text-text min-w-0 truncate font-mono text-sm"
+    <section className="flex items-center gap-3" aria-label="This page" data-testid="popup-hero">
+      <CategoryShield
+        counts={page}
+        label="Blocked on this page"
+        size={92}
+        tone={status.tone}
+        onHover={setHover}
+        testId="page-shield"
+      >
+        <CountUp
+          value={total}
+          testId="page-blocked"
+          className={`font-display text-2xl leading-none font-bold ${status.tone === 'amber' ? 'text-amber' : status.tone === 'muted' ? 'text-muted' : 'text-text'}`}
+        />
+        <span className="text-muted mt-1 text-[8px] font-semibold tracking-[0.2em] uppercase">blocked</span>
+      </CategoryShield>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
+          <StatusDot tone={status.tone} />
+          <span
+            className={`font-semibold ${status.tone === 'crimson' ? 'text-crimson' : 'text-text'}`}
+            data-testid="protection-status"
+            role="status"
+          >
+            {status.text}
+          </span>
+          {tab.hostname !== null && (
+            <>
+              <span aria-hidden="true" className="text-muted">
+                ·
+              </span>
+              <span
+                className="text-text min-w-0 truncate font-semibold"
                 title={tab.hostname}
                 data-testid="site-hostname"
               >
                 {tab.hostname}
-              </p>
-              <PowerSwitch
-                size="sm"
-                on={!paused}
-                disabled={busy || !state.settings.enabled}
-                label={paused ? `Resume NoAd on ${tab.hostname}` : `Pause NoAd on ${tab.hostname}`}
-                onChange={(on) => onPause(!on)}
-              />
-            </div>
-          )}
-          {state.settings.enabled && (
-            <p className="text-muted text-xs" data-testid="hero-mode">
-              Mode{' '}
-              <span className="text-text font-semibold">
-                {MODE_INFO[siteMode ?? state.settings.mode].label}
               </span>
-              {siteMode !== undefined && ' · this site'}
-            </p>
+            </>
           )}
-        </div>
+        </p>
+        {tab.hostname === null ? (
+          <p className="text-muted text-xs">NoAd does not filter this page.</p>
+        ) : (
+          <div className="flex items-center gap-2 text-xs">
+            {state.settings.enabled && (
+              <span className="text-muted" data-testid="hero-mode">
+                Mode{' '}
+                <span className="text-text font-semibold">
+                  {MODE_INFO[siteMode ?? state.settings.mode].label}
+                </span>
+                {siteMode !== undefined && ' · this site'}
+              </span>
+            )}
+            <span className="text-muted ml-auto">This site</span>
+            <PowerSwitch
+              size="sm"
+              on={!paused}
+              disabled={busy || !state.settings.enabled}
+              label={paused ? `Resume NoAd on ${tab.hostname}` : `Pause NoAd on ${tab.hostname}`}
+              onChange={(on) => onPause(!on)}
+            />
+          </div>
+        )}
+        <ul
+          className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px]"
+          aria-label="Blocked on this page by kind"
+        >
+          {BLOCK_CATEGORIES.map((c) => (
+            <li
+              key={c}
+              className={`flex items-center gap-1 whitespace-nowrap transition-opacity duration-150 ${hover !== null && hover !== c ? 'opacity-40' : ''}`}
+            >
+              <span aria-hidden="true" className={`inline-block size-1.5 ${SERIES[c].className}`} />
+              <span className="text-muted">{SERIES[c].label}</span>
+              <span className="text-text font-semibold tabular-nums" data-testid={`page-${c}`}>
+                {formatCount(page[c])}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="flex justify-between text-[11px]" aria-label="Blocked on this page by kind">
-        {BLOCK_CATEGORIES.map((c) => (
-          <li key={c} className="flex items-center gap-1">
-            <span aria-hidden="true" className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`} />
-            <span className="text-muted">{SERIES[c].label}</span>
-            <span className="text-text font-mono tabular-nums" data-testid={`page-${c}`}>
-              {formatCount(page[c])}
-            </span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
@@ -926,8 +961,8 @@ function Tabs({
           tabIndex={current === t ? 0 : -1}
           data-testid={`popup-tab-${t}`}
           onClick={() => onChange(t)}
-          className={`-mb-px flex items-center justify-center gap-1.5 border-b-2 py-2 text-[11px] font-semibold tracking-[0.16em] uppercase transition-colors ${
-            current === t ? 'border-volt text-text' : 'text-muted hover:text-text border-transparent'
+          className={`noad-tab -mb-px flex items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-semibold tracking-[0.16em] uppercase ${
+            current === t ? 'border-volt text-text' : 'text-muted border-transparent'
           }`}
         >
           {TAB_LABEL[t]}
@@ -1040,8 +1075,9 @@ function Popup() {
   const noHostAccess = caps !== null && caps.target === 'firefox' && !caps.hostAccess.allSites;
   const host = tab?.hostname ?? null;
   const tabId = tab?.id ?? null;
-  const pauseSite = (paused: boolean, minutes?: number) =>
-    host &&
+  const [undo, setUndo] = useState<UndoAction | null>(null);
+  const pauseSite = (paused: boolean, minutes?: number) => {
+    if (!host) return;
     void mutate(
       () =>
         rpc.call('protection.pauseSite', {
@@ -1051,6 +1087,31 @@ function Popup() {
         }),
       true,
     );
+    setUndo(
+      paused
+        ? {
+            id: Date.now(),
+            text: minutes === undefined ? 'Paused on' : `Paused for ${minutes} min on`,
+            host,
+            run: () =>
+              void mutate(() => rpc.call('protection.pauseSite', { hostname: host, paused: false }), true),
+          }
+        : null,
+    );
+  };
+  const setEnabled = (enabled: boolean) => {
+    void mutate(() => rpc.call('protection.update', { enabled }), true);
+    setUndo(
+      enabled
+        ? null
+        : {
+            id: Date.now(),
+            text: 'NoAd is off everywhere',
+            host: null,
+            run: () => void mutate(() => rpc.call('protection.update', { enabled: true }), true),
+          },
+    );
+  };
   const warnings = security?.findings.filter((f) => f.confidence !== 'low') ?? [];
 
   return (
@@ -1062,7 +1123,7 @@ function Popup() {
             on={state.settings.enabled}
             disabled={busy}
             label={state.settings.enabled ? 'Turn NoAd off everywhere' : 'Turn NoAd on'}
-            onChange={(enabled) => void mutate(() => rpc.call('protection.update', { enabled }), true)}
+            onChange={setEnabled}
           />
         )}
       </header>
@@ -1086,9 +1147,9 @@ function Popup() {
         )}
         {!state && !error && <p className="text-muted text-sm">Loading…</p>}
         {state && tab && (
-          <Panel accent={state.settings.enabled ? 'volt' : 'line'} className="animate-rise">
+          <div className="animate-rise">
             <Hero state={state} tab={tab} stats={stats} busy={busy} onPause={(p) => pauseSite(p)} />
-          </Panel>
+          </div>
         )}
       </div>
 
@@ -1101,13 +1162,13 @@ function Popup() {
               badge={{
                 stats:
                   stats && stats.pageDomains.length > 0 ? (
-                    <span className="text-muted font-mono text-[10px] tracking-normal">
+                    <span className="text-volt light:text-text -translate-y-1 font-mono text-[9px] tracking-normal">
                       {stats.pageDomains.length}
                     </span>
                   ) : undefined,
                 security: security ? (
                   <span
-                    className={`font-display text-xs tracking-normal ${gradeClass(security.score.grade)}`}
+                    className={`font-display -translate-y-1 text-[10px] tracking-normal ${gradeClass(security.score.grade)}`}
                   >
                     {security.score.grade}
                   </span>
@@ -1243,43 +1304,180 @@ function Popup() {
         </>
       )}
 
-      <footer className="border-line flex flex-col gap-2 border-t px-4 pt-2 pb-3">
-        {needsReload && tabId !== null && (
-          <button
-            type="button"
-            className="bg-volt/10 text-volt light:text-text border-volt/40 border px-2 py-1 text-xs"
-            data-testid="reload-page"
-            onClick={() => void api.tabs.reload?.(tabId).then(() => window.close())}
-          >
-            Reload the page to apply
-          </button>
-        )}
-        <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
-          <Button onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}>
-            Dashboard
-          </Button>
-          <Button
-            variant="secondary"
-            data-testid="open-logger"
-            onClick={() =>
-              void openExtensionPage(
-                api,
-                tabId === null ? 'dashboard.html#logger' : `dashboard.html?tab=${tabId}#logger`,
-              ).then(() => window.close())
-            }
-          >
-            Logger
-          </Button>
-          <Button
-            variant="secondary"
-            title="Setup & capabilities"
-            onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
-          >
-            Setup
-          </Button>
-        </div>
+      <UndoBar
+        key={undo?.id ?? 0}
+        undo={undo}
+        onExpire={() => setUndo(null)}
+        onUndo={() => {
+          undo?.run();
+          setUndo(null);
+        }}
+        onReload={
+          needsReload && tabId !== null
+            ? () => void api.tabs.reload?.(tabId).then(() => window.close())
+            : null
+        }
+      />
+      <footer className="border-line flex items-center gap-1.5 border-t px-4 pt-2 pb-3">
+        <Button
+          className="flex items-center gap-2"
+          onClick={() => void openExtensionPage(api, 'dashboard.html').then(() => window.close())}
+        >
+          <Icon d={ICON.dashboard} />
+          Dashboard
+        </Button>
+        <span className="flex-1" />
+        <IconButton
+          label="Logger"
+          d={ICON.logger}
+          testId="open-logger"
+          onClick={() =>
+            void openExtensionPage(
+              api,
+              tabId === null ? 'dashboard.html#logger' : `dashboard.html?tab=${tabId}#logger`,
+            ).then(() => window.close())
+          }
+        />
+        <IconButton
+          label="Settings"
+          d={ICON.settings}
+          testId="open-settings"
+          onClick={() => void openExtensionPage(api, 'dashboard.html#settings').then(() => window.close())}
+        />
+        <IconButton
+          label="Setup & capabilities"
+          d={ICON.setup}
+          testId="open-setup"
+          onClick={() => void openExtensionPage(api, 'onboarding.html').then(() => window.close())}
+        />
       </footer>
     </main>
+  );
+}
+
+interface UndoAction {
+  /** A new id restarts the bar's clock. */
+  id: number;
+  text: string;
+  host: string | null;
+  run: () => void;
+}
+
+const UNDO_MS = 5000;
+
+/**
+ * After a pause or "off": what changed, Undo for 5 s (the line shrinks; the
+ * pointer on the bar stops the clock), and Reload while the page needs it.
+ */
+function UndoBar({
+  undo,
+  onUndo,
+  onExpire,
+  onReload,
+}: {
+  undo: UndoAction | null;
+  onUndo: () => void;
+  onExpire: () => void;
+  onReload: (() => void) | null;
+}) {
+  const [left, setLeft] = useState(UNDO_MS);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!undo || held) return;
+    const timer = setTimeout(() => (left <= 100 ? onExpire() : setLeft(left - 100)), 100);
+    return () => clearTimeout(timer);
+  }, [undo, held, left, onExpire]);
+  if (!undo && !onReload) return null;
+  return (
+    <div
+      className="bg-surface2 border-volt relative mx-4 mb-2 flex items-center gap-2 border-l-2 px-3 py-2 text-xs"
+      role="status"
+      data-testid="undo-bar"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+    >
+      <span className="text-text min-w-0 flex-1 truncate">
+        {undo ? (
+          <>
+            {undo.text}
+            {undo.host !== null && <span className="font-semibold"> {undo.host}</span>}
+          </>
+        ) : (
+          'Reload the page to apply'
+        )}
+      </span>
+      {onReload && (
+        <button
+          type="button"
+          className="neon text-cyan border-cyan border px-2 py-0.5 font-semibold tracking-wider uppercase"
+          data-testid="reload-page"
+          onClick={onReload}
+        >
+          Reload
+        </button>
+      )}
+      {undo && (
+        <button
+          type="button"
+          className="neon text-volt light:text-text border-volt border px-2 py-0.5 font-semibold tracking-wider uppercase"
+          data-testid="undo"
+          onClick={onUndo}
+        >
+          Undo
+        </button>
+      )}
+      {undo && (
+        <span
+          aria-hidden="true"
+          className="bg-volt absolute bottom-0 left-0 h-0.5 transition-[width] duration-100 ease-linear"
+          style={{ width: `${(Math.max(0, left) / UNDO_MS) * 100}%` }}
+        />
+      )}
+    </div>
+  );
+}
+
+const ICON = {
+  dashboard: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+  logger: 'M5 6h14M5 12h14M5 18h9',
+  settings:
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
+  setup: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
+} as const;
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current stroke-2">
+      <path d={d} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A square icon button with its name as a tooltip (on hover and keyboard focus). */
+function IconButton({
+  label,
+  d,
+  testId,
+  onClick,
+}: {
+  label: string;
+  d: string;
+  testId: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      data-tip={label}
+      data-testid={testId}
+      onClick={onClick}
+      className="noad-icon-btn bg-surface2 border-line text-muted grid h-8 w-9 place-items-center border"
+    >
+      <Icon d={d} />
+    </button>
   );
 }
 
@@ -1306,7 +1504,9 @@ function QuickChips({
   const off = busy || !state.settings.enabled;
   const chip = (on = false) =>
     `lift chamfer-sm border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-      on ? 'bg-volt text-on-volt border-volt' : 'bg-surface2 border-line text-text hover:border-volt'
+      on
+        ? 'bg-volt text-on-volt border-volt'
+        : 'bg-surface2 border-line text-text hover:border-volt hover:bg-volt/10'
     }`;
   return (
     <nav
@@ -1370,7 +1570,27 @@ function QuickChips({
   );
 }
 
-/** Score and the warnings that count (medium and high); details open in the dashboard. */
+const GRADE_TEXT: Record<SiteSecurity['score']['grade'], string> = {
+  A: 'Looks good',
+  B: 'Mostly good',
+  C: 'Some concerns',
+  D: 'Poor',
+  F: 'Unsafe',
+};
+/** Tile colour and a letter colour that keeps contrast on it in both themes. */
+const GRADE_BG: Record<SiteSecurity['score']['grade'], string> = {
+  A: 'bg-lime text-bg',
+  B: 'bg-volt text-on-volt',
+  C: 'bg-amber text-bg',
+  D: 'bg-crimson text-bg',
+  F: 'bg-crimson text-bg',
+};
+
+/**
+ * The site's letter grade with up to three reasons (the score items that took
+ * points off), the "Why" list of every score item, and the warnings that count
+ * (medium and high). Details open in the dashboard.
+ */
 function SecurityTab({
   site,
   warnings,
@@ -1380,11 +1600,80 @@ function SecurityTab({
   warnings: SiteSecurity['findings'];
   tabId: number;
 }) {
+  const { score } = site;
+  const [focus, setFocus] = useState<string | null>(null);
+  const reasons = score.items
+    .filter((i) => i.points > 0)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 3);
   return (
     <div className="flex flex-col gap-3" data-testid="popup-security">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-muted text-[11px] tracking-wider uppercase">Privacy &amp; security</p>
-        <ScoreBadge score={site.score} />
+      <div className="bg-surface border-line flex items-center gap-3 border p-3" data-testid="privacy-score">
+        <span
+          className={`chamfer-sm font-display grid size-14 shrink-0 place-items-center text-3xl font-bold ${GRADE_BG[score.grade]}`}
+        >
+          {score.grade}
+        </span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="font-display text-text text-sm font-semibold">
+            {GRADE_TEXT[score.grade]}{' '}
+            <span className="text-muted text-xs font-normal">{score.score}/100</span>
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {reasons.length === 0 ? (
+              <span className="text-lime border-lime border px-1.5 py-0.5 text-[11px]">
+                Nothing took points off
+              </span>
+            ) : (
+              reasons.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className="neon text-amber border-amber border px-1.5 py-0.5 text-[11px]"
+                  data-testid="grade-reason"
+                  onMouseEnter={() => setFocus(r.id)}
+                  onMouseLeave={() => setFocus(null)}
+                  onFocus={() => setFocus(r.id)}
+                  onBlur={() => setFocus(null)}
+                  onClick={() => document.getElementById(`why-${r.id}`)?.scrollIntoView({ block: 'nearest' })}
+                >
+                  {r.label} −{r.points}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p className="text-muted text-[11px] tracking-wider uppercase">Why</p>
+        <ul className="flex flex-col text-xs" data-testid="grade-why">
+          {score.items.map((i) => (
+            <li
+              key={i.id}
+              id={`why-${i.id}`}
+              className={`flex gap-2 px-1 py-0.5 transition-colors duration-150 ${focus === i.id ? 'bg-amber/15' : ''}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-3 shrink-0 font-semibold ${i.points > 0 ? 'text-amber' : 'text-lime'}`}
+              >
+                {i.points > 0 ? '!' : '✓'}
+              </span>
+              <span className="text-text">
+                {i.label}
+                <span className="text-muted">: {i.detail}</span>
+              </span>
+            </li>
+          ))}
+          {score.notMeasured.map((n) => (
+            <li key={n} className="text-muted flex gap-2 px-1 py-0.5">
+              <span aria-hidden="true" className="w-3 shrink-0">
+                –
+              </span>
+              Not measured: {n}
+            </li>
+          ))}
+        </ul>
       </div>
       {warnings.length > 0 ? (
         <FindingList findings={warnings.slice(0, 4)} testId="popup-findings" />
@@ -1393,7 +1682,7 @@ function SecurityTab({
       )}
       <button
         type="button"
-        className="text-cyan self-start text-xs underline"
+        className="text-cyan self-start text-xs underline-offset-2 hover:underline"
         data-testid="popup-security-details"
         onClick={() =>
           void openExtensionPage(api, `dashboard.html?tab=${tabId}#security`).then(() => window.close())

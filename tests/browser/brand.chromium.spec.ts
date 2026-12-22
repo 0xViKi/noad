@@ -97,3 +97,58 @@ test("the Logger opens filtered to the popup's tab", async ({ openExtensionPage 
   await expect(logger.getByLabel('Tab')).toHaveValue('12345');
   await expect(logger.getByTestId('logger-tab-note')).toBeVisible();
 });
+
+test('popup: Undo after a pause, the grade card, the icon footer', async ({
+  context,
+  extensionId,
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html');
+  await expect
+    .poll(async () => ((await rpc(ui, 'protection.get')) as { backend: { ready: boolean } }).backend.ready)
+    .toBe(true);
+  const site = await context.newPage();
+  await site.goto(`http://news.test:${port}/`);
+  expect(await loadScript(site, `http://adserver.test:${port}/ads.js?u`)).toBe('blocked');
+  const popup = await context.newPage();
+  await site.bringToFront();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('site-hostname')).toHaveText('news.test');
+
+  // The shield names the counts for assistive technology.
+  await expect(popup.getByRole('img', { name: /^Blocked on this page: Ads 1/ })).toBeVisible();
+
+  // Pause: the bar offers Undo and Reload; Undo resumes the site.
+  await popup.getByRole('switch', { name: 'Pause NoAd on news.test' }).click();
+  await expect(popup.getByTestId('protection-status')).toHaveText('Paused');
+  const bar = popup.getByTestId('undo-bar');
+  await expect(bar).toContainText('Paused on news.test');
+  await expect(bar.getByTestId('reload-page')).toBeVisible();
+  await bar.getByTestId('undo').click();
+  await expect(popup.getByRole('switch', { name: 'Pause NoAd on news.test' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
+  // Undo is gone; the page still needs a reload.
+  await expect(bar.getByTestId('undo')).toHaveCount(0);
+  await expect(bar).toContainText('Reload the page to apply');
+
+  // The Undo offer ends after 5 s.
+  await popup.getByRole('switch', { name: 'Turn NoAd off everywhere' }).click();
+  await expect(bar).toContainText('NoAd is off everywhere');
+  await expect(bar.getByTestId('undo')).toHaveCount(0, { timeout: 8000 });
+  await popup.getByRole('switch', { name: 'Turn NoAd on' }).click();
+
+  // Security: the letter grade with the items that took points off and the Why list.
+  await popup.getByTestId('popup-tab-security').click();
+  const card = popup.getByTestId('privacy-score');
+  await expect(card).toContainText(/^[ABCDF]/);
+  await expect(card).toContainText(/\d+\/100/);
+  await expect(popup.getByTestId('grade-why').locator('li').first()).toBeVisible();
+
+  // Footer icons carry their names.
+  await expect(popup.getByRole('button', { name: 'Logger' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Setup & capabilities' })).toBeVisible();
+});

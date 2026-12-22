@@ -20,9 +20,9 @@ import { effectivePolicy } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
 
 const chip =
-  'lift chamfer-sm bg-surface2 border-line hover:border-volt text-text border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50';
+  'lift chamfer-sm bg-surface2 border-line hover:border-volt hover:bg-volt/10 text-text border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50';
 const small =
-  'border-line hover:border-volt text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
+  'neon border-line hover:border-cyan hover:text-cyan text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
 
 /** The site part of a saved cosmetic filter, or null for other filters. */
 function cosmeticSite(filter: string): { site: string; selector: string } | null {

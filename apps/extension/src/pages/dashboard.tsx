@@ -1,11 +1,11 @@
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import type { Config, ProtectionState, StatsOverview, UiMode } from '@noad/shared-types';
+import type { BlockCategory, Config, ProtectionState, StatsOverview, UiMode } from '@noad/shared-types';
 import { BRAND, sumCounts } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
 import {
   BrandFooter,
   Button,
-  CategoryRing,
+  CategoryShield,
   CountUp,
   DailyBars,
   FullName,
@@ -29,11 +29,12 @@ const sum = sumCounts;
 
 /**
  * The Overview's top band: the brand, the protection status, and today's
- * blocks as a ring by category with the last 7 days beside it.
+ * blocks as a shield split by category with the last 7 days beside it.
  */
 function Hero({ state, overview }: { state: ProtectionState | null; overview: StatsOverview | null }) {
   const today = overview?.days.at(-1);
   const counts = today ?? { ads: 0, trackers: 0, threats: 0, other: 0 };
+  const [hover, setHover] = useState<BlockCategory | null>(null);
   const on = state?.settings.enabled ?? false;
   const status = !state
     ? null
@@ -85,14 +86,35 @@ function Hero({ state, overview }: { state: ProtectionState | null; overview: St
           </div>
           {overview && (
             <div className="flex items-center gap-6">
-              <CategoryRing counts={counts} label="Blocked today" size={148}>
+              <CategoryShield
+                counts={counts}
+                label="Blocked today"
+                size={150}
+                tone={status?.tone ?? 'muted'}
+                onHover={setHover}
+                testId="dash-shield"
+                tooltip="bottom"
+              >
                 <span className="text-muted text-[10px] tracking-[0.2em] uppercase">Today</span>
                 <CountUp value={sum(counts)} className="font-display text-text text-3xl font-bold" />
-              </CategoryRing>
+              </CategoryShield>
               <div className="flex w-44 flex-col gap-2">
                 <ul className="flex flex-col gap-1 text-xs">
                   {(['ads', 'trackers', 'threats', 'other'] as const).map((c) => (
-                    <li key={c} className="flex items-center gap-2">
+                    <li
+                      key={c}
+                      className={`flex items-center gap-2 border px-1.5 py-0.5 transition-colors duration-150 ${
+                        hover === c ? 'border-current' : 'border-transparent'
+                      }`}
+                      style={
+                        hover === c
+                          ? {
+                              color: SERIES[c].color,
+                              background: `linear-gradient(90deg, color-mix(in srgb, ${SERIES[c].color} 16%, transparent), transparent)`,
+                            }
+                          : undefined
+                      }
+                    >
                       <span
                         aria-hidden="true"
                         className={`inline-block size-2 rounded-[2px] ${SERIES[c].className}`}
@@ -131,9 +153,9 @@ function Tile({
   testId?: string;
 }) {
   return (
-    <div className="bg-surface2 chamfer-sm flex flex-col gap-1 p-3">
+    <div className="noad-tile bg-surface2 border-line flex flex-col gap-1 border p-3">
       <span className="text-muted text-[11px] tracking-wider uppercase">{label}</span>
-      <span className="font-display text-text text-2xl font-bold" data-testid={testId}>
+      <span className="noad-tile-value font-display text-text text-2xl font-bold" data-testid={testId}>
         {value}
       </span>
       {hint && <span className="text-muted text-[11px]">{hint}</span>}
@@ -286,6 +308,44 @@ function StatsData({ overview, onClear }: { overview: StatsOverview; onClear: ()
         )}
       </div>
     </Panel>
+  );
+}
+
+/** Outline icons for the sidebar (24-unit paths, drawn with the text colour). */
+const NAV_ICON: Record<string, string> = {
+  overview: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+  statistics: 'M5 20V10M12 20V4M19 20v-7',
+  privacy: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  logger: 'M5 6h14M5 12h14M5 18h9',
+  lists: 'M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5',
+  domains: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  hiding: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 20L20 4',
+  rules: 'M8 6l-5 6 5 6M16 6l5 6-5 6',
+  sites: 'M4 5h16v14H4zM4 9h16',
+  profiles: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6',
+  security: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  dns: 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h.5M7 16.5h.5',
+  reader: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  performance: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  activity: 'M3 12h4l3-7 4 14 3-7h4',
+  'import-export': 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  settings:
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
+  diagnostics: 'M10 3h4M12 3v4M6 21h12l-4-9V7h-4v5z',
+  setup: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
+};
+
+function NavIcon({ id }: { id: string }) {
+  const d = NAV_ICON[id];
+  if (!d) return <span aria-hidden="true" className="size-3.5 shrink-0" />;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="noad-nav-icon size-3.5 shrink-0 fill-none stroke-current stroke-[1.8]"
+    >
+      <path d={d} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -550,12 +610,13 @@ function Dashboard() {
                 <a
                   aria-current={current === x.id ? 'page' : undefined}
                   href={`#${x.id}`}
-                  className={
+                  className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
                     current === x.id
-                      ? 'chamfer-sm bg-surface2 text-text border-volt block border-l-2 px-3 py-1.5 font-semibold'
-                      : 'text-muted hover:text-text block px-3 py-1.5'
-                  }
+                      ? 'bg-surface2 text-text border-volt font-semibold'
+                      : 'text-muted border-transparent'
+                  }`}
                 >
+                  <NavIcon id={x.id} />
                   {x.label}
                 </a>
               </li>
@@ -563,9 +624,10 @@ function Dashboard() {
             <li>
               <button
                 type="button"
-                className="text-muted hover:text-text w-full px-3 py-1.5 text-left"
+                className="noad-nav text-muted flex w-full items-center gap-2.5 border-l-2 border-transparent px-3 py-1.5 text-left"
                 onClick={() => void openExtensionPage(api, 'onboarding.html')}
               >
+                <NavIcon id="setup" />
                 Setup &amp; capabilities
               </button>
             </li>
