@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="177" height="26" viewBox="0 0 177 26" role="img" aria-label="chromium: MV3 · 128+">
+  <title>chromium: MV3 · 128+</title>
+  <path d="M0 0H170L177 7V26H7L0 19Z" fill="#07080d"/>
+  <path d="M81 0H170L177 7V26H81Z" fill="#00e5ff"/>
+  <path d="M0.75 0.75H169.7L176.25 7.3V25.25H7.3L0.75 18.7Z" fill="none" stroke="#00e5ff" stroke-opacity="0.55" stroke-width="1.5"/>
+  <g font-family="'JetBrains Mono','SFMono-Regular',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" font-weight="700" text-anchor="middle" dominant-baseline="central">
+    <text x="40.5" y="13.0" fill="#8b93a7" letter-spacing="0.6">CHROMIUM</text>
+    <text x="129.0" y="13.0" fill="#07080d">MV3 · 128+</text>
+  </g>
+</svg>
