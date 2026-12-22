@@ -33,6 +33,8 @@ interface ExtensionFixtures {
   allSites: boolean;
   /** Optional permissions to grant up front (see grantedBuild). */
   grant: string[];
+  /** Manifests of more extensions to load next to NoAd (the extension audit). */
+  extraExtensions: Record<string, unknown>[];
   /** Turn on "Allow User Scripts" for NoAd (chrome://extensions), as a user would. */
   userScripts: boolean;
   context: BrowserContext;
@@ -48,17 +50,24 @@ export const test = base.extend<ExtensionFixtures>({
   allSites: [false, { option: true }],
   userScripts: [false, { option: true }],
   grant: [[], { option: true }],
-  context: async ({ allSites, userScripts, grant }, use) => {
+  extraExtensions: [[], { option: true }],
+  context: async ({ allSites, userScripts, grant, extraExtensions }, use) => {
     if (!existsSync(`${CHROMIUM_DIST}/manifest.json`)) {
       throw new Error('dist/chromium is missing: run `pnpm build:chromium` first.');
     }
     const dist = allSites || grant.length > 0 ? grantedBuild(allSites, grant) : CHROMIUM_DIST;
+    const extras = extraExtensions.map((manifest) => {
+      const dir = mkdtempSync(join(tmpdir(), 'noad-extra-'));
+      writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+      return dir;
+    });
+    const load = [dist, ...extras].join(',');
     const executablePath = process.env['NOAD_BROWSER_PATH'];
     const context = await chromium.launchPersistentContext('', {
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
       args: [
-        `--disable-extensions-except=${dist}`,
-        `--load-extension=${dist}`,
+        `--disable-extensions-except=${load}`,
+        `--load-extension=${load}`,
         // Every hostname resolves to the local test server: tests use real
         // filter-list hostnames without touching the network.
         '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',

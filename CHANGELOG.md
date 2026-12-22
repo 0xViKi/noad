@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Extension audit (Dashboard → Security → Your extensions): lists your other extensions with what
+  they may do (site access, powerful permissions) and where they came from (store, unpacked,
+  side-loaded, policy, off-store updates), riskiest first, with Turn off and Remove. Needs the
+  optional `management` permission, asked for there. Shows power and origin, not proof of harm.
 - Password warning (on by default): when you click into a password field, NoAd warns if the site
   looks like a known brand or like a site where you used a password before, if the page is not
   encrypted, or (gently) if you have not used a password there before. Only the site names are

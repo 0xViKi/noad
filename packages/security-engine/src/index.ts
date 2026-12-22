@@ -7,3 +7,10 @@ export { decodePunycode, hostnameToUnicode } from './punycode.ts';
 export { analyzeRedirects, type RedirectAnalysis, SHORTENERS } from './redirects.ts';
 export { isSuspiciousMix, labelScripts, type Script } from './scripts.ts';
 export { GRADE_BOUNDS, privacyScore, SCORE_WEIGHTS, type ScoreInputs } from './score.ts';
+export {
+  auditExtension,
+  auditExtensions,
+  type ExtensionAudit,
+  type ExtensionFacts,
+  type ExtensionRisk,
+} from './extensions.ts';

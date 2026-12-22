@@ -60,13 +60,15 @@ describe('manifests', () => {
         'debugger',
         'nativeMessaging',
         'proxy',
-        'management',
         'bookmarks',
         'identity',
         'contentSettings',
       ]) {
         expect([...m.permissions, ...(m.optional_permissions ?? [])], p).not.toContain(p);
       }
+      // The extension audit (S3) asks for it when you open it; never at install.
+      expect(m.permissions).not.toContain('management');
+      expect(m.optional_permissions).toContain('management');
     });
 
     it(`${target}: all-sites access is optional except for the policy-installed build`, () => {

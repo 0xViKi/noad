@@ -25,6 +25,7 @@
     "@noad/filter-list-manager": "workspace:*",
     "@noad/reader-mode": "workspace:*",
     "@noad/rule-compiler": "workspace:*",
+    "@noad/security-engine": "workspace:*",
     "@noad/shared-types": "workspace:*",
     "@noad/simulator": "workspace:*",
     "@noad/storage": "workspace:*",
