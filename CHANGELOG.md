@@ -6,6 +6,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+A Reader view upgrade (new themes, bundled fonts, Contents, Focus mode, Read aloud with local voices)
+and a refreshed popup and dashboard (count shield, ON | OFF switches, Undo bar, letter-grade card,
+hover effects). No configuration migration: settings from 1.1.0 are kept as they are.
+
 ### Added
 
 - Reader view: four new themes: **Paper** (warm, faint texture), **OLED black**, **High contrast**
@@ -286,6 +292,7 @@ keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, 
 content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
 Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
 
-[Unreleased]: https://github.com/0xViKi/noad/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/0xViKi/noad/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/0xViKi/noad/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/0xViKi/noad/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/0xViKi/noad/releases/tag/v1.0.0

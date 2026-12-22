@@ -3,7 +3,7 @@
 NoAd is local-first. It has no account, no server of its own and no telemetry. Everything it
 learns about your browsing stays in your browser, and you can delete it.
 
-This document describes what NoAd stores, what it sends, and to whom. It covers version 1.1.0. The
+This document describes what NoAd stores, what it sends, and to whom. It covers version 1.2.0. The
 source of truth for storage is [ARCHITECTURE §9](docs/ARCHITECTURE.md#9-storage-layout), and for
 permissions [PERMISSIONS.md](docs/PERMISSIONS.md).
 
