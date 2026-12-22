@@ -36,6 +36,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'myDomains.get': notInTest,
     'urlskip.resolve': notInTest,
     'forget.site': notInTest,
+    'page.recorders': notInTest,
     'myDomains.add': notInTest,
     'myDomains.import': notInTest,
     'myDomains.remove': notInTest,
@@ -43,7 +44,13 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'logger.clear': notInTest,
     'cosmetic.page': () => null,
     'page.report': () => null,
-    'page.info': () => ({ paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] }),
+    'page.info': () => ({
+      paywall: false,
+      contentCost: [],
+      firstPartyBlocks: 0,
+      breakage: [],
+      recorders: [],
+    }),
     'cosmetic.generic': () => ({ injected: 0 }),
     'capabilities.get': () => {
       throw new Error('not in test');

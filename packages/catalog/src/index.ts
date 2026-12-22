@@ -5,9 +5,10 @@
  * Keep this file free of package imports (relative imports only): build
  * scripts execute it directly with Node.
  */
-import { MODES, type ProtectionMode } from '../../shared-types/src/config.ts';
+import { MODES, type ProtectionMode, SESSION_RECORDER_LIST_ID } from '../../shared-types/src/config.ts';
 import type { BlockCategory } from '../../shared-types/src/stats.ts';
 import { DOMAIN_KINDS, type DomainKind } from '../../shared-types/src/my-domains.ts';
+import { SESSION_RECORDERS } from '../../shared-types/src/recorders.ts';
 
 export type ListCategory = 'ads' | 'privacy' | 'annoyances' | 'security' | 'hosts' | 'unbreak';
 
@@ -254,8 +255,28 @@ export const NOAD_EXTRAS: GeneratedList = {
   text: NOAD_EXTRA_DOMAINS.map(({ domain, why }) => `! ${why}\n||${domain}^\n||${domain}^$popup\n`).join(''),
 };
 
+/**
+ * Session recorders (P8): off unless the user picks "Block" in Dashboard →
+ * Privacy (the list's id is in `lists.disabled` by default). Third-party
+ * requests only, so the vendors' own sites work.
+ */
+export const SESSION_RECORDER_RULES: GeneratedList = {
+  id: SESSION_RECORDER_LIST_ID,
+  title: 'NoAd – session recorders',
+  category: 'privacy',
+  minMode: 'light',
+  text: SESSION_RECORDERS.map(
+    (r) => `! ${r.name}\n${r.domains.map((d) => `||${d}^$third-party,~document\n`).join('')}`,
+  ).join(''),
+};
+
 /** Built-in lists, in load order. */
-export const GENERATED_LISTS: readonly GeneratedList[] = [URL_CLEANING_RULES, NOAD_EXTRAS, AGGRESSIVE_RULES];
+export const GENERATED_LISTS: readonly GeneratedList[] = [
+  URL_CLEANING_RULES,
+  NOAD_EXTRAS,
+  SESSION_RECORDER_RULES,
+  AGGRESSIVE_RULES,
+];
 
 export function generatedList(id: string): GeneratedList | undefined {
   return GENERATED_LISTS.find((g) => g.id === id);
@@ -305,7 +326,8 @@ export interface ListSelection {
   custom: readonly string[];
 }
 
-export const DEFAULT_SELECTION: ListSelection = { disabled: [], custom: [] };
+/** As a new install: only the opt-in session-recorder list is off. */
+export const DEFAULT_SELECTION: ListSelection = { disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
 
 /** Catalogue lists a mode uses, without those the user turned off. */
 export function catalogIdsFor(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {

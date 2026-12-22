@@ -175,9 +175,9 @@ describe('list management (background)', () => {
     const h = harness({});
     const o = (await h.call('lists.setEnabled', { id: 'easyprivacy', enabled: false })) as Overview;
     expect(row(o, 'easyprivacy')).toMatchObject({ enabled: false, inUse: false });
-    expect(h.applied.at(-1)?.lists?.disabled).toEqual(['easyprivacy']);
+    expect(h.applied.at(-1)?.lists?.disabled?.toSorted()).toEqual(['easyprivacy', 'noad-session-recorders']);
     await h.call('lists.setEnabled', { id: 'easyprivacy', enabled: true });
-    expect(h.applied.at(-1)?.lists?.disabled).toEqual([]);
+    expect(h.applied.at(-1)?.lists?.disabled).toEqual(['noad-session-recorders']);
   });
 
   it('subscribes to a custom URL only when its host is allowed', async () => {

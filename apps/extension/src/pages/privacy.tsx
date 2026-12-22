@@ -171,6 +171,30 @@ function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyVi
           reads as the window size, and sites cannot list your installed fonts. Still partial: fonts measured
           from text width stay visible, and the time zone is not changed (sites would show wrong times).
         </Toggle>
+        <Row
+          title="Session recorders"
+          testId="privacy-recorders"
+          control={
+            <select
+              className="bg-surface2 border-line text-text border px-2 py-1 text-sm"
+              aria-label="Session recorders"
+              value={view.guards.sessionRecorders}
+              disabled={busy}
+              onChange={(e) =>
+                update({ sessionRecorders: e.target.value as PrivacyView['guards']['sessionRecorders'] })
+              }
+            >
+              <option value="off">Ignore</option>
+              <option value="warn">Warn</option>
+              <option value="block">Block</option>
+            </select>
+          }
+        >
+          Services such as Hotjar, FullStory, Microsoft Clarity and LogRocket record your clicks, scrolling
+          and sometimes typing, for the site owner to replay. Warn: the NoAd popup says when a page loads one.
+          Block: NoAd&apos;s session-recorder list stops them (in every mode). EasyPrivacy, on from Medium,
+          already blocks most of them.
+        </Row>
         <Toggle
           view={view}
           k="scamGuard"

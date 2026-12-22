@@ -374,6 +374,9 @@ export const ConfigV11Schema = v.strictObject({
   schemaVersion: v.literal(11),
 });
 
+/** NoAd's session-recorder block list (generated; see @noad/catalog). */
+export const SESSION_RECORDER_LIST_ID = 'noad-session-recorders';
+
 /** What NoAd does about session-recording scripts (P8). */
 export const SESSION_RECORDER_MODES = ['off', 'warn', 'block'] as const;
 export type SessionRecorderMode = (typeof SESSION_RECORDER_MODES)[number];
@@ -480,7 +483,8 @@ export type CustomList = v.InferOutput<typeof CustomListSchema>;
 export type ListSettings = v.InferOutput<typeof ListsSchema>;
 
 export function defaultListSettings(): ListSettings {
-  return { autoUpdate: true, disabled: [], custom: [] };
+  // NoAd's session-recorder list is opt-in (Dashboard → Privacy → Session recorders: Block).
+  return { autoUpdate: true, disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
 }
 export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
 export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;

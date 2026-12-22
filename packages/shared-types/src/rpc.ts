@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { SESSION_RECORDER_IDS } from './recorders.ts';
 import type { CapabilityReport } from './capabilities.ts';
 import { MAX_DRAFT_CHARS, SimRequestSchema, type SimulationResult } from './simulator.ts';
 import type { DevDiagnostics } from './dev-diagnostics.ts';
@@ -96,6 +97,13 @@ export const RPC_METHODS = {
       lang: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{2,3}$/))),
       // Top frame only: facts for the site security report.
       security: v.optional(SecurityFactsSchema),
+    }),
+    allowedFrom: ['content-script'],
+  },
+  // Top frame: session-recording services the page loaded (P8).
+  'page.recorders': {
+    params: v.strictObject({
+      ids: v.pipe(v.array(v.picklist(SESSION_RECORDER_IDS)), v.maxLength(SESSION_RECORDER_IDS.length)),
     }),
     allowedFrom: ['content-script'],
   },
@@ -476,6 +484,7 @@ export interface RpcResults {
   'cosmetic.page': FrameCosmetics | null;
   'page.report': null;
   'page.info': PageInfo;
+  'page.recorders': null;
   'perf.get': PerfReport;
   'activity.read': ActivityEntry[];
   'activity.clear': null;

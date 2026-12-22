@@ -6,6 +6,7 @@ import { type CostMeter, type Send, marksPaywall, startCosmetics } from '@noad/c
 import { detectsAntiAdblock } from './anti-adblock.ts';
 import { hasConsentBanner, pageLanguage } from './page-signals.ts';
 import { collectSecurityFacts } from './security.ts';
+import { recordersIn } from '@noad/shared-types/recorders';
 
 const begin = performance.now();
 
@@ -64,6 +65,28 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
         });
       })();
     }, REPORT_DELAY_MS);
-  if (document.readyState === 'complete') report();
-  else window.addEventListener('load', report, { once: true });
+  // Top frame: session-recording services the page loads (P8). Checked twice:
+  // recorders often load a few seconds after the page.
+  const sentRecorders = new Set<string>();
+  const checkRecorders = () => {
+    const urls = [
+      ...performance.getEntriesByType('resource').map((e) => e.name),
+      ...Array.from(document.scripts, (s) => s.src).filter((s) => s !== ''),
+    ];
+    const fresh = recordersIn(location.hostname, urls).filter((id) => !sentRecorders.has(id));
+    if (fresh.length === 0) return;
+    for (const id of fresh) sentRecorders.add(id);
+    void send('page.recorders', { ids: fresh });
+  };
+  const watchRecorders = () => {
+    if (!top || !web) return;
+    setTimeout(checkRecorders, REPORT_DELAY_MS);
+    setTimeout(checkRecorders, 15_000);
+  };
+  const onLoad = () => {
+    report();
+    watchRecorders();
+  };
+  if (document.readyState === 'complete') onLoad();
+  else window.addEventListener('load', onLoad, { once: true });
 }

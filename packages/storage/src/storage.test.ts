@@ -116,7 +116,7 @@ describe('ConfigRepository', () => {
         allowlistOnly: { enabled: false, hosts: [] },
         cnameUncloak: false,
       },
-      lists: { autoUpdate: true, disabled: [], custom: [] },
+      lists: { autoUpdate: true, disabled: ['noad-session-recorders'], custom: [] },
       profiles: { protection: [], active: null, site: [] },
       privacy: defaultPrivacySettings(),
       reader: {

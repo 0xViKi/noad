@@ -9,6 +9,7 @@
     "valibot": "^1.6.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./recorders": "./src/recorders.ts"
   }
 }

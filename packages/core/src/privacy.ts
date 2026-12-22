@@ -9,7 +9,7 @@ import {
   writeBrowserPrivacy,
   type ExtensionApi,
 } from '@noad/browser-adapters';
-import { URL_CLEANING_RULES } from '@noad/catalog';
+import { SESSION_RECORDER_RULES, URL_CLEANING_RULES } from '@noad/catalog';
 import type { ConfigRepository } from '@noad/storage';
 import type {
   BrowserPrivacyId,
@@ -157,8 +157,14 @@ export class PrivacyService {
     if (!this.#synced) await this.syncGuards(config).catch(() => undefined);
     else await this.#queue;
     const permission = await this.#permission();
+    // The list can also be turned on or off in Dashboard → Lists: the list decides.
+    const blocking = !config.lists.disabled.includes(SESSION_RECORDER_RULES.id);
+    const recorders = config.privacy.sessionRecorders;
     return {
-      guards: config.privacy,
+      guards: {
+        ...config.privacy,
+        sessionRecorders: blocking ? 'block' : recorders === 'block' ? 'warn' : recorders,
+      },
       guardStatus: this.status(),
       urlCleaning: !config.lists.disabled.includes(URL_CLEANING_RULES.id),
       permission,
@@ -174,6 +180,10 @@ export class PrivacyService {
   async update(patch: PrivacyPatch & { urlCleaning?: boolean | undefined }): Promise<PrivacyView> {
     const { urlCleaning, ...guards } = patch;
     if (urlCleaning !== undefined) await this.#d.setListEnabled(URL_CLEANING_RULES.id, urlCleaning);
+    // "Block" turns NoAd's session-recorder list on.
+    if (guards.sessionRecorders !== undefined) {
+      await this.#d.setListEnabled(SESSION_RECORDER_RULES.id, guards.sessionRecorders === 'block');
+    }
     if (Object.values(guards).some((x) => x !== undefined)) {
       await this.syncGuards(await this.#d.config.updatePrivacy(guards));
     }

@@ -4,6 +4,7 @@ import {
   ConfigV12Schema,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
+  SESSION_RECORDER_LIST_ID,
   defaultNotificationPrefs,
   defaultReaderSettings,
   isDefaultReaderSite,
@@ -121,7 +122,17 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       'Add the privacy and security additions: scam-page and clipboard guards, clean copied links, password warning on; session recorders: warn; stronger fingerprint guard, HTTPS upgrade and forgetting sites off.',
     migrate: (input) => {
       const privacy = (input['privacy'] ?? {}) as Record<string, unknown>;
-      return { ...input, schemaVersion: 12, privacy: { ...privacy, ...defaultPrivacyV12Additions() } };
+      const lists = (input['lists'] ?? {}) as { disabled?: unknown };
+      const disabled = Array.isArray(lists.disabled) ? (lists.disabled as unknown[]) : [];
+      return {
+        ...input,
+        schemaVersion: 12,
+        privacy: { ...privacy, ...defaultPrivacyV12Additions() },
+        // The session-recorder list is opt-in.
+        ...(input['lists'] !== undefined
+          ? { lists: { ...lists, disabled: [...new Set([...disabled, SESSION_RECORDER_LIST_ID])] } }
+          : {}),
+      };
     },
   },
 ];

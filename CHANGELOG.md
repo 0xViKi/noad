@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Session recorders (Hotjar, FullStory, Microsoft Clarity, LogRocket and 10 more): the popup warns
+  when a page loads one (default). Dashboard → Privacy → Session recorders: Ignore, Warn or Block.
+  Block turns on NoAd's session-recorder list in every mode (third-party, not page loads, so the
+  vendors' own sites work). EasyPrivacy, on from Medium, already blocks most of them.
 - Forget sites (Dashboard → Privacy): delete one site's cookies and stored data with "Forget now",
   or by itself 15 s after the site's last tab closes (off by default), except sites on the
   keep-list. Needs the optional `browsingData` permission (asked for with an "Allow" button).

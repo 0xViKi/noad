@@ -14,6 +14,7 @@ describe('PageReports', () => {
       paywall: true,
       firstPartyBlocks: 0,
       breakage: [],
+      recorders: [],
       contentCost: [
         { frameId: 0, url: 'https://a.test/', ms: 1.23, passes: 2 },
         { frameId: 3, url: 'https://ads.test/f', ms: 0.4, passes: 1 },
@@ -21,7 +22,23 @@ describe('PageReports', () => {
     });
     p.report(ctx(undefined, 0), { costMs: 1, passes: 1 });
     p.forgetTab(1);
-    expect(p.info(1)).toEqual({ paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] });
+    expect(p.info(1)).toEqual({
+      paywall: false,
+      contentCost: [],
+      firstPartyBlocks: 0,
+      breakage: [],
+      recorders: [],
+    });
+  });
+
+  it('keeps the session recorders the top frame reports, until the next page', () => {
+    const p = new PageReports();
+    p.recorders(ctx(1, 0), ['hotjar']);
+    p.recorders(ctx(1, 2), ['clarity']); // frames do not speak for the page
+    p.recorders(ctx(1, 0), ['hotjar', 'fullstory']);
+    expect(p.info(1).recorders).toEqual(['hotjar', 'fullstory']);
+    p.navigationStart(1, 'https://b.test/');
+    expect(p.info(1).recorders).toEqual([]);
   });
 
   it('keeps at most 50 frames per tab', () => {

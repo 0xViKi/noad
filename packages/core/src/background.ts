@@ -310,7 +310,14 @@ export function createRpcHandlers(
       };
     },
     'page.info': ({ tabId }) =>
-      deps.pages?.info(tabId) ?? { paywall: false, contentCost: [], firstPartyBlocks: 0, breakage: [] },
+      deps.pages?.info(tabId) ?? {
+        paywall: false,
+        contentCost: [],
+        firstPartyBlocks: 0,
+        breakage: [],
+        recorders: [],
+      },
+    'page.recorders': ({ ids }, ctx) => deps.pages?.recorders(ctx, ids) ?? null,
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');
       const { config: current } = await config.load();
