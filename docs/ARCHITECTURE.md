@@ -353,7 +353,7 @@ Packaging:
 
 Injection:
 
-- **User scripts.** When the user has allowed them, `UserScriptSync` (`packages/core/src/user-scripts.ts`) registers each scriptlet with the sites its rules name. The registration is the packaged file plus a dispatcher with the rules; it runs at `document_start` in the MAIN world, in every frame, and excludes paused sites. The dispatcher re-checks includes, excludes and exceptions in the page.
+- **User scripts.** When the user has allowed them, `UserScriptSync` (`packages/core/src/user-scripts.ts`) registers each scriptlet with the sites its rules name. The registration is the packaged file plus a dispatcher with the rules; it runs at `document_start` in the MAIN world, in every frame, and excludes paused sites. The dispatcher re-checks includes, excludes and exceptions in the page. Each site gets one match pattern, `*://*.d/*` (it matches `d` too; an IP address gets `*://d/*`): Chromium rebuilds its index of all the patterns on every register or update and holds page loads until it is done, so the pattern count sets that delay (48,500 patterns: 5 s; 24,000 of this kind: 1.2 s). `includeGlobs` would make updates cheap, but Chromium ignored them in testing (the scripts ran on every page), so NoAd does not use them.
 - **Commit time.** On `webNavigation.onCommitted`, the background injects the rest with two `executeScript` calls that do not wait for each other (files, then the calls). Whichever runs second performs the calls, once each. This covers entity rules, resource scriptlets, and everything when user scripts are not allowed.
 - No call runs twice: the background subtracts what the user scripts cover for that host.
 - In both paths, the registry key is removed once the calls have run.

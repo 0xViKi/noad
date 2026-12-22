@@ -163,12 +163,17 @@ function digest(text: string): string {
   return (h >>> 0).toString(36);
 }
 
-function hostPatterns(domains: Iterable<string>): string[] {
+/**
+ * One pattern per domain: `*://*.d/*` matches `d` and its subdomains (only an
+ * IP address needs `*://d/*`). Chromium rebuilds its index of every pattern on
+ * each register or update, and page loads wait for it: with the bundled lists
+ * a separate `*://d/*` for each domain made that 5 s instead of about 1.2 s.
+ */
+export function hostPatterns(domains: Iterable<string>): string[] {
   const out = new Set<string>();
   for (const d of domains) {
     if (!isPlain(d)) continue;
-    out.add(`*://${d}/*`);
-    if (!IPV4.test(d)) out.add(`*://*.${d}/*`);
+    out.add(IPV4.test(d) ? `*://${d}/*` : `*://*.${d}/*`);
   }
   return [...out];
 }

@@ -98,10 +98,20 @@ test.describe('with all-sites access and user scripts allowed', () => {
     const worker = context.serviceWorkers()[0]!;
     const ids = await worker.evaluate(async () => (await chrome.userScripts.getScripts()).map((s) => s.id));
     expect(ids.some((id) => id.startsWith('noad-') && id.endsWith('-set-constant.js'))).toBe(true);
+    // One pattern per domain: an exact `*://d/*` beside `*://*.d/*` made each update take 5 s, not 1 s.
+    const exact = await worker.evaluate(async () =>
+      (await chrome.userScripts.getScripts())
+        .flatMap((s) => s.matches ?? [])
+        .filter((m) => !m.startsWith('*://*.') && !/^\*:\/\/[\d.]+\//.test(m)),
+    );
+    expect(exact).toEqual([]);
 
     // Paused site: neither runs.
     await rpc(ui, 'protection.pauseSite', { hostname: 'scriptlet.test', paused: true });
+    const t0 = Date.now();
     await expect.poll(async () => (await load(page)).served).toBe(true);
+    // Page loads wait while Chromium re-registers the scriptlets (was about 5 s).
+    expect(Date.now() - t0).toBeLessThan(3500);
     expect((await read(page)).seen).toBe('undefined');
   });
 });

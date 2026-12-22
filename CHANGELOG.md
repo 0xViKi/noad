@@ -45,6 +45,11 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
+- Chromium, with user scripts allowed: after a pause, a mode change or a list change, the next
+  page load waited about 5 s (up to 10 s) while the browser re-registered the scriptlets. NoAd
+  wrote two match patterns per site (`*://d/*` and `*://*.d/*`); the second alone matches both.
+  With one pattern per site the wait is about 1.2 s (measured with the bundled lists, 19,248
+  sites). A likely cause of slow page loads in Aggressive mode.
 - Browsers with their own version numbers (Vivaldi 7, Opera): NoAd checked API versions against
   the browser's version, not the Chromium version, so it reported "Scriptlets at document start:
   Needs version 120 or later" in Vivaldi. It now uses the Chromium engine version.

@@ -1,7 +1,7 @@
 import { Script, createContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { wrapScriptlet } from './generate.ts';
-import { type PlanException, type PlanRule, buildUserScripts } from './user-scripts.ts';
+import { type PlanException, type PlanRule, buildUserScripts, hostPatterns } from './user-scripts.ts';
 
 const KEY = '__noad_t';
 const opts = { key: KEY, globals: { warOrigin: 'chrome-extension://x/war' }, paused: [], idPrefix: 'noad-' };
@@ -49,12 +49,8 @@ describe('user scripts', () => {
       'set-constant.js',
     ]);
     const sc = reg('set-constant.js');
-    expect(sc.matches.sort()).toEqual([
-      '*://*.example.com/*',
-      '*://*.other.org/*',
-      '*://example.com/*',
-      '*://other.org/*',
-    ]);
+    // `*.d` matches `d` too: one pattern per domain (each pattern slows every update).
+    expect(sc.matches.sort()).toEqual(['*://*.example.com/*', '*://*.other.org/*']);
     expect(sc).toMatchObject({ runAt: 'document_start', world: 'MAIN', allFrames: true });
     expect(sc.js[0]).toEqual({ file: 'scriptlets/set-constant.js' });
     // Ids follow content: a changed rule makes new ids.
@@ -101,10 +97,16 @@ describe('user scripts', () => {
     expect(built.covered('google.com', all)).toEqual(new Set());
   });
 
+  it('writes one match pattern per domain, and the exact one for an IP address', () => {
+    expect(
+      hostPatterns(['example.com', 'sub.example.com', '192.168.1.1', 'localhost', 'bad_host.com']),
+    ).toEqual(['*://*.example.com/*', '*://*.sub.example.com/*', '*://192.168.1.1/*']);
+  });
+
   it('skips paused sites, also for frames inside them', () => {
     const paused = buildUserScripts(plan, { ...opts, paused: ['example.com'] });
     const sc = paused.scripts.find((s) => s.id.endsWith('-set-constant.js'))!;
-    expect(sc.excludeMatches).toEqual(['*://example.com/*', '*://*.example.com/*']);
+    expect(sc.excludeMatches).toEqual(['*://*.example.com/*']);
     expect(runIn(sc, 'set-constant.js', 'https://other.org/', ['https://www.example.com'])).toEqual([]);
     expect(runIn(sc, 'set-constant.js', 'https://other.org/', ['https://elsewhere.net'])).toEqual([
       ['b', '2'],
@@ -141,7 +143,7 @@ describe('user scripts', () => {
     );
     expect(big.scripts.length).toBeGreaterThan(1);
     for (const s of big.scripts) expect(s.js[1]!.code!.length).toBeLessThan(64 * 1024);
-    const hits = big.scripts.filter((s) => s.matches.includes('*://site5.example5.com/*'));
+    const hits = big.scripts.filter((s) => s.matches.includes('*://*.site5.example5.com/*'));
     expect(hits).toHaveLength(1);
     expect(runIn(hits[0]!, 'set-constant.js', 'https://site5.example5.com/')).toEqual([
       ['big', '1'],
