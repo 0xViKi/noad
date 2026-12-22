@@ -82,5 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: noad-packages
-          path: artifacts/*.zip
+          path: |
+            artifacts/*.zip
+            artifacts/*.mjs
           if-no-files-found: error

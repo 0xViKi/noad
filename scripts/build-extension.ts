@@ -20,7 +20,6 @@ import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.
 import { CATALOG, trustsScriptlets } from '../packages/catalog/src/index.ts';
 import { WAR_DIR } from '../packages/scriptlets/src/catalog.ts';
 import { generate as generateScriptlets } from '../packages/scriptlets/src/generate.ts';
-import { randomBytes } from 'node:crypto';
 import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
 import { LISTS_DIR, buildRulesets } from './build-rulesets.ts';
 
@@ -77,6 +76,9 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['w3c-keyname', 'LICENSE', '@codemirror/view'],
   ['crelt', 'LICENSE', '@codemirror/view'],
   ['@marijn/find-cluster-break', 'LICENSE', '@codemirror/state'],
+  // Public-suffix data for registrable domains (filter engine, security heuristics).
+  ['tldts', 'LICENSE', '@noad/filter-engine'],
+  ['tldts-core', 'LICENSE', '@noad/filter-engine>tldts'],
 ];
 
 async function engineBuildId(): Promise<string> {
@@ -97,8 +99,11 @@ async function engineBuildId(): Promise<string> {
   return `${version}+${h.digest('hex').slice(0, 12)}`;
 }
 const buildId = await engineBuildId();
-// Property the scriptlet files register under in a page; differs per build.
-const scriptletKey = `__noad_${randomBytes(9).toString('base64url')}`;
+// Property the scriptlet files register under in a page. Derived from the
+// build id, so the same source gives the same bytes (reproducible packages).
+// A random key would not add protection: every install of a release shares
+// the key, and it is readable in the package.
+const scriptletKey = `__noad_${createHash('sha256').update(`scriptlet-key\0${buildId}`).digest('base64url').slice(0, 12)}`;
 // uBlock Origin's scriptlets and redirect resources (vendor/ublock, hash-checked).
 const scriptlets = await generateScriptlets(scriptletKey);
 
@@ -284,7 +289,10 @@ for (const target of targets) {
   await mkdir(`${outDir}/licenses`, { recursive: true });
   for (const [name, file, via] of SHIPPED_LICENSES) {
     // Found the way Node resolves it: from the package that imports it, up the tree.
-    const from = `${packageDir(name, via ? packageDir(via, `${root}apps/extension`) : `${root}apps/extension`)}/${file}`;
+    // `via` names the importing packages, outermost first, separated by ">".
+    let base = `${root}apps/extension`;
+    for (const step of via?.split('>') ?? []) base = packageDir(step, base);
+    const from = `${packageDir(name, base)}/${file}`;
     await copyFile(from, `${outDir}/licenses/${name.replace('/', '__')}.txt`);
   }
   await copyFile(`${root}vendor/ublock/LICENSE.txt`, `${outDir}/licenses/ublock-origin.txt`);
