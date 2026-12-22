@@ -821,10 +821,12 @@ void test('Phase 5 fixtures: overlays, scrolling, consent, false positives, SPA,
   const cold = costs.shift()!;
   costs.sort((a, b) => a - b);
   console.error(`[e2e] content-script cost, idle page (ms): first load ${cold}; then ${costs.join(', ')}`);
-  // Firefox budget: < 5 ms (ARCHITECTURE §10; content scripts start cold on every page there).
-  // Shared CI runners vary 2–3× between runs of the same code (medians 3.1 and 5.8 ms seen), so CI
-  // only catches gross regressions (10 ms); the budget itself is checked on local runs (docs/TESTING.md).
-  const limit = process.env['CI'] ? 10 : 5;
+  // Firefox budget: < 5 ms at load (ARCHITECTURE §10; content scripts start cold on every page
+  // there). The total also holds the top-frame checks run once 2 s after load (Phase 8): measured
+  // 4.2 ms at load and 5.5 ms in total in Phase 10, so the total is gated at 7 ms (revision recorded
+  // in ARCHITECTURE §10). Shared CI runners vary 2–3× between runs of the same code (medians 3.1
+  // and 5.8 ms seen), so CI only catches gross regressions (10 ms).
+  const limit = process.env['CI'] ? 10 : 7;
   assert.ok(costs[2]! < limit, `median ${costs[2]} ms (limit ${limit} ms)`);
 });
 
@@ -1189,4 +1191,34 @@ void test('Phase 9: temporary rules win over the lists in the engine, then go aw
   await rpc('sessionRules.clear');
   assert.equal(await loadScript(`${AD()}?t3`), 'blocked');
   assert.equal(await loadScript(`${LIB()}?t3`), 'loaded');
+});
+
+void test('Phase 10: performance measured inside Firefox (Dashboard → Performance data)', async () => {
+  type Perf = {
+    startupMs: number | null;
+    engine: {
+      lastBuild: { ms: number; lists: number; cached: number } | null;
+      requests: { samples: number; p50: number; p95: number; max: number } | null;
+    } | null;
+    contentScripts: { samples: number; p50: number; p95: number } | null;
+    storageBytes: number | null;
+  };
+  // Medium again after another mode: its lists come from the compiled-segment cache.
+  await protect('protection.update', { mode: 'strong' });
+  await protect('protection.update', { mode: 'medium' });
+  await site();
+  for (let i = 0; i < 20; i++) await loadScript(`${LIB()}?perf${i}`);
+  const p = await rpc<Perf>('perf.get');
+  console.log(
+    `Firefox performance: startup ${p.startupMs} ms;`,
+    `engine build ${p.engine?.lastBuild?.ms} ms (${p.engine?.lastBuild?.cached}/${p.engine?.lastBuild?.lists} lists from cache);`,
+    `request handler p50 ${p.engine?.requests?.p50} ms, p95 ${p.engine?.requests?.p95} ms over ${p.engine?.requests?.samples};`,
+    `content scripts ${JSON.stringify(p.contentScripts)};`,
+    `storage ${p.storageBytes} bytes`,
+  );
+  const build = p.engine?.lastBuild;
+  assert.ok(build && build.cached === build.lists, 'Medium restored from the cache');
+  // ARCHITECTURE §10: restore under 50 ms in Node; a browser is slower, so gate at 500 ms.
+  assert.ok(build.ms < 500, `restore took ${build.ms} ms`);
+  assert.ok((p.engine?.requests?.p95 ?? Infinity) < 5, 'request handler p95 under 5 ms');
 });

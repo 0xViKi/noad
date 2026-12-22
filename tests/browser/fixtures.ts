@@ -68,7 +68,12 @@ export const test = base.extend<ExtensionFixtures>({
       const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
       const page = await context.newPage();
       await page.goto(`chrome://extensions/?id=${new URL(worker.url()).host}`);
-      await page.locator('#allow-user-scripts').click();
+      // Chrome's extensions page has the id; Edge's is a Fluent switch in the row.
+      await page
+        .locator('#allow-user-scripts')
+        .or(page.locator('standard-row').filter({ hasText: 'Allow User Scripts' }).locator('fluent-switch'))
+        .first()
+        .click();
       await page.close();
     }
     await use(context);
