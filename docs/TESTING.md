@@ -6,7 +6,8 @@
 |---|---|---|---|
 | Unit | `packages/*/src/**/*.test.ts` | Vitest | yes |
 | Integration | `tests/integration` (CRX3 packer; differential vs Ghostery) | Vitest | yes |
-| Regression | `tests/regression` | Vitest | yes (none yet) |
+| Regression | `tests/regression` (index of fixed bugs in its `README.md`; browser-only bugs point to their browser test) | Vitest | yes |
+| Security | `tests/security`: message boundaries for every RPC method and sender kind, hostile lists and imports, unsafe URLs, manifest least privilege, DOM-sink scan | Vitest | yes |
 | Browser (Chromium) | `tests/browser/*.chromium.spec.ts` | Playwright | yes |
 | Browser (Firefox) | `tests/firefox/*.firefox.ts` (real Firefox over WebDriver/geckodriver) | `node --test` | yes |
 | Firefox static checks | `web-ext lint` | web-ext | yes |

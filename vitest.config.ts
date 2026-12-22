@@ -5,7 +5,7 @@ export default defineConfig({
     include: [
       'packages/*/src/**/*.test.ts',
       'apps/*/src/**/*.test.ts',
-      'tests/{integration,regression}/**/*.test.ts',
+      'tests/{integration,regression,security,performance}/**/*.test.ts',
     ],
     environment: 'node',
   },
