@@ -8,6 +8,7 @@
 import type { FrameCosmetics, ProceduralFilter } from '@noad/shared-types';
 import { select, validate, watchedAttributes } from './evaluate.ts';
 import { type CostMeter, ScrollGuard } from './overlays.ts';
+import { watchAnnoyances } from './annoyances.ts';
 
 export { select, validate, watchedAttributes } from './evaluate.ts';
 export { type CostMeter, ScrollGuard, marksPaywall } from './overlays.ts';
@@ -202,6 +203,13 @@ export async function startCosmetics(
 function start(doc: Document, send: Send, page: FrameCosmetics | null, meter: CostMeter | null): () => void {
   const top = doc.defaultView !== null && doc.defaultView === doc.defaultView.top;
   const overlays = page?.overlays === true && top;
+  // Per-site annoyance kinds (Popup → Hide): page checks once the body exists.
+  const kinds = top ? (page?.annoyances ?? []) : [];
+  if (kinds.length > 0) {
+    const go = () => watchAnnoyances(doc, kinds, meter);
+    if (doc.body) go();
+    else doc.addEventListener('DOMContentLoaded', go, { once: true });
+  }
   if (page === null || (page.procedural.length === 0 && !page.generic && !overlays)) return () => undefined;
 
   const scheduler = new Scheduler(meter);

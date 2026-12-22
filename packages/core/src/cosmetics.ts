@@ -15,7 +15,14 @@ import type {
 } from '@noad/browser-adapters';
 import { isSitePaused } from '@noad/browser-adapters';
 import { type ListSelection, DEFAULT_SELECTION, engineListIds, trustsUrlSkip } from '@noad/catalog';
-import { type CosmeticBundle, CosmeticIndex, type HtmlFilter, hideCss } from '@noad/cosmetic-engine';
+import {
+  annoyanceCss,
+  type CosmeticBundle,
+  CosmeticIndex,
+  type HtmlFilter,
+  hideCss,
+} from '@noad/cosmetic-engine';
+import type { AnnoyanceKind } from '@noad/shared-types';
 import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
 import {
   type BackendStatus,
@@ -66,6 +73,8 @@ export interface CosmeticServiceDeps {
   loadBundle(id: string): Promise<CosmeticBundle>;
   /** Property the scriptlet files register under (per build). */
   scriptletKey?: string;
+  /** Annoyance kinds the user turned on for a site (Popup → Hide). */
+  annoyances?: (host: string) => Promise<AnnoyanceKind[]>;
 }
 
 export interface CosmeticStatus {
@@ -401,7 +410,8 @@ export class CosmeticService {
     if (c === null) return null;
     const page = (await this.#indexFor(c.mode)).page(c.url, c.host);
     const token = randomToken();
-    let css = hideCss(page.hide);
+    const kinds = c.frameId === 0 ? ((await this.#deps.annoyances?.(c.host).catch(() => [])) ?? []) : [];
+    let css = hideCss(page.hide) + annoyanceCss(kinds);
     for (const [sel, decls] of page.styles) css += `${sel}{${decls}}\n`;
     if (page.procedural.length > 0) {
       css += `[${token}]{display:none!important}\n`;
@@ -416,6 +426,7 @@ export class CosmeticService {
       procedural: page.procedural,
       generic: page.generic,
       overlays: c.frameId === 0 && (mode === 'strong' || mode === 'aggressive'),
+      ...(kinds.length > 0 ? { annoyances: kinds } : {}),
     };
   }
 

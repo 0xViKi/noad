@@ -14,6 +14,7 @@ const ALL = [
   ['logger', /Logger/],
   ['lists', /Filter lists/],
   ['domains', /Blocked domains/],
+  ['hiding', /Hiding/],
   ['rules', /Rules/],
   ['sites', /Sites/],
   ['profiles', /Profiles/],

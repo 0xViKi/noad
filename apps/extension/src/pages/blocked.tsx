@@ -2,6 +2,10 @@
  * NoAd's blocked page: shown instead of a page a rule or the denylist
  * blocked. It reads only its own tab's record from the background, so a page
  * that opens this address itself shows nothing to proceed to.
+ *
+ * After 3 s the page leaves by itself: a tab with nothing to go back to (a
+ * pop-up, a pop-under, a new tab) is closed; a tab with history goes back.
+ * "Stay on this page" stops that and shows the choices.
  */
 import { useEffect, useState } from 'react';
 import type { BlockedInfo } from '@noad/shared-types';
@@ -14,6 +18,32 @@ import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Seconds before the page leaves by itself. */
+export const LEAVE_AFTER_S = 3;
+
+/**
+ * History entries of the blocked page itself: NoAd's page, plus the browser's
+ * error page for the blocked address when NoAd opened its page after it
+ * (Chromium). Going back by one would load the blocked address again and
+ * land here again.
+ */
+const ownEntries = (info: BlockedInfo | null | undefined) => (info?.afterError === true ? 2 : 1);
+
+/** True when this tab has a page from before the block to go back to. */
+const canGoBack = (info: BlockedInfo | null | undefined) => history.length > ownEntries(info);
+
+/** Goes back to the page before the block, or closes this tab when there is none. */
+async function leave(info: BlockedInfo | null | undefined): Promise<void> {
+  if (canGoBack(info)) {
+    history.go(-ownEntries(info));
+    return;
+  }
+  const tabs = (api as unknown as { tabs: { getCurrent?: () => Promise<{ id?: number } | undefined> } }).tabs;
+  const tab = await tabs.getCurrent?.().catch(() => undefined);
+  if (tab?.id !== undefined && api.tabs.remove) await api.tabs.remove(tab.id).catch(() => window.close());
+  else window.close();
+}
+
 /** The threat list that blocked the page, if it was one. */
 function threatList(info: BlockedInfo | null | undefined): string | null {
   const id = info?.reason?.listId;
@@ -25,10 +55,24 @@ function Blocked() {
   const [info, setInfo] = useState<BlockedInfo | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Seconds left before the page leaves by itself; null once the user chose to stay. */
+  const [left, setLeft] = useState<number | null>(LEAVE_AFTER_S);
 
   useEffect(() => {
     rpc.call('blocked.info').then(setInfo, (e: unknown) => setError(errorText(e)));
   }, []);
+
+  // The countdown starts once NoAd knows what it blocked (no record: nothing to leave).
+  const counting = left !== null && Boolean(info);
+  useEffect(() => {
+    if (!counting || left === null) return;
+    if (left <= 0) {
+      void leave(info);
+      return;
+    }
+    const t = setTimeout(() => setLeft((n) => (n === null ? null : n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [counting, left, info]);
 
   return (
     <main className="bg-bg text-text flex min-h-screen items-center justify-center p-6">
@@ -80,8 +124,18 @@ function Blocked() {
                 {error}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => (history.length > 1 ? history.back() : window.close())}>Go back</Button>
+            {counting && (
+              <div className="flex flex-wrap items-center gap-3" data-testid="blocked-countdown">
+                <p className="text-sm" role="status">
+                  {canGoBack(info) ? 'Going back' : 'Closing this tab'} in {Math.max(left ?? 0, 0)} s…
+                </p>
+                <Button variant="secondary" data-testid="blocked-stay" onClick={() => setLeft(null)}>
+                  Stay on this page
+                </Button>
+              </div>
+            )}
+            <div className={`flex flex-wrap gap-2 ${counting ? 'hidden' : ''}`}>
+              <Button onClick={() => void leave(info)}>{canGoBack(info) ? 'Go back' : 'Close tab'}</Button>
               {info && (
                 <Button
                   variant="secondary"

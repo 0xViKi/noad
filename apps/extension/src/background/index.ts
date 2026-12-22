@@ -58,6 +58,7 @@ import {
   type DnrVerdict,
   type SimRequest,
   type SimulationResult,
+  annoyancesFor,
   deniedSiteFor,
   resolveSitePolicies,
 } from '@noad/shared-types';
@@ -376,7 +377,12 @@ async function loadBundle(id: string): Promise<CosmeticBundle> {
   })().catch(() => undefined); // the cache is an optimisation only
   return bundle;
 }
-const cosmetics = new CosmeticService({ api, loadBundle, scriptletKey: __NOAD_SCRIPTLET_KEY__ });
+const cosmetics = new CosmeticService({
+  api,
+  loadBundle,
+  scriptletKey: __NOAD_SCRIPTLET_KEY__,
+  annoyances: async (host) => annoyancesFor((await configRepo.load()).config.hiding.annoyances, host),
+});
 
 const backend: EnforcementBackend = new WithCosmetics(
   target === 'chromium'
@@ -654,7 +660,7 @@ if (target !== 'firefox') {
       }
       lastPageMatch.delete(nav.tabId);
       if (!reason) return; // not NoAd's block (another extension), or unknown
-      if (blocked.record(nav.tabId, nav.url, reason)) {
+      if (blocked.record(nav.tabId, nav.url, reason, true)) {
         await api.tabs.update?.(nav.tabId, { url: blocked.pageUrl() });
       }
     })().catch(() => undefined);

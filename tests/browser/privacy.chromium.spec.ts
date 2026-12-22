@@ -64,6 +64,7 @@ test.describe('with all-sites access', () => {
     const page = await context.newPage();
     await page.goto(`http://${phishingHost}:${port}/login`).catch(() => undefined);
     await page.waitForURL(/blocked\.html/);
+    await page.getByTestId('blocked-stay').click(); // or the tab closes after 3 s
     await expect(page.getByTestId('blocked-host')).toHaveText(phishingHost);
     await expect(page.getByTestId('blocked-threat')).toContainText('Phishing URL Blocklist');
   });

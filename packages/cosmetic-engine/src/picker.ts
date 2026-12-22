@@ -2,8 +2,9 @@
  * Checks a filter made with the element picker before NoAd saves it to
  * "My filters". The picker UI edits free text, so the background checks it
  * again: one rule, a cosmetic hiding rule for the picked site (or a parent
- * domain), or a network blocking rule. Exceptions, scriptlets, HTML filters
- * and generic cosmetic rules (every site) are refused.
+ * domain), or a network blocking rule. Exceptions, scriptlets and HTML filters
+ * are refused; generic cosmetic rules (every site) only when the user chose
+ * "All sites" (`allowGeneric`).
  */
 import { parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
 import type { RuleOrigin } from '@noad/shared-types';
@@ -22,7 +23,11 @@ const ORIGIN: RuleOrigin = { listId: 'custom-myfilters', line: 1, layer: 'user' 
 const under = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
 /** `host` is the picked page's hostname, as the browser reports it. */
-export function checkPickerFilter(text: string, host: string): PickerFilterCheck {
+export function checkPickerFilter(
+  text: string,
+  host: string,
+  options: { allowGeneric?: boolean } = {},
+): PickerFilterCheck {
   const filter = text.trim();
   if (filter === '') return { ok: false, error: 'The filter is empty.' };
   if (/[\r\n]/.test(filter)) return { ok: false, error: 'Write one filter only.' };
@@ -41,7 +46,7 @@ export function checkPickerFilter(text: string, host: string): PickerFilterCheck
         error: 'The picker saves hiding filters only (no scriptlets, styles or HTML filters).',
       };
     }
-    if (r.domains.include.length === 0) {
+    if (r.domains.include.length === 0 && options.allowGeneric !== true) {
       return { ok: false, error: 'Name the site before ## : a filter without one hides on every site.' };
     }
     const outside = r.domains.include.find((d) => !under(host, d));

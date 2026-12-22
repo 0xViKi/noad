@@ -219,6 +219,9 @@ describe('blocked page and domain check', () => {
     expect(allowed).toEqual(['4:ads.example']);
     // Proceed is once: the record is gone.
     expect(await h['blocked.info'](undefined, page(4))).toBeNull();
+    // After the browser's error page (Chromium): going back skips both entries.
+    blocked.record(4, 'https://ads.example/y', reason, true);
+    expect(await h['blocked.info'](undefined, page(4))).toMatchObject({ afterError: true });
   });
 
   it('keeps records across a service-worker restart (storage.session)', async () => {

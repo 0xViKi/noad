@@ -42,6 +42,7 @@ test.describe('with all-sites access', () => {
         { timeout: 15_000 },
       )
       .toContain('/blocked.html');
+    await page.getByTestId('blocked-stay').click(); // or the tab closes after 3 s
     await expect(page.getByTestId('blocked-host')).toHaveText('blocked-site.test');
     await expect(page.getByTestId('blocked-url')).toHaveText(`http://blocked-site.test:${port}/path?q=1`);
     await expect(page.getByTestId('blocked-reason')).toContainText('blocked-site.test');
@@ -87,6 +88,43 @@ test.describe('with all-sites access', () => {
         { timeout: 15_000 },
       )
       .toContain('/blocked.html');
+    await page.getByTestId('blocked-stay').click();
     await expect(page.getByTestId('blocked-reason')).toContainText('Your site settings');
+  });
+
+  test('leaves by itself after 3 s: closes a new tab, goes back in a tab with history', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#sites');
+    await waitReady(ui);
+    await rpc(ui, 'sites.set', { host: 'gone.test', patch: { deny: true } });
+
+    // A tab with history: back to the page before.
+    const page = await context.newPage();
+    await page.goto(`http://start.test:${port}/`);
+    await expect(page).toHaveTitle('landed');
+    await page.goto(`http://gone.test:${port}/`).catch(() => undefined);
+    await page.waitForURL(/blocked\.html/);
+    await expect(page.getByTestId('blocked-countdown')).toContainText('Going back in');
+    await page.waitForURL(`http://start.test:${port}/`, { timeout: 6000 });
+
+    // A pop-up with nothing to go back to: closed.
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      page.evaluate((u) => void window.open(u), `http://gone.test:${port}/ad`),
+    ]);
+    await popup.waitForURL(/blocked\.html/);
+    await expect(popup.getByTestId('blocked-countdown')).toContainText('Closing this tab in');
+    await popup.waitForEvent('close', { timeout: 6000 });
+
+    // "Stay on this page" keeps it, with the choices.
+    const stay = await context.newPage();
+    await stay.goto(`http://gone.test:${port}/again`).catch(() => undefined);
+    await stay.waitForURL(/blocked\.html/);
+    await stay.getByTestId('blocked-stay').click();
+    await stay.waitForTimeout(4000);
+    expect(stay.isClosed()).toBe(false);
+    await expect(stay.getByTestId('blocked-proceed')).toBeVisible();
   });
 });

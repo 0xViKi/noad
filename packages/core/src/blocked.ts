@@ -42,10 +42,16 @@ export class BlockedPageService {
   }
 
   /** Records a blocked page in a tab. Returns false for addresses NoAd does not show. */
-  record(tabId: number, url: string, reason: BlockReason | null): boolean {
+  record(tabId: number, url: string, reason: BlockReason | null, afterError = false): boolean {
     const host = hostOf(url);
     if (host === null || tabId < 0) return false;
-    const info: BlockedInfo = { url, host, reason, time: (this.#d.now ?? Date.now)() };
+    const info: BlockedInfo = {
+      url,
+      host,
+      reason,
+      time: (this.#d.now ?? Date.now)(),
+      ...(afterError ? { afterError: true } : {}),
+    };
     this.#records.set(tabId, info);
     this.onRecord?.(info);
     void this.#d.api.storage.session?.set({ [`${SESSION_PREFIX}${tabId}`]: info }).catch(() => undefined);

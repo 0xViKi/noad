@@ -17,4 +17,10 @@ export interface BlockedInfo {
   host: string;
   reason: BlockReason | null;
   time: number;
+  /**
+   * Chromium: the browser's error page for the blocked address is in the
+   * tab's history just before NoAd's page (NoAd opened its page after the
+   * error). Going back must skip both entries.
+   */
+  afterError?: boolean;
 }
