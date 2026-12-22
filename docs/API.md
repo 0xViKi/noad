@@ -167,6 +167,9 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `urlskip.resolve` | E | — |
 | `forget.site` | E | host |
 | `page.recorders` | C | ids |
+| `password.check` | C | — |
+| `password.used` | C | — |
+| `password.clear` | E | — |
 | `myDomains.get` | E | — |
 | `myDomains.add` | E | domains, kind |
 | `myDomains.import` | E | text, kind |

@@ -209,6 +209,34 @@ function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyVi
         </Toggle>
         <Toggle
           view={view}
+          k="passwordWarning"
+          title="Password warning"
+          testId="privacy-password"
+          busy={busy}
+          update={update}
+        >
+          When you click into a password field, NoAd checks the site first. It warns when the site looks like
+          a well-known one or like a site where you used a password before, when the page is not encrypted,
+          and (gently) when you have not used a password on the site before. NoAd keeps only the names of
+          sites where you typed a password ({view.passwordSites} now), in this browser, never the passwords.{' '}
+          {view.passwordSites > 0 && (
+            <button
+              type="button"
+              className="text-cyan underline"
+              data-testid="password-sites-clear"
+              onClick={() =>
+                void rpc
+                  .call('password.clear')
+                  .then(() => rpc.call('privacy.get'))
+                  .then(onChange, (e: unknown) => setError(errorText(e)))
+              }
+            >
+              Clear the list
+            </button>
+          )}
+        </Toggle>
+        <Toggle
+          view={view}
           k="clipboardGuard"
           title="Clipboard guard"
           testId="privacy-clipboard"

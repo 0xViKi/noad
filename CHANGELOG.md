@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Password warning (on by default): when you click into a password field, NoAd warns if the site
+  looks like a known brand or like a site where you used a password before, if the page is not
+  encrypted, or (gently) if you have not used a password there before. Only the site names are
+  kept, in this browser; Dashboard → Privacy shows how many and clears them.
 - Session recorders (Hotjar, FullStory, Microsoft Clarity, LogRocket and 10 more): the popup warns
   when a page loads one (default). Dashboard → Privacy → Session recorders: Ignore, Warn or Block.
   Block turns on NoAd's session-recorder list in every mode (third-party, not page loads, so the

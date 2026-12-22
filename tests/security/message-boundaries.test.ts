@@ -48,6 +48,8 @@ const CONTENT_SCRIPT = [
   'cosmetic.page',
   'page.recorders',
   'page.report',
+  'password.check',
+  'password.used',
   'reader.savePrefs',
   'system.ping',
 ];

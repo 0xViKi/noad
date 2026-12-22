@@ -44,6 +44,7 @@ import {
   startBackground,
   UrlSkipService,
   ForgetService,
+  PasswordSites,
 } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { type Decision, registrableDomain } from '@noad/filter-engine';
@@ -417,6 +418,9 @@ const forget = new ForgetService({
 });
 forget.start();
 
+// Password-field warning (S6): site names where you used a password, local only.
+const passwords = new PasswordSites({ api, config: async () => (await configRepo.load()).config });
+
 /** A skipped tracking redirect: counted (its list's category) and logged. */
 function noteUrlSkip(tabId: number, from: string, to: string, rule: NetworkRule): void {
   let toHost: string | null = null;
@@ -758,6 +762,7 @@ startBackground({
   cosmetics,
   ...(urlSkip ? { urlSkip } : {}),
   forget,
+  passwords,
   lists: { manager: listManager, bundledInfo },
   logger,
   blocked,

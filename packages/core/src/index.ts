@@ -18,3 +18,4 @@ export * from './popups.ts';
 export * from './my-domains.ts';
 export * from './url-skip.ts';
 export * from './forget.ts';
+export * from './passwords.ts';

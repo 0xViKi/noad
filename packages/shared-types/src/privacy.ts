@@ -54,6 +54,8 @@ export interface PrivacyView {
   browser: BrowserPrivacySetting[];
   /** The optional `browsingData` permission, for "Forget a site". */
   forgetPermission: 'granted' | 'not-granted';
+  /** How many sites are on the password-warning list (sites where you used a password). */
+  passwordSites: number;
 }
 
 /** What "Forget a site" deleted. */
@@ -64,4 +66,19 @@ export interface ForgetResult {
   origins: number;
   /** The kinds of data deleted (cookies, localStorage…). */
   types: string[];
+}
+
+/** The password-field warning (S6) for the page the user is about to type a password on. */
+export interface PasswordCheck {
+  /**
+   * - `lookalike`: the site imitates a known brand or a site where you used a password.
+   * - `insecure`: the page is not encrypted (http).
+   * - `new`: you have not used a password on this site before.
+   */
+  kind: 'lookalike' | 'insecure' | 'new';
+  /** The site (registrable domain, Unicode). */
+  site: string;
+  /** What it seems to imitate (a brand name or a site), for `lookalike`. */
+  imitates: string | null;
+  insecure: boolean;
 }

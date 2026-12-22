@@ -47,7 +47,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
-import { BROWSER_PRIVACY_IDS, type ForgetResult, type PrivacyView } from './privacy.ts';
+import { BROWSER_PRIVACY_IDS, type ForgetResult, type PasswordCheck, type PrivacyView } from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
@@ -100,6 +100,12 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['content-script'],
   },
+  // Password-field warning (S6): about to type a password in this frame; the
+  // frame's own address (from the browser) is what is checked.
+  'password.check': { params: NoParams, allowedFrom: ['content-script'] },
+  // A password was typed in this frame: remember the site (name only).
+  'password.used': { params: NoParams, allowedFrom: ['content-script'] },
+  'password.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   // Top frame: session-recording services the page loaded (P8).
   'page.recorders': {
     params: v.strictObject({
@@ -485,6 +491,9 @@ export interface RpcResults {
   'page.report': null;
   'page.info': PageInfo;
   'page.recorders': null;
+  'password.check': PasswordCheck | null;
+  'password.used': null;
+  'password.clear': { cleared: true };
   'perf.get': PerfReport;
   'activity.read': ActivityEntry[];
   'activity.clear': null;

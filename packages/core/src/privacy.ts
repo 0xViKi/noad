@@ -94,6 +94,8 @@ export function guardRegistrations(config: Config): ContentScriptRegistration[] 
 export interface PrivacyDeps {
   api: ExtensionApi;
   config: ConfigRepository;
+  /** Sites on the password-warning list. */
+  passwordSites?: () => Promise<number>;
   /** Turns a list (here: URL cleaning) on or off and re-applies protection. */
   setListEnabled: (id: string, enabled: boolean) => Promise<unknown>;
 }
@@ -174,6 +176,7 @@ export class PrivacyService {
         .catch(() => false))
         ? 'granted'
         : 'not-granted',
+      passwordSites: (await this.#d.passwordSites?.().catch(() => 0)) ?? 0,
     };
   }
 

@@ -97,6 +97,8 @@ describe('rpc contract', () => {
       'system.ping',
       'cosmetic.page',
       'page.report',
+      'password.check',
+      'password.used',
       'page.recorders',
       'cosmetic.generic',
       'reader.savePrefs',

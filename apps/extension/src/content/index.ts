@@ -7,6 +7,7 @@ import { detectsAntiAdblock } from './anti-adblock.ts';
 import { hasConsentBanner, pageLanguage } from './page-signals.ts';
 import { collectSecurityFacts } from './security.ts';
 import { recordersIn } from '@noad/shared-types/recorders';
+import { watchPasswordFields } from './password-warning.ts';
 
 const begin = performance.now();
 
@@ -33,6 +34,8 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
   const meter: CostMeter = { ms: 0, passes: 0 };
   const top = window === window.top;
   void startCosmetics(document, send, meter);
+  // Password-field warning (S6): checks only when a password field gets focus.
+  if (location.protocol === 'https:' || location.protocol === 'http:') watchPasswordFields(document, send);
   meter.ms += performance.now() - begin;
 
   const web = location.protocol === 'https:' || location.protocol === 'http:';

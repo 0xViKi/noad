@@ -12,6 +12,7 @@ import { registrableDomain } from '@noad/filter-engine';
 import { PopupGuard } from './popups.ts';
 import type { UrlSkipService } from './url-skip.ts';
 import type { ForgetService } from './forget.ts';
+import type { PasswordSites } from './passwords.ts';
 import { parseDomainText } from './my-domains.ts';
 import {
   browserStorageArea,
@@ -62,6 +63,8 @@ export interface BackgroundDeps {
   stats: StatsRecorder;
   /** Cosmetic filtering; without it content scripts get nothing. */
   cosmetics?: CosmeticService;
+  /** Password-field warning (S6). */
+  passwords?: PasswordSites;
   /** Forget a site: delete its cookies and stored data. */
   forget?: ForgetService;
   /** Chromium: answers NoAd's skip page (`$urlskip`). */
@@ -223,6 +226,15 @@ export function createRpcHandlers(
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
+    'password.check': (_p, ctx) => deps.passwords?.check(ctx.url) ?? null,
+    'password.used': async (_p, ctx) => {
+      await deps.passwords?.used(ctx.url);
+      return null;
+    },
+    'password.clear': async () => {
+      await deps.passwords?.clear();
+      return { cleared: true as const };
+    },
     'forget.site': ({ host }) => {
       if (!deps.forget) throw new Error('Forgetting sites is not available.');
       return deps.forget.forget(host);
@@ -556,9 +568,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   if (lists) protection.selection = (config) => lists.selection(config);
   const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
+  const passwords = deps.passwords;
   const privacy = new PrivacyService({
     api: deps.api,
     config: deps.config,
+    ...(passwords ? { passwordSites: () => passwords.count() } : {}),
     setListEnabled: async (id, enabled) => {
       if (lists) return lists.setEnabled(id, enabled);
       await deps.config.updateLists((l) => ({
