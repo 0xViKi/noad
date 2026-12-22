@@ -1,5 +1,5 @@
 export * from './engine.ts';
-export { domainKeyList, isThirdParty, registrableDomain } from './domains.ts';
+export { domainKeyList, isThirdParty, publicSuffix, registrableDomain } from './domains.ts';
 export { compilePattern, patternTokens, urlTokens } from './pattern.ts';
 export {
   compileSegment,

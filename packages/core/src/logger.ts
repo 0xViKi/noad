@@ -18,7 +18,7 @@ import { type ExtensionApi, SITE_SETTINGS_LIST } from '@noad/browser-adapters';
 import type { Decision } from '@noad/filter-engine';
 import { registrableDomain } from '@noad/filter-engine';
 import { parseCosmeticFilter, parseNetworkFilter } from '@noad/rule-parser';
-import type { LogEntry, LogOutcome, LogRule } from '@noad/shared-types';
+import type { LogEntry, LogOutcome, LogRule, NetworkRule } from '@noad/shared-types';
 
 export { describeDnrRule } from '@noad/rule-compiler';
 
@@ -201,6 +201,23 @@ export class RequestLogger {
     if (decision.decidedBy) e.rule = ruleOf(decision.decidedBy);
     e.attribution = 'observed';
     e.note = `CNAME: ${hostOf(d.url) ?? d.url} → ${cname}`;
+    this.#touch(e);
+  }
+
+  #popups = 0;
+
+  /** A `$popup` filter closed a new tab that a page in `tabId` opened. */
+  popupBlocked(tabId: number, url: string, rule: NetworkRule, openerUrl: string): void {
+    const e = this.#entry(
+      { requestId: `popup-${++this.#popups}`, url, type: 'popup', tabId },
+      hostOf(openerUrl),
+    );
+    if (!e) return;
+    e.outcome = 'blocked';
+    // The rule comes from the list's cosmetic bundle, which keeps no line numbers.
+    e.rule = { text: rule.raw, listId: rule.origin.listId, line: null, exception: false };
+    e.attribution = 'observed';
+    e.note = 'Pop-up closed';
     this.#touch(e);
   }
 

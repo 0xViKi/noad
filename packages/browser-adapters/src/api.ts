@@ -81,6 +81,8 @@ export interface ExtensionApi {
     reload?(tabId: number): Promise<void>;
     get?(tabId: number): Promise<{ id?: number; url?: string }>;
     update?(tabId: number, props: { url: string }): Promise<unknown>;
+    /** Closes a tab (blocked pop-ups). Needs no permission. */
+    remove?(tabId: number): Promise<void>;
   };
   /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
   webNavigation?: {
@@ -92,6 +94,12 @@ export interface ExtensionApi {
     onErrorOccurred?: EventLike<
       (details: { tabId: number; frameId: number; url: string; error: string }) => void
     >;
+    /** A page opened a new tab or window (pop-up blocking). */
+    onCreatedNavigationTarget?: EventLike<
+      (details: { sourceTabId: number; sourceFrameId: number; tabId: number; url: string }) => void
+    >;
+    /** A frame's address; needs no site access (unlike `tabs.get`). */
+    getFrame?(details: { tabId: number; frameId: number }): Promise<{ url: string } | null>;
   };
   /** Keyboard shortcuts declared in the manifest (`commands`). */
   commands?: {

@@ -525,6 +525,55 @@ describe('list management (background)', () => {
     );
   });
 
+  it('blocked domains: add by kind, move, remove, import; one NoAd list per kind', async () => {
+    type View = { domains: { domain: string; kind: string }[]; max: number };
+    type Change = { view: View; refused: { input: string; reason: string }[] };
+    const h = harness({});
+    await h.call('lists.get');
+    expect(await h.call('myDomains.get')).toEqual({ domains: [], max: 10_000 });
+
+    const a = (await h.call('myDomains.add', {
+      domains: ['https://Ads.Example.com/x?y', 'co.uk', 'not a domain'],
+      kind: 'ads',
+    })) as Change;
+    expect(a.view.domains).toEqual([{ domain: 'ads.example.com', kind: 'ads' }]);
+    expect(a.refused.map((r) => r.input)).toEqual(['co.uk', 'not a domain']);
+    const ids = () =>
+      h
+        .call('lists.get')
+        .then((o) => (o as Overview).lists.filter((r) => r.id.startsWith('custom-mydomain')));
+    expect((await ids()).map((r) => r.id)).toEqual(['custom-mydomainads']);
+
+    // Adding as another kind moves it; the emptied list goes.
+    const m = (await h.call('myDomains.add', { domains: ['ads.example.com'], kind: 'malware' })) as Change;
+    expect(m.view.domains).toEqual([{ domain: 'ads.example.com', kind: 'malware' }]);
+    expect((await ids()).map((r) => r.id)).toEqual(['custom-mydomainmal']);
+
+    const i = (await h.call('myDomains.import', {
+      text: '! comment\n0.0.0.0 t1.example t2.example\n||t3.example^\n# x\nbad_name\n',
+      kind: 'privacy',
+    })) as Change;
+    expect(i.view.domains.map((d) => `${d.kind}:${d.domain}`)).toEqual([
+      'malware:ads.example.com',
+      'privacy:t1.example',
+      'privacy:t2.example',
+      'privacy:t3.example',
+    ]);
+    expect(i.refused.map((r) => r.input)).toEqual(['bad_name']);
+
+    const r = (await h.call('myDomains.remove', { domain: 'ads.example.com' })) as Change;
+    expect(r.view.domains).toHaveLength(3);
+    expect((await ids()).map((x) => x.id)).toEqual(['custom-mydomainprv']);
+    // Only NoAd's own pages.
+    await expect(
+      h.call(
+        'myDomains.add',
+        { domains: ['x.example'], kind: 'ads' },
+        { id: 'x', url: 'https://evil.example/', tab: { id: 1 } },
+      ),
+    ).rejects.toThrow();
+  });
+
   it('serves the request logger and saves logger rules to My filters', async () => {
     const h = harness({});
     await h.call('lists.get');

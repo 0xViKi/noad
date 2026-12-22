@@ -20,11 +20,17 @@ export const RESOURCE_TYPES = [
   'websocket',
   'webtransport',
   'other',
+  // Not a request: a new tab or window opened by a page (`$popup`). Matched
+  // against the address the new tab loads, from the page that opened it.
+  'popup',
 ] as const;
 export type ResourceType = (typeof RESOURCE_TYPES)[number];
 
 export const typeBit = (t: ResourceType): number => 1 << RESOURCE_TYPES.indexOf(t);
-export const ALL_TYPES_MASK = (1 << RESOURCE_TYPES.length) - 1;
+/** A rule for pop-ups (`$popup`). Never part of a request's type. */
+export const POPUP_TYPE_MASK = typeBit('popup');
+/** Every request type (`popup` is not a request, so it is left out, as in uBO). */
+export const ALL_TYPES_MASK = ((1 << RESOURCE_TYPES.length) - 1) & ~POPUP_TYPE_MASK;
 /** Types a rule without an explicit type option applies to: everything but top-level documents. */
 export const DEFAULT_TYPES_MASK = ALL_TYPES_MASK & ~typeBit('document');
 

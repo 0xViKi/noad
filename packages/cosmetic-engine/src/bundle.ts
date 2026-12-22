@@ -9,7 +9,7 @@
  * (`cosmetics/<id>.json`) and for downloaded versions in the background.
  */
 import { parseScriptlet } from '@noad/scriptlets';
-import type { CosmeticRule, NetworkRule } from '@noad/shared-types';
+import { type CosmeticRule, type NetworkRule, POPUP_TYPE_MASK } from '@noad/shared-types';
 import { isSafeDeclarations, isSafeSelector, lowGenericKey } from './css.ts';
 import {
   type ProceduralFilter,
@@ -19,7 +19,7 @@ import {
   parseProcedural,
 } from './procedural.ts';
 
-export const BUNDLE_FORMAT = 2;
+export const BUNDLE_FORMAT = 3;
 
 export type EntryKind = 'hide' | 'style' | 'procedural' | 'scriptlet' | 'html';
 
@@ -50,6 +50,13 @@ export interface CosmeticBundle {
   entries: CosmeticEntry[];
   /** Raw text of network exceptions that turn cosmetic filtering off on matching pages. */
   exemptions: string[];
+  /**
+   * Raw text of the list's `$popup` filters (and their exceptions and
+   * `$badfilter`s). The background closes a new tab whose address they match.
+   * Here rather than in the network rules so every build has them: Chromium
+   * Standard runs no engine of its own.
+   */
+  popups: string[];
   dropped: Record<string, number>;
 }
 
@@ -99,6 +106,7 @@ export function compileBundle(
     genericExceptions: [],
     entries: [],
     exemptions: [],
+    popups: [],
     dropped: {},
   };
   const drop = (reason: string): void => {
@@ -216,6 +224,7 @@ export function compileBundle(
     if (rule.exception && (rule.cosmeticExemption !== undefined || rule.document === true)) {
       bundle.exemptions.push(rule.raw);
     }
+    if ((rule.types & POPUP_TYPE_MASK) !== 0) bundle.popups.push(rule.raw);
   }
   return bundle;
 }
@@ -293,6 +302,7 @@ export function isBundle(x: unknown): x is CosmeticBundle {
     Array.isArray(b.high) &&
     Array.isArray(b.genericExceptions) &&
     Array.isArray(b.entries) &&
-    Array.isArray(b.exemptions)
+    Array.isArray(b.exemptions) &&
+    Array.isArray(b.popups)
   );
 }

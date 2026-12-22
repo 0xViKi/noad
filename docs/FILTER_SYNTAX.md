@@ -75,9 +75,13 @@ Rules without a type option apply to every type except top-level documents, exce
 
 ### Recognised but not supported (rule dropped, NOAD-P002)
 
-`popup`, `popunder`, `webrtc`, `inline-script`, `inline-font` (negated forms are accepted and ignored), `genericblock`, `header`, `permissions`, `replace`, `urltransform`, `uritransform`, `urlskip`, `cookie`, `jsonprune`, `hls`, `stealth`, `content`, `extension`, `jsinject`, `network`, `app`, `urlblock`, `cname`, `ipaddress`, `sitekey`, `referrerpolicy`, `removeheader`, regex values in `domain=`/`to=`.
+`popunder`, `webrtc`, `inline-script`, `inline-font` (negated forms are accepted and ignored), `genericblock`, `header`, `permissions`, `replace`, `urltransform`, `uritransform`, `urlskip`, `cookie`, `jsonprune`, `hls`, `stealth`, `content`, `extension`, `jsinject`, `network`, `app`, `urlblock`, `cname`, `ipaddress`, `sitekey`, `referrerpolicy`, `removeheader`, regex values in `domain=`/`to=`.
 
-Popup blocking (`$popup`) is planned: it accounts for most drops in EasyList (about 2,770 rules).
+`$popup` is supported (since the pop-up blocking change): a new tab or window that a page opens
+to a matching address is closed, on every build (Chromium Standard too: the rules travel with the
+list's cosmetic bundle, not as DNR rules). The opener is the initiator, so `$domain=`, `$3p` and
+`$1p` work. `$all` includes `popup`, as in uBlock Origin. `$popunder` (closing the opener's tab
+instead) is not supported. The parse statistics below were measured before `$popup` support.
 
 Any other option: NOAD-P001.
 

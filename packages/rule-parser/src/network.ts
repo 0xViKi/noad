@@ -10,6 +10,7 @@
 import {
   ALL_TYPES_MASK,
   DEFAULT_TYPES_MASK,
+  POPUP_TYPE_MASK,
   typeBit,
   type DomainList,
   type NetworkPattern,
@@ -43,11 +44,12 @@ const TYPE_OPTIONS = new Map<string, ResourceType>(
     other: 'other',
     document: 'document',
     doc: 'document',
+    popup: 'popup',
   } satisfies Record<string, ResourceType>),
 );
 
 /** Types we cannot express: a positive use drops the rule, a negated one is harmless. */
-const UNSUPPORTED_TYPES = new Set(['popup', 'popunder', 'webrtc', 'inline-script', 'inline-font']);
+const UNSUPPORTED_TYPES = new Set(['popunder', 'webrtc', 'inline-script', 'inline-font']);
 
 /** Recognised options NoAd does not implement (yet). The rule is dropped with NOAD-P002. */
 const UNSUPPORTED_OPTIONS = new Set([
@@ -284,7 +286,7 @@ function applyOptions(optionText: string, exception: boolean, draft: Draft, note
         break;
       case 'all':
         if (negated) return note('NOAD-P003', '$~all');
-        draft.includeTypes |= ALL_TYPES_MASK;
+        draft.includeTypes |= ALL_TYPES_MASK | POPUP_TYPE_MASK;
         break;
       case 'important':
         draft.important = true;

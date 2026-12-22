@@ -14,6 +14,7 @@ const SECTIONS = [
   'privacy',
   'logger',
   'lists',
+  'domains',
   'rules',
   'sites',
   'profiles',

@@ -429,6 +429,12 @@ const SECTIONS = [
     advanced: false,
     Page: section(() => import('./lists.tsx'), 'ListsPage'),
   },
+  {
+    id: 'domains',
+    label: 'Blocked domains',
+    advanced: false,
+    Page: section(() => import('./domains.tsx'), 'DomainsPage'),
+  },
   { id: 'rules', label: 'Rules', advanced: true, Page: section(() => import('./rules.tsx'), 'RulesPage') },
   { id: 'sites', label: 'Sites', advanced: false, Page: section(() => import('./sites.tsx'), 'SitesPage') },
   {

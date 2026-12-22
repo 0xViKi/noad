@@ -30,13 +30,14 @@ Run it:
 
 | Lists | Requests | Agreement | Disagreements |
 |---|---:|---:|---:|
-| EasyList + EasyPrivacy | 110,725 | 99.995% | 5 (all `$rewrite`) |
-| All 11 bundled lists | 213,114 | 99.987% | 27 (17 where NoAd blocks, 10 where Ghostery blocks) |
+| EasyList + EasyPrivacy | 110,733 | 99.990% | 11 (5 `$rewrite`, 6 `$popup` with other types) |
+| All 11 bundled lists | 213,171 | 99.964% | 76 (64 where NoAd blocks, 12 where Ghostery blocks) |
 
-All 27 disagreements are explained:
+All 76 disagreements are explained:
 
 | Cause | Count | Which engine follows uBlock Origin |
 |---|---:|---|
+| `$popup` together with other types (`$popup,doc`) | 49 | NoAd. Ghostery drops these rules and exceptions; uBO applies every type named, and NoAd now does too (it used to drop them). |
 | `$reason=` | 8 | NoAd. Ghostery drops these rules (badware and phishing sites). |
 | `$badfilter` | 7 | NoAd. Ghostery merges similar filters (shown joined by `<+>`) and the merged filter ignores the `$badfilter` from another list. |
 | `$rewrite=abp-resource` | 5 | NoAd treats it as a redirect. Ghostery does not support it. |

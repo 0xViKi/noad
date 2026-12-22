@@ -2,11 +2,15 @@ import { SessionRules } from './session-rules.ts';
 import type { PageReports } from './page-reports.ts';
 import {
   type BuildTarget,
+  MAX_MY_DOMAINS,
   type ProtectionState,
   resolveSitePolicies,
   topConfidence,
 } from '@noad/shared-types';
-import { COOKIE_LIST, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
+import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
+import { registrableDomain } from '@noad/filter-engine';
+import { PopupGuard } from './popups.ts';
+import { parseDomainText } from './my-domains.ts';
 import {
   browserStorageArea,
   getHostAccess,
@@ -445,6 +449,18 @@ export function createRpcHandlers(
       if (!check.ok) throw new Error(check.error);
       return { filters: await L().addMyFilter(check.filter) };
     },
+    'myDomains.get': () => L().myDomains(),
+    'myDomains.add': ({ domains, kind }) => L().addMyDomains(domains, kind),
+    'myDomains.import': ({ text, kind }) => {
+      const { domains, refused } = parseDomainText(text, MAX_MY_DOMAINS);
+      return L()
+        .addMyDomains(domains, kind)
+        .then((r) => ({
+          view: r.view,
+          refused: [...refused.map((input) => ({ input, reason: 'Not a domain.' })), ...r.refused],
+        }));
+    },
+    'myDomains.remove': ({ domain }) => L().removeMyDomain(domain),
     'myFilters.add': async ({ filter }) => {
       const check = checkLoggerFilter(filter);
       if (!check.ok) throw new Error(check.error);
@@ -641,6 +657,23 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       void cosmetics.onCommitted(nav).catch(() => undefined); // a closed or restricted frame
     });
     deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
+    // Pop-ups: `$popup` filters close the new tab (every build; the rules ride in the cosmetic bundles).
+    new PopupGuard({
+      api: deps.api,
+      popupRule: (url, opener) => cosmetics.popupRule(url, opener),
+      tabUrl: (tabId) => cosmetics.tabUrl(tabId),
+      onBlocked: (b) => {
+        const listId = b.rule.origin.listId;
+        deps.stats.record({
+          tabId: b.openerTabId,
+          category: blockCategory(listId),
+          domain: domainOf(b.url),
+          list: listId,
+          site: domainOf(b.openerUrl),
+        });
+        deps.logger?.popupBlocked(b.openerTabId, b.url, b.rule, b.openerUrl);
+      },
+    }).start();
   }
   // Request logger: observe-only listeners now, or once the optional permission is granted.
   const logger = deps.logger;
@@ -669,4 +702,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   // Enforce stored settings now (also migrates and warms the config).
   void protection.sync().catch(() => undefined);
   return protection;
+}
+
+/** Registrable domain of a web address, or null. */
+function domainOf(url: string): string | null {
+  try {
+    const host = new URL(url).hostname;
+    return host === '' ? null : registrableDomain(host);
+  } catch {
+    return null;
+  }
 }

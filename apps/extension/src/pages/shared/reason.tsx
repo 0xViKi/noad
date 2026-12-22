@@ -1,7 +1,11 @@
-import { CATALOG } from '@noad/catalog';
+import { CATALOG, GENERATED_LISTS, MY_DOMAIN_LISTS } from '@noad/catalog';
 import type { BlockReason } from '@noad/shared-types';
 
-const TITLES = new Map(CATALOG.map((e) => [e.id, e.title]));
+const TITLES = new Map([
+  ...CATALOG.map((e) => [e.id, e.title] as const),
+  ...GENERATED_LISTS.map((g) => [g.id, g.title] as const),
+  ...Object.values(MY_DOMAIN_LISTS).map((l) => [l.id, l.title] as const),
+]);
 
 /** A list's title for people: catalogue title, "My filters", "Custom list", or the id. */
 export function listTitle(id: string | null): string | null {

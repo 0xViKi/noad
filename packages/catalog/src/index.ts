@@ -7,6 +7,7 @@
  */
 import { MODES, type ProtectionMode } from '../../shared-types/src/config.ts';
 import type { BlockCategory } from '../../shared-types/src/stats.ts';
+import { DOMAIN_KINDS, type DomainKind } from '../../shared-types/src/my-domains.ts';
 
 export type ListCategory = 'ads' | 'privacy' | 'annoyances' | 'security' | 'hosts' | 'unbreak';
 
@@ -277,8 +278,28 @@ export const URL_CLEANING_RULES: GeneratedList = {
   text: TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join(''),
 };
 
+/**
+ * Domains the bundled lists miss, found in use. Each entry says where it was
+ * seen. A domain leaves this list once the upstream lists cover it.
+ */
+export const NOAD_EXTRA_DOMAINS: readonly { domain: string; why: string }[] = [
+  {
+    domain: 'clickadu.tech',
+    why: 'Clickadu ad network (video banners, tracking pixels, pop-ups); seen 2026-12. The lists block clickadu.com, .io and .net only.',
+  },
+];
+
+/** NoAd's own additions: every request to the domain, opening it, and pop-ups to it. */
+export const NOAD_EXTRAS: GeneratedList = {
+  id: 'noad-extras',
+  title: 'NoAd – extra ad domains',
+  category: 'ads',
+  minMode: 'light',
+  text: NOAD_EXTRA_DOMAINS.map(({ domain, why }) => `! ${why}\n||${domain}^\n||${domain}^$popup\n`).join(''),
+};
+
 /** Built-in lists, in load order. */
-export const GENERATED_LISTS: readonly GeneratedList[] = [URL_CLEANING_RULES, AGGRESSIVE_RULES];
+export const GENERATED_LISTS: readonly GeneratedList[] = [URL_CLEANING_RULES, NOAD_EXTRAS, AGGRESSIVE_RULES];
 
 export function generatedList(id: string): GeneratedList | undefined {
   return GENERATED_LISTS.find((g) => g.id === id);
@@ -373,9 +394,36 @@ export function listCategory(listId: string): ListCategory | undefined {
   return CATEGORY_BY_LIST.get(listId);
 }
 
+/**
+ * The user's blocked domains: one NoAd-managed custom list per kind, so a
+ * block counts in the kind's statistics category and the logger names it.
+ */
+export const MY_DOMAIN_LISTS: Readonly<
+  Record<DomainKind, { id: string; title: string; category: ListCategory }>
+> = {
+  ads: { id: 'custom-mydomainads', title: 'My blocked domains – ads', category: 'ads' },
+  privacy: { id: 'custom-mydomainprv', title: 'My blocked domains – privacy', category: 'privacy' },
+  malware: { id: 'custom-mydomainmal', title: 'My blocked domains – malware', category: 'security' },
+};
+
+/** The kind of a "My blocked domains" list id, or undefined for any other list. */
+export function myDomainKind(listId: string): DomainKind | undefined {
+  return DOMAIN_KINDS.find((k) => MY_DOMAIN_LISTS[k].id === listId);
+}
+
+/**
+ * The rules for a blocked domain (and its subdomains). Ads and privacy: every
+ * request from any site, and pop-ups to it. Malware: opening it too, which
+ * shows NoAd's blocked page.
+ */
+export function myDomainRules(domain: string, kind: DomainKind): string[] {
+  return kind === 'malware' ? [`||${domain}^$all`] : [`||${domain}^$~document`, `||${domain}^$popup`];
+}
+
 /** Which statistics bucket a block decided by a rule from `listId` counts in. */
 export function blockCategory(listId: string): BlockCategory {
-  const category = CATEGORY_BY_LIST.get(listId);
+  const kind = myDomainKind(listId);
+  const category = kind === undefined ? CATEGORY_BY_LIST.get(listId) : MY_DOMAIN_LISTS[kind].category;
   if (category === 'ads') return 'ads';
   if (category === 'privacy') return 'trackers';
   if (category === 'security') return 'threats';
