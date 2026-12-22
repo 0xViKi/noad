@@ -209,65 +209,8 @@ export const AGGRESSIVE_RULES: GeneratedList = {
   text: '*$script,third-party\n*$subdocument,third-party\n',
 };
 
-/**
- * Tracking parameters NoAd removes from page and frame addresses. Only names
- * no site needs to work: campaign tags (`utm_*`) and click identifiers.
- * uBO's privacy list removes more (gclid, fbclid, msclkid…). Exact names
- * only, because Chromium cannot remove parameters by pattern.
- */
-export const TRACKING_PARAMS: readonly string[] = [
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_term',
-  'utm_content',
-  'utm_id',
-  'utm_name',
-  'utm_cid',
-  'utm_reader',
-  'utm_referrer',
-  'utm_social',
-  'utm_social-type',
-  'utm_brand',
-  'utm_place',
-  'utm_pubreferrer',
-  'utm_swu',
-  'utm_viz_id',
-  'utm_source_platform',
-  'utm_creative_format',
-  'utm_marketing_tactic',
-  'gclid',
-  'gbraid',
-  'wbraid',
-  'dclid',
-  'fbclid',
-  'msclkid',
-  'ttclid',
-  'twclid',
-  'li_fat_id',
-  'igshid',
-  'igsh',
-  'mc_cid',
-  'mc_eid',
-  'mkt_tok',
-  '_hsenc',
-  '_hsmi',
-  '__hssc',
-  '__hstc',
-  '__hsfp',
-  'yclid',
-  'ysclid',
-  'epik',
-  'ref_src',
-  's_kwcid',
-  '_branch_match_id',
-  'oly_enc_id',
-  'oly_anon_id',
-  'vero_id',
-  'vero_conv',
-  'rb_clickid',
-  'wickedid',
-];
+export { TRACKING_PARAMS } from './tracking-params.ts';
+import { TRACKING_PARAMS } from './tracking-params.ts';
 
 /** URL cleaning: removes TRACKING_PARAMS from page and frame addresses (`$removeparam`). */
 /** Link wrappers that record your click before sending you on (`$urlskip`, as in uBO Privacy). */

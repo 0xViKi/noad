@@ -37,6 +37,13 @@ const GUARDS = [
   },
   { id: 'scam', file: 'guards/scam.js', on: (c: Config) => c.privacy.scamGuard },
   { id: 'clipboard', file: 'guards/clipboard.js', on: (c: Config) => c.privacy.clipboardGuard },
+  // NoAd's own script world: the page cannot see or undo it.
+  {
+    id: 'copylinks',
+    file: 'guards/copylinks.js',
+    on: (c: Config) => c.privacy.cleanCopiedLinks,
+    world: 'ISOLATED',
+  },
 ] as const;
 
 export interface ContentScriptRegistration {
@@ -46,7 +53,7 @@ export interface ContentScriptRegistration {
   excludeMatches?: string[];
   allFrames: boolean;
   runAt: 'document_start';
-  world: 'MAIN';
+  world: 'MAIN' | 'ISOLATED';
   persistAcrossSessions: boolean;
 }
 
@@ -79,7 +86,7 @@ export function guardRegistrations(config: Config): ContentScriptRegistration[] 
     ...(exclude.length > 0 ? { excludeMatches: exclude } : {}),
     allFrames: true,
     runAt: 'document_start',
-    world: 'MAIN',
+    world: 'world' in g ? g.world : 'MAIN',
     persistAcrossSessions: true,
   }));
 }
@@ -97,6 +104,8 @@ export class PrivacyService {
   #status: GuardStatus = { state: 'off', error: null };
   /** What is registered now (JSON), so unchanged settings cost nothing. */
   #registered: string | null = null;
+  /** A sync has finished at least once. */
+  #synced = false;
 
   constructor(deps: PrivacyDeps) {
     this.#d = deps;
@@ -121,6 +130,7 @@ export class PrivacyService {
         this.#status = { state: 'needs-access', error: null };
         wanted = [];
       }
+      this.#synced = true;
       if (!reg) return;
       const key = JSON.stringify(wanted);
       if (key === this.#registered) return;
@@ -143,6 +153,9 @@ export class PrivacyService {
 
   async view(): Promise<PrivacyView> {
     const { config } = await this.#d.config.load();
+    // Right after start, the first registration may not have run yet.
+    if (!this.#synced) await this.syncGuards(config).catch(() => undefined);
+    else await this.#queue;
     const permission = await this.#permission();
     return {
       guards: config.privacy,

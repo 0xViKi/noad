@@ -50,8 +50,10 @@ describe('page guards', () => {
     expect(guardRegistrations(c).map((r) => r.id)).toEqual([
       `${GUARD_PREFIX}scam`,
       `${GUARD_PREFIX}clipboard`,
+      `${GUARD_PREFIX}copylinks`,
     ]);
-    c.privacy = { ...c.privacy, scamGuard: false, clipboardGuard: false };
+    expect(guardRegistrations(c).at(-1)?.world).toBe('ISOLATED');
+    c.privacy = { ...c.privacy, scamGuard: false, clipboardGuard: false, cleanCopiedLinks: false };
     expect(guardRegistrations(c)).toEqual([]);
     // The stronger fingerprint guard needs the basic one.
     c.privacy = { ...c.privacy, fingerprintStrong: true };
@@ -72,7 +74,12 @@ describe('page guards', () => {
 
   it('keeps registrations in step with the settings, and leaves other scripts alone', async () => {
     const h = harness();
-    let view = await h.service.update({ fingerprintGuard: true, scamGuard: false, clipboardGuard: false });
+    let view = await h.service.update({
+      fingerprintGuard: true,
+      scamGuard: false,
+      clipboardGuard: false,
+      cleanCopiedLinks: false,
+    });
     expect(view.guardStatus).toEqual({ state: 'active', error: null });
     expect(h.registered().map((r) => r.id)).toEqual(['other-script', `${GUARD_PREFIX}fingerprint`]);
     // Same settings again: nothing re-registered.

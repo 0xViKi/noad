@@ -184,6 +184,29 @@ test.describe('page guards and browser settings', () => {
     expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(btc);
   });
 
+  test('clean copied links (on by default)', async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('dashboard.html#privacy');
+    await waitReady(ui);
+    await expect(ui.getByTestId('privacy-guard-status')).toBeVisible();
+    const page = await context.newPage();
+    await page.goto(`http://guard.test:${port}/copy`);
+    const link = 'https://shop.example/item?id=7&utm_source=news&fbclid=abc&color=red';
+    await page.evaluate((text) => {
+      document.body.innerHTML = `<p id="l">${text.replace(/&/g, '&amp;')}</p>`;
+      document.addEventListener('copy', (e) => {
+        (window as unknown as { copied?: string }).copied = e.clipboardData!.getData('text/plain');
+      });
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById('l')!);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+    }, link);
+    await page.keyboard.press('Control+C');
+    expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(
+      'https://shop.example/item?id=7&color=red',
+    );
+  });
+
   test("shows and changes the browser's own privacy settings", async ({ openExtensionPage }) => {
     const ui = await openExtensionPage('dashboard.html#privacy');
     await waitReady(ui);
