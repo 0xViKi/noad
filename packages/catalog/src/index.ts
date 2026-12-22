@@ -352,8 +352,15 @@ export function trustsScriptlets(id: string): boolean {
   return id.startsWith('ubo-') && isCatalogList(id);
 }
 
+const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
+
+/** The catalogue entry with this id. */
+export function catalogEntry(id: string): CatalogEntry | undefined {
+  return BY_ID.get(id);
+}
+
 export function isCatalogList(id: string): boolean {
-  return CATALOG.some((e) => e.id === id);
+  return BY_ID.has(id);
 }
 
 const CATEGORY_BY_LIST = new Map<string, ListCategory>([

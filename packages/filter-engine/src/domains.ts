@@ -21,7 +21,7 @@ export function registrableDomain(hostname: string): string {
   return cached(domainCache, hostname, () => getDomain(hostname, { allowPrivateDomains: true }) ?? hostname);
 }
 
-export function publicSuffix(hostname: string): string {
+function publicSuffix(hostname: string): string {
   return cached(suffixCache, hostname, () => getPublicSuffix(hostname, { allowPrivateDomains: true }) ?? '');
 }
 
@@ -44,7 +44,7 @@ export function* hostnameSuffixes(hostname: string): Generator<string> {
  * Keys a hostname can be listed under: itself, its parents, and entity forms
  * (`example.*` for `www.example.co.uk`). Most specific first.
  */
-export function* domainKeys(hostname: string): Generator<string> {
+function* domainKeys(hostname: string): Generator<string> {
   const ps = publicSuffix(hostname);
   for (const s of hostnameSuffixes(hostname)) {
     yield s;

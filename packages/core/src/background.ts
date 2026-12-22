@@ -6,7 +6,7 @@ import {
   resolveSitePolicies,
   topConfidence,
 } from '@noad/shared-types';
-import { CATALOG, COOKIE_LIST, listCategory, listsForMode } from '@noad/catalog';
+import { COOKIE_LIST, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
 import {
   browserStorageArea,
   getHostAccess,
@@ -22,7 +22,7 @@ import {
 } from '@noad/browser-adapters';
 import type { ListSelection } from '@noad/catalog';
 
-const listTitle = (id: string) => CATALOG.find((e) => e.id === id)?.title ?? id;
+const listTitle = (id: string) => catalogEntry(id)?.title ?? id;
 import type { ListManager } from '@noad/filter-list-manager';
 import type { Config, DnsCheck, TempRule } from '@noad/shared-types';
 import type { BlockedPageService } from './blocked.ts';

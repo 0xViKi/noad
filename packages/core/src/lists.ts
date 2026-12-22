@@ -4,7 +4,14 @@
  * updates through the safe pipeline, rollback, held versions, local imports,
  * and the overview the UI shows.
  */
-import { CATALOG, type ListSelection, catalogIdsFor, generatedList, isCatalogList } from '@noad/catalog';
+import {
+  CATALOG,
+  type ListSelection,
+  catalogIdsFor,
+  generatedList,
+  isCatalogList,
+  catalogEntry,
+} from '@noad/catalog';
 import { type EnforcementBackend, type ExtensionApi, browserStorageArea } from '@noad/browser-adapters';
 import { checkRulesText, isCommentLine } from '@noad/simulator/user-rules';
 import {
@@ -116,7 +123,7 @@ export class ListService {
 
   /** The source record for any list id (catalogue or custom). */
   source(id: string, config?: Config): ListSource | null {
-    const entry = CATALOG.find((e) => e.id === id);
+    const entry = catalogEntry(id);
     if (entry) return { id, url: entry.url, bundled: true };
     const custom = config?.lists.custom.find((c) => c.id === id);
     if (custom) return { id, url: custom.url, bundled: false };
@@ -181,7 +188,7 @@ export class ListService {
     if (!a || results.length === 0) return;
     const { config } = await this.#d.config.load();
     const name = (id: string) =>
-      CATALOG.find((e) => e.id === id)?.title ?? config.lists.custom.find((c) => c.id === id)?.title ?? id;
+      catalogEntry(id)?.title ?? config.lists.custom.find((c) => c.id === id)?.title ?? id;
     const updated = results.filter((r) => r.outcome === 'updated');
     const held = results.filter((r) => r.outcome === 'held');
     const failed = results.filter((r) => r.outcome === 'failed' || r.outcome === 'activation-failed');

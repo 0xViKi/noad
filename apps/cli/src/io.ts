@@ -20,7 +20,7 @@ export class UsageError extends Error {
 }
 
 /** Largest input file read (characters): lists and backups are untrusted. */
-export const MAX_INPUT_CHARS = 32 * 1024 * 1024;
+const MAX_INPUT_CHARS = 32 * 1024 * 1024;
 
 export async function readInput(io: Io, path: string): Promise<string> {
   const text = await io.readText(path).catch((e: unknown) => {

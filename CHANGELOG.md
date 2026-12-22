@@ -42,6 +42,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Capabilities: "Not yet requested" is now "Not used", with the reason (TLS details, site
   permission settings). No more "(Phase 6)" texts.
 - Dashboard Overview: "Today", "30 days" and "Total" include threats.
+- Code clean-up: removed the empty `apps/dashboard` and `packages/dns-filtering` skeleton packages
+  (the dashboard is an extension page; hostname sets are in `filter-engine`). Unused exports made
+  file-local. One list-title function for the popup and the dashboard; catalogue look-ups by id
+  use a map. The popup skips re-rendering when a poll returns the same data.
 
 ### Fixed
 

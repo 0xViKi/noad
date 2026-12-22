@@ -96,8 +96,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/storage
 
-  apps/dashboard: {}
-
   apps/extension:
     dependencies:
       '@codemirror/autocomplete':
@@ -272,8 +270,6 @@ importers:
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
-
-  packages/dns-filtering: {}
 
   packages/filter-engine:
     dependencies:

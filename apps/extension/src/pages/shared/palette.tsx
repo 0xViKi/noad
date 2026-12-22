@@ -9,7 +9,7 @@ import { MODES } from '@noad/shared-types';
 import { type SearchItem, rankMatches } from '@noad/ui-components';
 import { rpc } from './rpc.ts';
 
-export interface PaletteItem extends SearchItem {
+interface PaletteItem extends SearchItem {
   run: () => void | Promise<unknown>;
 }
 
