@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>NoAd – skipping a tracking redirect</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        background: #0b0e14;
+        color: #e6e9ef;
+      }
+      main {
+        max-width: 34rem;
+        padding: 1.5rem;
+      }
+      code {
+        word-break: break-all;
+        color: #9aa4b2;
+      }
+      a {
+        color: #7cc4ff;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p id="status" role="status">Skipping a tracking redirect…</p>
+      <div id="failed" hidden>
+        <p>NoAd could not find where this link goes, so it did not open it.</p>
+        <p id="original-row" hidden>The link: <code id="original"></code></p>
+        <p><button id="back" type="button">Go back</button></p>
+      </div>
+    </main>
+    <script type="module" src="./skip.ts"></script>
+  </body>
+</html>

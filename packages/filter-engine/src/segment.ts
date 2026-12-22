@@ -17,7 +17,7 @@ import type { DomainList, NetworkPattern, NetworkRule, RuleLayer } from '@noad/s
 import { isBadToken, patternTokens } from './pattern.ts';
 
 /** Bump when the binary layout or the meaning of any field changes. */
-export const SEGMENT_FORMAT_VERSION = 2;
+export const SEGMENT_FORMAT_VERSION = 3;
 const MAGIC = 0x4e4f4144; // "NOAD"
 
 /** Rule ids per engine; ids are packed into the low 22 bits of index keys. */
@@ -82,6 +82,7 @@ export interface RuleOptions {
   redirect?: { resource: string; onlyIfBlocked: boolean };
   removeparam?: true | string | { regex: string };
   csp?: string;
+  urlskip?: string[];
 }
 
 export interface Segment {
@@ -242,6 +243,7 @@ function optionsOf(rule: NetworkRule): RuleOptions | null {
   if (rule.redirect) o.redirect = rule.redirect;
   if (rule.removeparam !== undefined) o.removeparam = rule.removeparam;
   if (rule.csp !== undefined) o.csp = rule.csp;
+  if (rule.urlskip !== undefined) o.urlskip = rule.urlskip;
   return Object.keys(o).length > 0 ? o : null;
 }
 
@@ -254,6 +256,7 @@ function indexKindsOf(rule: NetworkRule): IndexKind[] {
   const isModifier =
     rule.removeparam !== undefined ||
     rule.csp !== undefined ||
+    rule.urlskip !== undefined ||
     (rule.redirect !== undefined && (rule.exception || rule.redirect.onlyIfBlocked));
   if (isModifier) return ['modifiers'];
   // A `$redirect=` block rule both blocks and supplies a redirect.

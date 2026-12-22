@@ -12,7 +12,7 @@ import {
   computeDnrDelta,
   regexesToCheck,
 } from '@noad/rule-compiler';
-import { trustsScriptlets } from '@noad/catalog';
+import { trustsScriptlets, trustsUrlSkip } from '@noad/catalog';
 import { listLayer } from '@noad/shared-types';
 import { defaultPreprocessorEnv, parseList } from '@noad/rule-parser';
 import { redirectPaths } from '@noad/scriptlets';
@@ -116,6 +116,7 @@ export function createDeltaProvider(o: DeltaProviderOptions): (listId: string) =
       maxRegexRules: MAX_REGEX_RULES,
       regexVerdict: await verdicts(staticRules, regexesToCheck(network)),
       redirectResources: redirectPaths(trustsScriptlets(listId)),
+      trustsUrlSkip,
     });
     const delta: DnrDelta = {
       ...computeDnrDelta(listId, staticRules, out.rules),

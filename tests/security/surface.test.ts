@@ -49,6 +49,7 @@ describe('manifests', () => {
       expect(m.web_accessible_resources.flatMap((w) => w.resources).sort()).toEqual([
         'blocked.html',
         'picker.html',
+        'skip.html',
         'war/*',
       ]);
       // Nothing broad or dangerous that the product does not use.

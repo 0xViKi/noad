@@ -16,6 +16,7 @@ import {
   redirectRulesetId,
   rulesetIdsForMode,
   trustsScriptlets,
+  trustsUrlSkip,
   AGGRESSIVE_RULES,
 } from '@noad/catalog';
 import { type HtmlTransform, type StreamFilter, planHtmlFilter } from './response-filter.ts';
@@ -649,6 +650,8 @@ export interface WebRequestBackendOptions {
    * of NoAd's blocked page to show instead, or null for the browser's error.
    */
   onDocumentBlocked?(details: WebRequestDetails, reason: BlockReason): string | null;
+  /** A page load sent past a tracking redirect (`$urlskip`). */
+  onUrlSkip?(details: WebRequestDetails, rule: NetworkRule, target: string): void;
   /**
    * CNAME uncloaking (Firefox): the canonical name of a hostname, or null when
    * it has none. Used only while the setting is on.
@@ -973,6 +976,14 @@ export class WebRequestBackend implements EnforcementBackend {
     if (decision.action === 'none' && d.type !== 'main_frame' && this.#settings?.cnameUncloak === true) {
       const r = this.#uncloak(engine, d, req, topHost);
       if (r !== undefined) return r;
+    }
+    if (d.type === 'main_frame') {
+      // `$urlskip`: go straight to where a tracking redirect would send you.
+      const skipTo = engine.urlSkip(req, decision.action === 'block', trustsUrlSkip, skip);
+      if (skipTo !== null) {
+        this.#opts.onUrlSkip?.(d, skipTo.rule, skipTo.url);
+        return { redirectUrl: skipTo.url };
+      }
     }
     if (decision.action === 'redirect' && decision.redirect) {
       // A harmless stand-in (uBlock Origin's resources, bundled), so the page

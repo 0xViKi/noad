@@ -322,6 +322,8 @@ export const RPC_METHODS = {
   // A network rule made in the logger (block, or an exception).
   'myFilters.add': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
   'myFilters.addRule': { params: v.strictObject({ filter: PickerFilter }), allowedFrom: ['extension-page'] },
+  // NoAd's skip page ($urlskip on Chromium): where to go instead of a tracking redirect.
+  'urlskip.resolve': { params: NoParams, allowedFrom: ['extension-page'] },
   // Dashboard → Blocked domains.
   'myDomains.get': { params: NoParams, allowedFrom: ['extension-page'] },
   'myDomains.add': {
@@ -458,6 +460,7 @@ export interface RpcResults {
   'myFilters.addRule': { filters: string[] };
   'myFilters.remove': { filters: string[] };
   'myFilters.add': { filters: string[] };
+  'urlskip.resolve': { go: string | null; original: string | null; skipped: boolean };
   'myDomains.get': MyDomainsView;
   'myDomains.add': MyDomainsChange;
   'myDomains.import': MyDomainsChange;

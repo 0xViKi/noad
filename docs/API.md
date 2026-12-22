@@ -164,6 +164,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `myFilters.remove` | E | filter |
 | `myFilters.add` | E | filter |
 | `myFilters.addRule` | E | filter |
+| `urlskip.resolve` | E | — |
 | `myDomains.get` | E | — |
 | `myDomains.add` | E | domains, kind |
 | `myDomains.import` | E | text, kind |

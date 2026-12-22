@@ -19,7 +19,7 @@ import {
   parseProcedural,
 } from './procedural.ts';
 
-export const BUNDLE_FORMAT = 3;
+export const BUNDLE_FORMAT = 4;
 
 export type EntryKind = 'hide' | 'style' | 'procedural' | 'scriptlet' | 'html';
 
@@ -57,6 +57,11 @@ export interface CosmeticBundle {
    * Standard runs no engine of its own.
    */
   popups: string[];
+  /**
+   * Raw text of the list's `$urlskip` filters and exceptions. Chromium sends a
+   * skipped redirect to NoAd's skip page, which asks the background where to go.
+   */
+  urlskips: string[];
   dropped: Record<string, number>;
 }
 
@@ -107,6 +112,7 @@ export function compileBundle(
     entries: [],
     exemptions: [],
     popups: [],
+    urlskips: [],
     dropped: {},
   };
   const drop = (reason: string): void => {
@@ -225,6 +231,7 @@ export function compileBundle(
       bundle.exemptions.push(rule.raw);
     }
     if ((rule.types & POPUP_TYPE_MASK) !== 0) bundle.popups.push(rule.raw);
+    if (rule.urlskip !== undefined) bundle.urlskips.push(rule.raw);
   }
   return bundle;
 }
@@ -303,6 +310,7 @@ export function isBundle(x: unknown): x is CosmeticBundle {
     Array.isArray(b.genericExceptions) &&
     Array.isArray(b.entries) &&
     Array.isArray(b.exemptions) &&
-    Array.isArray(b.popups)
+    Array.isArray(b.popups) &&
+    Array.isArray(b.urlskips)
   );
 }

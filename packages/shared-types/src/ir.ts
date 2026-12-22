@@ -95,6 +95,8 @@ export interface NetworkRule {
   removeparam?: true | string | { regex: string };
   /** `$csp=` value to inject (or, on exceptions, to exempt). */
   csp?: string;
+  /** `$urlskip=` steps (see urlskip.ts); trusted lists only. Exceptions: `[]` = any. */
+  urlskip?: string[];
   /** Cosmetic-exemption options on exceptions (`$elemhide`, `$generichide`, `$specifichide`). */
   cosmeticExemption?: 'elemhide' | 'generichide' | 'specifichide';
   /** `$badfilter`: cancels the identical rule without this option. */

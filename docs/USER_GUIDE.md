@@ -128,6 +128,15 @@ Dashboard → **Logger**. Each entry names the rule and its list. From an entry 
 The **Rules** section's simulator answers the same question for any address, also for rules you
 have not saved yet, and per browser build.
 
+### Skip tracking redirects
+
+Many sites send a click through a tracker first (for example `google.com/url?q=…`,
+`l.facebook.com/l.php?u=…`, Outlook Safe Links). NoAd opens the real address directly, so the
+tracker never sees the click. On Chromium Standard this needs all-sites access; you see NoAd's
+skip page for a moment. If NoAd cannot find the real address, it opens the link as is (once).
+The Logger shows each skip as "Tracking redirect skipped". To keep one wrapper, add an exception
+in My rules, for example `@@||l.facebook.com^$urlskip`.
+
 ### Block one domain
 
 1. Dashboard → **Blocked domains**.

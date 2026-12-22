@@ -34,6 +34,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'myFilters.remove': notInTest,
     'myFilters.add': notInTest,
     'myDomains.get': notInTest,
+    'urlskip.resolve': notInTest,
     'myDomains.add': notInTest,
     'myDomains.import': notInTest,
     'myDomains.remove': notInTest,

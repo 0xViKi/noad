@@ -512,7 +512,7 @@ describe('WebRequestBackend', () => {
     // Light: six bundled lists, plus URL cleaning and NoAd extras (generated, never loaded but cached too).
     expect(first.f.loadList).toHaveBeenCalledTimes(6);
     await vi.waitFor(() => expect(store.size).toBe(8));
-    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/2/subscription`);
+    expect([...store.keys()]).toContain(`seg/easylist/v1/firefox-webrequest/3/subscription`);
 
     // A new start (or browser restart) restores every list from the cache.
     const second = make();
@@ -530,7 +530,7 @@ describe('WebRequestBackend', () => {
     await vi.waitFor(() => expect([...store.keys()].every((k) => k.includes('/v2/'))).toBe(true));
 
     // A corrupt entry is rebuilt instead of failing.
-    store.set('seg/easylist/v2/firefox-webrequest/2/subscription', new ArrayBuffer(8));
+    store.set('seg/easylist/v2/firefox-webrequest/3/subscription', new ArrayBuffer(8));
     const fourth = make();
     await fourth.b.apply({ enabled: true, mode: 'light', pausedSites: [] });
     expect(fourth.f.loadList).toHaveBeenCalledWith('easylist');

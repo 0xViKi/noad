@@ -137,6 +137,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 
 | Feature | Status |
 |---|---|
+| Skip tracking redirects (`$urlskip`) | ✅ Google, Facebook, Instagram, YouTube and Outlook Safe Links wrappers in NoAd's URL-cleaning list (every mode), plus 217 in uBO Privacy (Medium and up). Trusted only from uBO and NoAd lists. Chromium Standard: through NoAd's skip page, needs all-sites access |
 | URL cleaning (remove utm_, fbclid, gclid…) | ✅ NoAd's built-in list (51 exact names, every mode, can be turned off) plus uBO Privacy's `$removeparam` rules; page and frame addresses. Chromium: needs all-sites access; parameters by pattern are not supported there |
 | WebRTC IP-leak setting | ✅ Dashboard → Privacy: the browser's own setting (optional `privacy` permission), "Public address only" recommended; a mitigation, not a guarantee |
 | Third-party cookie setting | ✅ The browser's own setting, shown as such (Chromium: third-party cookies; Firefox: cookie policy). Also link-click pings, preloading, Chrome's Topics / Protected Audience / ad measurement, Firefox tracking protection and resist-fingerprinting. A setting another extension or a policy controls is shown as locked |

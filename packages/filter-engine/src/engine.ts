@@ -9,6 +9,7 @@
  */
 import { networkRuleKey } from '@noad/rule-parser';
 import {
+  applyUrlSkip,
   type NetworkPattern,
   type NetworkRule,
   RESOURCE_TYPES,
@@ -682,6 +683,33 @@ export class FilterEngine {
     if (best === undefined) return undefined;
     const rule = this.ruleAt(best);
     return rule.redirect ? { resource: rule.redirect.resource, rule } : undefined;
+  }
+
+  /**
+   * `$urlskip` for a top-level page: the address to go to instead, and the
+   * rule. `blocked`: another rule blocks the page. `trusted`: lists whose
+   * `$urlskip` rules count (uBO's own lists and NoAd's, as uBO trusts only its own).
+   */
+  urlSkip(
+    req: FilterRequest,
+    blocked: boolean,
+    trusted: (listId: string) => boolean,
+    skipLists?: ReadonlySet<string>,
+  ): { url: string; rule: NetworkRule } | null {
+    return this.#without(skipLists, () => {
+      const c = this.#context(req.url, req.type, req.initiator, req.method);
+      if (c === null) return null;
+      const mods = this.#collect('modifiers', c).filter((id) => this.#opts(id)?.urlskip !== undefined);
+      if (mods.length === 0) return null;
+      if (mods.some((id) => this.#isException(id))) return null;
+      for (const id of this.#sortByTier(mods)) {
+        const rule = this.ruleAt(id);
+        if (!trusted(rule.origin.listId) || rule.urlskip === undefined) continue;
+        const url = applyUrlSkip(req.url, rule.urlskip, blocked);
+        if (url !== null && url !== req.url) return { url, rule };
+      }
+      return null;
+    });
   }
 
   /** `$removeparam` for an allowed request (used by the webRequest backend). */

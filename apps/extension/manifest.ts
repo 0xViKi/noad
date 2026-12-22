@@ -79,10 +79,10 @@ export function ruleResources(): { id: string; enabled: boolean; path: string }[
     path: `rulesets/${id}.json`,
   }));
   // Off until NoAd has all-sites access (the background turns them on).
-  const redirects = CATALOG.map((e) => ({
-    id: redirectRulesetId(e.id),
+  const redirects = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)].map((id) => ({
+    id: redirectRulesetId(id),
     enabled: false,
-    path: `rulesets/${redirectRulesetId(e.id)}.json`,
+    path: `rulesets/${redirectRulesetId(id)}.json`,
   }));
   return [...lists, ...redirects];
 }
@@ -118,7 +118,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
       },
       {
         // NoAd's blocked page: webRequest may redirect a blocked page only to a web-accessible one.
-        resources: ['blocked.html'],
+        // skip.html: where a tracking redirect is sent ($urlskip, Chromium DNR).
+        resources: ['blocked.html', 'skip.html'],
         matches: ['<all_urls>'],
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },

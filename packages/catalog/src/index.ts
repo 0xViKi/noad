@@ -270,12 +270,25 @@ export const TRACKING_PARAMS: readonly string[] = [
 ];
 
 /** URL cleaning: removes TRACKING_PARAMS from page and frame addresses (`$removeparam`). */
+/** Link wrappers that record your click before sending you on (`$urlskip`, as in uBO Privacy). */
+const TRACKING_REDIRECTS = [
+  '||www.google.com/url?q=$urlskip=?q',
+  '||www.google.com/url?*q=$urlskip=?q',
+  '||l.facebook.com/l.php?u=$doc,urlskip=?u',
+  '||lm.facebook.com/l.php?u=$doc,urlskip=?u',
+  '||l.instagram.com/?u=$doc,urlskip=?u',
+  '||youtube.com/redirect?*^q=http$urlskip=?q +https',
+  '||safelinks.protection.outlook.com/?url=$urlskip=?url',
+];
+
 export const URL_CLEANING_RULES: GeneratedList = {
   id: 'noad-url-cleaning',
   title: 'NoAd – remove tracking parameters from links',
   category: 'privacy',
   minMode: 'light',
-  text: TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join(''),
+  text:
+    TRACKING_PARAMS.map((p) => `$removeparam=${p}\n`).join('') +
+    `! Tracking redirects: go straight to the link (from uBO Privacy, so Light mode has them too)\n${TRACKING_REDIRECTS.join('\n')}\n`,
 };
 
 /**
@@ -335,9 +348,10 @@ export const redirectRulesetId = (listId: string): string => `${listId}${REDIREC
 
 /** The list a DNR ruleset belongs to. */
 export function listOfRuleset(rulesetId: string): string {
+  const base = rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length);
   return rulesetId.endsWith(REDIRECT_RULESET_SUFFIX) &&
-    isCatalogList(rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length))
-    ? rulesetId.slice(0, -REDIRECT_RULESET_SUFFIX.length)
+    (isCatalogList(base) || generatedList(base) !== undefined)
+    ? base
     : rulesetId;
 }
 
@@ -371,6 +385,11 @@ export function engineListIds(mode: ProtectionMode, sel: ListSelection = DEFAULT
  */
 export function trustsScriptlets(id: string): boolean {
   return id.startsWith('ubo-') && isCatalogList(id);
+}
+
+/** Lists whose `$urlskip` rules count: uBO's own and NoAd's built-in lists (uBO trusts only its own). */
+export function trustsUrlSkip(id: string): boolean {
+  return trustsScriptlets(id) || generatedList(id) !== undefined;
 }
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));

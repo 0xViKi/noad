@@ -203,6 +203,19 @@ describe('network options', () => {
   });
 });
 
+describe('$urlskip', () => {
+  it('acts on top-level pages; steps are checked', () => {
+    const r = net('||r.example/out?$urlskip=?url -base64');
+    expect(r.urlskip).toEqual(['?url', '-base64']);
+    expect(r.types).toBe(typeBit('document'));
+    expect(net('||r.example^$doc,urlskip=?u').types).toBe(typeBit('document'));
+    expect(net('@@||r.example^$urlskip').urlskip).toEqual([]);
+    expect(dropCode('||r.example^$urlskip')).toBe('NOAD-P003');
+    expect(dropCode('||r.example^$urlskip=?u =x')).toBe('NOAD-P003');
+    expect(dropCode('||r.example^$media,urlskip=?u')).toBe('NOAD-P006');
+  });
+});
+
 describe('cosmetic filters', () => {
   const cos = (line: string) => parseCosmeticFilter(line, origin);
   it('recognises `host>>` domains as unsupported cosmetic rules, never as network rules', () => {

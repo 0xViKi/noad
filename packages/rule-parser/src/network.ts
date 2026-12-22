@@ -11,6 +11,7 @@ import {
   ALL_TYPES_MASK,
   DEFAULT_TYPES_MASK,
   POPUP_TYPE_MASK,
+  parseUrlSkipSteps,
   typeBit,
   type DomainList,
   type NetworkPattern,
@@ -59,7 +60,6 @@ const UNSUPPORTED_OPTIONS = new Set([
   'replace',
   'urltransform',
   'uritransform',
-  'urlskip',
   'cookie',
   'jsonprune',
   'hls',
@@ -236,6 +236,7 @@ interface Draft {
   redirect?: { resource: string; onlyIfBlocked: boolean };
   removeparam?: true | string | { regex: string };
   csp?: string;
+  urlskip?: string[];
   cosmeticExemption?: 'elemhide' | 'generichide' | 'specifichide';
   badfilter: boolean;
 }
@@ -413,6 +414,23 @@ function applyOptions(optionText: string, exception: boolean, draft: Draft, note
         }
         break;
       }
+      case 'urlskip': {
+        const err = noNegation();
+        if (err) return err;
+        if (value === null || value === '') {
+          if (!exception) return note('NOAD-P003', '$urlskip needs steps');
+          draft.urlskip = [];
+          break;
+        }
+        const parsed = parseUrlSkipSteps(value);
+        if ('error' in parsed) return note('NOAD-P003', `$urlskip: ${parsed.error}`);
+        for (const s of parsed.steps) {
+          const risk = s.startsWith('/') ? redosRisk(s.slice(1, -1)) : null;
+          if (risk) return note('NOAD-P004', `$urlskip=${value}: ${risk}`);
+        }
+        draft.urlskip = parsed.steps;
+        break;
+      }
       case 'csp': {
         const err = noNegation();
         if (err) return err;
@@ -455,13 +473,17 @@ export function parseNetworkFilter(line: string, origin: RuleOrigin): NetworkPar
   // Pure hostname rules without type or $domain options block every type,
   // documents included ("strict blocking", as in uBO and in hosts files).
   // `$removeparam` and `$csp` without a type option act on documents and frames (as in uBO).
+  // `$urlskip` acts on top-level pages only.
   const base =
-    draft.removeparam !== undefined || draft.csp !== undefined
-      ? typeBit('document') | typeBit('subdocument')
-      : pattern.kind === 'hostname' && draft.initiatorDomains === undefined
-        ? ALL_TYPES_MASK
-        : DEFAULT_TYPES_MASK;
-  const types = (draft.includeTypes !== 0 ? draft.includeTypes : base) & ~draft.excludeTypes;
+    draft.urlskip !== undefined
+      ? typeBit('document')
+      : draft.removeparam !== undefined || draft.csp !== undefined
+        ? typeBit('document') | typeBit('subdocument')
+        : pattern.kind === 'hostname' && draft.initiatorDomains === undefined
+          ? ALL_TYPES_MASK
+          : DEFAULT_TYPES_MASK;
+  let types = (draft.includeTypes !== 0 ? draft.includeTypes : base) & ~draft.excludeTypes;
+  if (draft.urlskip !== undefined) types &= typeBit('document');
   if (types === 0) return { rule: null, notes: [...notes, note('NOAD-P006', line)] };
 
   const constrained =
@@ -473,6 +495,7 @@ export function parseNetworkFilter(line: string, origin: RuleOrigin): NetworkPar
     draft.methods !== undefined ||
     draft.removeparam !== undefined ||
     draft.csp !== undefined ||
+    draft.urlskip !== undefined ||
     draft.cosmeticExemption !== undefined ||
     draft.document;
   if (pattern.kind === 'any' && !constrained)
@@ -497,6 +520,7 @@ export function parseNetworkFilter(line: string, origin: RuleOrigin): NetworkPar
   if (draft.redirect) rule.redirect = draft.redirect;
   if (draft.removeparam !== undefined) rule.removeparam = draft.removeparam;
   if (draft.csp !== undefined) rule.csp = draft.csp;
+  if (draft.urlskip !== undefined) rule.urlskip = draft.urlskip;
   if (draft.cosmeticExemption) rule.cosmeticExemption = draft.cosmeticExemption;
   return { rule, notes };
 }

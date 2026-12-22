@@ -8,6 +8,13 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Skip tracking redirects (`$urlskip`): a link that goes through a tracker's redirect page (Google,
+  Facebook, Instagram, YouTube, Outlook Safe Links and the 217 wrappers in uBlock Privacy) now
+  opens its real target directly; the redirect page is never loaded. Firefox and Chromium Full:
+  in the engine. Chromium Standard: DNR sends the link to NoAd's skip page, which goes on to the
+  target (needs all-sites access; without it links load as before). If the target cannot be
+  found, the link opens as is, once. Skips count as trackers in the statistics and show in the
+  Logger. Only uBO lists and NoAd's lists are trusted for `$urlskip`, as in uBO.
 - Pop-up blocking on every build: `$popup` filters (about 2,770 in EasyList, more in the other
   lists) now close the new tab or window a page opens to a matching address. The address is
   checked when the tab opens and for 5 s after, so pop-unders that open a blank tab first are

@@ -10,6 +10,7 @@ import {
 import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
 import { registrableDomain } from '@noad/filter-engine';
 import { PopupGuard } from './popups.ts';
+import type { UrlSkipService } from './url-skip.ts';
 import { parseDomainText } from './my-domains.ts';
 import {
   browserStorageArea,
@@ -60,6 +61,8 @@ export interface BackgroundDeps {
   stats: StatsRecorder;
   /** Cosmetic filtering; without it content scripts get nothing. */
   cosmetics?: CosmeticService;
+  /** Chromium: answers NoAd's skip page (`$urlskip`). */
+  urlSkip?: UrlSkipService;
   /** Filter-list management; without it the list methods report that they are unavailable. */
   lists?: { manager: ListManager; bundledInfo(id: string): Promise<BundledInfo | null> };
   /** The request logger; the engine (where there is one) reports its decisions to it. */
@@ -217,6 +220,8 @@ export function createRpcHandlers(
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
+    'urlskip.resolve': (_p, ctx) =>
+      deps.urlSkip?.resolve(ctx.tabId) ?? { go: null, original: null, skipped: false },
     'cosmetic.generic': ({ keys }, ctx) => deps.cosmetics?.generic(ctx, keys) ?? { injected: 0 },
     // Probed on every call: permissions can change at any time from browser UI.
     'capabilities.get': () => {

@@ -205,6 +205,27 @@ describe('modifiers', () => {
   });
 });
 
+describe('$urlskip', () => {
+  const doc = (url: string): FilterRequest => ({ url, type: 'document' });
+  const all = () => true;
+  it('skips trusted redirects on pages, not when blocked (unless -blocked), not with an exception', () => {
+    const e = engine(
+      '||r.example/out?$urlskip=?u\n||r.example/b?$urlskip=?u\n||r.example/b?u=\n||r.example/x?$urlskip=?u -blocked',
+    );
+    const u = 'https://r.example/out?u=https%3A%2F%2Fa.example%2F';
+    expect(e.urlSkip(doc(u), false, all)?.url).toBe('https://a.example/');
+    expect(e.urlSkip(doc(u), false, () => false)).toBeNull();
+    expect(e.urlSkip({ ...doc(u), type: 'script' }, false, all)).toBeNull();
+    expect(e.urlSkip(doc('https://r.example/out?v=1'), false, all)).toBeNull();
+    expect(e.urlSkip(doc('https://r.example/b?u=https://a.example/'), true, all)).toBeNull();
+    expect(e.urlSkip(doc('https://r.example/x?u=https://a.example/'), true, all)?.url).toBe(
+      'https://a.example/',
+    );
+    const ex = engine('||r.example/out?$urlskip=?u', '@@||r.example^$urlskip');
+    expect(ex.urlSkip(doc(u), false, all)).toBeNull();
+  });
+});
+
 describe('lists left out of one decision (a site mode)', () => {
   const parse = (text: string, listId: string) =>
     parseList(text, { listId, layer: 'subscription', env }).network;

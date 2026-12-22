@@ -21,7 +21,7 @@ import {
   describeDnrRule,
   matchDnr,
 } from '@noad/rule-compiler';
-import { trustsScriptlets } from '@noad/catalog';
+import { trustsScriptlets, trustsUrlSkip } from '@noad/catalog';
 import { redirectPaths } from '@noad/scriptlets';
 import { type EngineFlavour, defaultPreprocessorEnv, describeNote, parseList } from '@noad/rule-parser';
 import {
@@ -163,6 +163,7 @@ export function compileOptionsFor(listId: string, opts: ChromiumCompileOptions =
 function definedOnly(o: ChromiumCompileOptions, listId: string): Partial<CompileOptions> {
   const r: Partial<CompileOptions> = {
     redirectResources: o.redirectResources ?? redirectPaths(trustsScriptlets(listId)),
+    trustsUrlSkip,
   };
   if (o.regexVerdict) r.regexVerdict = o.regexVerdict;
   return r;

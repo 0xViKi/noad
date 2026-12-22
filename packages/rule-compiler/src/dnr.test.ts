@@ -211,6 +211,27 @@ describe('compileDnr', () => {
   });
 });
 
+describe('$urlskip', () => {
+  it("redirects to the skip page below the tier's blocks; only trusted lists; no block twin", () => {
+    const text = '||r.example/out?$urlskip=?u\n||r2.example^$urlskip=?u -blocked';
+    const untrusted = compile(text);
+    expect(untrusted.rules).toHaveLength(0);
+    expect(untrusted.redirects).toHaveLength(0);
+    expect(untrusted.diagnostics.map((d) => d.code)).toEqual(['NOAD-K001', 'NOAD-K001']);
+    const r = compile(`${text}\n||r.example^`, { trustsUrlSkip: () => true });
+    const block = r.rules.find((x) => x.action.type === 'block')!;
+    expect(r.rules.filter((x) => x.action.type === 'redirect')).toHaveLength(0);
+    expect(r.redirects).toHaveLength(2);
+    for (const x of r.redirects) {
+      expect(x.action).toEqual({ type: 'redirect', redirect: { extensionPath: '/skip.html' } });
+      expect(x.condition.resourceTypes).toEqual(['main_frame']);
+    }
+    const [plain, skipsBlocked] = [...r.redirects].sort((a, b) => a.priority - b.priority);
+    expect(plain!.priority).toBeLessThan(block.priority);
+    expect(skipsBlocked!.priority).toBeGreaterThan(block.priority);
+  });
+});
+
 describe('blockingIdRanges', () => {
   it('covers block rules only, as merged ranges', () => {
     const r = compile(
