@@ -45,6 +45,32 @@ describe('compileDnr', () => {
     });
     expect(r.stats.packedHostnames).toBe(3);
   });
+  it('merges rules that differ in one list condition only', () => {
+    const r = compile(
+      [
+        '||x.example/ad.js$script,domain=b.example',
+        '||x.example/ad.js$script,domain=a.example',
+        '||x.example/ad.js$image,domain=a.example|b.example',
+        '||x.example/ad.js$script,domain=c.example|~d.c.example',
+        '||y.example/ad.js$domain=a.example',
+        '||y.example/ad.js',
+      ].join('\n'),
+    );
+    const conds = r.rules.map((x) => x.condition);
+    expect(conds).toContainEqual({
+      urlFilter: '||x.example/ad.js',
+      initiatorDomains: ['a.example', 'b.example'],
+      resourceTypes: ['image', 'script'],
+    });
+    // An exclusion makes a different rule: never merged.
+    expect(conds.filter((c) => c.excludedInitiatorDomains !== undefined)).toHaveLength(1);
+    // The rule for every site absorbs the one for a.example.
+    const y = conds.filter((c) => c.urlFilter === '||y.example/ad.js');
+    expect(y).toHaveLength(1);
+    expect(y[0]?.initiatorDomains).toBeUndefined();
+    expect(r.rules).toHaveLength(3);
+    expect(r.stats.mergedRules).toBe(3);
+  });
   it('maps patterns, party, types and domain conditions', () => {
     const [rule] = compile(
       '||cdn.example/ads/*.js$script,3p,domain=a.example|~b.a.example,denyallow=ok.example',

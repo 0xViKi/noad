@@ -249,8 +249,8 @@ describe('list management (background)', () => {
     await h.call('lists.setAutoUpdate', { enabled: true });
     h.alarmListeners[0]!({ name: LIST_UPDATE_ALARM });
     await vi.waitFor(() => expect(h.refreshed.length).toBeGreaterThan(0));
-    // Medium: nine catalogue lists are due; only EasyList answers here.
-    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(9));
+    // Medium: ten catalogue lists are due; only EasyList answers here.
+    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(10));
   });
 
   it('reports list intelligence over every list with a version, cached per version', async () => {
@@ -283,6 +283,7 @@ describe('list management (background)', () => {
         'user-filters',
         'easylist',
         'ublock-badware',
+        'ublock-annoyances',
         CUSTOM_URL,
         'https://other.example/x.txt',
       ],

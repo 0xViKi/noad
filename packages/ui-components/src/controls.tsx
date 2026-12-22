@@ -6,8 +6,8 @@ const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(
 /** What each mode adds. Keep in step with the catalog's minMode values. */
 export const MODE_INFO: Record<ProtectionMode, { label: string; adds: string }> = {
   light: { label: 'Light', adds: 'Ads, plus the fixes that keep sites working.' },
-  medium: { label: 'Medium', adds: 'Light, plus trackers and analytics.' },
-  strong: { label: 'Strong', adds: 'Medium, plus annoyances, cookie notices and badware domains.' },
+  medium: { label: 'Medium', adds: 'Light, plus trackers, analytics and badware (scam and malware) sites.' },
+  strong: { label: 'Strong', adds: 'Medium, plus annoyances and cookie notices.' },
   aggressive: {
     label: 'Aggressive',
     adds: 'Strong, plus hosts lists and all third-party scripts and frames. Expect some sites to break.',

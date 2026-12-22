@@ -24,7 +24,7 @@ describe('uBlock Origin backup', () => {
       'urlhaus',
       'fanboy-annoyance',
     ]);
-    // Badware needs Strong; Strong's other lists the backup did not have are turned off.
+    // Fanboy's Annoyance needs Strong; Strong's other lists the backup did not have are turned off.
     expect(plan.mode).toBe('strong');
     // Threat lists the backup did not have (phishing, NoCoin) stay on.
     expect(plan.turnOff).toEqual(['ubo-cookies', 'ubo-annoyances']);
