@@ -52,4 +52,16 @@ export interface PrivacyView {
   permission: 'granted' | 'not-granted' | 'unsupported';
   /** The browser's own settings (empty without the permission). */
   browser: BrowserPrivacySetting[];
+  /** The optional `browsingData` permission, for "Forget a site". */
+  forgetPermission: 'granted' | 'not-granted';
+}
+
+/** What "Forget a site" deleted. */
+export interface ForgetResult {
+  /** The site (registrable domain). */
+  domain: string;
+  /** How many origins were cleared (Firefox: host names). */
+  origins: number;
+  /** The kinds of data deleted (cookies, localStorage…). */
+  types: string[];
 }

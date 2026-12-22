@@ -166,7 +166,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       // Privacy: the browser's own privacy settings, asked for in Dashboard → Privacy.
       // Downloads: download checks, asked for in Dashboard → Security.
       // Notifications: security warnings and list failures, asked for in Dashboard → Settings.
-      optional_permissions: ['webRequest', 'privacy', 'downloads', 'notifications'],
+      optional_permissions: ['webRequest', 'privacy', 'downloads', 'notifications', 'browsingData'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       declarative_net_request: { rule_resources: ruleResources() },
@@ -179,7 +179,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       ...options,
       name: `${BRAND.name} Full · ${BRAND.fullName}`,
       host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-      optional_permissions: ['privacy', 'downloads', 'notifications'],
+      optional_permissions: ['privacy', 'downloads', 'notifications', 'browsingData'],
       minimum_chrome_version: MIN_CHROMIUM_VERSION,
       background: { service_worker: 'background.js' },
       // Always-on backstop next to the full engine (ADR-0012).

@@ -356,6 +356,147 @@ function BrowserSettings({ view, onChange }: { view: PrivacyView; onChange: (v: 
   );
 }
 
+/** Site names from free text: one per line or separated by commas or spaces. */
+function parseSites(text: string): { sites: string[]; bad: string[] } {
+  const sites: string[] = [];
+  const bad: string[] = [];
+  for (const raw of text.split(/[\s,]+/)) {
+    const t = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/[/:].*$/, '')
+      .replace(/\.$/, '');
+    if (t === '') continue;
+    if (/^[a-z0-9.-]{1,253}$/.test(t) && t.includes('.')) {
+      if (!sites.includes(t)) sites.push(t);
+    } else bad.push(raw);
+  }
+  return { sites, bad };
+}
+
+function ForgetSites({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyView) => void }) {
+  const forget = view.guards.forget;
+  const granted = view.forgetPermission === 'granted';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [site, setSite] = useState('');
+  const [keepText, setKeepText] = useState(forget.keep.join('\n'));
+  const run = (p: Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    return p.catch((e: unknown) => setError(errorText(e))).finally(() => setBusy(false));
+  };
+  const refresh = () => rpc.call('privacy.get').then(onChange);
+  const allow = () =>
+    run(
+      api.permissions.request({ permissions: ['browsingData'] }).then((ok) => (ok ? refresh() : undefined)),
+    );
+  const saveKeep = () => {
+    const { sites, bad } = parseSites(keepText);
+    if (bad.length > 0) return setError(`Not a site name: ${bad.join(', ')}`);
+    void run(
+      rpc.call('privacy.update', { forget: { ...forget, keep: sites } }).then((v) => {
+        onChange(v);
+        setKeepText(sites.join('\n'));
+        setDone('Keep-list saved.');
+      }),
+    );
+  };
+  return (
+    <Panel title="Forget sites">
+      <div className="flex flex-col gap-3" data-testid="forget-sites">
+        <p className="text-muted text-xs">
+          Deletes one site&apos;s cookies and stored data (local storage, databases, caches, service workers),
+          so it no longer recognises you. You are signed out of that site. Other sites and your history are
+          not touched.
+        </p>
+        {!granted && (
+          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="forget-needs-permission">
+            <p className="text-amber">NoAd needs your permission to delete site data.</p>
+            <Button variant="secondary" disabled={busy} onClick={() => void allow()}>
+              Allow
+            </Button>
+          </div>
+        )}
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const { sites, bad } = parseSites(site);
+            if (sites.length !== 1 || bad.length > 0)
+              return setError('Type one site name, for example news.example.com.');
+            void run(
+              rpc.call('forget.site', { host: sites[0]! }).then((r) => {
+                setDone(`Forgot ${r.domain}: ${r.types.join(', ')}.`);
+                setSite('');
+              }),
+            );
+          }}
+        >
+          <input
+            className="bg-surface2 border-line text-text border px-2 py-1.5 font-mono text-sm"
+            value={site}
+            placeholder="news.example.com"
+            aria-label="Site to forget"
+            data-testid="forget-input"
+            onChange={(e) => setSite(e.target.value)}
+          />
+          <Button type="submit" disabled={busy || !granted} data-testid="forget-now">
+            Forget now
+          </Button>
+        </form>
+        <Row
+          title="Forget a site when its last tab closes"
+          testId="forget-on-close"
+          control={
+            <PowerSwitch
+              on={forget.onClose}
+              size="sm"
+              disabled={busy || !granted}
+              label={`Forget a site when its last tab closes: turn ${forget.onClose ? 'off' : 'on'}`}
+              onChange={(onClose) =>
+                void run(rpc.call('privacy.update', { forget: { ...forget, onClose } }).then(onChange))
+              }
+            />
+          }
+        >
+          15 seconds after you close a site&apos;s last tab (or leave it for another site), NoAd deletes its
+          data, unless the site is on the keep-list below. Signed-in sites you use often belong on the
+          keep-list.
+        </Row>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-text font-semibold">Keep-list</span>
+          <span className="text-muted text-xs">One site per line. Covers its subdomains too.</span>
+          <textarea
+            className="bg-surface2 border-line text-text h-24 border px-2 py-1.5 font-mono text-xs"
+            value={keepText}
+            data-testid="forget-keep"
+            onChange={(e) => setKeepText(e.target.value)}
+          />
+        </label>
+        <div>
+          <Button variant="secondary" disabled={busy} onClick={saveKeep} data-testid="forget-keep-save">
+            Save keep-list
+          </Button>
+        </div>
+        {done && (
+          <p className="text-lime text-sm" role="status" data-testid="forget-done">
+            {done}
+          </p>
+        )}
+        {error && (
+          <p className="text-crimson text-sm" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 export function PrivacyPage() {
   const [view, setView] = useState<PrivacyView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -371,6 +512,7 @@ export function PrivacyPage() {
         <p className="text-muted text-sm">Browser privacy settings and the page guards NoAd adds.</p>
       </header>
       <Guards view={view} onChange={setView} />
+      <ForgetSites view={view} onChange={setView} />
       <BrowserSettings view={view} onChange={setView} />
     </div>
   );

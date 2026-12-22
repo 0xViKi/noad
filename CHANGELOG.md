@@ -8,6 +8,11 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Forget sites (Dashboard → Privacy): delete one site's cookies and stored data with "Forget now",
+  or by itself 15 s after the site's last tab closes (off by default), except sites on the
+  keep-list. Needs the optional `browsingData` permission (asked for with an "Allow" button).
+- Clean copied links (on by default): when you copy a web address, tracking parameters are removed
+  from the copy. Not covered: the browser's "Copy link address" and sites' share buttons.
 - Scam-page guard (on by default): stops Back-button traps (history entries added right after Back,
   or more than 5 in 2 s without a click), dialog loops (more than 3 in 10 s without a click),
   re-entering full screen within 3 s of leaving it, keyboard lock, and more than 3 new windows in

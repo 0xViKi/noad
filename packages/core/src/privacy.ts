@@ -163,6 +163,11 @@ export class PrivacyService {
       urlCleaning: !config.lists.disabled.includes(URL_CLEANING_RULES.id),
       permission,
       browser: permission === 'granted' ? await readBrowserPrivacy(this.#d.api) : [],
+      forgetPermission: (await this.#d.api.permissions
+        .contains({ permissions: ['browsingData'] })
+        .catch(() => false))
+        ? 'granted'
+        : 'not-granted',
     };
   }
 

@@ -43,6 +43,7 @@ import {
   SESSION_LIST_ID,
   startBackground,
   UrlSkipService,
+  ForgetService,
 } from '@noad/core';
 import { type CosmeticBundle, compileListCosmetics, emptyBundle, isBundle } from '@noad/cosmetic-engine';
 import { type Decision, registrableDomain } from '@noad/filter-engine';
@@ -399,6 +400,23 @@ const urlSkip =
       });
 urlSkip?.start();
 
+// Forget a site (P5): cookies and stored data, by button or when its last tab closes.
+const forget = new ForgetService({
+  api,
+  firefox: target === 'firefox',
+  config: async () => (await configRepo.load()).config,
+  onForgotten: (r) =>
+    void activityLog
+      ?.add(
+        'settings',
+        'info',
+        `Forgot ${r.domain}`,
+        `Deleted its ${r.types.join(', ')} after its last tab closed.`,
+      )
+      .catch(() => undefined),
+});
+forget.start();
+
 /** A skipped tracking redirect: counted (its list's category) and logged. */
 function noteUrlSkip(tabId: number, from: string, to: string, rule: NetworkRule): void {
   let toHost: string | null = null;
@@ -739,6 +757,7 @@ startBackground({
   stats,
   cosmetics,
   ...(urlSkip ? { urlSkip } : {}),
+  forget,
   lists: { manager: listManager, bundledInfo },
   logger,
   blocked,

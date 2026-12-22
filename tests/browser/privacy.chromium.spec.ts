@@ -36,6 +36,12 @@ const phishingHost = (() => {
 
 test.beforeAll(async () => {
   server = createServer((req, res) => {
+    if (req.url === '/cookie') {
+      res
+        .writeHead(200, { 'content-type': 'text/html', 'set-cookie': 'sid=abc; Path=/; Max-Age=3600' })
+        .end('<!doctype html><title>cookie</title><script>localStorage.setItem("k", "v")</script>');
+      return;
+    }
     res
       .writeHead(200, { 'content-type': 'text/html' })
       .end(
@@ -224,5 +230,40 @@ test.describe('page guards and browser settings', () => {
     await row.getByRole('button', { name: 'Browser default' }).click();
     await expect(row.getByRole('combobox')).toHaveValue('default');
     expect(await policy()).toBe('default');
+  });
+});
+
+test.describe('forget sites', () => {
+  test.use({ allSites: true, grant: ['browsingData'] });
+
+  test("deletes one site's cookies and storage, not other sites'", async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('dashboard.html#privacy');
+    await waitReady(ui);
+    const page = await context.newPage();
+    await page.goto(`http://forget.test:${port}/cookie`);
+    await page.goto(`http://keep.test:${port}/cookie`);
+    const cookies = async (host: string) => (await context.cookies(`http://${host}:${port}/`)).length;
+    expect(await cookies('forget.test')).toBe(1);
+    expect(await cookies('keep.test')).toBe(1);
+
+    await expect(ui.getByTestId('forget-needs-permission')).toHaveCount(0);
+    await ui.getByTestId('forget-input').fill('www.forget.test');
+    await ui.getByTestId('forget-now').click();
+    await expect(ui.getByTestId('forget-done')).toContainText('Forgot forget.test');
+    await expect.poll(() => cookies('forget.test')).toBe(0);
+    expect(await cookies('keep.test')).toBe(1);
+    await page.goto(`http://forget.test:${port}/`);
+    expect(await page.evaluate(() => localStorage.getItem('k'))).toBeNull();
+    await page.goto(`http://keep.test:${port}/`);
+    expect(await page.evaluate(() => localStorage.getItem('k'))).toBe('v');
+
+    // The keep-list is saved, invalid names refused.
+    await ui.getByTestId('forget-keep').fill('bank.example\nnot a site!');
+    await ui.getByTestId('forget-keep-save').click();
+    await expect(ui.getByRole('alert')).toContainText('Not a site name');
+    await ui.getByTestId('forget-keep').fill('https://Bank.example/login\nmail.example');
+    await ui.getByTestId('forget-keep-save').click();
+    await expect(ui.getByTestId('forget-done')).toHaveText('Keep-list saved.');
+    await expect(ui.getByTestId('forget-keep')).toHaveValue('bank.example\nmail.example');
   });
 });

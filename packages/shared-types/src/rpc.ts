@@ -46,7 +46,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
-import { BROWSER_PRIVACY_IDS, type PrivacyView } from './privacy.ts';
+import { BROWSER_PRIVACY_IDS, type ForgetResult, type PrivacyView } from './privacy.ts';
 import { ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
 
 const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
@@ -167,6 +167,11 @@ export const RPC_METHODS = {
       ...PrivacyPatchSchema.entries,
       urlCleaning: v.optional(v.boolean()),
     }),
+    allowedFrom: ['extension-page'],
+  },
+  // Forget a site (P5): delete its cookies and stored data now.
+  'forget.site': {
+    params: v.strictObject({ host: v.pipe(v.string(), v.maxLength(253)) }),
     allowedFrom: ['extension-page'],
   },
   'privacy.setBrowser': {
@@ -416,6 +421,7 @@ export interface RpcResults {
   'privacy.get': PrivacyView;
   'privacy.update': PrivacyView;
   'privacy.setBrowser': PrivacyView;
+  'forget.site': ForgetResult;
   'profiles.get': ProfilesView;
   'profiles.saveProtection': ProfilesView;
   'profiles.applyProtection': ProfilesView;
