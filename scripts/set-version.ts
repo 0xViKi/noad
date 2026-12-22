@@ -31,11 +31,8 @@ for (const pkg of ['apps/extension/package.json', 'apps/cli/package.json']) {
 }
 const cliPath = `${root}apps/cli/src/cli.ts`;
 const cli = await readFile(cliPath, 'utf8');
-const nextCli = cli.replace(
-  /export const CLI_VERSION = '[^']*';/,
-  `export const CLI_VERSION = '${version}';`,
-);
-if (!/export const CLI_VERSION = '/.test(cli))
+const nextCli = cli.replace(/((?:export )?const CLI_VERSION = ')[^']*(';)/, `$1${version}$2`);
+if (!/(?:export )?const CLI_VERSION = '/.test(cli))
   throw new Error('CLI_VERSION not found in apps/cli/src/cli.ts');
 await writeFile(cliPath, nextCli);
 

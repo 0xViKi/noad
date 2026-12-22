@@ -39,3 +39,10 @@ export interface PageInfo {
   /** Session-recording services the page loaded or tried to load (P8). */
   recorders: string[];
 }
+
+/** A site a page loaded resources from (popup → Stats, "Loaded on this page"). */
+export interface LoadedDomain {
+  domain: string;
+  /** Resources loaded from it. */
+  count: number;
+}

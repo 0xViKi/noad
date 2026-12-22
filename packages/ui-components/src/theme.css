@@ -106,9 +106,14 @@
 @utility animate-ping-soft {
   animation: noad-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
+/* Ring segments: drawn in once, then length and position change smoothly as
+   blocks arrive. "backwards" fill: a forwards fill would hold the drawn value
+   and stop the transitions. */
 .noad-ring-seg {
-  transition: stroke-dasharray 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  animation: noad-draw 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition:
+    stroke-dasharray 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    stroke-dashoffset 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: noad-draw 800ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 /* Interactive lift for cards and chips. */
 @utility lift {

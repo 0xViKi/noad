@@ -6,8 +6,18 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+Hiding elements (zapper, Unlock scroll, annoyances by site), a redesigned popup, more privacy and
+security protection (scam-page, clipboard and password warnings, HTTPS upgrade, extension audit,
+session recorders, forgetting sites), pop-up blocking, tracking-redirect skipping and per-site
+modes. Settings from 1.0.0 are migrated on first start (configuration version 10 to 13); nothing
+needs to be done by hand.
+
 ### Added
 
+- Popup → Stats: **Loaded from others** lists the other sites the page loaded from, with **Block**
+  (this site only, saved to My filters) and Undo. Shown as a second view next to **Blocked**.
 - Blocked page leaves by itself after 3 s: back to the page before, or the tab closes when there is
   none (pop-ups, new tabs). **Stay on this page** keeps it, with the usual choices.
 - Hiding elements: a **Hide** tab in the popup and a **Hiding** section in the Dashboard.
@@ -80,9 +90,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   only). Chromium reports the blocked address only to an extension loaded unpacked (as NoAd is
   installed); a packed Chromium Standard install shows the category instead of the domain.
 - Popup layout: 380 px wide, no page scroll. A top band shows the page count as a ring by
-  category, the status, the site with its pause switch and the mode. Three tabs below: **Site**
-  (mode, quick chips, site settings, **Site broken?**), **Stats** (blocked domains, live feed,
-  today/total, 7 days) and **Security** (grade on the tab). The last tab is remembered.
+  category (segments resize smoothly as blocks arrive), the status, the site with its pause switch
+  and the mode. Four tabs below: **Site** (mode, quick chips, site settings, **Site broken?**),
+  **Hide** (see below), **Stats** (blocked and loaded domains, live feed, today/total, 7 days) and
+  **Security** (grade on the tab). The last tab is remembered.
 - Popup → Stats: **Blocked domains** on the page with counts; **Allow** adds an exception for the
   site to My filters (`@@||domain^$domain=site`), **Undo** removes it.
 - Popup → Site → **Site broken?**: use the next lower mode on this site, pause NoAd on it, or open
@@ -234,5 +245,6 @@ keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, 
 content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
 Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
 
-[Unreleased]: https://github.com/0xViKi/noad/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/0xViKi/noad/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/0xViKi/noad/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/0xViKi/noad/releases/tag/v1.0.0

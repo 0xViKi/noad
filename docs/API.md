@@ -88,6 +88,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `cosmetic.generic` | C | keys |
 | `page.report` | C | costMs, passes, paywall, antiAdblock, consent, lang, security |
 | `page.info` | E | tabId |
+| `page.loaded` | E | tabId |
 | `capabilities.get` | E | — |
 | `config.get` | E | — |
 | `config.update` | E | ui, stats, storage, notifications, recommendations |

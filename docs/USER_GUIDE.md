@@ -68,14 +68,16 @@ browser lets NoAd do.
   - **Picker**: the element picker; the filter it saves stays.
   - **Unlock scroll**: gives scrolling back and removes a page-covering backdrop.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
-  - **Also hide on this site**: sticky headers and footers, floating video players, newsletter
-    pop-ups, chat widgets. Reload the page to apply.
+  - **Annoyances on this site** (open it to see the switches): sticky headers and footers, floating
+    video players, newsletter pop-ups, chat widgets. Reload the page to apply.
   - **Zapped in this tab**: **Keep** saves one to My filters (choose this site, the whole domain or
     all sites); **Show** brings it back; **Undo last**, **Show all**.
   - **Saved for this site**: hiding filters in My filters that name the site, with **Delete**.
 - **Stats** tab:
-  - **Blocked domains** on this page, most blocked first. **Allow** lets a domain load on this site
+  - **Blocked** domains on this page, most blocked first. **Allow** lets a domain load on this site
     (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
+  - **Loaded from others**: the other sites this page loaded from. **Block** blocks one on this
+    site only (a rule in My filters); **Undo** removes it. Reload the page to apply.
   - **Live**: the latest 5 blocks, newest first, with the list that blocked each and its age. Kept
     in memory only. Chromium reports the blocked address only to an extension loaded unpacked;
     a packed install shows the kind (Ads, Trackers…) in place of the domain.

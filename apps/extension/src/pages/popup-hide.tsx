@@ -147,9 +147,6 @@ export function HideTab({
           Unlock scroll
         </button>
       </nav>
-      <p className="text-muted text-[11px]">
-        Zapper: hides until this tab closes (also after reloads). Picker: saves a filter to My filters.
-      </p>
       {note && (
         <p className="text-cyan text-xs" role="status" data-testid="hide-note">
           {note}
@@ -168,28 +165,6 @@ export function HideTab({
           onChange={(on) => onSite(site, { cosmetic: on })}
         />
       </div>
-
-      <section className="flex flex-col gap-1.5" aria-labelledby="hide-annoyances">
-        <h3 id="hide-annoyances" className="text-muted text-[11px] tracking-wider uppercase">
-          Also hide on {hostname}
-        </h3>
-        {kinds === null ? (
-          <p className="text-muted text-xs">Loading…</p>
-        ) : (
-          ANNOYANCE_KINDS.map((k) => (
-            <div key={k} className="flex items-center justify-between gap-3">
-              <span className="text-xs">{ANNOYANCE_LABEL[k]}</span>
-              <PowerSwitch
-                size="sm"
-                on={kinds.includes(k)}
-                disabled={off || !policy.cosmetic}
-                label={ANNOYANCE_LABEL[k]}
-                onChange={(on) => toggleKind(k, on)}
-              />
-            </div>
-          ))
-        )}
-      </section>
 
       <section className="flex flex-col gap-1.5" aria-labelledby="hide-temp" data-testid="hide-temp">
         <div className="flex items-center justify-between gap-2">
@@ -311,6 +286,31 @@ export function HideTab({
           </ul>
         )}
       </section>
+
+      <details className="group border-line border-t pt-2" data-testid="hide-annoyances">
+        <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
+          Annoyances on {hostname}
+          {kinds && kinds.length > 0 ? ` · ${kinds.length} on` : ''}
+        </summary>
+        <div className="mt-2 flex flex-col gap-1.5">
+          {kinds === null ? (
+            <p className="text-muted text-xs">Loading…</p>
+          ) : (
+            ANNOYANCE_KINDS.map((k) => (
+              <div key={k} className="flex items-center justify-between gap-3">
+                <span className="text-xs">{ANNOYANCE_LABEL[k]}</span>
+                <PowerSwitch
+                  size="sm"
+                  on={kinds.includes(k)}
+                  disabled={off || !policy.cosmetic}
+                  label={ANNOYANCE_LABEL[k]}
+                  onChange={(on) => toggleKind(k, on)}
+                />
+              </div>
+            ))
+          )}
+        </div>
+      </details>
     </div>
   );
 }

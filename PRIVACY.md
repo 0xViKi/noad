@@ -3,7 +3,7 @@
 NoAd is local-first. It has no account, no server of its own and no telemetry. Everything it
 learns about your browsing stays in your browser, and you can delete it.
 
-This document describes what NoAd stores, what it sends, and to whom. It covers version 1.0.0. The
+This document describes what NoAd stores, what it sends, and to whom. It covers version 1.1.0. The
 source of truth for storage is [ARCHITECTURE §9](docs/ARCHITECTURE.md#9-storage-layout), and for
 permissions [PERMISSIONS.md](docs/PERMISSIONS.md).
 
@@ -50,6 +50,8 @@ Optional features that you start yourself:
 | Password warning: the names of sites (registrable domains) where you typed a password | `storage.local` | at most 2,000; **Clear the list** in Dashboard → Privacy; never the passwords or page addresses |
 | HTTPS upgrade: sites where https did not load | `storage.local` | at most 500; only while the upgrade is on; one-click clear |
 | Forget sites: the origins of pages open in each tab | `storage.session` | until the browser closes; only while "Forget sites" has its permission |
+| Zapper: the CSS selectors you zapped, with the tab and the site's host name | `storage.session` | until the tab closes (or the browser closes) |
+| Annoyances by site: host names and the kinds you turned on | `storage.local` | until you clear them (Dashboard → Hiding) |
 
 NoAd does not store the addresses of the pages you visit, page content, form values, cookies or
 passwords (the password warning keeps site names only, as above). Statistics keep counts and domains of blocked requests, not page addresses.
@@ -70,6 +72,11 @@ passwords (the password warning keeps site names only, as above). Statistics kee
 - Scriptlets from filter lists run in the page's own world to stop ads and trackers. They come
   from NoAd's package only (uBlock Origin's library); list text is never run as code.
 - Reader view reads the page to build its view. Nothing is sent anywhere.
+- The zapper and the picker run in the top frame only when you start them. The zapper sends the
+  selector of each element you hide to NoAd's background. **Unlock scroll** and the annoyance
+  checks change only the page's styles; they send nothing.
+- Popup → Stats → **Loaded from others** reads the host names in the page's own list of loaded
+  resources when you open that view. They are shown in the popup and not stored.
 
 ## Permissions
 
