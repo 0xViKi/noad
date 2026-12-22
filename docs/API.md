@@ -108,7 +108,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `security.check` | E | url |
 | `security.downloads` | E | — |
 | `privacy.get` | E | — |
-| `privacy.update` | E | blockNotificationPrompts, fingerprintGuard, urlCleaning |
+| `privacy.update` | E | blockNotificationPrompts, fingerprintGuard, fingerprintStrong, scamGuard, clipboardGuard, cleanCopiedLinks, sessionRecorders, passwordWarning, httpsUpgrade, forget, urlCleaning |
 | `privacy.setBrowser` | E | id, value |
 | `reader.toggle` | E | tabId |
 | `reader.state` | E | tabId |
