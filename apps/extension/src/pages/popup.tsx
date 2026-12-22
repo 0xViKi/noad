@@ -13,6 +13,7 @@ import type {
   StatsSummary,
 } from '@noad/shared-types';
 import { BLOCK_CATEGORIES, recorderName, sumCounts, zeroCounts } from '@noad/shared-types';
+import type { LoadedDomain } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import {
@@ -526,9 +527,6 @@ function BlockedDomains({
       aria-label="Blocked on this page"
       data-testid="blocked-domains"
     >
-      <h3 className="text-muted text-[11px] tracking-wider uppercase">
-        Blocked domains · {stats.pageDomains.length}
-      </h3>
       {stats.pageDomains.length === 0 ? (
         <p className="text-muted text-xs">
           {stats.pageUnlisted > 0
@@ -600,6 +598,162 @@ function BlockedDomains({
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * Other sites this page loaded from (Resource Timing in the page), with Block:
+ * a rule for that domain on this site only, saved to My filters; Undo removes it.
+ */
+function LoadedDomains({
+  tabId,
+  hostname,
+  blocked,
+  onChanged,
+}: {
+  tabId: number;
+  hostname: string;
+  /** Domains already listed as blocked on this page. */
+  blocked: readonly string[];
+  onChanged: () => void;
+}) {
+  const [view, setView] = useState<{ available: boolean; domains: LoadedDomain[] } | null>(null);
+  const [all, setAll] = useState(false);
+  const [added, setAdded] = useState<ReadonlyMap<string, string>>(new Map());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const blockedKey = blocked.join(' ');
+  useEffect(() => {
+    rpc.call('page.loaded', { tabId }).then(setView, () => setView({ available: false, domains: [] }));
+  }, [tabId, blockedKey]);
+  const shown = (view?.domains ?? []).filter((d) => added.has(d.domain) || !blocked.includes(d.domain));
+  const rows = all ? shown : shown.slice(0, 5);
+  const toggle = (domain: string) => {
+    const existing = added.get(domain);
+    const filter = existing ?? `||${domain}^$domain=${hostname}`;
+    setBusy(true);
+    setError(null);
+    rpc
+      .call(existing ? 'myFilters.remove' : 'myFilters.add', { filter })
+      .then(
+        () => {
+          const next = new Map(added);
+          if (existing) next.delete(domain);
+          else next.set(domain, filter);
+          setAdded(next);
+          onChanged();
+        },
+        (e: unknown) => setError(errorText(e)),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section className="flex flex-col gap-1.5" aria-label="Loaded on this page" data-testid="loaded-domains">
+      {view === null ? (
+        <p className="text-muted text-xs">Reading the page…</p>
+      ) : !view.available ? (
+        <p className="text-muted text-xs">NoAd cannot read this page (no access to it).</p>
+      ) : shown.length === 0 ? (
+        <p className="text-muted text-xs">This page loaded nothing else from other sites.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {rows.map((d) => {
+            const isBlocked = added.has(d.domain);
+            return (
+              <li
+                key={d.domain}
+                className="hover:bg-surface2 flex items-center gap-2 rounded-sm px-1 py-0.5 text-xs"
+                data-testid="loaded-domain"
+              >
+                <span className="min-w-0 flex-1 truncate font-mono" title={d.domain}>
+                  {d.domain}
+                </span>
+                <span className="text-muted font-mono tabular-nums">{formatCount(d.count)}</span>
+                <button
+                  type="button"
+                  className={`w-14 shrink-0 border px-1.5 py-0.5 text-[11px] disabled:opacity-50 ${
+                    isBlocked ? 'border-amber text-amber' : 'border-line text-crimson hover:border-crimson'
+                  }`}
+                  disabled={busy}
+                  aria-label={`${isBlocked ? 'Undo blocking' : 'Block'} ${d.domain} on ${hostname}`}
+                  data-testid="domain-block"
+                  onClick={() => toggle(d.domain)}
+                >
+                  {isBlocked ? 'Undo' : 'Block'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {shown.length > 5 && (
+        <button
+          type="button"
+          className="text-cyan self-start text-xs underline-offset-2 hover:underline"
+          onClick={() => setAll((x) => !x)}
+        >
+          {all ? 'Show fewer' : `Show all ${shown.length}`}
+        </button>
+      )}
+      {added.size > 0 && (
+        <p className="text-muted text-[11px]" data-testid="domain-block-note">
+          Saved to My filters, blocked on {hostname} only. Reload the page to apply.
+        </p>
+      )}
+      {error && (
+        <p className="text-crimson text-xs" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** "Blocked" and "Loaded" domains of this page, one at a time (the popup is 600 px tall at most). */
+function DomainLists({
+  stats,
+  hostname,
+  tabId,
+  onChanged,
+}: {
+  stats: StatsSummary;
+  hostname: string | null;
+  tabId: number | null;
+  onChanged: () => void;
+}) {
+  const [view, setView] = useState<'blocked' | 'loaded'>('blocked');
+  const canLoad = hostname !== null && tabId !== null;
+  const tab = (v: 'blocked' | 'loaded', label: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={view === v}
+      data-testid={`domains-view-${v}`}
+      className={`px-2 py-0.5 text-[11px] tracking-wider uppercase ${
+        view === v ? 'bg-surface2 text-text' : 'text-muted hover:text-text'
+      }`}
+      onClick={() => setView(v)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="border-line flex self-start border" role="radiogroup" aria-label="Domains on this page">
+        {tab('blocked', `Blocked · ${stats.pageDomains.length}`)}
+        {canLoad && tab('loaded', 'Loaded from others')}
+      </div>
+      {view === 'blocked' || !canLoad ? (
+        <BlockedDomains stats={stats} hostname={hostname} onChanged={onChanged} />
+      ) : (
+        <LoadedDomains
+          tabId={tabId}
+          hostname={hostname}
+          blocked={stats.pageDomains.map((d) => d.domain)}
+          onChanged={onChanged}
+        />
+      )}
+    </div>
   );
 }
 
@@ -1062,7 +1216,12 @@ function Popup() {
               (stats ? (
                 <div className="flex flex-col gap-3" data-testid="popup-stats">
                   {stats.page !== null && (
-                    <BlockedDomains stats={stats} hostname={host} onChanged={() => setNeedsReload(true)} />
+                    <DomainLists
+                      stats={stats}
+                      hostname={host}
+                      tabId={tabId}
+                      onChanged={() => setNeedsReload(true)}
+                    />
                   )}
                   {stats.page !== null && (
                     <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />

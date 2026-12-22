@@ -203,7 +203,7 @@ export function HidingPage() {
       <Panel title="Annoyances by site">
         {annoyances.length === 0 ? (
           <p className="text-muted text-sm">
-            No site set. Turn kinds on in the popup: Hide, &quot;Also hide on&quot;.
+            No site set. Turn kinds on in the popup: Hide, &quot;Annoyances on this site&quot;.
           </p>
         ) : (
           <ul className="flex flex-col gap-1" data-testid="hiding-annoyances">

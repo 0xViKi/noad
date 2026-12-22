@@ -43,6 +43,7 @@ import { PrivacyService } from './privacy.ts';
 import { SecurityService } from './security.ts';
 import { PickerService } from './picker.ts';
 import { TempCosmetics } from './temp-cosmetics.ts';
+import { loadedDomains } from './page-loaded.ts';
 import { ReaderService } from './reader.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
@@ -346,6 +347,7 @@ export function createRpcHandlers(
         breakage: [],
         recorders: [],
       },
+    'page.loaded': ({ tabId }) => loadedDomains(deps.api, tabId),
     'page.recorders': ({ ids }, ctx) => deps.pages?.recorders(ctx, ids) ?? null,
     'dns.check': async ({ host }) => {
       if (!deps.dnsCheck) throw new Error('The domain check is not available.');

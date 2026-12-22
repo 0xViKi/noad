@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Popup → Stats: **Loaded from others** lists the other sites the page loaded from, with **Block**
+  (this site only, saved to My filters) and Undo. Shown as a second view next to **Blocked**.
 - Blocked page leaves by itself after 3 s: back to the page before, or the tab closes when there is
   none (pop-ups, new tabs). **Stay on this page** keeps it, with the usual choices.
 - Hiding elements: a **Hide** tab in the popup and a **Hiding** section in the Dashboard.
@@ -125,6 +127,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
+- Popup count ring: segment sizes now change smoothly as blocks arrive (the draw-in animation
+  held their first size). The Hide tab fits the popup without scrolling: the annoyance switches
+  are in a collapsible section.
 - Blocked page, Chromium: **Go back** loaded the blocked address again (the browser's error page
   is the entry before NoAd's page), which opened the blocked page again. It now skips both.
 - Pop-ups from a tab loaded before the background started (browser start, or after Chrome put

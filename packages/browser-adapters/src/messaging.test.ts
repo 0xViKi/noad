@@ -50,6 +50,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'hiding.tempClear': notInTest,
     'hiding.tempKeep': notInTest,
     'hiding.unlock': notInTest,
+    'page.loaded': notInTest,
     'hiding.setAnnoyances': notInTest,
     'https.clear': notInTest,
     'myDomains.add': notInTest,

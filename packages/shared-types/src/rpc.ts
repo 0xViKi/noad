@@ -46,7 +46,7 @@ import type { LoggerRead } from './logger.ts';
 import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
-import type { PageInfo } from './page.ts';
+import type { LoadedDomain, PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
 import { ANNOYANCE_KINDS, COSMETIC_SCOPES, type TempCosmeticsView } from './hiding.ts';
 import {
@@ -131,6 +131,8 @@ export const RPC_METHODS = {
     params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
     allowedFrom: ['extension-page'],
   },
+  // Other sites the tab's page loaded resources from (read in the page).
+  'page.loaded': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
   'cosmetic.generic': {
     params: v.strictObject({
       keys: v.pipe(
@@ -550,6 +552,7 @@ export interface RpcResults {
   'cosmetic.page': FrameCosmetics | null;
   'page.report': null;
   'page.info': PageInfo;
+  'page.loaded': { available: boolean; domains: LoadedDomain[] };
   'page.recorders': null;
   'password.check': PasswordCheck | null;
   'password.used': null;

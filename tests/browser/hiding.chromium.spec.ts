@@ -14,7 +14,8 @@ const STORY = `<article><h1>Story</h1>${'<p>Some real text for the story. '.repe
 const PAGES: Record<string, string> = {
   '/': `<!doctype html><title>hide</title><body>
 <div id="promo" class="promo" style="height:60px;background:#fc0">Promo</div>
-<div id="side" style="height:40px;background:#0cf">Side box</div>${STORY}</body>`,
+<div id="side" style="height:40px;background:#0cf">Side box</div>${STORY}
+<script src="/lib.js?from=cdn"></script></body>`,
   // A modal that locks scrolling with a full-window backdrop.
   '/locked': `<!doctype html><title>locked</title>
 <body style="overflow:hidden">
@@ -34,6 +35,10 @@ let server: Server;
 let port = 0;
 test.beforeAll(async () => {
   server = createServer((req, res) => {
+    if (req.url?.startsWith('/lib.js')) {
+      res.writeHead(200, { 'content-type': 'text/javascript' }).end('window.libLoaded = true;');
+      return;
+    }
     const body = PAGES[req.url ?? '/'];
     if (body === undefined) res.writeHead(404).end();
     else res.writeHead(200, { 'content-type': 'text/html' }).end(body);
@@ -257,6 +262,7 @@ test.describe('with all-sites access', () => {
     await hide.getByTestId('hide-remove').click();
     await expect(hide.getByTestId('hide-temp')).toContainText('Nothing zapped');
     await expect(page.locator('#side')).toBeVisible();
+    await hide.getByTestId('hide-annoyances').locator('summary').click();
     await hide.getByRole('switch', { name: 'Chat widgets' }).click();
     await expect(hide.getByTestId('hide-note')).toHaveText('Reload the page to apply.');
 
@@ -265,5 +271,69 @@ test.describe('with all-sites access', () => {
     await expect(dash.getByTestId('hiding-groups')).toContainText('All sites');
     await expect(dash.getByTestId('hiding-groups')).toContainText('tab.test');
     await expect(dash.getByTestId('hiding-annoyances')).toContainText('Chat widgets');
+  });
+
+  test('popup Stats: Block a domain the page loaded from, on this site only', async ({
+    context,
+    extensionId,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://shop.test:${port}/`;
+    // The page loads a script from another site.
+    await page.goto(url);
+    await page.evaluate((src) => {
+      const s = document.createElement('script');
+      s.src = src;
+      document.body.append(s);
+    }, `http://cdn.other.test:${port}/lib.js`);
+    await expect
+      .poll(() => page.evaluate(() => (window as { libLoaded?: boolean }).libLoaded === true))
+      .toBe(true);
+
+    const popup = await context.newPage();
+    await page.bringToFront();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect(popup.getByTestId('site-hostname')).toHaveText('shop.test');
+    await popup.getByTestId('popup-tab-stats').click();
+    await popup.getByTestId('domains-view-loaded').click();
+    const loaded = popup.getByTestId('loaded-domains');
+    const row = loaded.getByTestId('loaded-domain').filter({ hasText: 'cdn.other.test' });
+    await expect(row).toBeVisible();
+    // Own-site loads are not listed.
+    await expect(loaded).not.toContainText('shop.test');
+
+    await row.getByTestId('domain-block').click();
+    await expect(row.getByTestId('domain-block')).toHaveText('Undo');
+    await expect(loaded.getByTestId('domain-block-note')).toBeVisible();
+    const filter = '||cdn.other.test^$domain=shop.test';
+    expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).toContain(filter);
+
+    // Blocked on this site, not on another one.
+    const load = (p: Page) =>
+      p.evaluate(
+        (src) =>
+          new Promise<string>((resolve) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = () => resolve('loaded');
+            s.onerror = () => resolve('blocked');
+            document.body.append(s);
+          }),
+        `http://cdn.other.test:${port}/lib.js?${Math.random()}`,
+      );
+    await page.reload();
+    await expect.poll(() => load(page)).toBe('blocked');
+    const other = await context.newPage();
+    await other.goto(`http://news.test:${port}/`);
+    expect(await load(other)).toBe('loaded');
+    await other.close();
+
+    // Undo removes the rule.
+    await row.getByTestId('domain-block').click();
+    await expect(row.getByTestId('domain-block')).toHaveText('Block');
+    expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).not.toContain(filter);
   });
 });
