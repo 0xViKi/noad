@@ -21,6 +21,8 @@ Bundled as data snapshots in `lists/` (Firefox and Chromium Full) and compiled i
 | StevenBlack unified hosts | Steven Black and the sources it merges | MIT | https://github.com/StevenBlack/hosts/blob/master/license.txt | https://github.com/StevenBlack/hosts |
 | Online Malicious URL Blocklist (URLhaus) | Ming Di Leom (malware-filter); data from URLhaus (abuse.ch) | CC0-1.0 AND MIT | https://gitlab.com/malware-filter/urlhaus-filter#license | https://gitlab.com/malware-filter/urlhaus-filter |
 | Phishing URL Blocklist (PhishTank, OpenPhish, IPThreat) | Ming Di Leom (malware-filter); data from PhishTank, OpenPhish and IPThreat | CC0-1.0 AND MIT | https://gitlab.com/malware-filter/phishing-filter#license | https://gitlab.com/malware-filter/phishing-filter |
+| HaGeZi's Fake (scams, fake shops, traps) | Gerd Hagezi and contributors | GPL-3.0 | https://github.com/hagezi/dns-blocklists/blob/main/LICENSE | https://github.com/hagezi/dns-blocklists |
+| Scam Blocklist by DurableNapkin | durablenapkin and contributors | MIT | https://github.com/durablenapkin/scamblocklist/blob/master/LICENSE | https://github.com/durablenapkin/scamblocklist |
 | NoCoin (cryptomining scripts) | Hosh Sadiq and contributors | MIT | https://github.com/hoshsadiq/adblock-nocoin-list/blob/master/LICENSE | https://github.com/hoshsadiq/adblock-nocoin-list |
 
 The StevenBlack list states no licence in its header; its repository licence (MIT, checked 2026-12-16) applies. It merges hosts from other projects, which the repository credits in its readme.

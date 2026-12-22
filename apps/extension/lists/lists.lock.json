@@ -92,6 +92,24 @@
     "fetchedAt": "2026-12-16T14:47:11.791Z"
   },
   {
+    "id": "hagezi-fake",
+    "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/fake.txt",
+    "includes": [],
+    "sha256": "0fe324619261af4bb5534162db6ca357d376bceb57957a0db68bf1b81c6fc40f",
+    "bytes": 200415,
+    "lines": 9703,
+    "fetchedAt": "2026-12-22T14:25:22.562Z"
+  },
+  {
+    "id": "scam-blocklist",
+    "url": "https://raw.githubusercontent.com/durablenapkin/scamblocklist/master/adguard.txt",
+    "includes": [],
+    "sha256": "b294651f23ab9c8fa47ac032dcca96acb09e5351b8dacf344bbf9513b35b073f",
+    "bytes": 18298,
+    "lines": 933,
+    "fetchedAt": "2026-12-22T14:25:22.587Z"
+  },
+  {
     "id": "nocoin",
     "url": "https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt",
     "includes": ["https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin-ublock.txt"],

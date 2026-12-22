@@ -18,8 +18,14 @@ licences NoAd ships, whether they are compatible, and how this stays true.
 | uBlock Origin scriptlets and redirect resources (1.77.4, vendored) | GPL-3.0 | yes (same licence) | extension |
 | EasyList, EasyPrivacy, Fanboy's Annoyance | GPL-3.0 OR CC-BY-SA-3.0 | yes (taken under GPL-3.0) | extension (data) |
 | uBlock filters (uAssets) | GPL-3.0 | yes | extension (data) |
-| StevenBlack hosts, NoCoin | MIT | yes | extension (data) |
+| StevenBlack hosts, NoCoin, DurableNapkin Scam Blocklist | MIT | yes | extension (data) |
 | URLhaus and phishing lists (malware-filter) | CC0-1.0 AND MIT | yes | extension (data) |
+| HaGeZi's Fake | GPL-3.0 | yes (same licence) | extension (data) |
+
+Threat lists checked and not bundled (2026-12-22): malware-filter's PUP list (its data is derived
+from malware-discoverer "with permission", not under an open licence; its address also returned
+404) and HaGeZi's Threat Intelligence Feeds (GPL-3.0, but 125,000 entries is over the 30,000-rule
+limit of one DNR ruleset). Both can still be added by address as custom lists.
 
 Development-only tools are not shipped and do not affect the licence of the packages: TypeScript,
 Vite, Vitest, ESLint, Prettier, Playwright, web-ext (MPL-2.0), linkedom, fake-indexeddb, axe-core

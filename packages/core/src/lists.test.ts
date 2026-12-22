@@ -249,8 +249,8 @@ describe('list management (background)', () => {
     await h.call('lists.setAutoUpdate', { enabled: true });
     h.alarmListeners[0]!({ name: LIST_UPDATE_ALARM });
     await vi.waitFor(() => expect(h.refreshed.length).toBeGreaterThan(0));
-    // Medium: ten catalogue lists are due; only EasyList answers here.
-    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(10));
+    // Medium: twelve catalogue lists are due; only EasyList answers here.
+    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(12));
   });
 
   it('reports list intelligence over every list with a version, cached per version', async () => {
@@ -266,7 +266,7 @@ describe('list management (background)', () => {
     // Every catalogue list is the same bundled text here: all near-duplicates of each other.
     const custom = first.lists.find((l) => l.id.startsWith('custom-'))!;
     expect(custom.unique).toBe(1);
-    expect(first.lists).toHaveLength(15); // 14 catalogue lists and the custom one
+    expect(first.lists).toHaveLength(17); // 16 catalogue lists and the custom one
     expect(first.warnings.some((w) => w.code === 'duplicate-list' && w.listIds.includes(custom.id))).toBe(
       true,
     );

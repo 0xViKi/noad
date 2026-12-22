@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Added
 
+- Two more open threat lists, from Medium: HaGeZi's Fake (scams, fake shops and traps; GPL-3.0)
+  and DurableNapkin's Scam Blocklist (MIT). Licence headers are checked on every update.
 - HTTPS upgrade (off by default; Dashboard → Privacy): pages asked for over http load over https.
   When the https page does not load, NoAd loads it over http and stops upgrading that site (list
   shown, can be cleared). Public site names only. Needs site access. Firefox's HTTPS-Only Mode is
