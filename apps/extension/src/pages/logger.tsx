@@ -296,21 +296,30 @@ function TempRules({ nonce }: { nonce: number }) {
   );
 }
 
+/** The tab the popup asked for (`dashboard.html?tab=7#logger`), or null. */
+function requestedTab(): number | null {
+  const raw = new URLSearchParams(window.location.search).get('tab');
+  const id = raw === null ? NaN : Number(raw);
+  return Number.isInteger(id) && id >= 0 ? id : null;
+}
+
 export function LoggerPage() {
   const [running, setRunning] = useState(true);
+  const [askedTab] = useState(requestedTab);
   const { entries, info, error, clear, refresh } = useLog(running);
   const [query, setQuery] = useState('');
   const [outcome, setOutcome] = useState<'all' | LogOutcome>('all');
-  const [tab, setTab] = useState<'all' | number>('all');
+  const [tab, setTab] = useState<'all' | number>(askedTab ?? 'all');
   const [selected, setSelected] = useState<number | null>(null);
   const [permError, setPermError] = useState<string | null>(null);
   const [tempNonce, setTempNonce] = useState(0);
 
   const tabs = useMemo(() => {
     const m = new Map<number, string>();
+    if (askedTab !== null) m.set(askedTab, 'the tab from the popup');
     for (const e of entries) if (e.tabId >= 0 && e.page) m.set(e.tabId, e.page);
     return [...m];
-  }, [entries]);
+  }, [entries, askedTab]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = entries.filter(
@@ -342,6 +351,19 @@ export function LoggerPage() {
           memory only (the last {info?.capacity.toLocaleString() ?? '…'}), and dropped when you close this
           page.
         </p>
+        {askedTab !== null && tab === askedTab && (
+          <p className="text-muted flex flex-wrap items-center gap-x-3 text-sm" data-testid="logger-tab-note">
+            Showing one tab. Requests made before the logger opened are not recorded.
+            <button
+              type="button"
+              className="text-cyan underline-offset-2 hover:underline"
+              data-testid="logger-reload-tab"
+              onClick={() => void api.tabs.reload?.(askedTab)}
+            >
+              Reload that tab
+            </button>
+          </p>
+        )}
       </header>
       {error && (
         <Panel accent="crimson">

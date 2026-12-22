@@ -87,6 +87,7 @@ test.describe('with site access and the webRequest permission', () => {
     const popup = await openExtensionPage('popup.html');
     await page.bringToFront();
     await popup.reload();
+    await popup.getByTestId('popup-tab-security').click();
     await expect(popup.getByTestId('popup-security')).toBeVisible();
     await expect(
       popup.getByTestId('popup-findings').locator('[data-confidence="high"]').first(),

@@ -49,10 +49,33 @@ test('popup: live feed of this page and the quick chips', async ({
   await site.bringToFront();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(popup.getByTestId('site-hostname')).toHaveText('news.test');
-  await expect(popup.getByTestId('live-feed-row').first()).toContainText('adserver.test', {
-    timeout: 15_000,
-  });
+  await expect(popup.getByTestId('page-blocked')).toHaveText('1', { timeout: 15_000 });
+
+  // Stats tab: the blocked domain, the live feed; Allow adds an exception, Undo removes it.
+  await popup.getByTestId('popup-tab-stats').click();
+  await expect(popup.getByTestId('live-feed-row').first()).toContainText('adserver.test');
   await expect(popup.getByTestId('live-feed-row').first()).toContainText('EasyList');
+  const row = popup.getByTestId('blocked-domain').filter({ hasText: 'adserver.test' });
+  await row.getByTestId('domain-allow').click();
+  await expect(row.getByTestId('domain-allow')).toHaveText('Undo');
+  const exception = '@@||adserver.test^$domain=news.test';
+  expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).toContain(exception);
+  await expect(popup.getByTestId('reload-page')).toBeVisible();
+  await expect.poll(async () => loadScript(site, `http://adserver.test:${port}/ads.js?2`)).toBe('loaded');
+  await row.getByTestId('domain-allow').click();
+  await expect(row.getByTestId('domain-allow')).toHaveText('Allow');
+  expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).not.toContain(exception);
+
+  // The tab is remembered; back to Site.
+  await popup.reload();
+  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
+  await popup.getByTestId('popup-tab-site').click();
+
+  // Site broken? A lower mode for this site.
+  await popup.getByTestId('report-broken').locator('summary').click();
+  await popup.getByTestId('report-lower').click();
+  await expect(popup.getByTestId('hero-mode')).toHaveText('Mode Light · this site');
+  await rpc(ui, 'sites.set', { host: 'news.test', patch: { mode: null } });
 
   // Block scripts on the site, then undo it.
   const chip = popup.getByTestId('chip-scripts');
@@ -67,4 +90,10 @@ test('popup: live feed of this page and the quick chips', async ({
   await popup.getByTestId('pause-hour').click();
   await expect(popup.getByTestId('pause-until')).toBeVisible();
   await expect(popup.getByTestId('pause-hour')).toHaveCount(0);
+});
+
+test("the Logger opens filtered to the popup's tab", async ({ openExtensionPage }) => {
+  const logger = await openExtensionPage('dashboard.html?tab=12345#logger');
+  await expect(logger.getByLabel('Tab')).toHaveValue('12345');
+  await expect(logger.getByTestId('logger-tab-note')).toBeVisible();
 });

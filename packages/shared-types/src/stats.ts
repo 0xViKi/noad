@@ -73,11 +73,26 @@ export interface RecentBlock {
 /** Recent blocks kept per tab. */
 export const RECENT_BLOCKS_PER_TAB = 20;
 
+/** A domain blocked on the page, with how often (memory only). */
+export interface PageDomain {
+  domain: string;
+  count: number;
+  /** Category of its latest block. */
+  category: BlockCategory;
+}
+
+/** Distinct blocked domains kept per tab; more are counted in `unlisted`. */
+export const PAGE_DOMAINS_PER_TAB = 100;
+
 export interface StatsSummary {
   /** Blocked on the given tab since its last page load; null without a tab. */
   page: Counts | null;
   /** The tab's latest blocks, newest first (empty without a tab). */
   recent: RecentBlock[];
+  /** Domains blocked on the tab's page, most blocked first (empty without a tab). */
+  pageDomains: PageDomain[];
+  /** Blocks on the page without a known domain, or past the domain cap. */
+  pageUnlisted: number;
   today: Counts;
   total: Counts;
   since: number;
