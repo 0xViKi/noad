@@ -113,6 +113,39 @@ test.describe('with all-sites access and user scripts allowed', () => {
     // Page loads wait while Chromium re-registers the scriptlets (was about 5 s).
     expect(Date.now() - t0).toBeLessThan(3500);
     expect((await read(page)).seen).toBe('undefined');
+    await rpc(ui, 'protection.pauseSite', { hostname: 'scriptlet.test', paused: false });
+
+    // A mode change: each register call makes Chromium rebuild its index of
+    // every pattern (seconds) while page loads wait, so NoAd makes one call,
+    // for the changed registrations only, and never one call per script.
+    await worker.evaluate(() => {
+      const g = globalThis as unknown as { __noadCalls: string[][] };
+      g.__noadCalls = [];
+      const us = chrome.userScripts;
+      const register = us.register.bind(us);
+      us.register = (scripts: chrome.userScripts.RegisteredUserScript[]) => {
+        g.__noadCalls.push(scripts.map((s) => s.id));
+        return register(scripts);
+      };
+    });
+    const before = new Set(
+      await worker.evaluate(async () => (await chrome.userScripts.getScripts()).map((s) => s.id)),
+    );
+    for (const mode of ['aggressive', 'medium'] as const) {
+      await rpc(ui, 'protection.update', { mode });
+      const t1 = Date.now();
+      await expect.poll(async () => (await load(page)).seen).toBe('42');
+      expect(Date.now() - t1).toBeLessThan(3500);
+    }
+    const calls = await worker.evaluate(
+      () => (globalThis as unknown as { __noadCalls: string[][] }).__noadCalls,
+    );
+    expect(calls.length).toBeLessThanOrEqual(2);
+    // Registrations that did not change were not registered again.
+    const after = await worker.evaluate(async () => (await chrome.userScripts.getScripts()).map((s) => s.id));
+    const kept = after.filter((id) => before.has(id));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(calls.flat().filter((id) => kept.includes(id)).length).toBeLessThan(after.length);
   });
 });
 

@@ -6,7 +6,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-22 · TITAN
+### Fixed
+
+- Chromium with user scripts allowed: a refused scriptlet registration no longer makes NoAd register
+  every scriptlet again one at a time. Each register call holds page loads while Chromium rebuilds
+  its pattern index (1.3–3 s with the bundled lists), so this could stop pages from loading for
+  minutes, most of all in Strong and Aggressive mode. NoAd now makes at most 3 register calls per
+  change and drops only the scriptlet the browser names; that scriptlet is injected at commit.
+- Mode, pause and list changes re-register only the scriptlet registrations that changed (for
+  example 56 of 91 from Medium to Aggressive), not all of them.
+
+## [2.0.0] - 2026-12-23 · TITAN
 
 Version 2 (codename **TITAN**): a new popup layout, more statistics, a choice of looks, a detailed dark
 theme and an About page. Settings migrate on their own (configuration version 13 → 14): the two new
@@ -35,7 +45,7 @@ display settings start at their defaults, and nothing else changes.
 - Dashboard → **About**: the author (0xViKi, with the GitHub picture saved inside the extension),
   this build (version, codename, build, browser, licence, source), NoAd's promises and credits for
   every filter list, library and font NoAd ships. The page loads nothing from the internet.
-- README: a **Credits** section.
+- README: a **Credits** section, and new popup and dashboard pictures taken from this version.
 
 ### Changed
 
@@ -53,6 +63,22 @@ display settings start at their defaults, and nothing else changes.
   The light theme keeps its look.
 - The Undo bar names the pause length ("Paused on news.test for 1 hour").
 - Setup: the Finish step no longer mentions an old development phase.
+
+### Removed
+
+- The popup's on/off switch for all sites (now in Dashboard → Overview).
+- The popup's quick chips: Pause 1 h (now in the Pause ▾ menu), Block scripts (in Site settings),
+  Reader view (now the Reader action) and Hide an element (the Hide tab and `Alt+Shift+E`).
+
+### Fixed
+
+- Mode picker and display choices: pressing an arrow key quickly no longer skips a step; each
+  press moves on from the focused option, also while the last choice is still being saved.
+- Settings → Appearance: the choices stay usable while a change is saved, so keyboard focus is not
+  lost.
+- Settings → Appearance: the preview is a picture, not a control. It no longer adds a second set
+  of mode buttons (such as a second "Light") for screen readers.
+- About page: the credits use two wide columns, so long list names no longer wrap word by word.
 
 ## [1.2.0] - 2026-12-22
 

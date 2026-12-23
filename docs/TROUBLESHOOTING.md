@@ -73,8 +73,14 @@ and a heavy page can paint first. This is a known limit.
   still do not load, set the site (or all sites) to Strong and report it.
 - **Pages wait a few seconds after a pause, a mode change or a list change** (user scripts
   allowed). The browser re-registers NoAd's scriptlets and holds page loads until it is done.
-  Fixed in part: about 1.2 s with the bundled lists (was about 5 s). Each list with many
-  scriptlet sites adds to it.
+  Fixed in part: about 1.2–1.7 s with the bundled lists (was about 5 s), once per change. Each
+  list with many scriptlet sites adds to it.
+- **Aggressive mode: no page loads and the browser is slow** (user scripts allowed). If the browser
+  refused one of NoAd's scriptlet registrations, NoAd used to register the scriptlets again one at
+  a time; each call holds page loads for 1–3 s, so this could last minutes. Fixed after 2.0.0: at most
+  3 register calls per change, and only the registrations that changed. Pages still wait about
+  1.5 s once after a mode change. Steady state is not slower: in a Chromium test page with 20
+  third-party hosts, Aggressive loaded in about 300 ms and Medium in about 400 ms.
 - **`cosmetic.page failed: Frame with ID … was removed`** in the background console: a frame went
   away before NoAd could style it. Fixed: NoAd now ignores frames that are gone.
 
