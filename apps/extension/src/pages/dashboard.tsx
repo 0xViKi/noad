@@ -1,5 +1,12 @@
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import type { BlockCategory, Config, ProtectionState, StatsOverview, UiMode } from '@noad/shared-types';
+import type {
+  BlockCategory,
+  Config,
+  ModePickerStyle,
+  ProtectionState,
+  StatsOverview,
+  UiMode,
+} from '@noad/shared-types';
 import { BRAND, sumCounts } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
 import {
@@ -167,7 +174,9 @@ function ProtectionPanel({
   state,
   busy,
   onChange,
+  look,
 }: {
+  look: ModePickerStyle;
   state: ProtectionState;
   busy: boolean;
   onChange: (run: () => Promise<ProtectionState>) => void;
@@ -188,19 +197,31 @@ function ProtectionPanel({
   return (
     <Panel title="Protection" accent={settings.enabled ? 'volt' : 'line'}>
       <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between gap-4">
-          <p className="flex items-center gap-2 text-sm" role="status" data-testid="dashboard-status">
-            <StatusDot tone={status.tone} />
-            <span className={status.tone === 'crimson' ? 'text-crimson' : 'text-text'}>{status.text}</span>
-          </p>
+        <p className="flex items-center gap-2 text-sm" role="status" data-testid="dashboard-status">
+          <StatusDot tone={status.tone} />
+          <span className={status.tone === 'crimson' ? 'text-crimson' : 'text-text'}>{status.text}</span>
+        </p>
+        <div
+          className="bg-surface2 border-line flex items-center justify-between gap-4 border px-3 py-2.5"
+          data-testid="noad-all-sites"
+        >
+          <div className="flex flex-col gap-0.5">
+            <span className="text-text text-sm font-semibold">NoAd on all sites</span>
+            <span className="text-muted text-xs">
+              {settings.enabled
+                ? 'Off stops all filtering everywhere. To stop it on one site, pause it from the popup.'
+                : 'NoAd filters nothing until you turn it on.'}
+            </span>
+          </div>
           <PowerSwitch
             on={settings.enabled}
             disabled={busy}
-            label={settings.enabled ? 'Turn NoAd off everywhere' : 'Turn NoAd on'}
+            label="NoAd on all sites"
             onChange={(enabled) => onChange(() => rpc.call('protection.update', { enabled }))}
           />
         </div>
         <ModeSelector
+          look={look}
           value={settings.mode}
           disabled={busy || !settings.enabled}
           onChange={(mode) => onChange(() => rpc.call('protection.update', { mode }))}
@@ -332,7 +353,8 @@ const NAV_ICON: Record<string, string> = {
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   diagnostics: 'M10 3h4M12 3v4M6 21h12l-4-9V7h-4v5z',
-  setup: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
+  setup: 'M12 3v18M3 12h18',
+  about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
 };
 
 function NavIcon({ id }: { id: string }) {
@@ -349,7 +371,7 @@ function NavIcon({ id }: { id: string }) {
   );
 }
 
-function Overview() {
+function Overview({ look }: { look: ModePickerStyle }) {
   const [state, setState] = useState<ProtectionState | null>(null);
   const [overview, setOverview] = useState<StatsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -406,7 +428,7 @@ function Overview() {
         </Panel>
       )}
       <div className="grid gap-5 lg:grid-cols-2">
-        {state && <ProtectionPanel state={state} busy={busy} onChange={change} />}
+        {state && <ProtectionPanel look={look} state={state} busy={busy} onChange={change} />}
         {overview && (
           <Panel title="Blocked">
             <div className="grid grid-cols-3 gap-2">
@@ -547,6 +569,7 @@ const SECTIONS = [
     advanced: true,
     Page: section(() => import('./diagnostics.tsx'), 'DiagnosticsPage'),
   },
+  { id: 'about', label: 'About', advanced: false, Page: section(() => import('./about.tsx'), 'AboutPage') },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -558,6 +581,7 @@ const sectionFromHash = (): SectionId =>
 function Dashboard() {
   const [current, setCurrent] = useState<SectionId>(sectionFromHash);
   const [mode, setMode] = useState<UiMode>('simple');
+  const [look, setLook] = useState<ModePickerStyle>('chip');
   const [palette, setPalette] = useState(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -576,7 +600,10 @@ function Dashboard() {
   }, []);
   useEffect(() => {
     rpc.call('config.get').then(
-      (s) => setMode(s.config.ui.mode),
+      (s) => {
+        setMode(s.config.ui.mode);
+        setLook(s.config.ui.modePicker);
+      },
       () => undefined,
     );
   }, []);
@@ -588,7 +615,7 @@ function Dashboard() {
   const shown = SECTIONS.filter((x) => mode === 'advanced' || !x.advanced || x.id === current);
   const active = SECTIONS.find((x) => x.id === current)!;
   return (
-    <div className="bg-bg grid-backdrop min-h-screen">
+    <div className="light:bg-bg light:grid-backdrop min-h-screen">
       <div className="mx-auto flex max-w-6xl gap-8 px-6 py-8">
         <nav aria-label="Dashboard" className="sticky top-8 flex w-52 shrink-0 flex-col gap-6 self-start">
           <div className="flex flex-col gap-1">
@@ -605,22 +632,24 @@ function Dashboard() {
             <kbd className="font-mono text-[10px]">Ctrl K</kbd>
           </button>
           <ul className="flex flex-col gap-0.5 text-sm">
-            {shown.map((x) => (
-              <li key={x.id}>
-                <a
-                  aria-current={current === x.id ? 'page' : undefined}
-                  href={`#${x.id}`}
-                  className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
-                    current === x.id
-                      ? 'bg-surface2 text-text border-volt font-semibold'
-                      : 'text-muted border-transparent'
-                  }`}
-                >
-                  <NavIcon id={x.id} />
-                  {x.label}
-                </a>
-              </li>
-            ))}
+            {shown
+              .filter((x) => x.id !== 'about')
+              .map((x) => (
+                <li key={x.id}>
+                  <a
+                    aria-current={current === x.id ? 'page' : undefined}
+                    href={`#${x.id}`}
+                    className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
+                      current === x.id
+                        ? 'bg-surface2 text-text border-volt font-semibold'
+                        : 'text-muted border-transparent'
+                    }`}
+                  >
+                    <NavIcon id={x.id} />
+                    {x.label}
+                  </a>
+                </li>
+              ))}
             <li>
               <button
                 type="button"
@@ -630,6 +659,20 @@ function Dashboard() {
                 <NavIcon id="setup" />
                 Setup &amp; capabilities
               </button>
+            </li>
+            <li>
+              <a
+                aria-current={current === 'about' ? 'page' : undefined}
+                href="#about"
+                className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
+                  current === 'about'
+                    ? 'bg-surface2 text-text border-volt font-semibold'
+                    : 'text-muted border-transparent'
+                }`}
+              >
+                <NavIcon id="about" />
+                About
+              </a>
             </li>
           </ul>
           <div className="border-line flex items-center justify-between gap-2 border-t pt-4">
@@ -647,9 +690,14 @@ function Dashboard() {
         <main id={current} className="flex min-w-0 flex-1 flex-col gap-8">
           <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
             {current === 'overview' ? (
-              <Overview />
+              <Overview look={look} />
             ) : current === 'settings' ? (
-              <SettingsPage onConfig={(c: Config) => setMode(c.ui.mode)} />
+              <SettingsPage
+                onConfig={(c: Config) => {
+                  setMode(c.ui.mode);
+                  setLook(c.ui.modePicker);
+                }}
+              />
             ) : active.Page ? (
               <active.Page />
             ) : null}

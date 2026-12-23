@@ -125,7 +125,11 @@ Every feature, including the small ones, with its status. It is updated as each 
 | Popup blocked-domains list with Allow / Undo (exception for the site in My filters) | ✅ (after 1.0.0) |
 | Popup "Loaded from others" list with Block / Undo (`||domain^$domain=site` in My filters) | ✅ Read from the page's Resource Timing entries (top frame only; the browser keeps up to 250 entries unless the page raises it); needs access to the tab (site access, or the popup's `activeTab` on Chromium). Requests NoAd blocked are not listed there |
 | Popup "Site broken?" (lower site mode, pause, Logger) and Logger filtered to the tab | ✅ (after 1.0.0) |
-| Popup quick chips: Pause 1 h, Block scripts, Reader view, Hide an element | ✅ (after 1.0.0) |
+| Popup action row: Pause ▾ (15 min, 1 h, 24 h, until you resume), Reader, Clean link (copy without tracking parameters), Forget (site data, after a confirmation; optional permission) | ✅ (2.0.0) Replaces the quick chips: Block scripts is in Site settings, hiding in the Hide tab |
+| Popup stats: Site-tab strip (today, 7 days, all time, week bars); Stats tab tiles (page, today vs 6-day average, 7 days, all time), today by kind, other sites on the page, last 7 days with the busiest day, most blocked domain, lists that blocked most | ✅ (2.0.0) NoAd's own local counters only; a number with no data says so ("no earlier days yet") |
+| Display settings: mode picker style (Sliding chip, Level pips, Shield cards) and site controls layout (Two cards with bottom panels, Tiles, Chips) | ✅ (2.0.0) Setup Look step and Dashboard → Settings → Appearance; saved in backups (config v14) |
+| Global on/off in Dashboard → Overview ("NoAd on all sites"); popup off state with Turn on | ✅ (2.0.0) |
+| Dashboard About page: author, build (version, codename, build, browser, licence, source), promises, credits | ✅ (2.0.0) The author picture ships in the extension; the page loads nothing from the internet |
 | Dashboard Overview band: status, mode, today by category (shield), 7 days | ✅ (after 1.0.0; shield in 1.2.0) |
 | Author credit (0xViKi) in the dashboard and setup footers | ✅ (after 1.0.0) |
 | Temporary per-site exceptions with expiry | ✅ "Pause for 1 hour" in the popup; any length from 1 minute to 30 days through RPC. An alarm ends the pause on time, also after a restart |

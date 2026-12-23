@@ -13,6 +13,7 @@ import type {
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { RECOMMENDATIONS_HINT } from './recommendations.tsx';
 import { setTheme } from './shared/bootstrap.tsx';
+import { LookChoices } from './shared/look.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -114,6 +115,13 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   <option value="advanced">Advanced</option>
                 </select>
               </Row>
+              <div className="border-line border-t pt-3" data-testid="appearance-look">
+                <LookChoices
+                  modePicker={config.ui.modePicker}
+                  siteLayout={config.ui.siteLayout}
+                  onChange={(patch) => save({ ui: patch })}
+                />
+              </div>
             </div>
           </Panel>
           <Panel title="Notifications">

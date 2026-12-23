@@ -6,6 +6,54 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22 · TITAN
+
+Version 2 (codename **TITAN**): a new popup layout, more statistics, a choice of looks, a detailed dark
+theme and an About page. Settings migrate on their own (configuration version 13 → 14): the two new
+display settings start at their defaults, and nothing else changes.
+
+### Added
+
+- Popup → Site: one row of four actions: **Pause ▾** (15 minutes, 1 hour, 24 hours or until you
+  resume), **Reader**, **Clean link** (copies the page address without tracking parameters and names
+  the ones removed) and **Forget** (deletes the site's cookies and stored data, after a confirmation;
+  asks for the optional permission the first time).
+- Popup → Site: a stats strip (today, 7 days, all time and the week's bars). A click opens the Stats
+  tab.
+- Popup → Stats: four tiles (this page with its domain count, today against the 6-day average,
+  7 days with the daily average, all time with its start date), today by kind, other sites on this
+  page (blocked of loaded), the last 7 days with the busiest day, the most blocked domain and the
+  lists that blocked most. Every number comes from NoAd's own counters.
+- **Site controls layout** (a display setting): **Two cards** (default; each opens a panel from the
+  bottom), **Tiles** (all settings as tiles, numbered fix steps) or **Chips** (one row of chips, fix
+  buttons). The card for Site settings sums up the settings that are on.
+- **Mode picker style** (a display setting): **Sliding chip** (default), **Level pips** or **Shield
+  cards** (a hexagon fills a quarter per level, with what each mode adds). Used in the popup and in
+  Dashboard → Overview. Arrow keys move between modes in every style.
+- Setup: a **Look** step to choose the mode picker style and the site controls layout, with a live
+  preview. Both are also in Dashboard → Settings → Appearance, and they are saved in backups.
+- Dashboard → **About**: the author (0xViKi, with the GitHub picture saved inside the extension),
+  this build (version, codename, build, browser, licence, source), NoAd's promises and credits for
+  every filter list, library and font NoAd ships. The page loads nothing from the internet.
+- README: a **Credits** section.
+
+### Changed
+
+- The switch for NoAd on all sites moved from the popup to Dashboard → Overview → Protection ("NoAd
+  on all sites"). While NoAd is off everywhere, the popup shows a grey shield, "Off everywhere", a
+  note and a **Turn on** button.
+- The popup's "Block scripts" and "Hide an element" chips are gone: Block scripts is in Site settings,
+  and hiding has its own Hide tab (and the zapper).
+- "Site settings" and "Site broken?" are no longer collapsed lists; they follow the chosen layout.
+- ON | OFF switches: a chip slides between ON (green) and OFF (red) in 150 ms; it is instant with
+  reduced motion. The All sites | This site choice is a cyan sliding chip.
+- Dark theme: a faint grid with yellow and cyan glows behind; raised panels with a top highlight and
+  a yellow accent line; tinted tabs, menu items and tiles. New dark tokens (background `#0a0d14`,
+  surfaces `#121722` and `#182030`, lines `#273044`, muted text `#9aa3b8`), all checked for contrast.
+  The light theme keeps its look.
+- The Undo bar names the pause length ("Paused on news.test for 1 hour").
+- Setup: the Finish step no longer mentions an old development phase.
+
 ## [1.2.0] - 2026-12-22
 
 A Reader view upgrade (new themes, bundled fonts, Contents, Focus mode, Read aloud with local voices)
@@ -292,7 +340,8 @@ keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, 
 content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
 Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
 
-[Unreleased]: https://github.com/0xViKi/noad/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/0xViKi/noad/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/0xViKi/noad/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/0xViKi/noad/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/0xViKi/noad/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/0xViKi/noad/releases/tag/v1.0.0

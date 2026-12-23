@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { BRAND, BLOCK_CATEGORIES, sumCounts, type BlockCategory, type Counts } from '@noad/shared-types';
+import {
+  BRAND,
+  RELEASE_CODENAME,
+  BLOCK_CATEGORIES,
+  sumCounts,
+  type BlockCategory,
+  type Counts,
+} from '@noad/shared-types';
 import { cx } from './components.tsx';
 import { formatCount, SERIES } from './charts.tsx';
 
@@ -280,7 +287,12 @@ export function BrandFooter({ version, className }: { version?: string | undefin
         <span className="font-display text-text font-semibold tracking-wider">
           {BRAND.name.toUpperCase()}
         </span>
-        {version !== undefined && <span className="font-mono"> v{version}</span>}
+        {version !== undefined && (
+          <span className="font-mono">
+            {' '}
+            v{version} · {RELEASE_CODENAME}
+          </span>
+        )}
         <span aria-hidden="true" className="text-volt px-2">
           ·
         </span>

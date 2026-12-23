@@ -26,6 +26,7 @@ const SECTIONS = [
   'import-export',
   'settings',
   'diagnostics',
+  'about',
 ] as const;
 
 type Finding = { page: string; id: string; impact: string; help: string; targets: string[] };
@@ -71,7 +72,7 @@ for (const theme of ['dark', 'light'] as const) {
     findings.push(...(await scan(ui, 'command palette')));
 
     const popup = await openExtensionPage('popup.html');
-    await expect(popup.getByRole('switch').first()).toBeVisible();
+    await expect(popup.getByTestId('protection-status')).toBeVisible();
     findings.push(...(await scan(popup, 'popup')));
 
     const onboarding = await openExtensionPage('onboarding.html');

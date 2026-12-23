@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 1.0.0"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 2.0.0 TITAN"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -14,13 +14,13 @@
 Its own filtering engine, uBlock Origin–style lists and scriptlets, site security checks,<br>
 Reader view and developer tools. Local-first, with no account, no server and no telemetry.
 
-[**Features**](#-features) · [**Install**](#-install) · [**Modes**](#-modes) · [**Builds**](#-three-builds) · [**Docs**](#-documentation) · [**Develop**](#-develop)
+[**Features**](#-features) · [**Install**](#-install) · [**Modes**](#-modes) · [**Builds**](#-three-builds) · [**Docs**](#-documentation) · [**Develop**](#-develop) · [**Credits**](#-credits)
 
 </div>
 
 <br>
 
-<img src="docs/assets/popup.png" alt="The NoAd popup: Site tab with the page's blocked count and mode, Stats tab with blocked domains and the live feed, Security tab with the site's privacy score" width="100%">
+<img src="docs/assets/popup.png" alt="The NoAd 2.0 popup: Site tab with the count shield, mode, action row and stats strip; Stats tab with tiles, today by kind and the last 7 days; the Site settings panel" width="100%">
 
 <sub>The popup on a plain-HTTP test page: 20 requests blocked; the Stats tab lists the blocked domains with an <b>Allow</b> for each; the Security tab grades the page (F, because it has no HTTPS).</sub>
 
@@ -76,7 +76,7 @@ Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md) · [F
 
 <br>
 
-<img src="docs/assets/dashboard.png" alt="The NoAd dashboard Overview: today's blocks by category, the 7-day line, protection mode and totals" width="100%">
+<img src="docs/assets/dashboard.png" alt="The NoAd 2.0 dashboard Overview: today's blocks by category, the NoAd on all sites switch, protection mode and totals" width="100%">
 
 ## ◆ Modes
 
@@ -191,6 +191,49 @@ node dist/cli/noad.mjs test-url https://www.google-analytics.com/analytics.js --
 ## ◆ Licence
 
 [GPL-3.0-or-later](LICENSE). Copyright © 2026 the NoAd contributors. Third-party code keeps its original notices ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); filter lists keep their own licences.
+
+## ◆ Credits
+
+<img src="docs/assets/author.png" alt="0xViKi" width="72" align="right">
+
+NoAd is made by **[0xViKi](https://github.com/0xViKi)**. It stands on the work of many people. Thank you.
+
+### Filter lists
+
+| List | By | Licence |
+|---|---|---|
+| EasyList, EasyPrivacy, Fanboy's Annoyance List | [The EasyList authors](https://easylist.to/) | GPL-3.0 or CC BY-SA 3.0 |
+| uBlock filters (Unbreak, Quick fixes, Ads, Privacy, Badware risks, Cookie notices, Other annoyances) | [uBlock Origin contributors (uAssets)](https://github.com/uBlockOrigin/uAssets) | GPL-3.0 |
+| Unified hosts | [Steven Black](https://github.com/StevenBlack/hosts) and the sources it merges | MIT |
+| Online Malicious URL Blocklist, Phishing URL Blocklist | [Ming Di Leom (malware-filter)](https://gitlab.com/malware-filter); data from URLhaus (abuse.ch), PhishTank, OpenPhish, IPThreat | CC0-1.0 and MIT |
+| HaGeZi's Fake | [Gerd Hagezi](https://github.com/hagezi/dns-blocklists) and contributors | GPL-3.0 |
+| Scam Blocklist | [durablenapkin](https://github.com/durablenapkin/scamblocklist) and contributors | MIT |
+| NoCoin | [Hosh Sadiq](https://github.com/hoshsadiq/adblock-nocoin-list) and contributors | MIT |
+
+### Scriptlets and redirect resources
+
+From **[uBlock Origin](https://github.com/gorhill/uBlock)** 1.77.4 by Raymond Hill and contributors (GPL-3.0), included unchanged.
+
+### Software in the extension
+
+| Project | By | Licence |
+|---|---|---|
+| [React](https://react.dev/) | Meta Platforms, Inc. and affiliates | MIT |
+| [Valibot](https://valibot.dev/) | Fabian Hiller | MIT |
+| [Readability](https://github.com/mozilla/readability) (Reader view) | Arc90 Inc, Mozilla and contributors | Apache-2.0 |
+| [CodeMirror](https://codemirror.net/) and Lezer (Rules editor) | Marijn Haverbeke and others | MIT |
+| [tldts](https://github.com/remusao/tldts) | Thomas Parisot, Rémi Berson | MIT |
+| [Tailwind CSS](https://tailwindcss.com/) | Tailwind Labs, Inc. | MIT |
+
+### Fonts
+
+Space Grotesk, Inter, JetBrains Mono, Literata and Atkinson Hyperlegible Next, from their project authors via [Fontsource](https://fontsource.org/), all under the SIL Open Font License 1.1.
+
+### Built and tested with
+
+TypeScript, Vite, Vitest, ESLint, Prettier, Playwright, and [Ghostery's adblocker](https://github.com/ghostery/adblocker) as a test reference. These are not shipped in the extension.
+
+Full licence texts and versions: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 <br>

@@ -2,7 +2,7 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV13Schema,
+  ConfigV14Schema,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
   SESSION_RECORDER_LIST_ID,
@@ -141,6 +141,14 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
     describe: 'Add per-site annoyance hiding (none set).',
     migrate: (input) => ({ ...input, schemaVersion: 13, hiding: { annoyances: [] } }),
   },
+  {
+    from: 13,
+    describe: 'Display settings: mode picker style and site controls layout.',
+    migrate: (input) => {
+      const ui = typeof input['ui'] === 'object' && input['ui'] !== null ? input['ui'] : {};
+      return { ...input, schemaVersion: 14, ui: { ...ui, modePicker: 'chip', siteLayout: 'cards' } };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -152,7 +160,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV13Schema,
+    schema: ConfigV14Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -198,7 +206,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV13Schema,
+      schema: opts.schema ?? ConfigV14Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }

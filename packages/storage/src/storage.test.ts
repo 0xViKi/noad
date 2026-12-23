@@ -82,12 +82,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 13, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 14, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 13, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 14, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -104,7 +104,8 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 13,
+      schemaVersion: 14,
+      ui: { theme: 'dark', mode: 'advanced', modePicker: 'chip', siteLayout: 'cards' },
       notifications: { security: true, listFailures: true },
       recommendations: { enabled: false },
       protection: {
@@ -315,7 +316,7 @@ describe('ConfigRepository', () => {
     const area = memoryStorageArea();
     const repo = new ConfigRepository(area);
     const next = await repo.update({ ui: { theme: 'dark' }, stats: { retentionDays: 7 } });
-    expect(next.ui).toEqual({ theme: 'dark', mode: 'simple' });
+    expect(next.ui).toEqual({ theme: 'dark', mode: 'simple', modePicker: 'chip', siteLayout: 'cards' });
     expect(next.stats.retentionDays).toBe(7);
     expect(await new ConfigRepository(area).load()).toMatchObject({ config: next });
   });
@@ -323,7 +324,12 @@ describe('ConfigRepository', () => {
   it('serialises concurrent updates', async () => {
     const repo = new ConfigRepository(memoryStorageArea());
     await Promise.all([repo.update({ ui: { theme: 'dark' } }), repo.update({ ui: { mode: 'advanced' } })]);
-    expect((await repo.load()).config.ui).toEqual({ theme: 'dark', mode: 'advanced' });
+    expect((await repo.load()).config.ui).toEqual({
+      theme: 'dark',
+      mode: 'advanced',
+      modePicker: 'chip',
+      siteLayout: 'cards',
+    });
   });
 
   it('records onboarding completion time', async () => {
@@ -349,7 +355,10 @@ describe('config v11: dark becomes the default theme', () => {
     expect(defaultConfig().ui.theme).toBe('dark');
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
-    expect(migrateConfigData(v10('dark')).config).toMatchObject({ schemaVersion: 13, ui: { theme: 'dark' } });
+    expect(migrateConfigData(v10('dark')).config).toMatchObject({
+      schemaVersion: 14,
+      ui: { theme: 'dark', modePicker: 'chip', siteLayout: 'cards' },
+    });
   });
 });
 
@@ -361,7 +370,7 @@ describe('config v12: privacy and security additions', () => {
       privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
     };
     const { config } = migrateConfigData(v11);
-    expect(config.schemaVersion).toBe(13);
+    expect(config.schemaVersion).toBe(14);
     expect(config.privacy).toEqual({
       ...defaultPrivacySettings(),
       blockNotificationPrompts: true,
@@ -371,14 +380,31 @@ describe('config v12: privacy and security additions', () => {
   });
 });
 
+describe('config v14: display settings', () => {
+  it('adds the default mode picker style and site controls layout, keeps the theme', () => {
+    const v13 = { ...defaultConfig(), schemaVersion: 13, ui: { theme: 'light', mode: 'advanced' } };
+    const { config, migratedFrom } = migrateConfigData(v13);
+    expect(migratedFrom).toBe(13);
+    expect(config.ui).toEqual({ theme: 'light', mode: 'advanced', modePicker: 'chip', siteLayout: 'cards' });
+  });
+
+  it('saves a new style and layout and rejects unknown ones', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    const next = await repo.update({ ui: { modePicker: 'cards', siteLayout: 'tiles' } });
+    expect(next.ui).toMatchObject({ modePicker: 'cards', siteLayout: 'tiles', theme: 'dark' });
+    const bad = { ...defaultConfig(), ui: { ...defaultConfig().ui, modePicker: 'dial' } };
+    expect(() => migrateConfigData(bad)).toThrow();
+  });
+});
+
 describe('config v13: per-site annoyance hiding', () => {
   it('adds an empty annoyance list and keeps the rest', () => {
     const { hiding: _drop, ...rest } = defaultConfig();
     const v12 = { ...rest, schemaVersion: 12, ui: { theme: 'light', mode: 'advanced' } };
     const { config } = migrateConfigData(v12);
-    expect(config.schemaVersion).toBe(13);
+    expect(config.schemaVersion).toBe(14);
     expect(config.hiding).toEqual({ annoyances: [] });
-    expect(config.ui).toEqual({ theme: 'light', mode: 'advanced' });
+    expect(config.ui).toMatchObject({ theme: 'light', mode: 'advanced' });
   });
 
   it("sets and clears a site's kinds, in a fixed order, without duplicates", async () => {

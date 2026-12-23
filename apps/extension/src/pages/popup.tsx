@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } 
 import type {
   BreakageReason,
   CapabilityReport,
+  ModePickerStyle,
   PageInfo,
+  SiteLayout,
   ProtectionMode,
   ProfilesView,
   ProtectionState,
   RecentBlock,
-  SitePolicyPatch,
-  SiteProfile,
   SiteSecurity,
   StatsSummary,
 } from '@noad/shared-types';
@@ -30,7 +30,7 @@ import {
   ModeSelector,
   PowerSwitch,
   SERIES,
-  Sparkline,
+  ScopeChip,
   StatusDot,
   Wordmark,
   formatCount,
@@ -38,13 +38,9 @@ import {
 import { markReady, mount } from './shared/bootstrap.tsx';
 import { FindingList, gradeClass } from './security.tsx';
 import { HideTab } from './popup-hide.tsx';
-import {
-  ProfilePicker,
-  SiteSwitches,
-  effectivePolicy,
-  scopeNote,
-  untilText,
-} from './shared/site-settings.tsx';
+import { effectivePolicy, untilText } from './shared/site-settings.tsx';
+import { ActionRow, SiteControls, pauseSuffix } from './popup-site.tsx';
+import { StatsOverviewPanel } from './popup-stats.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const BREAKAGE_TEXT: Record<BreakageReason, string> = {
@@ -132,18 +128,24 @@ interface ActiveTab {
   id: number | null;
   /** Hostname of an http(s) page, else null (NoAd does not filter it). */
   hostname: string | null;
+  /** The page address (http(s) only), for Clean link. */
+  url: string | null;
 }
 
 async function activeTab(): Promise<ActiveTab> {
   const [tab] = (await api.tabs.query?.({ active: true, currentWindow: true })) ?? [];
   let hostname: string | null = null;
+  let href: string | null = null;
   try {
     const url = new URL(tab?.url ?? '');
-    if (url.protocol === 'http:' || url.protocol === 'https:') hostname = url.hostname;
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      hostname = url.hostname;
+      href = url.href;
+    }
   } catch {
     // No URL: a browser page, or no access to this tab.
   }
-  return { id: tab?.id ?? null, hostname };
+  return { id: tab?.id ?? null, hostname, url: href };
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -159,157 +161,6 @@ function protectionStatus(state: ProtectionState, sitePaused: boolean): { tone: 
   return { tone: 'lime', text: 'Protected' };
 }
 
-/** The site's pause timer, its settings (profile and switches) and the reload hint. */
-function SiteDetails({
-  tab,
-  state,
-  onSite,
-  onAssign,
-  siteProfiles,
-  onReset,
-  busy,
-}: {
-  onAssign: (host: string, id: string | null) => void;
-  siteProfiles: SiteProfile[];
-  tab: ActiveTab & { hostname: string };
-  state: ProtectionState;
-  onSite: (host: string, patch: SitePolicyPatch) => void;
-  onReset: (host: string) => void;
-  busy: boolean;
-}) {
-  const [now] = useState(() => Date.now());
-  const paused = isSitePaused(state.settings.pausedSites, tab.hostname);
-  const pauseEntry = state.settings.pausedSites.find((h) => isSitePaused([h], tab.hostname));
-  const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
-  const { policy, own } = effectivePolicy(state, tab.hostname);
-  const profile = siteProfiles.find((p) => p.id === policy.profile);
-  const note = scopeNote(state.siteScope);
-  return (
-    <>
-      {paused && until !== undefined && (
-        <p className="text-amber text-xs" data-testid="pause-until">
-          Paused for {untilText(until, now)} more.
-        </p>
-      )}
-      <details className="group border-line border-t pt-2" data-testid="site-settings">
-        <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
-          Site settings{own ? ` · ${profile ? profile.name : policy.host}` : ''}
-        </summary>
-        <div className="mt-2 flex flex-col gap-2">
-          {own && policy.host !== tab.hostname && (
-            <p className="text-muted text-xs">These settings are for {policy.host} and its subdomains.</p>
-          )}
-          {paused && (
-            <p className="text-amber text-xs">NoAd is paused here: these settings wait until you resume.</p>
-          )}
-          <ProfilePicker
-            policy={policy}
-            profiles={siteProfiles}
-            busy={busy || !state.settings.enabled}
-            testId="site-profile"
-            onAssign={(id) => onAssign(own ? policy.host : tab.hostname, id)}
-          />
-          <SiteSwitches
-            policy={profile ? { ...policy, ...profile.settings } : policy}
-            disabled={busy || !state.settings.enabled || profile !== undefined}
-            testPrefix="site"
-            onChange={(patch) => onSite(own ? policy.host : tab.hostname, patch)}
-          />
-          {profile && (
-            <p className="text-muted text-xs">
-              From the site profile “{profile.name}”. Change it in Dashboard → Profiles.
-            </p>
-          )}
-          {note && <p className="text-muted text-xs">{note}</p>}
-          {(own || paused) && (
-            <button
-              type="button"
-              className="text-cyan self-start text-xs underline-offset-2 hover:underline disabled:opacity-50"
-              disabled={busy}
-              data-testid="site-reset"
-              onClick={() => onReset(own ? policy.host : (pauseEntry ?? tab.hostname))}
-            >
-              Reset {own ? policy.host : (pauseEntry ?? tab.hostname)} to defaults
-            </button>
-          )}
-        </div>
-      </details>
-    </>
-  );
-}
-
-const MODE_ORDER: readonly ProtectionMode[] = ['light', 'medium', 'strong', 'aggressive'];
-
-/**
- * "Site broken?": the fixes in the order to try them: a lower mode for this
- * site, a pause, then the Logger to find the request.
- */
-function ReportBroken({
-  state,
-  hostname,
-  tabId,
-  busy,
-  onPause,
-  onSiteMode,
-}: {
-  state: ProtectionState;
-  hostname: string;
-  tabId: number;
-  busy: boolean;
-  onPause: () => void;
-  onSiteMode: (host: string, mode: ProtectionMode) => void;
-}) {
-  const { policy, own } = effectivePolicy(state, hostname);
-  const current = (own ? policy.mode : undefined) ?? state.settings.mode;
-  const lower = MODE_ORDER[MODE_ORDER.indexOf(current) - 1];
-  const paused = isSitePaused(state.settings.pausedSites, hostname);
-  const off = busy || !state.settings.enabled;
-  const action =
-    'lift chamfer-sm bg-surface2 border-line hover:border-volt hover:bg-volt/10 text-text border px-2.5 py-1.5 text-left text-xs disabled:opacity-50';
-  return (
-    <details className="border-line border-t pt-2" data-testid="report-broken">
-      <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
-        Site broken?
-      </summary>
-      <div className="mt-2 flex flex-col gap-1.5">
-        {lower !== undefined && (
-          <button
-            type="button"
-            className={action}
-            disabled={off}
-            data-testid="report-lower"
-            onClick={() => onSiteMode(own ? policy.host : hostname, lower)}
-          >
-            Use <span className="font-semibold">{MODE_INFO[lower].label}</span> on this site{' '}
-            <span className="text-muted">(now {MODE_INFO[current].label})</span>
-          </button>
-        )}
-        {!paused && (
-          <button
-            type="button"
-            className={action}
-            disabled={off}
-            data-testid="report-pause"
-            onClick={onPause}
-          >
-            Pause NoAd on this site
-          </button>
-        )}
-        <button
-          type="button"
-          className={action}
-          data-testid="report-logger"
-          onClick={() =>
-            void openExtensionPage(api, `dashboard.html?tab=${tabId}#logger`).then(() => window.close())
-          }
-        >
-          Find the request in the Logger
-        </button>
-      </div>
-    </details>
-  );
-}
-
 /**
  * The protection mode, for all sites or for this site only. A site's own
  * mode is kept with its site settings (the most specific listed site).
@@ -321,7 +172,9 @@ function ModeControl({
   busy,
   onGlobal,
   onSite,
+  look,
 }: {
+  look: ModePickerStyle;
   state: ProtectionState;
   hostname: string | null;
   target: CapabilityReport['target'] | null;
@@ -335,37 +188,26 @@ function ModeControl({
   const host = site === null ? null : site.own ? site.policy.host : hostname;
   const forSite = scope === 'site' && host !== null;
   const disabled = busy || !state.settings.enabled;
-  const tabClass = (on: boolean) =>
-    `px-2 py-0.5 text-[11px] tracking-wider uppercase ${on ? 'bg-surface2 text-text' : 'text-muted hover:text-text'}`;
   return (
     <div className="flex flex-col gap-2" data-testid="mode-control">
       <div className="flex items-center justify-between gap-2">
         <span className="text-muted text-[11px] tracking-wider uppercase">Mode</span>
         {host !== null && (
-          <div className="border-line flex border" role="group" aria-label="Apply the mode to">
-            <button
-              type="button"
-              className={tabClass(!forSite)}
-              aria-pressed={!forSite}
-              data-testid="mode-scope-all"
-              onClick={() => setScope('all')}
-            >
-              All sites
-            </button>
-            <button
-              type="button"
-              className={tabClass(forSite)}
-              aria-pressed={forSite}
-              data-testid="mode-scope-site"
-              onClick={() => setScope('site')}
-            >
-              This site
-            </button>
-          </div>
+          <ScopeChip
+            label="Apply the mode to"
+            testIdPrefix="mode-scope"
+            value={forSite ? 'site' : 'all'}
+            options={[
+              { value: 'all', label: 'All sites' },
+              { value: 'site', label: 'This site' },
+            ]}
+            onChange={setScope}
+          />
         )}
       </div>
       <ModeSelector
         compact
+        look={look}
         value={forSite ? (siteMode ?? state.settings.mode) : state.settings.mode}
         disabled={disabled}
         onChange={(mode: ProtectionMode) => (forSite ? onSite(host, mode) : onGlobal(mode))}
@@ -762,37 +604,16 @@ function DomainLists({
   );
 }
 
-/** Today, total, the last 7 days and the top domain. */
-function Totals({ stats }: { stats: StatsSummary }) {
+/** "Paused for 45 min more." under the mode, while a timed pause runs. */
+function PauseUntil({ state, hostname }: { state: ProtectionState; hostname: string }) {
+  const [now] = useState(() => Date.now());
+  const entry = state.settings.pausedSites.find((h) => isSitePaused([h], hostname));
+  const until = entry === undefined ? undefined : state.settings.pauseUntil?.[entry];
+  if (until === undefined) return null;
   return (
-    <div className="border-line flex flex-col gap-2 border-t pt-2">
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <p className="text-muted text-[11px] tracking-wider uppercase">Today</p>
-          <p className="text-text font-mono text-base">
-            <CountUp value={sumCounts(stats.today)} testId="today-blocked" />
-          </p>
-        </div>
-        <div>
-          <p className="text-muted text-[11px] tracking-wider uppercase">Total</p>
-          <p className="text-text font-mono text-base">
-            <CountUp
-              value={sumCounts(stats.total)}
-              title={`Since ${new Date(stats.since).toLocaleDateString()}`}
-              testId="total-blocked"
-            />
-          </p>
-        </div>
-      </div>
-      <Sparkline points={stats.last7} />
-      <p className="flex justify-between gap-3 text-xs" data-testid="top-domain">
-        <span className="text-muted shrink-0">Top · 7 days</span>
-        <span className="text-text truncate font-mono">{stats.topDomain?.domain ?? 'none yet'}</span>
-        {stats.topDomain && (
-          <span className="text-muted font-mono">{formatCount(stats.topDomain.count)}</span>
-        )}
-      </p>
-    </div>
+    <p className="text-amber text-xs" data-testid="pause-until">
+      Paused for {untilText(until, now)} more.
+    </p>
   );
 }
 
@@ -822,7 +643,7 @@ function Hero({
       <CategoryShield
         counts={page}
         label="Blocked on this page"
-        size={92}
+        size={84}
         tone={status.tone}
         onHover={setHover}
         testId="page-shield"
@@ -883,7 +704,7 @@ function Hero({
           </div>
         )}
         <ul
-          className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px]"
+          className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]"
           aria-label="Blocked on this page by kind"
         >
           {BLOCK_CATEGORIES.map((c) => (
@@ -988,6 +809,10 @@ function Popup() {
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
   const [profiles, setProfiles] = useState<ProfilesView | null>(null);
+  const [look, setLook] = useState<{ modePicker: ModePickerStyle; siteLayout: SiteLayout }>({
+    modePicker: 'chip',
+    siteLayout: 'cards',
+  });
   const [section, setSectionState] = useState<PopupTab>(storedTab);
   const setSection = (t: PopupTab) => {
     setSectionState(t);
@@ -999,10 +824,14 @@ function Popup() {
   };
 
   useEffect(() => {
-    void activeTab().then(setTab, () => setTab({ id: null, hostname: null }));
+    void activeTab().then(setTab, () => setTab({ id: null, hostname: null, url: null }));
     rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
     rpc.call('profiles.get').then(setProfiles, () => undefined);
     rpc.call('capabilities.get').then(setCaps, () => undefined);
+    rpc.call('config.get').then(
+      ({ config }) => setLook({ modePicker: config.ui.modePicker, siteLayout: config.ui.siteLayout }),
+      () => undefined,
+    );
   }, []);
 
   // While filters load (startup, a list update), follow the backend until it is ready.
@@ -1091,40 +920,32 @@ function Popup() {
       paused
         ? {
             id: Date.now(),
-            text: minutes === undefined ? 'Paused on' : `Paused for ${minutes} min on`,
+            text: 'Paused on',
             host,
+            suffix: pauseSuffix(minutes),
             run: () =>
               void mutate(() => rpc.call('protection.pauseSite', { hostname: host, paused: false }), true),
           }
         : null,
     );
   };
-  const setEnabled = (enabled: boolean) => {
-    void mutate(() => rpc.call('protection.update', { enabled }), true);
-    setUndo(
-      enabled
-        ? null
-        : {
-            id: Date.now(),
-            text: 'NoAd is off everywhere',
-            host: null,
-            run: () => void mutate(() => rpc.call('protection.update', { enabled: true }), true),
-          },
-    );
-  };
+  const turnOn = () => void mutate(() => rpc.call('protection.update', { enabled: true }), true);
   const warnings = security?.findings.filter((f) => f.confidence !== 'low') ?? [];
 
   return (
-    <main className="bg-bg flex max-h-[600px] w-[380px] flex-col">
+    <main className="relative flex max-h-[600px] w-[380px] flex-col">
       <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
         <Wordmark subtitle={caps ? `v${caps.extensionVersion}` : undefined} />
-        {state && (
-          <PowerSwitch
-            on={state.settings.enabled}
+        {state && !state.settings.enabled && (
+          <button
+            type="button"
+            className="noad-btn-primary chamfer-sm bg-lime text-bg px-3 py-1.5 text-[11px] font-bold tracking-[0.14em] uppercase disabled:opacity-50"
             disabled={busy}
-            label={state.settings.enabled ? 'Turn NoAd off everywhere' : 'Turn NoAd on'}
-            onChange={setEnabled}
-          />
+            data-testid="turn-on"
+            onClick={turnOn}
+          >
+            Turn on
+          </button>
         )}
       </header>
 
@@ -1147,8 +968,13 @@ function Popup() {
         )}
         {!state && !error && <p className="text-muted text-sm">Loading…</p>}
         {state && tab && (
-          <div className="animate-rise">
+          <div className="animate-rise chamfer bg-surface noad-raised border-line border p-3">
             <Hero state={state} tab={tab} stats={stats} busy={busy} onPause={(p) => pauseSite(p)} />
+            {!state.settings.enabled && (
+              <p className="text-muted mt-2 text-xs" data-testid="off-note">
+                NoAd is off on all sites. Turn it on here, or in Dashboard → Overview.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -1180,7 +1006,7 @@ function Popup() {
             id={`popup-panel-${section}`}
             role="tabpanel"
             aria-labelledby={`popup-tab-${section}`}
-            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3"
+            className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 ${state.settings.enabled ? '' : 'opacity-45'}`}
           >
             {section === 'site' && (
               <>
@@ -1211,6 +1037,7 @@ function Popup() {
                   </p>
                 )}
                 <ModeControl
+                  look={look.modePicker}
                   state={state}
                   hostname={host}
                   target={caps?.target ?? null}
@@ -1222,36 +1049,34 @@ function Popup() {
                 />
                 {host !== null && tabId !== null && (
                   <>
-                    <QuickChips
+                    <PauseUntil state={state} hostname={host} />
+                    <ActionRow
+                      hostname={host}
+                      tabId={tabId}
+                      url={tab.url}
+                      paused={isSitePaused(state.settings.pausedSites, host)}
+                      disabled={busy || !state.settings.enabled}
+                      busy={busy}
+                      onPause={(minutes) => pauseSite(true, minutes)}
+                      onError={(e) => setError(errorText(e))}
+                    />
+                    <SiteControls
+                      layout={look.siteLayout}
                       state={state}
                       hostname={host}
                       tabId={tabId}
                       busy={busy}
-                      onPause={() => pauseSite(true, 60)}
-                      onSite={(h, patch) =>
-                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
-                      }
-                      onError={(e) => setError(errorText(e))}
-                    />
-                    <SiteDetails
-                      tab={{ ...tab, hostname: host }}
-                      state={state}
-                      busy={busy}
-                      onSite={(h, patch) =>
-                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
-                      }
                       siteProfiles={profiles?.site ?? []}
+                      stats={stats}
+                      onOpenStats={() => setSection('stats')}
+                      onSite={(h, patch) =>
+                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
+                      }
                       onAssign={(h, id) =>
                         void mutate(() => rpc.call('profiles.assign', { host: h, id }), true)
                       }
                       onReset={(h) => void mutate(() => rpc.call('sites.reset', { host: h }), true)}
-                    />
-                    <ReportBroken
-                      state={state}
-                      hostname={host}
-                      tabId={tabId}
-                      busy={busy}
-                      onPause={() => pauseSite(true)}
+                      onPause={(minutes) => pauseSite(true, minutes)}
                       onSiteMode={(h, mode) =>
                         void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
                       }
@@ -1276,6 +1101,7 @@ function Popup() {
             {section === 'stats' &&
               (stats ? (
                 <div className="flex flex-col gap-3" data-testid="popup-stats">
+                  <StatsOverviewPanel stats={stats} tabId={tabId} />
                   {stats.page !== null && (
                     <DomainLists
                       stats={stats}
@@ -1287,7 +1113,6 @@ function Popup() {
                   {stats.page !== null && (
                     <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />
                   )}
-                  <Totals stats={stats} />
                 </div>
               ) : (
                 <p className="text-muted text-sm">Loading…</p>
@@ -1360,6 +1185,8 @@ interface UndoAction {
   id: number;
   text: string;
   host: string | null;
+  /** Text after the host ("for 1 hour"). */
+  suffix?: string;
   run: () => void;
 }
 
@@ -1403,6 +1230,7 @@ function UndoBar({
           <>
             {undo.text}
             {undo.host !== null && <span className="font-semibold"> {undo.host}</span>}
+            {undo.suffix}
           </>
         ) : (
           'Reload the page to apply'
@@ -1478,95 +1306,6 @@ function IconButton({
     >
       <Icon d={d} />
     </button>
-  );
-}
-
-/** One-tap actions for this site: pause for an hour, block its scripts, Reader view, hide an element. */
-function QuickChips({
-  state,
-  hostname,
-  tabId,
-  busy,
-  onPause,
-  onSite,
-  onError,
-}: {
-  state: ProtectionState;
-  hostname: string;
-  tabId: number;
-  busy: boolean;
-  onPause: () => void;
-  onSite: (host: string, patch: SitePolicyPatch) => void;
-  onError: (e: unknown) => void;
-}) {
-  const paused = isSitePaused(state.settings.pausedSites, hostname);
-  const { policy, own } = effectivePolicy(state, hostname);
-  const off = busy || !state.settings.enabled;
-  const chip = (on = false) =>
-    `lift chamfer-sm border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-      on
-        ? 'bg-volt text-on-volt border-volt'
-        : 'bg-surface2 border-line text-text hover:border-volt hover:bg-volt/10'
-    }`;
-  return (
-    <nav
-      aria-label="Quick actions for this site"
-      className="grid grid-cols-2 gap-1.5"
-      data-testid="quick-chips"
-    >
-      {!paused && (
-        <button
-          type="button"
-          className={chip()}
-          disabled={off}
-          data-testid="pause-hour"
-          title={`Pause NoAd on ${hostname} for 1 hour`}
-          onClick={onPause}
-        >
-          Pause 1 h
-        </button>
-      )}
-      <button
-        type="button"
-        className={chip(policy.scripts)}
-        aria-pressed={policy.scripts}
-        disabled={off || policy.profile !== undefined}
-        data-testid="chip-scripts"
-        title={
-          policy.profile !== undefined
-            ? 'A site profile sets this site: change it in Site settings'
-            : `Block every script on ${own ? policy.host : hostname}`
-        }
-        onClick={() => onSite(own ? policy.host : hostname, { scripts: !policy.scripts })}
-      >
-        {policy.scripts ? 'Scripts blocked' : 'Block scripts'}
-      </button>
-      <button
-        type="button"
-        className={chip()}
-        disabled={busy}
-        data-testid="reader-toggle"
-        title="Show this article without clutter (Alt+Shift+M)"
-        onClick={() =>
-          void rpc.call('reader.toggle', { tabId }).then(
-            () => window.close(), // a page that is not an article shows its own message
-            onError,
-          )
-        }
-      >
-        Reader view
-      </button>
-      <button
-        type="button"
-        className={chip()}
-        disabled={busy}
-        data-testid="start-picker"
-        title="Click an element on this page to hide it from now on"
-        onClick={() => void rpc.call('picker.start', { tabId }).then(() => window.close(), onError)}
-      >
-        Hide an element
-      </button>
-    </nav>
   );
 }
 

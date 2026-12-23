@@ -4,6 +4,7 @@ import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { BRAND } from '@noad/shared-types';
 import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
 import { mount, setTheme } from './shared/bootstrap.tsx';
+import { LookChoices } from './shared/look.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
 
@@ -193,6 +194,28 @@ function AppearanceStep() {
   );
 }
 
+/** How the popup looks: mode picker style and site controls layout (display only). */
+function LookStep() {
+  const [config, refresh] = useRpcQuery('config.get');
+  if (config.status !== 'ready') return null;
+  const { ui } = config.data.config;
+  return (
+    <Panel title="4 · Look">
+      <div className="flex flex-col gap-3" data-testid="look-step">
+        <p className="text-muted text-sm">
+          Choose how the popup looks. Only the look changes; protection stays the same. Change it any time in
+          Dashboard → Settings → Appearance.
+        </p>
+        <LookChoices
+          modePicker={ui.modePicker}
+          siteLayout={ui.siteLayout}
+          onChange={(patch) => void rpc.call('config.update', { ui: patch }).then(refresh)}
+        />
+      </div>
+    </Panel>
+  );
+}
+
 function Onboarding() {
   const [caps, refreshCaps] = useRpcQuery('capabilities.get');
   const [config, refreshConfig] = useRpcQuery('config.get');
@@ -246,14 +269,15 @@ function Onboarding() {
         <SiteAccessStep onChange={refreshCaps} />
         <UserScriptsStep onChange={refreshCaps} />
         <AppearanceStep />
+        <LookStep />
 
-        <Panel title="4 · Finish" accent={done ? 'lime' : 'volt'}>
+        <Panel title="5 · Finish" accent={done ? 'lime' : 'volt'}>
           <div className="flex items-center gap-3">
             <Button onClick={() => void finish()} disabled={done} data-testid="finish">
               {done ? 'Setup complete' : 'Finish setup'}
             </Button>
             <span className="text-muted text-sm">
-              Filtering itself arrives in the next release (Phase 3).
+              You can change all of this later in Dashboard → Settings.
             </span>
           </div>
         </Panel>

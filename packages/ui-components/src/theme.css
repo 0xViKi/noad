@@ -130,12 +130,15 @@
 }
 
 /*
- * Two-part ON | OFF switch (PowerSwitch). The glow sits on the button (not
- * clipped); the chamfer is on the track. Sizes: md 64x24, sm 52x20.
+ * ON | OFF switch (PowerSwitch): a chip slides between ON and OFF, 150 ms.
+ * Dark: green chip with a glow and dark text; red chip with dark text.
+ * Light: darker chips with white text, no glow. Sizes: md 64x24, sm 52x20.
  */
 .noad-switch {
   --sw-on: var(--noad-lime);
-  --sw-off: var(--noad-crimson);
+  --sw-off: var(--noad-magenta);
+  --sw-ink: var(--noad-bg);
+  --sw: var(--sw-on);
   position: relative;
   display: inline-flex;
   width: 64px;
@@ -144,35 +147,35 @@
   border: 0;
   background: none;
   cursor: pointer;
-  transition: filter 120ms ease-out;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sw-on) 35%, transparent));
+}
+[data-theme='light'] .noad-switch {
+  --sw-on: #11804a;
+  --sw-off: #c2185b;
+  --sw-ink: #ffffff;
+}
+.noad-switch[aria-checked='false'] {
+  --sw: var(--sw-off);
 }
 .noad-switch[data-size='sm'] {
   width: 52px;
   height: 20px;
-}
-.noad-switch[aria-checked='false'] {
-  filter: none;
 }
 .noad-switch:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 .noad-switch-track {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
-  border: 1px solid color-mix(in srgb, var(--sw-on) 45%, var(--noad-line));
-  background: color-mix(in srgb, var(--sw-on) 6%, var(--noad-surface2));
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
-  transition: border-color 120ms ease-out;
+  transition: border-color 150ms ease-out;
 }
-.noad-switch[aria-checked='false'] .noad-switch-track {
-  border-color: color-mix(in srgb, var(--sw-off) 30%, var(--noad-line));
-  background: color-mix(in srgb, var(--sw-off) 5%, var(--noad-surface2));
-}
-.noad-switch-half {
-  flex: 1;
+.noad-switch-half,
+.noad-switch-chip {
   display: grid;
   place-items: center;
   font-family: var(--noad-font-display);
@@ -180,42 +183,258 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   line-height: 1;
-  color: var(--noad-muted);
-  transition:
-    background-color 120ms ease-out,
-    color 120ms ease-out,
-    box-shadow 120ms ease-out;
 }
-.noad-switch[data-size='sm'] .noad-switch-half {
+.noad-switch[data-size='sm'] :is(.noad-switch-half, .noad-switch-chip) {
   font-size: 8.5px;
   letter-spacing: 0.1em;
 }
-.noad-switch[aria-checked='true'] .noad-switch-half[data-lit] {
-  background: var(--sw-on);
-  color: var(--noad-bg);
-  box-shadow: inset 0 0 6px rgb(255 255 255 / 0.35);
+.noad-switch-half {
+  flex: 1;
+  color: var(--noad-muted);
 }
-.noad-switch[aria-checked='false'] .noad-switch-half[data-lit] {
-  background: color-mix(in srgb, var(--sw-off) 22%, var(--noad-surface2));
-  color: var(--noad-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sw-off) 55%, transparent);
+.noad-switch-chip {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc(50% - 2px);
+  background: var(--sw);
+  color: var(--sw-ink);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sw) 60%, transparent);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 150ms ease-out;
 }
-/* Hover and keyboard focus: brighter glow, lit edge, the other half hints at the click. */
-.noad-switch:is(:hover, :focus-visible):not(:disabled) {
-  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--sw-on) 65%, transparent));
+.noad-switch[aria-checked='false'] .noad-switch-chip {
+  transform: translateX(100%);
 }
-.noad-switch[aria-checked='false']:is(:hover, :focus-visible):not(:disabled) {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--sw-off) 45%, transparent));
+[data-theme='light'] .noad-switch-chip {
+  box-shadow: none;
 }
 .noad-switch:is(:hover, :focus-visible):not(:disabled) .noad-switch-track {
-  border-color: var(--sw-on);
+  border-color: var(--sw);
 }
-.noad-switch[aria-checked='false']:is(:hover, :focus-visible):not(:disabled) .noad-switch-track {
-  border-color: var(--sw-off);
-}
-.noad-switch:is(:hover, :focus-visible):not(:disabled) .noad-switch-half:not([data-lit]) {
-  background: color-mix(in srgb, var(--noad-text) 7%, transparent);
+.noad-switch:hover:not(:disabled) .noad-switch-half {
   color: var(--noad-text);
+}
+
+/* All sites | This site: a cyan chip slides under the chosen side. */
+.noad-scope {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
+}
+.noad-scope > button {
+  position: relative;
+  z-index: 1;
+  padding: 2px 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--noad-muted);
+  white-space: nowrap;
+  transition: color 150ms ease-out;
+}
+.noad-scope > button:hover {
+  color: var(--noad-text);
+}
+.noad-scope > button[aria-pressed='true'] {
+  color: var(--noad-bg);
+}
+[data-theme='light'] .noad-scope > button[aria-pressed='true'] {
+  color: #ffffff;
+}
+.noad-scope-chip {
+  position: absolute;
+  inset: 1px auto 1px 1px;
+  width: calc(50% - 1px);
+  background: var(--noad-cyan);
+  transition: transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.noad-scope[data-at='1'] .noad-scope-chip {
+  transform: translateX(100%);
+}
+
+/* Mode picker (ModeSelector): data-look is chip, pips or cards. */
+.noad-modes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.noad-mode {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--noad-muted);
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.noad-mode:disabled {
+  cursor: not-allowed;
+}
+.noad-mode-label {
+  font-family: var(--noad-font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.noad-mode:hover:not(:disabled) {
+  color: var(--noad-text);
+}
+/* Sliding chip. */
+.noad-modes[data-look='chip'] {
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
+}
+.noad-modes[data-look='chip'] .noad-mode {
+  height: 28px;
+}
+.noad-modes[data-look='chip'] .noad-mode[aria-checked='true'] {
+  color: var(--noad-onVolt);
+}
+.noad-modes-chip {
+  position: absolute;
+  inset: 1px auto 1px 1px;
+  width: calc(25% - 0.5px);
+  background: var(--noad-volt);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--noad-volt) 40%, transparent);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  transition: transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-theme='light'] .noad-modes-chip {
+  box-shadow: none;
+}
+.noad-modes[data-at='1'] .noad-modes-chip {
+  transform: translateX(100%);
+}
+.noad-modes[data-at='2'] .noad-modes-chip {
+  transform: translateX(200%);
+}
+.noad-modes[data-at='3'] .noad-modes-chip {
+  transform: translateX(300%);
+}
+/* Level pips. */
+.noad-modes[data-look='pips'] {
+  border: 1px solid var(--noad-line);
+}
+.noad-modes[data-look='pips'] .noad-mode {
+  padding: 6px 0 5px;
+  border-left: 1px solid var(--noad-line);
+}
+.noad-modes[data-look='pips'] .noad-mode:first-child {
+  border-left: 0;
+}
+.noad-pips {
+  display: flex;
+  gap: 2px;
+}
+.noad-pips > span {
+  width: 7px;
+  height: 4px;
+  transform: skewX(-20deg);
+  background: var(--noad-line);
+}
+.noad-pips > span[data-on] {
+  background: currentColor;
+}
+.noad-modes[data-look='pips'] .noad-mode[aria-checked='true'] {
+  background: var(--noad-volt);
+  color: var(--noad-onVolt);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--noad-volt) 40%, transparent);
+}
+/* Shield cards. */
+.noad-modes[data-look='cards'] {
+  gap: 5px;
+}
+.noad-modes[data-look='cards'] .noad-mode {
+  padding: 7px 2px 6px;
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+.noad-modes[data-look='cards'] .noad-mode[aria-checked='true'] {
+  border-color: var(--noad-volt);
+  background: color-mix(in srgb, var(--noad-volt) 12%, var(--noad-surface2));
+  color: var(--noad-text);
+}
+[data-theme='light'] .noad-modes[data-look='cards'] .noad-mode[aria-checked='true'] {
+  border-color: var(--noad-text);
+}
+.noad-mode-sub {
+  font-family: var(--noad-font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.noad-mode-hex {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke-width: 2.2;
+}
+.noad-mode-hex-base {
+  stroke: var(--noad-line);
+}
+.noad-mode-hex-fill {
+  stroke: currentColor;
+}
+.noad-mode[aria-checked='true'] .noad-mode-hex-fill {
+  stroke: var(--noad-volt);
+}
+[data-theme='light'] .noad-mode[aria-checked='true'] .noad-mode-hex-fill {
+  stroke: var(--noad-text);
+}
+
+/*
+ * Dark-theme detailing (popup and dashboard): a faint grid with yellow and
+ * cyan glows behind; raised panels with a top highlight and a yellow accent
+ * line; tinted tabs and tiles. The light theme keeps its flat look.
+ */
+[data-theme='dark'] body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 0%, rgb(245 230 10 / 0.06), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 100% 100%, rgb(0 229 255 / 0.06), transparent 70%),
+    linear-gradient(rgb(39 48 68 / 0.25) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(39 48 68 / 0.25) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--noad-bg);
+  background-attachment: fixed;
+}
+[data-theme='dark'] .noad-raised {
+  position: relative;
+  background: linear-gradient(180deg, #151b28, #10141e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 8px 24px rgb(0 0 0 / 0.35);
+}
+[data-theme='dark'] .noad-raised::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--noad-volt), transparent);
+  pointer-events: none;
+}
+[data-theme='dark'] .noad-tab[aria-selected='true'] {
+  background: linear-gradient(0deg, rgb(245 230 10 / 0.1), transparent);
+}
+[data-theme='dark'] .noad-tile {
+  border-left: 2px solid var(--noad-volt);
+  background: linear-gradient(180deg, #151b28, #10141e);
+}
+[data-theme='dark'] .noad-nav[aria-current='page'] {
+  background: linear-gradient(90deg, rgb(245 230 10 / 0.12), transparent);
 }
 /* Shield segments: width and fade change smoothly on hover. */
 .noad-shield-seg {
@@ -370,4 +589,76 @@
 [data-theme='dark'] .noad-tile:hover .noad-tile-value,
 :root:not([data-theme='light']) .noad-tile:hover .noad-tile-value {
   color: var(--noad-volt);
+}
+
+/* Popup site toggles: tiles (layout A) and chips (layout B). data-tone: crimson blocks, lime on, off. */
+.noad-toggle {
+  --tg: var(--noad-line);
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
+  color: var(--noad-muted);
+  font-family: var(--noad-font-display);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition:
+    border-color 150ms ease-out,
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.noad-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.noad-toggle[data-tone='crimson'] {
+  --tg: var(--noad-magenta);
+}
+.noad-toggle[data-tone='lime'] {
+  --tg: var(--noad-lime);
+}
+.noad-toggle-tile {
+  height: 54px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.noad-toggle-tile:not([data-tone='off']) {
+  border-color: var(--tg);
+  background: color-mix(in srgb, var(--tg) 14%, var(--noad-surface2));
+  color: var(--tg);
+}
+.noad-toggle-word {
+  font-family: var(--noad-font-body);
+  font-size: 8.5px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.noad-toggle-chip {
+  height: 26px;
+}
+.noad-toggle-chip:not([data-tone='off']) {
+  border-color: var(--tg);
+  background: var(--tg);
+  color: var(--noad-bg);
+}
+[data-theme='light'] .noad-toggle-chip:not([data-tone='off']) {
+  color: #ffffff;
+}
+.noad-toggle:hover:not(:disabled) {
+  border-color: var(--noad-cyan);
+}
+/* Popup bottom sheet: slides up, 180 ms. */
+@keyframes noad-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.noad-sheet {
+  animation: noad-sheet-up 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }

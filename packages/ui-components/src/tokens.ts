@@ -34,12 +34,12 @@ export interface Palette {
 
 export const PALETTES: Record<ResolvedTheme, Palette> = {
   dark: {
-    bg: '#07080d',
-    surface: '#0f1219',
-    surface2: '#161a24',
-    line: '#2a3142',
+    bg: '#0a0d14',
+    surface: '#121722',
+    surface2: '#182030',
+    line: '#273044',
     text: '#e8ecf4',
-    muted: '#8b93a7',
+    muted: '#9aa3b8',
     volt: '#f5e60a',
     onVolt: '#07080d',
     cyan: '#00e5ff',

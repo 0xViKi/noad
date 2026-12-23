@@ -28,7 +28,7 @@ export function Panel({
     <section
       className={cx('chamfer p-px', border[accent], accent === 'line' && 'noad-panel-hover', className)}
     >
-      <div className="chamfer bg-surface h-full p-4">
+      <div className="chamfer bg-surface noad-raised h-full p-4">
         {title !== undefined && (
           <h2 className="font-display text-muted mb-3 text-xs font-semibold tracking-[0.18em] uppercase">
             {title}

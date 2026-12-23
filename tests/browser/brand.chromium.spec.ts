@@ -31,11 +31,12 @@ test('dark by default; author credit on the dashboard and setup pages', async ({
   }
 });
 
-test('popup: live feed of this page and the quick chips', async ({
+test('popup: live feed, stats strip, site sheets, Forget and the Pause menu', async ({
   context,
   extensionId,
   openExtensionPage,
 }) => {
+  test.setTimeout(60_000);
   const ui = await openExtensionPage('dashboard.html');
   await expect
     .poll(async () => ((await rpc(ui, 'protection.get')) as { backend: { ready: boolean } }).backend.ready)
@@ -71,25 +72,98 @@ test('popup: live feed of this page and the quick chips', async ({
   await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
   await popup.getByTestId('popup-tab-site').click();
 
-  // Site broken? A lower mode for this site.
-  await popup.getByTestId('report-broken').locator('summary').click();
-  await popup.getByTestId('report-lower').click();
+  // The stats strip shows today's count and opens the Stats tab.
+  await expect(popup.getByTestId('strip-today')).not.toHaveText('0');
+  await popup.getByTestId('stats-strip').click();
+  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
+  await expect(popup.getByTestId('tile-page')).toContainText('from 1 domain');
+  await popup.getByTestId('popup-tab-site').click();
+
+  // Site broken? (Two cards, the default): the sheet lists the fixes; a lower mode for this site.
+  await popup.getByTestId('report-broken').click();
+  const broken = popup.getByTestId('broken-sheet');
+  await expect(broken.getByRole('heading')).toContainText('Site broken?');
+  await broken.getByTestId('report-lower').click();
+  await expect(broken).toHaveCount(0);
   await expect(popup.getByTestId('hero-mode')).toHaveText('Mode Light · this site');
   await rpc(ui, 'sites.set', { host: 'news.test', patch: { mode: null } });
 
-  // Block scripts on the site, then undo it.
-  const chip = popup.getByTestId('chip-scripts');
-  await expect(chip).toHaveAttribute('aria-pressed', 'false');
-  await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'true');
-  await expect(chip).toHaveText('Scripts blocked');
-  await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  // Site settings sheet: block scripts on the site, the card's summary follows; Escape closes.
+  await popup.getByTestId('site-settings').click();
+  const sheet = popup.getByTestId('settings-sheet');
+  const scripts = sheet.getByRole('switch', { name: 'Block scripts on news.test' });
+  await expect(scripts).toHaveAttribute('aria-checked', 'false');
+  await scripts.click();
+  await expect(scripts).toHaveAttribute('aria-checked', 'true');
+  await popup.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(popup.getByTestId('site-settings-sub')).toHaveText('1 blocking · no profile');
+  await popup.getByTestId('site-settings').click();
+  await sheet.getByTestId('site-reset').click();
+  await sheet.getByTestId('settings-sheet-close').click();
+  await expect(popup.getByTestId('site-settings-sub')).toHaveText('defaults · no profile');
 
-  // Pause for an hour: the site row shows the remaining time and the chip goes away.
-  await popup.getByTestId('pause-hour').click();
+  // Forget asks first; Cancel changes nothing.
+  await popup.getByTestId('action-forget').click();
+  await expect(popup.getByTestId('forget-confirm')).toContainText('Forget news.test?');
+  await popup.getByTestId('forget-confirm').getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup.getByTestId('forget-confirm')).toHaveCount(0);
+
+  // Pause ▾ → 1 hour: the remaining time shows and Pause is off while paused.
+  await popup.getByTestId('action-pause').click();
+  await expect(popup.getByRole('menu')).toBeVisible();
+  await popup.getByTestId('pause-60').click();
   await expect(popup.getByTestId('pause-until')).toBeVisible();
-  await expect(popup.getByTestId('pause-hour')).toHaveCount(0);
+  await expect(popup.getByTestId('undo-bar')).toContainText('Paused on news.test for 1 hour');
+  await expect(popup.getByTestId('action-pause')).toBeDisabled();
+});
+
+test('popup: the Tiles and Chips layouts and the mode picker looks', async ({
+  context,
+  extensionId,
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html');
+  await expect
+    .poll(async () => ((await rpc(ui, 'protection.get')) as { backend: { ready: boolean } }).backend.ready)
+    .toBe(true);
+  const site = await context.newPage();
+  await site.goto(`http://news.test:${port}/`);
+  const popup = await context.newPage();
+  await site.bringToFront();
+
+  await rpc(ui, 'config.update', { ui: { siteLayout: 'tiles', modePicker: 'pips' } });
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('site-settings')).toHaveAttribute('data-layout', 'tiles');
+  await expect(popup.getByTestId('stats-strip')).toHaveCount(0);
+  await expect(popup.getByRole('radiogroup', { name: 'Protection mode' })).toHaveAttribute(
+    'data-look',
+    'pips',
+  );
+  const tile = popup.getByTestId('site-images');
+  await expect(tile).toHaveAttribute('aria-pressed', 'false');
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile).toContainText('blocked');
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'false');
+  await expect(popup.getByTestId('report-broken').getByTestId('report-logger')).toBeVisible();
+
+  await rpc(ui, 'config.update', { ui: { siteLayout: 'chips', modePicker: 'cards' } });
+  await popup.reload();
+  await expect(popup.getByTestId('site-settings')).toHaveAttribute('data-layout', 'chips');
+  await expect(popup.getByTestId('stats-strip')).toBeVisible();
+  await expect(popup.getByRole('radiogroup', { name: 'Protection mode' })).toHaveAttribute(
+    'data-look',
+    'cards',
+  );
+  await expect(popup.getByRole('radio', { name: 'Strong' })).toContainText('+ annoyances');
+  // Arrow keys move the mode in every look.
+  await popup.getByRole('radio', { name: 'Medium' }).focus();
+  await popup.keyboard.press('ArrowRight');
+  await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
+  await rpc(ui, 'protection.update', { mode: 'medium' });
+  await rpc(ui, 'config.update', { ui: { siteLayout: 'cards', modePicker: 'chip' } });
 });
 
 test("the Logger opens filtered to the popup's tab", async ({ openExtensionPage }) => {
@@ -135,10 +209,20 @@ test('popup: Undo after a pause, the grade card, the icon footer', async ({
   await expect(bar).toContainText('Reload the page to apply');
 
   // The Undo offer ends after 5 s.
-  await popup.getByRole('switch', { name: 'Turn NoAd off everywhere' }).click();
-  await expect(bar).toContainText('NoAd is off everywhere');
+  await popup.getByTestId('action-pause').click();
+  await popup.getByTestId('pause-15').click();
+  await expect(bar).toContainText('Paused on news.test for 15 minutes');
   await expect(bar.getByTestId('undo')).toHaveCount(0, { timeout: 8000 });
-  await popup.getByRole('switch', { name: 'Turn NoAd on' }).click();
+  await rpc(ui, 'protection.pauseSite', { hostname: 'news.test', paused: false });
+
+  // Off everywhere (set in the dashboard): a grey shield, the note and Turn on in the header.
+  await rpc(ui, 'protection.update', { enabled: false });
+  await popup.reload();
+  await expect(popup.getByTestId('protection-status')).toHaveText('Off everywhere');
+  await expect(popup.getByTestId('off-note')).toBeVisible();
+  await popup.getByTestId('turn-on').click();
+  await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
+  await expect(popup.getByTestId('turn-on')).toHaveCount(0);
 
   // Security: the letter grade with the items that took points off and the Why list.
   await popup.getByTestId('popup-tab-security').click();

@@ -8,10 +8,16 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 13;
+export const CONFIG_SCHEMA_VERSION = 14;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
+/** How the popup and Overview show the protection mode (display only). */
+export const MODE_PICKER_STYLES = ['chip', 'pips', 'cards'] as const;
+export const ModePickerStyle = v.picklist(MODE_PICKER_STYLES);
+/** How the popup shows Site settings and Site broken? (display only). */
+export const SITE_LAYOUTS = ['cards', 'tiles', 'chips'] as const;
+export const SiteLayout = v.picklist(SITE_LAYOUTS);
 
 /** Protection strength (ADR-0010). Each mode adds lists to the one before. */
 export const MODES = ['light', 'medium', 'strong', 'aggressive'] as const;
@@ -461,7 +467,22 @@ export const ConfigV13Schema = v.strictObject({
   hiding: HidingSettingsSchema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV13Schema>;
+/** Version 14: two display settings (mode picker style, site controls layout). */
+export const UiSettingsV14Schema = v.strictObject({
+  theme: ThemePreference,
+  mode: UiMode,
+  modePicker: ModePickerStyle,
+  siteLayout: SiteLayout,
+});
+export type UiSettings = v.InferOutput<typeof UiSettingsV14Schema>;
+
+export const ConfigV14Schema = v.strictObject({
+  ...ConfigV13Schema.entries,
+  schemaVersion: v.literal(14),
+  ui: UiSettingsV14Schema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV14Schema>;
 
 /** The annoyance kinds hidden on `hostname` (the most specific listed site). */
 export function annoyancesFor(sites: readonly AnnoyanceSite[], hostname: string): AnnoyanceKind[] {
@@ -539,12 +560,14 @@ export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
 export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;
 export type ThemePreference = v.InferOutput<typeof ThemePreference>;
 export type UiMode = v.InferOutput<typeof UiMode>;
+export type ModePickerStyle = v.InferOutput<typeof ModePickerStyle>;
+export type SiteLayout = v.InferOutput<typeof SiteLayout>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 13,
+    schemaVersion: 14,
     onboarding: { completedAt: null },
-    ui: { theme: 'dark', mode: 'simple' },
+    ui: { theme: 'dark', mode: 'simple', modePicker: 'chip', siteLayout: 'cards' },
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
     protection: {
@@ -568,7 +591,7 @@ export function defaultConfig(): Config {
 
 /** The subset of configuration the UI may change through `config.update`. */
 export const ConfigPatchSchema = v.strictObject({
-  ui: v.optional(v.partial(v.strictObject({ theme: ThemePreference, mode: UiMode }))),
+  ui: v.optional(v.partial(UiSettingsV14Schema)),
   stats: v.optional(
     v.partial(
       v.strictObject({
