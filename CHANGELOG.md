@@ -6,6 +6,28 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+Settings migrate on their own (configuration version 14 → 15): the new optional list starts off,
+also in saved protection profiles. Nothing else changes.
+
+### Added
+
+- Strong and Aggressive: **AdGuard URL Tracking** (uBlock Origin edition, 2,762 rules) removes about
+  2,200 tracking parameters that NoAd's own URL cleaning does not know (855 Chromium rules).
+- Strong and Aggressive: **uBlock filters – Block outsider intrusion into LAN** stops public sites
+  from reaching your router and other devices on your local network (93 rules). Local pages can
+  still use them. Turn the list off in Filter lists if a device's web page stops working.
+- **HaGeZi's Multi PRO**, optional and off by default: about 240,000 ad, tracker and telemetry
+  domains, about 130,000 of them not in the other lists. Once turned on in Filter lists, it works in
+  every mode. Measured cost: about 1 s more per filter rebuild and 16 MB more filter data; matching
+  time does not change in a measurable way. The Lists section shows this note next to the list.
+- `scripts/list-impact.ts`: measures what a candidate list adds (rules, Chromium rules, overlap with
+  the bundled lists, build and match times) before it joins the catalogue.
+- uBlock Origin and AdGuard backups that use these lists map to them on import.
+
+### Not added
+
+- Peter Lowe's ad server list: neither the list nor its site states a licence or terms of use.
+
 ### Fixed
 
 - Chromium with user scripts allowed: a refused scriptlet registration no longer makes NoAd register

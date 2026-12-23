@@ -420,7 +420,7 @@ void test('list analysis covers the bundled lists', async () => {
     totalUnique: number;
   }>('lists.intelligence');
   assert.deepEqual(intel.notAnalysed, []);
-  assert.equal(intel.lists.length, 16);
+  assert.equal(intel.lists.length, 19);
   assert.ok(intel.totalUnique > 250_000, `distinct rules: ${intel.totalUnique}`);
 });
 

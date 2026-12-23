@@ -166,7 +166,7 @@ function ListRowView({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const a = row.active;
   const status: { tone: 'lime' | 'amber' | 'crimson' | 'muted'; text: string } = !row.enabled
-    ? { tone: 'muted', text: 'Off' }
+    ? { tone: 'muted', text: row.optional ? 'Off (optional)' : 'Off' }
     : row.inUse
       ? { tone: 'lime', text: 'In use' }
       : a === null
@@ -227,6 +227,11 @@ function ListRowView({
             {row.lastCheckAt !== null && <span>Checked {when(row.lastCheckAt)}</span>}
             {row.nextCheckAt !== null && <span>Next check {when(row.nextCheckAt)}</span>}
           </div>
+          {row.optional && (
+            <p className="text-muted text-xs" data-testid="list-optional">
+              Optional: {row.optional}
+            </p>
+          )}
           {row.lastError && (
             <p className="text-crimson text-xs" role="alert">
               Last update failed ({when(row.lastError.at)}): {row.lastError.message}

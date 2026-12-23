@@ -21,7 +21,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { GENERATED_LISTS, listsForMode } from '../packages/catalog/src/index.ts';
+import { catalogIdsFor, DEFAULT_SELECTION, GENERATED_LISTS } from '../packages/catalog/src/index.ts';
 import {
   compileSegment,
   FilterEngine,
@@ -63,12 +63,15 @@ interface List {
 }
 const base: List[] = [
   ...(await Promise.all(
-    listsForMode(mode).map(async (e) => ({
-      id: e.id,
-      text: await readFile(`${root}apps/extension/lists/${e.id}.txt`, 'utf8'),
+    // As a new install has the mode: opt-in lists off.
+    catalogIdsFor(mode).map(async (id) => ({
+      id,
+      text: await readFile(`${root}apps/extension/lists/${id}.txt`, 'utf8'),
     })),
   )),
-  ...GENERATED_LISTS.filter((g) => MODES.indexOf(g.minMode) <= MODES.indexOf(mode)).map((g) => ({
+  ...GENERATED_LISTS.filter(
+    (g) => MODES.indexOf(g.minMode) <= MODES.indexOf(mode) && !DEFAULT_SELECTION.disabled.includes(g.id),
+  ).map((g) => ({
     id: g.id,
     text: g.text,
   })),

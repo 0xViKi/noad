@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { listsForMode } from '../../packages/catalog/src/index.ts';
+import { catalogIdsFor } from '../../packages/catalog/src/index.ts';
 import {
   compileSegment,
   deserializeSegment,
@@ -21,9 +21,9 @@ import type { NetworkRule } from '../../packages/shared-types/src/index.ts';
 import { buildCorpus } from '../differential/differential.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const lists = listsForMode('medium').map((e) => ({
-  id: e.id,
-  text: readFileSync(`${root}apps/extension/lists/${e.id}.txt`, 'utf8'),
+const lists = catalogIdsFor('medium').map((id) => ({
+  id,
+  text: readFileSync(`${root}apps/extension/lists/${id}.txt`, 'utf8'),
 }));
 const time = <T>(fn: () => T): [T, number] => {
   const t = performance.now();
@@ -47,7 +47,7 @@ describe('engine performance (Medium lists)', () => {
         maxDiagnostics: 0,
       }).network;
       snapshots.push(serializeSegment(compileSegment(l.id, 'subscription', network)));
-      all.push(...network);
+      for (const r of network) all.push(r);
     }
   });
 

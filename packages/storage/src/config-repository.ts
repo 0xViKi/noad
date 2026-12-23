@@ -2,10 +2,11 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV14Schema,
+  ConfigV15Schema,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
   SESSION_RECORDER_LIST_ID,
+  HAGEZI_PRO_LIST_ID,
   defaultNotificationPrefs,
   defaultReaderSettings,
   isDefaultReaderSite,
@@ -149,6 +150,39 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return { ...input, schemaVersion: 14, ui: { ...ui, modePicker: 'chip', siteLayout: 'cards' } };
     },
   },
+  {
+    from: 14,
+    describe:
+      'HaGeZi Multi PRO joins the catalogue as an optional list: off, also in saved protection profiles.',
+    migrate: (input) => {
+      const off = (list: unknown): unknown =>
+        Array.isArray(list) ? [...new Set([...(list as unknown[]), HAGEZI_PRO_LIST_ID])] : list;
+      const out: Record<string, unknown> = { ...input, schemaVersion: 15 };
+      const lists = input['lists'];
+      if (typeof lists === 'object' && lists !== null) {
+        const l = lists as Record<string, unknown>;
+        out['lists'] = { ...l, disabled: off(l['disabled']) };
+      }
+      const profiles = input['profiles'];
+      if (typeof profiles === 'object' && profiles !== null) {
+        const p = profiles as Record<string, unknown>;
+        if (Array.isArray(p['protection'])) {
+          out['profiles'] = {
+            ...p,
+            protection: (p['protection'] as unknown[]).map((entry) => {
+              if (typeof entry !== 'object' || entry === null) return entry;
+              const e = entry as Record<string, unknown>;
+              const setup = e['setup'];
+              if (typeof setup !== 'object' || setup === null) return entry;
+              const s = setup as Record<string, unknown>;
+              return { ...e, setup: { ...s, disabledLists: off(s['disabledLists']) } };
+            }),
+          };
+        }
+      }
+      return out;
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -160,7 +194,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV14Schema,
+    schema: ConfigV15Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -206,7 +240,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV14Schema,
+      schema: opts.schema ?? ConfigV15Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }

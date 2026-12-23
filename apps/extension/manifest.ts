@@ -5,6 +5,7 @@
  * during the build.
  */
 import {
+  DEFAULT_SELECTION,
   CATALOG,
   GENERATED_LISTS,
   redirectRulesetId,
@@ -70,9 +71,11 @@ export function listHostPermissions(): string[] {
   return [...new Set(CATALOG.map((e) => `${new URL(e.url).origin}/*`))].sort();
 }
 
-/** Static rulesets declared by the Chromium builds; the default mode's are enabled at install. */
+/** Static rulesets declared by the Chromium builds; the default mode's are enabled at install, opt-in lists apart. */
 export function ruleResources(): { id: string; enabled: boolean; path: string }[] {
-  const enabled = new Set(rulesetIdsForMode(DEFAULT_MODE));
+  const enabled = new Set(
+    rulesetIdsForMode(DEFAULT_MODE).filter((id) => !DEFAULT_SELECTION.disabled.includes(id)),
+  );
   const lists = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)].map((id) => ({
     id,
     enabled: enabled.has(id),

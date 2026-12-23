@@ -20,7 +20,11 @@ licences NoAd ships, whether they are compatible, and how this stays true.
 | uBlock filters (uAssets) | GPL-3.0 | yes | extension (data) |
 | StevenBlack hosts, NoCoin, DurableNapkin Scam Blocklist | MIT | yes | extension (data) |
 | URLhaus and phishing lists (malware-filter) | CC0-1.0 AND MIT | yes | extension (data) |
-| HaGeZi's Fake | GPL-3.0 | yes (same licence) | extension (data) |
+| HaGeZi's Fake, HaGeZi's Multi PRO | GPL-3.0 | yes (same licence) | extension (data) |
+| AdGuard URL Tracking (uBO edition) | GPL-3.0 | yes (same licence) | extension (data) |
+
+Peter Lowe's ad server list (pgl.yoyo.org) was checked and not bundled (2026-12-23): neither the
+list nor its site (policy page, main page, formats page) states a licence or terms of use.
 
 Threat lists checked and not bundled (2026-12-22): malware-filter's PUP list (its data is derived
 from malware-discoverer "with permission", not under an open licence; its address also returned

@@ -845,7 +845,16 @@ export class ListService {
     ): Promise<
       Omit<
         ListRow,
-        'id' | 'title' | 'kind' | 'category' | 'url' | 'homepage' | 'license' | 'enabled' | 'inUse'
+        | 'id'
+        | 'title'
+        | 'kind'
+        | 'category'
+        | 'url'
+        | 'homepage'
+        | 'license'
+        | 'enabled'
+        | 'inUse'
+        | 'optional'
       >
     > => {
       const st = await this.#d.manager.state(id);
@@ -885,6 +894,7 @@ export class ListService {
         url: e.url,
         homepage: e.homepage,
         license: e.license,
+        optional: e.optional ?? null,
         enabled: !config.lists.disabled.includes(e.id),
         inUse: enforcing && inUse.has(e.id),
         ...(await base(e.id, true)),
@@ -899,6 +909,7 @@ export class ListService {
         url: c.url,
         homepage: null,
         license: null,
+        optional: null,
         enabled: c.enabled,
         inUse: enforcing && inUse.has(c.id),
         ...(await base(c.id, false)),
