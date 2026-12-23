@@ -6,13 +6,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+Three new filter lists and a fix for slow page loads on Chromium with user scripts allowed.
 Settings migrate on their own (configuration version 14 → 15): the new optional list starts off,
 also in saved protection profiles. Nothing else changes.
+
+Checked and not added: Peter Lowe's ad server list. Neither the list nor its site (policy, main
+and formats pages) states a licence or terms of use.
 
 ### Added
 
 - Strong and Aggressive: **AdGuard URL Tracking** (uBlock Origin edition, 2,762 rules) removes about
-  2,200 tracking parameters that NoAd's own URL cleaning does not know (855 Chromium rules).
+  2,200 tracking parameters that no other bundled list removes (855 Chromium rules).
 - Strong and Aggressive: **uBlock filters – Block outsider intrusion into LAN** stops public sites
   from reaching your router and other devices on your local network (93 rules). Local pages can
   still use them. Turn the list off in Filter lists if a device's web page stops working.
@@ -22,11 +26,19 @@ also in saved protection profiles. Nothing else changes.
   time does not change in a measurable way. The Lists section shows this note next to the list.
 - `scripts/list-impact.ts`: measures what a candidate list adds (rules, Chromium rules, overlap with
   the bundled lists, build and match times) before it joins the catalogue.
-- uBlock Origin and AdGuard backups that use these lists map to them on import.
+- uBlock Origin and AdGuard backups that use these lists map to them on import. uBO's own edition
+  of the URL tracking list maps to AdGuard's as "approximated".
 
-### Not added
+### Changed
 
-- Peter Lowe's ad server list: neither the list nor its site states a licence or terms of use.
+- 19 bundled lists (was 16). Chromium builds declare 46 rulesets (was 40); Chromium enables at most
+  50 at once. The Chromium Standard rulesets with all lists hold 24,740 rules.
+- The extension package is about 5 MB larger: HaGeZi's Multi PRO ships as a snapshot and a ruleset,
+  also while it is off.
+- Filter lists: an optional list that is off shows "Off (optional)" and what turning it on costs.
+- About page, README, third-party notices and licence audit credit the new lists.
+- `scripts/bench.ts`, the engine budget test and `noad diagnose` measure a mode's lists as a new
+  install has them, without the opt-in lists.
 
 ### Fixed
 
@@ -37,6 +49,8 @@ also in saved protection profiles. Nothing else changes.
   change and drops only the scriptlet the browser names; that scriptlet is injected at commit.
 - Mode, pause and list changes re-register only the scriptlet registrations that changed (for
   example 56 of 91 from Medium to Aggressive), not all of them.
+- Chromium: opt-in lists (the session-recorder list, HaGeZi's Multi PRO) are installed disabled.
+  Before, the session-recorder ruleset was on from install until NoAd first applied your settings.
 
 ## [2.0.0] - 2026-12-23 · TITAN
 
