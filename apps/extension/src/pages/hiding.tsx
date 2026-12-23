@@ -97,7 +97,7 @@ export function HidingPage() {
           onChange={(e) => setQuery(e.target.value)}
         />
         {filters === null ? (
-          <p className="text-muted text-sm">Loading…</p>
+          <p className="noad-loading text-muted text-sm">Loading…</p>
         ) : groups.length === 0 ? (
           <p className="text-muted text-sm" data-testid="hiding-none">
             {query ? 'No saved hiding filter matches.' : 'No saved hiding filter.'}
@@ -143,7 +143,7 @@ export function HidingPage() {
           Hidden with the zapper. Each stays until its tab closes. Keep one to save it as a filter.
         </p>
         {temp === null ? (
-          <p className="text-muted text-sm">Loading…</p>
+          <p className="noad-loading text-muted text-sm">Loading…</p>
         ) : temp.length === 0 ? (
           <p className="text-muted text-sm" data-testid="hiding-temp-none">
             Nothing zapped in open tabs.

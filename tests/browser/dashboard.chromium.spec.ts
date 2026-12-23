@@ -75,7 +75,7 @@ test.describe('Dashboard', () => {
     openExtensionPage,
   }) => {
     const ui = await openExtensionPage('dashboard.html#appearance');
-    const theme = ui.getByRole('radiogroup', { name: 'Theme' });
+    const theme = ui.getByRole('radiogroup', { name: 'Theme', exact: true });
     await theme.getByRole('radio', { name: 'Light' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
     await theme.getByRole('radio', { name: 'Dark' }).click();
@@ -87,10 +87,7 @@ test.describe('Dashboard', () => {
       .getByRole('radiogroup', { name: 'Mode picker style' })
       .getByRole('radio', { name: 'Shield cards' })
       .click();
-    await expect(look.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute(
-      'data-look',
-      'cards',
-    );
+    await expect(ui.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute('data-look', 'cards');
     await look.getByRole('radiogroup', { name: 'Popup style' }).getByRole('radio', { name: 'Cards' }).focus();
     await ui.keyboard.press('ArrowRight');
     await ui.keyboard.press('ArrowRight');
@@ -132,7 +129,7 @@ test.describe('Dashboard', () => {
     ui.on('request', (r) => !r.url().startsWith('chrome-extension://') && external.push(r.url()));
     await ui.reload();
     await expect(ui.getByTestId('about-handle')).toHaveText('0xViKi');
-    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · TITAN$/);
+    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · CHAMELEON$/);
     await expect(ui.getByTestId('about-github')).toHaveAttribute('href', 'https://github.com/0xViKi');
     await expect(ui.getByTestId('about-github')).toHaveAttribute('rel', 'noopener noreferrer');
     const picture = ui.getByTestId('about-author').locator('image');

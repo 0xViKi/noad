@@ -67,10 +67,9 @@ test('popup: live feed, stats strip, site sheets, Forget and the Pause menu', as
   await expect(row.getByTestId('domain-allow')).toHaveText('Allow');
   expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).not.toContain(exception);
 
-  // The tab is remembered; back to Site.
+  // The popup opens on the tab chosen in Appearance (Site by default), not the last one.
   await popup.reload();
-  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
-  await popup.getByTestId('popup-tab-site').click();
+  await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
 
   // The stats strip shows today's count and opens the Stats tab.
   await expect(popup.getByTestId('strip-today')).not.toHaveText('0');

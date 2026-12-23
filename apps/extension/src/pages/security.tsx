@@ -149,7 +149,7 @@ export function SiteReport({ tabId }: { tabId: number }) {
     rpc.call('security.site', { tabId }).then(setSite, (e: unknown) => setError(errorText(e)));
   }, [tabId]);
   if (error) return <p className="text-crimson text-sm">{error}</p>;
-  if (site === undefined) return <p className="text-muted text-sm">Loading…</p>;
+  if (site === undefined) return <p className="noad-loading text-muted text-sm">Loading…</p>;
   if (site === null)
     return <p className="text-muted text-sm">That tab is closed, or it does not show a web page.</p>;
   const granted = site.page?.permissions.filter((p) => p.state === 'granted') ?? [];

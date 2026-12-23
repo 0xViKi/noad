@@ -106,6 +106,8 @@ export interface ExtensionApi {
   /** Keyboard shortcuts declared in the manifest (`commands`). */
   commands?: {
     onCommand: EventLike<(command: string, tab?: { id?: number; url?: string }) => void>;
+    /** The commands and their current keys (empty when none is set). */
+    getAll?(): Promise<{ name?: string; shortcut?: string }[]>;
   };
   /** The toolbar button (MV3 `action`). */
   action?: {

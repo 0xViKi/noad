@@ -506,7 +506,7 @@ export const FONT_CHOICES = ['grotesk', 'orbitron', 'chakra', 'oxanium', 'audiow
 export const SHAPES = ['rectangle', 'chamfer', 'chamfer2', 'hud', 'neon', 'circuit'] as const;
 export const POWER_STYLES = ['hex', 'reactor', 'keycap', 'slide', 'dial'] as const;
 export const DENSITIES = ['comfortable', 'compact'] as const;
-/** Full follows the system "reduce motion" option (then reduced); reduced keeps short fades; off has none. */
+/** Full: all motion, unless the system asks for reduced motion. Reduced: no movement, short fades only. Off: none. */
 export const MOTIONS = ['full', 'reduced', 'off'] as const;
 export const NUMBER_STYLES = ['full', 'short'] as const;
 export const POPUP_TEXT_SIZES = ['small', 'medium', 'large'] as const;
@@ -678,6 +678,7 @@ export type ThemePreference = v.InferOutput<typeof ThemePreference>;
 export type UiMode = v.InferOutput<typeof UiMode>;
 export type ModePickerStyle = v.InferOutput<typeof ModePickerStyle>;
 export type SiteLayout = v.InferOutput<typeof SiteLayout>;
+export type PowerStyle = (typeof POWER_STYLES)[number];
 
 export function defaultMotionFx(): MotionFx {
   const out = {} as Record<MotionFxKey, string>;

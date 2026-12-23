@@ -98,7 +98,7 @@ export function DiagnosticsPage() {
     );
   }, []);
 
-  if (parts === null) return <p className="text-muted text-sm">Loading…</p>;
+  if (parts === null) return <p className="noad-loading text-muted text-sm">Loading…</p>;
   const report = debugReport(parts);
   const backend = parts.protection?.backend;
   const listErrors = (parts.lists?.lists ?? []).filter((r) => r.lastError);

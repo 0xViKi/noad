@@ -11,9 +11,11 @@ import type {
   RecentBlock,
   SiteSecurity,
   StatsSummary,
+  UiSettings,
 } from '@noad/shared-types';
 import {
   BLOCK_CATEGORIES,
+  defaultUiSettings,
   recorderName,
   sumCounts,
   zeroCounts,
@@ -35,7 +37,8 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { markReady, mount } from './shared/bootstrap.tsx';
+import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
+import { offText, useNow } from './shared/off-time.ts';
 import { FindingList, gradeClass } from './security.tsx';
 import { HideTab } from './popup-hide.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
@@ -726,7 +729,6 @@ function Hero({
 }
 
 type PopupTab = 'site' | 'hide' | 'stats' | 'security';
-const TAB_KEY = 'noad.popupTab';
 const TAB_LABEL: Record<PopupTab, string> = {
   site: 'Site',
   hide: 'Hide',
@@ -734,15 +736,7 @@ const TAB_LABEL: Record<PopupTab, string> = {
   security: 'Security',
 };
 const TAB_ORDER: PopupTab[] = ['site', 'hide', 'stats', 'security'];
-
-function storedTab(): PopupTab {
-  try {
-    const v = localStorage.getItem(TAB_KEY);
-    return TAB_ORDER.includes(v as PopupTab) ? (v as PopupTab) : 'site';
-  } catch {
-    return 'site';
-  }
-}
+const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
 
 /** Tab strip (arrow keys move between tabs, as the ARIA pattern asks). */
 function Tabs({
@@ -844,19 +838,11 @@ function Popup() {
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
   const [profiles, setProfiles] = useState<ProfilesView | null>(null);
-  const [look, setLook] = useState<{ modePicker: ModePickerStyle; siteLayout: SiteLayout }>({
-    modePicker: 'chip',
-    siteLayout: 'cards',
-  });
-  const [section, setSectionState] = useState<PopupTab>(storedTab);
-  const setSection = (t: PopupTab) => {
-    setSectionState(t);
-    try {
-      localStorage.setItem(TAB_KEY, t);
-    } catch {
-      // Storage unavailable: the choice lasts while the popup is open.
-    }
-  };
+  // The display settings arrive before the first render (bootstrap); Appearance → Popup.
+  const [ui, setUi] = useState<UiSettings>(() => currentUi() ?? defaultUiSettings());
+  const look = ui;
+  const [section, setSection] = useState<PopupTab>(() => ui.popupStart);
+  const now = useNow();
 
   useEffect(() => {
     void activeTab().then(setTab, () => setTab({ id: null, hostname: null, url: null }));
@@ -864,7 +850,7 @@ function Popup() {
     rpc.call('profiles.get').then(setProfiles, () => undefined);
     rpc.call('capabilities.get').then(setCaps, () => undefined);
     rpc.call('config.get').then(
-      ({ config }) => setLook({ modePicker: config.ui.modePicker, siteLayout: config.ui.siteLayout }),
+      ({ config }) => setUi(config.ui),
       () => undefined,
     );
   }, []);
@@ -968,7 +954,16 @@ function Popup() {
   const warnings = security?.findings.filter((f) => f.confidence !== 'low') ?? [];
 
   return (
-    <main className="relative flex max-h-[600px] w-[380px] flex-col">
+    <main
+      className="relative flex flex-col"
+      data-testid="popup-main"
+      style={{
+        // Text size scales the whole popup (CSS zoom); width and the browsers' 600 px limit stay as chosen.
+        zoom: POPUP_ZOOM[ui.popupText],
+        width: ui.popupWidth / POPUP_ZOOM[ui.popupText],
+        maxHeight: 600 / POPUP_ZOOM[ui.popupText],
+      }}
+    >
       <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
         <Wordmark subtitle={caps ? `v${caps.extensionVersion}` : undefined} />
         {state && !state.settings.enabled && (
@@ -1007,7 +1002,8 @@ function Popup() {
             <Hero state={state} tab={tab} stats={stats} busy={busy} onPause={(p) => pauseSite(p)} />
             {!state.settings.enabled && (
               <p className="text-muted mt-2 text-xs" data-testid="off-note">
-                NoAd is off on all sites. Turn it on here, or in Dashboard → Overview.
+                NoAd is off on all sites. {offText(state.settings, now)} Turn it on here, or in Dashboard →
+                Overview.
               </p>
             )}
           </div>

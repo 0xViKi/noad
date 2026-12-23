@@ -40,17 +40,22 @@ browser lets NoAd do.
 
 ## 3. The toolbar popup
 
-- **NoAd on all sites** is in Dashboard → Overview → Protection, not in the popup (pause a site
+- **NoAd on all sites** is in Dashboard → Overview → Power, not in the popup (pause a site
   instead). While NoAd is off everywhere, the popup shows a grey shield, "Off everywhere", a note
-  and a **Turn on** button in the header; the tabs are dimmed.
+  with the time it turns on again, and a **Turn on** button in the header; the tabs are dimmed.
+- **Toolbar badge**: the number blocked on the page, in your accent colour. On a paused site: a
+  pause sign (II) in the opposite colour. While NoAd is off on all sites: a grey icon, no number.
+- The popup opens on the tab chosen in Dashboard → Appearance → Popup (Site by default). There you
+  also set its width (380 or 460 px) and text size.
 - **Mode**: Light, Medium (default), Strong or Aggressive.
   - Light: ads, plus the fixes that keep sites working.
   - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
   - Strong: Medium, plus annoyances and cookie notices.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
-  - The mode picker has three looks (Dashboard → Appearance, or the setup Look step):
-    **Sliding chip** (default), **Level pips** or **Shield cards**. Arrow keys move between modes.
+  - The mode picker has six looks (Dashboard → Appearance, or the setup Look step):
+    **Sliding chip** (default), **Level pips**, **Shield cards**, **Hex cells**, **Terminal** or
+    **Threat ladder**. Arrow keys move between modes.
   - **All sites / This site** (a sliding chip): choose **This site** to give the site its own mode (it covers the
     site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
     sites with their own mode.
@@ -130,7 +135,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
 |---|---|
-| Overview | Status and mode; today's blocks as a shield split by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
+| Overview | **Power**: NoAd on all sites, how long it stays off, the shortcut. Status and mode; today's blocks as a shield split by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
 | Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph |
 | Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
@@ -146,8 +151,40 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Performance | Engine, page and start-up timings, measured on your device |
 | Activity | List updates, threats, risky downloads, setting changes |
 | Import/Export | NoAd backups, restore points, export of single parts |
-| Settings | Theme (Dark by default; Light or System), dashboard view, statistics retention, notifications, list recommendations |
+| Appearance | Theme, accent colour, fonts, panel shape, popup and dashboard choices, motion; a live popup preview and Reset to defaults |
+| Settings | Dashboard view, statistics retention, notifications, list recommendations |
 | Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
+
+### Turn NoAd off for a while
+
+Dashboard → Overview → **Power**. Under "When turned off, stay off", choose **15 min**, **1 hour**,
+**Until restart** or **Until I turn it on**, then press the power button. Every dashboard section
+then shows a banner with the time NoAd turns on again and a **Turn on** button. When the time ends,
+NoAd turns on again and writes "NoAd is on again" to Activity. If you allowed notifications
+(Settings → Notifications), you also get one.
+
+A keyboard shortcut for the power switch has no default key (browsers allow default keys for four
+commands, and NoAd uses them for the shortcuts below). Set one on the browser's extension shortcuts
+page: `chrome://extensions/shortcuts` in Chromium browsers, or Add-ons Manager → gear menu → Manage
+Extension Shortcuts in Firefox. The Power panel shows the key you set.
+
+### Change how NoAd looks
+
+Dashboard → **Appearance** has four groups:
+
+- **Theme and colour**: theme (System, Light, Dark, High contrast), accent colour (volt, cyan,
+  magenta, lime, amber, violet), heading font (Space Grotesk, Orbitron, Chakra Petch, Oxanium,
+  Audiowide; body text stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets,
+  Neon glow, Circuit), background grid, number style (1,284 or 1.3K) and motion (Full, Reduced,
+  Off). If your system asks for reduced motion, Full acts as Reduced.
+- **Popup**: style (Cards, Tiles, Chips), mode picker, width, text size and the tab it opens on.
+- **Dashboard**: the section it opens on, density, the power button (Hex ring, Reactor core, Keycap,
+  Slide bolt, Rotary dial) and one choice for each of twelve animations. The theme change animation
+  needs a Chromium browser; Firefox changes the theme at once.
+- **Toolbar icon**: what the badge shows, in your colours.
+
+The popup preview on the right follows your choices (on wide windows). **Reset to defaults** sets
+every display setting back (magenta, Neon glow, Dark); **Undo** brings your settings back.
 
 ## 5. Common tasks
 
@@ -302,7 +339,7 @@ Reader view by itself.
 | `Alt+Shift+D` | Open the dashboard |
 | `Alt+Shift+O` | Pause or resume NoAd on this site |
 | `Alt+Shift+E` | Hide an element |
-| (none) | Open the logger; turn protection on or off: set keys in the browser's shortcuts page |
+| (none) | Open the logger; turn NoAd on or off on all sites: set keys in the browser's shortcuts page (Overview → Power shows the key) |
 | `Ctrl+K` / `⌘K` | Command palette (in the dashboard) |
 
 ## 7. Privacy

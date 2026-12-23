@@ -266,7 +266,7 @@ export function DnsPage() {
     );
   }, []);
   if (error) return <p className="text-crimson text-sm">{error}</p>;
-  if (!data) return <p className="text-muted text-sm">Loading…</p>;
+  if (!data) return <p className="noad-loading text-muted text-sm">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
       <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">DNS</h1>

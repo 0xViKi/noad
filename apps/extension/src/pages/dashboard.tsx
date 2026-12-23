@@ -1,4 +1,13 @@
-import { type ComponentType, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import {
+  type ComponentType,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type {
   BlockCategory,
   Config,
@@ -6,7 +15,9 @@ import type {
   ProtectionState,
   StatsOverview,
   UiMode,
+  UiSettings,
 } from '@noad/shared-types';
+import { defaultUiSettings } from '@noad/shared-types';
 import { BRAND, sumCounts } from '@noad/shared-types';
 import { openExtensionPage } from '@noad/browser-adapters';
 import {
@@ -27,7 +38,9 @@ import {
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
-import { markReady, mount } from './shared/bootstrap.tsx';
+import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
+import { PowerPanel } from './power.tsx';
+import { offText, useNow } from './shared/off-time.ts';
 import { CommandPalette } from './shared/palette.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
@@ -201,25 +214,6 @@ function ProtectionPanel({
           <StatusDot tone={status.tone} />
           <span className={status.tone === 'crimson' ? 'text-crimson' : 'text-text'}>{status.text}</span>
         </p>
-        <div
-          className="bg-surface2 border-line flex items-center justify-between gap-4 border px-3 py-2.5"
-          data-testid="noad-all-sites"
-        >
-          <div className="flex flex-col gap-0.5">
-            <span className="text-text text-sm font-semibold">NoAd on all sites</span>
-            <span className="text-muted text-xs">
-              {settings.enabled
-                ? 'Off stops all filtering everywhere. To stop it on one site, pause it from the popup.'
-                : 'NoAd filters nothing until you turn it on.'}
-            </span>
-          </div>
-          <PowerSwitch
-            on={settings.enabled}
-            disabled={busy}
-            label="NoAd on all sites"
-            onChange={(enabled) => onChange(() => rpc.call('protection.update', { enabled }))}
-          />
-        </div>
         <ModeSelector
           look={look}
           value={settings.mode}
@@ -372,7 +366,16 @@ function NavIcon({ id }: { id: string }) {
   );
 }
 
-function Overview({ look }: { look: ModePickerStyle }) {
+function Overview({
+  ui,
+  signal,
+  onProtection,
+}: {
+  ui: UiSettings;
+  signal: number;
+  onProtection: (s: ProtectionState) => void;
+}) {
+  const look = ui.modePicker;
   const [state, setState] = useState<ProtectionState | null>(null);
   const [overview, setOverview] = useState<StatsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -380,6 +383,8 @@ function Overview({ look }: { look: ModePickerStyle }) {
 
   useEffect(() => {
     rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
+  }, [signal]);
+  useEffect(() => {
     const load = () => rpc.call('stats.overview').then(setOverview, (e: unknown) => setError(errorText(e)));
     void load();
     const timer = setInterval(() => void load(), 5000);
@@ -396,18 +401,22 @@ function Overview({ look }: { look: ModePickerStyle }) {
     return () => clearInterval(timer);
   }, [loading]);
 
-  const change = useCallback((run: () => Promise<ProtectionState>) => {
-    setBusy(true);
-    run()
-      .then(
-        (s) => {
-          setState(s);
-          setError(null);
-        },
-        (e: unknown) => setError(errorText(e)),
-      )
-      .finally(() => setBusy(false));
-  }, []);
+  const change = useCallback(
+    (run: () => Promise<ProtectionState>) => {
+      setBusy(true);
+      run()
+        .then(
+          (s) => {
+            setState(s);
+            onProtection(s);
+            setError(null);
+          },
+          (e: unknown) => setError(errorText(e)),
+        )
+        .finally(() => setBusy(false));
+    },
+    [onProtection],
+  );
 
   // First meaningful render: protection state and statistics are on screen.
   const ready = state !== null && overview !== null;
@@ -428,6 +437,7 @@ function Overview({ look }: { look: ModePickerStyle }) {
           </p>
         </Panel>
       )}
+      {state && <PowerPanel state={state} busy={busy} look={ui.powerStyle} onChange={change} />}
       <div className="grid gap-5 lg:grid-cols-2">
         {state && <ProtectionPanel look={look} state={state} busy={busy} onChange={change} />}
         {overview && (
@@ -578,14 +588,68 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 const AppearancePage = lazy(() => import('./appearance.tsx').then((m) => ({ default: m.AppearancePage })));
 const SettingsPage = lazy(() => import('./settings.tsx').then((m) => ({ default: m.SettingsPage })));
 
-const sectionFromHash = (): SectionId =>
-  SECTIONS.find((x) => `#${x.id}` === window.location.hash)?.id ?? 'overview';
+const LAST_SECTION = 'noad.dashboard.last';
+const isSection = (id: string | null): id is SectionId => SECTIONS.some((x) => x.id === id);
+const sectionFromHash = (): SectionId => {
+  const hash = window.location.hash.slice(1);
+  if (isSection(hash)) return hash;
+  // Appearance → Dashboard opens on: Overview, or the section open last time.
+  if (currentUi()?.dashboardStart === 'last') {
+    const last = localStorage.getItem(LAST_SECTION);
+    if (isSection(last)) return last;
+  }
+  return 'overview';
+};
+
+/** On every section while NoAd is off on all sites: when it turns on again, and a Turn on button. */
+function OffBanner({ state, onOn }: { state: ProtectionState; onOn: (s: ProtectionState) => void }) {
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  if (state.settings.enabled) return null;
+  return (
+    <div
+      role="status"
+      data-testid="off-banner"
+      className="chamfer-sm border-magenta bg-surface flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5"
+    >
+      <p className="text-sm">
+        <strong className="text-text font-semibold">NoAd is off on all sites.</strong>{' '}
+        <span className="text-muted">{offText(state.settings, now)}</span>
+      </p>
+      <Button
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          rpc
+            .call('protection.update', { enabled: true })
+            .then(onOn, () => undefined)
+            .finally(() => setBusy(false));
+        }}
+      >
+        Turn on
+      </Button>
+    </div>
+  );
+}
+
+/** The sidebar marker: follows the open section (Motion → Sidebar: slide, trail, jump). */
+function useNavMark(current: SectionId, shown: number) {
+  const list = useRef<HTMLUListElement>(null);
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = list.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    setBox(el ? { top: el.offsetTop, height: el.offsetHeight } : null);
+  }, [current, shown]);
+  return { list, box };
+}
 
 function Dashboard() {
+  const [ui, setUi] = useState<UiSettings>(() => currentUi() ?? defaultUiSettings());
   const [current, setCurrent] = useState<SectionId>(sectionFromHash);
-  const [mode, setMode] = useState<UiMode>('simple');
-  const [look, setLook] = useState<ModePickerStyle>('chip');
+  const [protection, setProtection] = useState<ProtectionState | null>(null);
+  const [signal, setSignal] = useState(0);
   const [palette, setPalette] = useState(0);
+  const mode = ui.mode;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -602,24 +666,40 @@ function Dashboard() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   useEffect(() => {
+    try {
+      localStorage.setItem(LAST_SECTION, current);
+    } catch {
+      // storage unavailable: the dashboard opens on Overview next time
+    }
+  }, [current]);
+  useEffect(() => {
     rpc.call('config.get').then(
-      (s) => {
-        setMode(s.config.ui.mode);
-        setLook(s.config.ui.modePicker);
-      },
+      (s) => setUi(s.config.ui),
       () => undefined,
     );
   }, []);
+  // NoAd on all sites: for the off banner. The background turns it on again at the chosen time.
+  useEffect(() => {
+    const load = () => rpc.call('protection.get').then(setProtection, () => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 15_000);
+    return () => clearInterval(timer);
+  }, [current]);
   const changeMode = (next: UiMode) => {
-    setMode(next);
+    setUi((u) => ({ ...u, mode: next }));
     void rpc.call('config.update', { ui: { mode: next } }).catch(() => undefined);
   };
   // An Advanced section opened by link stays listed while it is open.
   const shown = SECTIONS.filter((x) => mode === 'advanced' || !x.advanced || x.id === current);
   const active = SECTIONS.find((x) => x.id === current)!;
+  const { list, box } = useNavMark(current, shown.length);
+  const navClass = (id: string) =>
+    `noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
+      current === id ? 'bg-surface2 text-text border-volt font-semibold' : 'text-muted border-transparent'
+    }`;
   return (
-    <div className="light:bg-bg light:grid-backdrop min-h-screen">
-      <div className="mx-auto flex max-w-6xl gap-8 px-6 py-8">
+    <div className="noad-ambient bg-bg grid-backdrop min-h-screen">
+      <div className="relative mx-auto flex max-w-6xl gap-8 px-6 py-8">
         <nav aria-label="Dashboard" className="sticky top-8 flex w-52 shrink-0 flex-col gap-6 self-start">
           <div className="flex flex-col gap-1">
             <Wordmark />
@@ -634,7 +714,15 @@ function Dashboard() {
             Search
             <kbd className="font-mono text-[10px]">Ctrl K</kbd>
           </button>
-          <ul className="flex flex-col gap-0.5 text-sm">
+          <ul ref={list} className="noad-nav-list flex flex-col gap-0.5 text-sm">
+            {box && (
+              <li
+                aria-hidden="true"
+                key={ui.motionFx.nav === 'jump' ? current : 'mark'}
+                className="noad-nav-mark"
+                style={{ top: box.top, height: box.height }}
+              />
+            )}
             {shown
               .filter((x) => x.id !== 'about')
               .map((x) => (
@@ -642,11 +730,7 @@ function Dashboard() {
                   <a
                     aria-current={current === x.id ? 'page' : undefined}
                     href={`#${x.id}`}
-                    className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
-                      current === x.id
-                        ? 'bg-surface2 text-text border-volt font-semibold'
-                        : 'text-muted border-transparent'
-                    }`}
+                    className={navClass(x.id)}
                   >
                     <NavIcon id={x.id} />
                     {x.label}
@@ -667,11 +751,7 @@ function Dashboard() {
               <a
                 aria-current={current === 'about' ? 'page' : undefined}
                 href="#about"
-                className={`noad-nav flex items-center gap-2.5 border-l-2 px-3 py-1.5 ${
-                  current === 'about'
-                    ? 'bg-surface2 text-text border-volt font-semibold'
-                    : 'text-muted border-transparent'
-                }`}
+                className={navClass('about')}
               >
                 <NavIcon id="about" />
                 About
@@ -691,22 +771,28 @@ function Dashboard() {
           </div>
         </nav>
         <main id={current} className="flex min-w-0 flex-1 flex-col gap-8">
-          <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
-            {current === 'overview' ? (
-              <Overview look={look} />
-            ) : current === 'appearance' ? (
-              <AppearancePage onConfig={(c: Config) => setLook(c.ui.modePicker)} />
-            ) : current === 'settings' ? (
-              <SettingsPage
-                onConfig={(c: Config) => {
-                  setMode(c.ui.mode);
-                  setLook(c.ui.modePicker);
-                }}
-              />
-            ) : active.Page ? (
-              <active.Page />
-            ) : null}
-          </Suspense>
+          {protection && current !== 'overview' && (
+            <OffBanner
+              state={protection}
+              onOn={(s) => {
+                setProtection(s);
+                setSignal((n) => n + 1);
+              }}
+            />
+          )}
+          <div key={current} className="noad-section-in flex flex-col gap-8">
+            <Suspense fallback={<p className="noad-loading text-muted text-sm">Loading…</p>}>
+              {current === 'overview' ? (
+                <Overview ui={ui} signal={signal} onProtection={setProtection} />
+              ) : current === 'appearance' ? (
+                <AppearancePage onConfig={(c: Config) => setUi(c.ui)} />
+              ) : current === 'settings' ? (
+                <SettingsPage onConfig={(c: Config) => setUi(c.ui)} />
+              ) : active.Page ? (
+                <active.Page />
+              ) : null}
+            </Suspense>
+          </div>
           <BrandFooter version={api.runtime.getManifest().version} className="mt-auto" />
         </main>
       </div>

@@ -337,7 +337,7 @@ export function ProfilesPage() {
     return error ? (
       <p className="text-crimson text-sm">{error}</p>
     ) : (
-      <p className="text-muted text-sm">Loading…</p>
+      <p className="noad-loading text-muted text-sm">Loading…</p>
     );
   }
   const active = view.protection.find((p) => p.id === view.active);

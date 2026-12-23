@@ -5,9 +5,9 @@
  * as `ui.siteLayout` (its name from when it applied to the Site tab only).
  */
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { ModePickerStyle, SiteLayout } from '@noad/shared-types';
-import { MODE_PICKER_STYLES, SITE_LAYOUTS } from '@noad/shared-types';
-import { ModeSelector, ScopeChip } from '@noad/ui-components';
+import type { Accent, ModePickerStyle, SiteLayout, UiSettings } from '@noad/shared-types';
+import { ACCENTS, FONT_CHOICES, MODE_PICKER_STYLES, SITE_LAYOUTS } from '@noad/shared-types';
+import { ACCENT_COLOURS, DISPLAY_FONTS, ModeSelector, ScopeChip, cx } from '@noad/ui-components';
 
 export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: string }> = {
   chip: { label: 'Sliding chip', hint: 'A chip slides to your mode.' },
@@ -237,11 +237,14 @@ export function LookChoices({
   siteLayout,
   onChange,
   disabled = false,
+  preview = true,
 }: {
   modePicker: ModePickerStyle;
   siteLayout: SiteLayout;
   onChange: (patch: { modePicker?: ModePickerStyle; siteLayout?: SiteLayout }) => void;
   disabled?: boolean;
+  /** The inline preview (setup). Appearance has its own live popup preview. */
+  preview?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -279,31 +282,145 @@ export function LookChoices({
         />
       </div>
       {/* A picture of the choice, not a control: hidden from assistive technology and not focusable. */}
-      <div
-        className="border-line flex flex-col gap-2 border border-dashed p-3"
-        data-testid="look-preview"
-        aria-hidden="true"
-        inert
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Preview</span>
-          <ScopeChip
-            label="Preview: apply the mode to"
-            value="all"
-            options={[
-              { value: 'all', label: 'All sites' },
-              { value: 'site', label: 'This site' },
-            ]}
-            onChange={() => undefined}
-          />
+      {preview && (
+        <div
+          className="border-line flex flex-col gap-2 border border-dashed p-3"
+          data-testid="look-preview"
+          aria-hidden="true"
+          inert
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Preview</span>
+            <ScopeChip
+              label="Preview: apply the mode to"
+              value="all"
+              options={[
+                { value: 'all', label: 'All sites' },
+                { value: 'site', label: 'This site' },
+              ]}
+              onChange={() => undefined}
+            />
+          </div>
+          <div className="max-w-[380px]">
+            <ModeSelector compact look={modePicker} value="medium" onChange={() => undefined} />
+          </div>
+          <div className="max-w-[380px]">
+            <LayoutSketch layout={siteLayout} />
+          </div>
         </div>
-        <div className="max-w-[380px]">
-          <ModeSelector compact look={modePicker} value="medium" onChange={() => undefined} />
-        </div>
-        <div className="max-w-[380px]">
-          <LayoutSketch layout={siteLayout} />
-        </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+export const THEME_TEXT: Record<UiSettings['theme'], string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+  contrast: 'High contrast',
+};
+export const FONT_TEXT: Record<UiSettings['font'], string> = {
+  grotesk: 'Space Grotesk',
+  orbitron: 'Orbitron',
+  chakra: 'Chakra Petch',
+  oxanium: 'Oxanium',
+  audiowide: 'Audiowide',
+};
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+/** Six colour swatches as a radio group. */
+export function AccentPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Accent;
+  onChange: (a: Accent) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Accent colour"
+      className="flex flex-wrap gap-2"
+      data-testid="appearance-accent"
+      onKeyDown={(e) => {
+        const step =
+          e.key === 'ArrowRight' || e.key === 'ArrowDown'
+            ? 1
+            : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+              ? -1
+              : 0;
+        if (step === 0 || disabled) return;
+        e.preventDefault();
+        const next = ACCENTS[(ACCENTS.indexOf(value) + step + ACCENTS.length) % ACCENTS.length]!;
+        onChange(next);
+        e.currentTarget.querySelector<HTMLButtonElement>(`[data-value="${next}"]`)?.focus();
+      }}
+    >
+      {ACCENTS.map((a) => {
+        const on = a === value;
+        return (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={cap(a)}
+            title={cap(a)}
+            data-value={a}
+            tabIndex={on ? 0 : -1}
+            disabled={disabled}
+            onClick={() => onChange(a)}
+            className={cx(
+              'flex flex-col items-center gap-1 border p-1.5 text-[10px] tracking-wider uppercase',
+              on ? 'border-text text-text' : 'border-line text-muted hover:text-text',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="block size-6"
+              style={{ background: ACCENT_COLOURS[a].fill }}
+            />
+            {a}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The five heading fonts, each shown in its own face. */
+export function FontChoices({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: UiSettings['font'];
+  onChange: (f: UiSettings['font']) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <ChoiceCards
+      label="Heading font"
+      testId="appearance-font"
+      disabled={disabled}
+      value={value}
+      options={FONT_CHOICES.map((f) => ({
+        value: f,
+        label: FONT_TEXT[f],
+        hint: f === 'grotesk' ? 'The default. Body text is always Inter.' : 'Body text stays Inter.',
+      }))}
+      sketch={(f) => (
+        <span
+          aria-hidden="true"
+          className="text-text text-lg font-bold"
+          style={{ fontFamily: DISPLAY_FONTS[f] }}
+        >
+          NOAD 1,284
+        </span>
+      )}
+      onChange={onChange}
+    />
   );
 }

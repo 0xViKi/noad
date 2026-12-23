@@ -73,7 +73,7 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
         </p>
       )}
       {config === null ? (
-        !error && <p className="text-muted text-sm">Loading…</p>
+        !error && <p className="noad-loading text-muted text-sm">Loading…</p>
       ) : (
         <>
           <Panel title="Dashboard">

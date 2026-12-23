@@ -57,6 +57,15 @@
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
   }
+  /* Reduced (also the system option, unless Motion is Off): no movement, only a short fade when the content changes. */
+  :root[data-motion='reduced'] :is(.noad-section-in, .animate-tab) {
+    animation: noad-fade 150ms ease-out both !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='off']) :is(.noad-section-in, .animate-tab) {
+      animation: noad-fade 150ms ease-out both !important;
+    }
+  }
   /* Compact dashboard (Appearance → Density): everything sized in rem gets about 10% smaller. */
   :root[data-density='compact'] {
     font-size: 14.5px;
@@ -137,6 +146,11 @@
 }
 
 /* Motion: short, purposeful, and off with reduced motion (see the base layer). */
+@keyframes noad-fade {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes noad-rise {
   from {
     opacity: 0;
@@ -850,4 +864,640 @@
 }
 .noad-sheet {
   animation: noad-sheet-up 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/*
+ * The big power switch (PowerButton): five looks. --pc is green when on and
+ * red when off; --pc-ink is the text on a --pc fill. The state also shows as
+ * text (ON / OFF, ONLINE / OFFLINE), never in colour alone.
+ */
+.noad-power {
+  --pc: var(--noad-lime);
+  --pc-ink: #07080d;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--noad-text);
+  cursor: pointer;
+}
+.noad-power[aria-checked='false'] {
+  --pc: var(--noad-magenta);
+}
+[data-theme='light'] .noad-power {
+  --pc-ink: #ffffff;
+}
+.noad-power:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.noad-power-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.noad-power-text {
+  position: relative;
+  font-family: var(--noad-font-display);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--pc);
+}
+/* Hex ring (the earlier look): a dashed ring when off. */
+.noad-power[data-look='hex'] .noad-power-face {
+  width: 128px;
+  height: 128px;
+}
+.noad-power-hex {
+  position: absolute;
+  inset: 0;
+}
+.noad-power-hex-base {
+  fill: var(--noad-surface2);
+  stroke: var(--noad-line);
+  stroke-width: 2;
+}
+.noad-power-hex-ring {
+  fill: none;
+  stroke: var(--pc);
+  stroke-width: 5;
+  transition: stroke 200ms ease-out;
+}
+.noad-power[aria-checked='false'] .noad-power-hex-ring {
+  stroke-dasharray: 8 6;
+}
+.noad-power[data-look='hex'] .noad-power-text {
+  font-size: 24px;
+}
+.noad-power[data-look='hex']:is(:hover, :focus-visible):not(:disabled) .noad-power-hex-base {
+  stroke: var(--pc);
+}
+/* Reactor core: a glowing core in turning rings; the core goes dark when off. */
+.noad-power[data-look='reactor'] .noad-power-face {
+  width: 128px;
+  height: 128px;
+}
+.noad-power[data-look='reactor'] .noad-power-face > span:not(.noad-power-text) {
+  position: absolute;
+  border-radius: 50%;
+}
+.noad-reactor-r1 {
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--pc) 35%, transparent);
+}
+.noad-reactor-r2 {
+  inset: 10px;
+  border: 4px dashed var(--pc);
+  animation: noad-spin 8s linear infinite;
+}
+.noad-power[aria-checked='false'] .noad-reactor-r2 {
+  animation: none;
+  opacity: 0.5;
+}
+.noad-reactor-core {
+  inset: 30px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pc) 70%, white) 0,
+    var(--pc) 40%,
+    color-mix(in srgb, var(--pc) 20%, transparent) 75%
+  );
+  box-shadow: 0 0 24px color-mix(in srgb, var(--pc) 70%, transparent);
+  transition:
+    background 300ms ease-out,
+    box-shadow 300ms ease-out;
+}
+.noad-power[aria-checked='false'] .noad-reactor-core {
+  background: var(--noad-surface2);
+  border: 2px solid var(--pc);
+  box-shadow: none;
+}
+.noad-power[data-look='reactor'] .noad-power-text {
+  font-size: 15px;
+  color: var(--pc-ink);
+}
+.noad-power[data-look='reactor'][aria-checked='false'] .noad-power-text {
+  color: var(--pc);
+}
+[data-theme='light'] .noad-reactor-core {
+  box-shadow: none;
+}
+@keyframes noad-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Keycap: a large key; it stays pressed down when off. */
+.noad-power[data-look='keycap'] .noad-power-face {
+  width: 120px;
+  height: 116px;
+  gap: 6px;
+  align-content: center;
+  border: 1px solid var(--noad-line);
+  background: linear-gradient(180deg, var(--noad-surface2), var(--noad-surface));
+  box-shadow: 0 8px 0 var(--noad-line);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+.noad-power[data-look='keycap'][aria-checked='false'] .noad-power-face {
+  transform: translateY(6px);
+  box-shadow: 0 2px 0 var(--noad-line);
+}
+.noad-power-icon {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--pc);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+[data-theme='dark'] .noad-power[aria-checked='true'] .noad-power-icon {
+  filter: drop-shadow(0 0 6px var(--pc));
+}
+.noad-power[data-look='keycap'] .noad-power-text {
+  font-size: 12px;
+}
+.noad-power[data-look='keycap']:is(:hover, :focus-visible):not(:disabled) .noad-power-face {
+  border-color: var(--pc);
+}
+/* Slide bolt: slide right to engage, left to disengage. */
+.noad-power[data-look='slide'] .noad-power-face {
+  width: 240px;
+  height: 48px;
+  border: 1px solid var(--noad-line);
+  background: var(--noad-surface2);
+}
+.noad-slide-label {
+  font-family: var(--noad-font-display);
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: var(--noad-muted);
+}
+.noad-slide-bolt {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(100% - 74px);
+  width: 70px;
+  display: grid;
+  place-items: center;
+  background: var(--pc);
+  color: var(--pc-ink);
+  font-family: var(--noad-font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  clip-path: polygon(0 0, 85% 0, 100% 50%, 85% 100%, 0 100%);
+  transition:
+    left 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 200ms ease-out;
+}
+.noad-power[data-look='slide'][aria-checked='false'] .noad-slide-bolt {
+  left: 4px;
+  clip-path: polygon(15% 0, 100% 0, 100% 100%, 15% 100%, 0 50%);
+}
+.noad-power[data-look='slide'][aria-checked='true'] .noad-slide-label {
+  margin-right: 70px;
+}
+.noad-power[data-look='slide'][aria-checked='false'] .noad-slide-label {
+  margin-left: 70px;
+}
+.noad-power[data-look='slide']:is(:hover, :focus-visible):not(:disabled) .noad-power-face {
+  border-color: var(--pc);
+}
+/* Rotary dial: a knob that turns between OFF and ON. */
+.noad-power[data-look='dial'] .noad-power-face {
+  width: 128px;
+  height: 128px;
+}
+.noad-dial-knob {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--noad-line);
+  background: radial-gradient(circle at 35% 30%, var(--noad-surface2), var(--noad-bg));
+  transform: rotate(45deg);
+  transition: transform 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.noad-dial-knob::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 4px;
+  height: 26px;
+  transform: translateX(-50%);
+  background: var(--pc);
+}
+[data-theme='dark'] .noad-dial-knob::after {
+  box-shadow: 0 0 8px var(--pc);
+}
+.noad-power[aria-checked='false'] .noad-dial-knob {
+  transform: rotate(-45deg);
+}
+.noad-dial-mark {
+  position: absolute;
+  top: 0;
+  font-family: var(--noad-font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--noad-muted);
+}
+.noad-dial-mark[data-side='off'] {
+  left: 2px;
+}
+.noad-dial-mark[data-side='on'] {
+  right: 6px;
+}
+.noad-power[aria-checked='true'] .noad-dial-mark[data-side='on'],
+.noad-power[aria-checked='false'] .noad-dial-mark[data-side='off'] {
+  color: var(--pc);
+}
+.noad-power[data-look='dial']:is(:hover, :focus-visible):not(:disabled) .noad-dial-knob {
+  border-color: var(--pc);
+}
+
+/*
+ * Dashboard motion (Appearance → Motion). Each idea is a `data-fx-<idea>`
+ * value on the root, set on the dashboard only. Motion "Reduced", "Off" and
+ * the system's reduce-motion option stop all of these (see the base layer).
+ */
+@keyframes noad-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes noad-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes noad-scan-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes noad-glitch-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+    clip-path: inset(10% 0 60% 0);
+  }
+  25% {
+    opacity: 1;
+    transform: translateX(5px);
+    clip-path: inset(50% 0 20% 0);
+  }
+  50% {
+    transform: translateX(-3px);
+    clip-path: inset(0 0 70% 0);
+  }
+  75% {
+    transform: translateX(2px);
+    clip-path: inset(30% 0 0 0);
+  }
+  100% {
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes noad-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes noad-boot {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  30% {
+    opacity: 0.1;
+  }
+  55% {
+    opacity: 0.9;
+  }
+  65% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes noad-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes noad-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes noad-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes noad-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes noad-scanline {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes noad-drift {
+  to {
+    background-position:
+      28px 28px,
+      28px 28px;
+  }
+}
+@keyframes noad-sweep {
+  from {
+    transform: translateY(-30vh);
+  }
+  to {
+    transform: translateY(130vh);
+  }
+}
+@keyframes noad-power-fade {
+  0% {
+    filter: none;
+  }
+  40% {
+    filter: brightness(0.6) saturate(0.4);
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes noad-crt {
+  0% {
+    transform: none;
+    filter: none;
+  }
+  25% {
+    transform: scaleY(0.04) scaleX(1.02);
+    filter: brightness(2.5);
+  }
+  45% {
+    transform: scaleY(0.04) scaleX(0.3);
+    filter: brightness(3);
+  }
+  70% {
+    transform: scaleY(1.03);
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes noad-circle-in {
+  from {
+    clip-path: circle(0 at var(--noad-vt-x, 50%) var(--noad-vt-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--noad-vt-x, 50%) var(--noad-vt-y, 50%));
+  }
+}
+
+/* Section change */
+:root[data-fx-section='rise'] .noad-section-in {
+  animation: noad-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-section='slide'] .noad-section-in {
+  animation: noad-slide-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-section='blur'] .noad-section-in {
+  animation: noad-blur-in 320ms ease-out both;
+}
+:root[data-fx-section='scan'] .noad-section-in {
+  animation: noad-scan-in 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+:root[data-fx-section='glitch'] .noad-section-in {
+  animation: noad-glitch-in 360ms steps(1, end) both;
+}
+
+/* Panels arrive one after another (the first six of a group) */
+:root[data-fx-panels='stagger'] .noad-section-in .noad-shape {
+  animation: noad-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-panels='scale'] .noad-section-in .noad-shape {
+  animation: noad-scale-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-panels='boot'] .noad-section-in .noad-shape {
+  animation: noad-boot 420ms linear both;
+}
+.noad-section-in .noad-shape:nth-child(2) {
+  animation-delay: 60ms;
+}
+.noad-section-in .noad-shape:nth-child(3) {
+  animation-delay: 120ms;
+}
+.noad-section-in .noad-shape:nth-child(4) {
+  animation-delay: 180ms;
+}
+.noad-section-in .noad-shape:nth-child(5) {
+  animation-delay: 240ms;
+}
+.noad-section-in .noad-shape:nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+
+/* Sidebar marker: slides, trails a glow, or jumps to the open section */
+.noad-nav-list {
+  position: relative;
+}
+.noad-nav-mark {
+  position: absolute;
+  left: 0;
+  width: 2px;
+  background: var(--noad-volt);
+  pointer-events: none;
+}
+.noad-nav-list .noad-nav[aria-current='page'] {
+  border-left-color: transparent;
+}
+:root[data-fx-nav='slide'] .noad-nav-mark {
+  transition:
+    top 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root[data-fx-nav='trail'] .noad-nav-mark {
+  box-shadow: 0 0 10px var(--noad-volt);
+  transition:
+    top 460ms cubic-bezier(0.7, 0, 0.2, 1),
+    height 460ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+/* Numbers: Roll (each digit turns) */
+.noad-roll {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: top;
+}
+.noad-roll-col {
+  display: flex;
+  flex-direction: column;
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Charts grow in */
+:root[data-fx-charts='grow'] .noad-bar-v {
+  transform-origin: bottom;
+  animation: noad-grow 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-charts='grow'] .noad-bar-h {
+  transform-origin: left;
+  animation: noad-grow-x 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Hover on panels */
+:root[data-fx-hover] main .noad-shape {
+  transition:
+    transform 160ms ease-out,
+    filter 160ms ease-out;
+}
+:root[data-fx-hover='glow'] main .noad-shape:hover {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--noad-accent) 45%, transparent));
+}
+:root[data-fx-hover='lift'] main .noad-shape:hover {
+  transform: translateY(-2px);
+}
+:root[data-fx-hover='sweep'] main .noad-shape-in {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--noad-accent) 9%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  transition: background-position 600ms ease-out;
+}
+:root[data-fx-hover='sweep'] main .noad-shape:hover > .noad-shape-in {
+  background-position: -50% 0;
+}
+:root[data-fx-hover='brackets'] main .noad-shape::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  background:
+    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 12px 2px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 2px 12px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 12px 2px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 2px 12px;
+  background-repeat: no-repeat;
+}
+:root[data-fx-hover='brackets'] main .noad-shape:hover::before {
+  opacity: 1;
+}
+
+/* Turning NoAd on or off (Overview → Power) */
+:root[data-fx-power='fade'] .noad-power-run {
+  animation: noad-power-fade 600ms ease-out;
+}
+:root[data-fx-power='crt'] .noad-power-run {
+  animation: noad-crt 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Theme change (browsers with view transitions; others change at once) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+}
+:root[data-fx-theme='circle']::view-transition-old(root) {
+  animation: none;
+}
+:root[data-fx-theme='circle']::view-transition-new(root) {
+  animation: noad-circle-in 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* New rows in lists that grow (Activity, Logger) */
+:root[data-fx-feed='slide'] .noad-feed > * {
+  animation: noad-slide-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-fx-feed='type'] .noad-feed > * {
+  animation: noad-type 420ms steps(18, end) both;
+}
+
+/* Loading text */
+:root[data-fx-loading='shimmer'] .noad-loading {
+  color: transparent;
+  background: linear-gradient(90deg, var(--noad-muted) 35%, var(--noad-text) 50%, var(--noad-muted) 65%) 0 0 /
+    200% 100%;
+  background-clip: text;
+  animation: noad-shimmer 1.4s linear infinite;
+}
+:root[data-fx-loading='scan'] .noad-loading {
+  position: relative;
+  overflow: hidden;
+  width: max-content;
+  padding-bottom: 3px;
+}
+:root[data-fx-loading='scan'] .noad-loading::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 2px;
+  background: var(--noad-accent);
+  animation: noad-scanline 1.1s ease-in-out infinite;
+}
+
+/* Background */
+:root[data-fx-ambient='drift'] .noad-ambient.grid-backdrop {
+  animation: noad-drift 6s linear infinite;
+}
+:root[data-fx-ambient='sweep'] .noad-ambient::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 22vh;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--noad-accent) 5%, transparent),
+    transparent
+  );
+  animation: noad-sweep 9s linear infinite;
+}
+
+/* Switches move at once */
+:root[data-fx-toggles='instant'] :is(.noad-switch, .noad-switch *, .noad-power, .noad-power *) {
+  transition: none !important;
 }

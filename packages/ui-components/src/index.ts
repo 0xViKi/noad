@@ -6,3 +6,4 @@ export * from './charts.tsx';
 export * from './controls.tsx';
 export * from './search.ts';
 export * from './motion.tsx';
+export * from './power.tsx';

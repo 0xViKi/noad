@@ -96,7 +96,7 @@ export function ActivityPage() {
           </span>
         )}
       </div>
-      {entries === null && !error && <p className="text-muted text-sm">Loading…</p>}
+      {entries === null && !error && <p className="noad-loading text-muted text-sm">Loading…</p>}
       {entries !== null && shown.length === 0 && (
         <Panel>
           <p className="text-muted text-sm" data-testid="activity-empty">
@@ -106,7 +106,7 @@ export function ActivityPage() {
       )}
       {groups.map((g) => (
         <Panel key={g.day} title={g.day}>
-          <ul className="flex flex-col" data-testid="activity-list">
+          <ul className="noad-feed flex flex-col" data-testid="activity-list">
             {g.items.map((e) => (
               <li key={e.id} className="border-line flex items-start gap-3 border-t py-2 first:border-t-0">
                 <span className="mt-1.5" title={LEVEL[e.level].label}>

@@ -1,0 +1,167 @@
+import { expect, pageErrors, test } from './fixtures.ts';
+import { rpc, waitReady } from './helpers.ts';
+
+type Ui = Record<string, unknown> & { motionFx: Record<string, string> };
+const uiOf = async (page: Parameters<typeof rpc>[0]) =>
+  ((await rpc(page, 'config.get')) as { config: { ui: Ui } }).config.ui;
+
+/** 3.0.0 CHAMELEON: the Power panel with a time to stay off, the off banner, Appearance and the popup settings. */
+test('Power: off for 15 minutes, the banner on every section, the popup note and Turn on', async ({
+  openExtensionPage,
+}) => {
+  const dash = await openExtensionPage('dashboard.html');
+  await waitReady(dash);
+  const power = dash.getByTestId('noad-all-sites');
+  await expect(power.getByRole('switch', { name: 'NoAd on all sites' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(dash.getByTestId('power-shortcut')).toContainText(/No keyboard shortcut is set|Shortcut:/);
+  const offFor = power.getByRole('radiogroup', { name: 'When turned off, stay off' });
+  await expect(offFor.getByRole('radio', { name: 'Until I turn it on' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await offFor.getByRole('radio', { name: '15 min' }).click();
+  await power.getByRole('switch', { name: 'NoAd on all sites' }).click();
+  await expect(power.getByRole('switch', { name: 'NoAd on all sites' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await expect(dash.getByTestId('power-status')).toContainText(/Turns on again at .+ \(in 1[45] min\)/);
+  const settings = ((await rpc(dash, 'protection.get')) as { settings: { offUntil?: number } }).settings;
+  expect(settings.offUntil! - Date.now()).toBeGreaterThan(13 * 60_000);
+  // The background set an alarm for that time.
+  const alarm = () =>
+    dash.evaluate(async () => (await chrome.alarms.get('noad.off-resume'))?.scheduledTime ?? null);
+  await expect.poll(alarm).toBe(settings.offUntil);
+
+  // Every other section shows the banner; Overview has the Power panel instead.
+  await dash.goto(dash.url().replace(/#.*$/, '') + '#lists');
+  const banner = dash.getByTestId('off-banner');
+  await expect(banner).toContainText('NoAd is off on all sites.');
+  await expect(banner).toContainText('Turns on again at');
+
+  // The popup says when NoAd turns on again.
+  const popup = await openExtensionPage('popup.html');
+  await expect(popup.getByTestId('off-note')).toContainText('Turns on again at');
+
+  // Turn on from the banner: the time is cleared.
+  await banner.getByRole('button', { name: 'Turn on' }).click();
+  await expect(banner).toHaveCount(0);
+  const after = ((await rpc(dash, 'protection.get')) as { settings: { enabled: boolean; offUntil?: number } })
+    .settings;
+  expect(after).toMatchObject({ enabled: true });
+  expect(after.offUntil).toBeUndefined();
+  await expect.poll(alarm).toBeNull();
+
+  // Off "until restart" says so.
+  await rpc(dash, 'protection.update', { enabled: false, resumeAfter: 'restart' });
+  await dash.goto(dash.url().replace(/#.*$/, '') + '#overview');
+  await expect(dash.getByTestId('power-status')).toHaveText('Turns on again when the browser restarts.');
+  await rpc(dash, 'protection.update', { enabled: true });
+  expect(pageErrors(dash)).toEqual([]);
+});
+
+test('Appearance: accent, shape, power button, motion choice, Reset to defaults and Undo', async ({
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html#appearance');
+  const html = ui.locator('html');
+  // Defaults for 3.0.0.
+  await expect(html).toHaveAttribute('data-shape', 'neon');
+  expect(await uiOf(ui)).toMatchObject({
+    accent: 'magenta',
+    font: 'grotesk',
+    powerStyle: 'hex',
+    motion: 'full',
+  });
+
+  await ui.getByRole('radiogroup', { name: 'Accent colour' }).getByRole('radio', { name: 'Violet' }).click();
+  await expect
+    .poll(() =>
+      ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--noad-volt').trim()),
+    )
+    .toBe('#b48cff');
+  await ui
+    .getByRole('radiogroup', { name: 'Panel shape' })
+    .getByRole('radio', { name: 'HUD brackets' })
+    .click();
+  await expect(html).toHaveAttribute('data-shape', 'hud');
+  await ui.getByRole('radiogroup', { name: 'Heading font' }).getByRole('radio', { name: 'Orbitron' }).click();
+  await expect
+    .poll(() =>
+      ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--noad-font-display')),
+    )
+    .toContain('Orbitron');
+  await ui.getByRole('radiogroup', { name: 'Power button' }).getByRole('radio', { name: 'Keycap' }).click();
+  await ui.getByRole('radiogroup', { name: 'Numbers' }).getByRole('radio', { name: 'Roll' }).click();
+  await expect(html).toHaveAttribute('data-fx-numbers', 'roll');
+  await ui
+    .getByRole('radiogroup', { name: 'Theme', exact: true })
+    .getByRole('radio', { name: 'High contrast' })
+    .click();
+  await expect(html).toHaveAttribute('data-theme', 'contrast');
+  expect(await uiOf(ui)).toMatchObject({
+    accent: 'violet',
+    shape: 'hud',
+    font: 'orbitron',
+    powerStyle: 'keycap',
+    theme: 'contrast',
+  });
+  expect((await uiOf(ui)).motionFx).toMatchObject({ numbers: 'roll', section: 'rise' });
+
+  // The toolbar group shows the paused colour: the opposite of violet is volt.
+  await expect(ui.getByTestId('appearance-toolbar')).toContainText(
+    'a pause sign in volt, the opposite of violet',
+  );
+
+  // Overview uses the chosen power button.
+  await ui.goto(ui.url().replace(/#.*$/, '#overview'));
+  await expect(ui.getByTestId('power-button')).toHaveAttribute('data-look', 'keycap');
+
+  // Reset to defaults, then Undo.
+  await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
+  await ui.getByRole('button', { name: 'Reset to defaults' }).click();
+  await expect.poll(async () => (await uiOf(ui)).accent).toBe('magenta');
+  expect(await uiOf(ui)).toMatchObject({ shape: 'neon', theme: 'dark', powerStyle: 'hex' });
+  await ui.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await uiOf(ui)).accent).toBe('violet');
+  expect(await uiOf(ui)).toMatchObject({ shape: 'hud', theme: 'contrast', powerStyle: 'keycap' });
+  await rpc(ui, 'config.update', {
+    ui: {
+      accent: 'magenta',
+      shape: 'neon',
+      theme: 'dark',
+      font: 'grotesk',
+      powerStyle: 'hex',
+      motionFx: { numbers: 'count' },
+    },
+  });
+  expect(pageErrors(ui)).toEqual([]);
+});
+
+test('Popup: width, text size and the tab it opens on; dashboard opens on the last section', async ({
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html#appearance');
+  await rpc(ui, 'config.update', { ui: { popupWidth: 460, popupStart: 'stats', popupText: 'large' } });
+  const popup = await openExtensionPage('popup.html');
+  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
+  const box = await popup.getByTestId('popup-main').boundingBox();
+  expect(Math.round(box!.width)).toBe(460);
+  await rpc(ui, 'config.update', { ui: { popupWidth: 380, popupStart: 'site', popupText: 'medium' } });
+  await popup.reload();
+  await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
+  expect(Math.round((await popup.getByTestId('popup-main').boundingBox())!.width)).toBe(380);
+
+  // Dashboard → opens on the last section.
+  await rpc(ui, 'config.update', { ui: { dashboardStart: 'last' } });
+  await ui.goto(ui.url().replace(/#.*$/, '#activity'));
+  await expect(ui.locator('main#activity')).toBeVisible();
+  const dash = await openExtensionPage('dashboard.html');
+  await expect(dash.locator('main#activity')).toBeVisible();
+  await rpc(ui, 'config.update', { ui: { dashboardStart: 'overview' } });
+  const again = await openExtensionPage('dashboard.html');
+  await expect(again.locator('main#overview')).toBeVisible();
+});
