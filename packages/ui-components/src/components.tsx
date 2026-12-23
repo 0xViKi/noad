@@ -3,7 +3,7 @@ import { BRAND, type SupportLevel } from '@noad/shared-types';
 
 export const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
-/** Chamfered panel with a hairline border that follows the cut corners. */
+/** Panel with a hairline border that follows the shape (Appearance → Shape). */
 export function Panel({
   title,
   accent = 'line',
@@ -26,9 +26,14 @@ export function Panel({
   };
   return (
     <section
-      className={cx('chamfer p-px', border[accent], accent === 'line' && 'noad-panel-hover', className)}
+      className={cx(
+        'noad-shape chamfer relative p-px',
+        border[accent],
+        accent === 'line' && 'noad-panel-hover',
+        className,
+      )}
     >
-      <div className="chamfer bg-surface noad-raised h-full p-4">
+      <div className="noad-shape-in chamfer bg-surface noad-raised h-full p-4">
         {title !== undefined && (
           <h2 className="font-display text-muted mb-3 text-xs font-semibold tracking-[0.18em] uppercase">
             {title}
@@ -108,7 +113,7 @@ export function Wordmark({ subtitle, size = 'md' }: { subtitle?: string | undefi
           size === 'xl' ? 'text-5xl' : 'text-xl',
         )}
       >
-        NO<span className="bg-volt text-on-volt chamfer-sm ml-0.5 px-1">AD</span>
+        NO<span className="bg-brand text-on-brand chamfer-sm ml-0.5 px-1">AD</span>
       </span>
       {subtitle !== undefined && <span className="text-muted font-mono text-[11px]">{subtitle}</span>}
     </div>

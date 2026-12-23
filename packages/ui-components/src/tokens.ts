@@ -6,7 +6,7 @@
  * carry *meaning* (status), never decoration. Every text/background pair is
  * checked for WCAG AA contrast in tokens.test.ts.
  */
-export type ResolvedTheme = 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark' | 'contrast';
 
 export interface Palette {
   bg: string;
@@ -15,9 +15,14 @@ export interface Palette {
   line: string;
   text: string;
   muted: string;
-  /** Primary action fill. Always paired with `onVolt` text. */
+  /** Primary action fill (the accent colour). Always paired with `onVolt` text. */
   volt: string;
   onVolt: string;
+  /** The accent as a line or text colour on bg/surface (outlines, glow, markers). */
+  accent: string;
+  /** The logo's yellow; it does not follow the accent. */
+  brand: string;
+  onBrand: string;
   /** Status hues, usable as text on bg/surface. */
   cyan: string; // allowed / info
   magenta: string; // blocked
@@ -42,6 +47,9 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     muted: '#9aa3b8',
     volt: '#f5e60a',
     onVolt: '#07080d',
+    accent: '#f5e60a',
+    brand: '#f5e60a',
+    onBrand: '#07080d',
     cyan: '#00e5ff',
     magenta: '#ff2a6d',
     lime: '#3dff9a',
@@ -61,6 +69,9 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     muted: '#4f5666',
     volt: '#f5e60a',
     onVolt: '#07080d',
+    accent: '#6b5f00',
+    brand: '#f5e60a',
+    onBrand: '#07080d',
     cyan: '#006f7d',
     magenta: '#b80f47',
     lime: '#0d6e3c',
@@ -71,6 +82,41 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     seriesThreats: '#a35f00',
     seriesOther: '#9aa0ab',
   },
+  /** High contrast: black, white lines, the brightest status hues. */
+  contrast: {
+    bg: '#000000',
+    surface: '#000000',
+    surface2: '#101010',
+    line: '#ffffff',
+    text: '#ffffff',
+    muted: '#e6e6e6',
+    volt: '#ffff00',
+    onVolt: '#000000',
+    accent: '#ffff00',
+    brand: '#ffff00',
+    onBrand: '#000000',
+    cyan: '#00ffff',
+    magenta: '#ff7aa8',
+    lime: '#00ff66',
+    amber: '#ffcc00',
+    crimson: '#ff8080',
+    seriesAds: '#ff7aa8',
+    seriesTrackers: '#00d0ff',
+    seriesThreats: '#ffcc00',
+    seriesOther: '#a0a0a0',
+  },
+};
+
+export { ACCENT_COLOURS, PAUSED_ACCENT, type Accent } from '@noad/shared-types';
+
+/** Display fonts (Dashboard → Appearance → Font); body text stays Inter. */
+export type DisplayFont = 'grotesk' | 'orbitron' | 'chakra' | 'oxanium' | 'audiowide';
+export const DISPLAY_FONTS: Record<DisplayFont, string> = {
+  grotesk: "'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif",
+  orbitron: "'Orbitron Variable', 'Space Grotesk Variable', system-ui, sans-serif",
+  chakra: "'Chakra Petch', 'Space Grotesk Variable', system-ui, sans-serif",
+  oxanium: "'Oxanium Variable', 'Space Grotesk Variable', system-ui, sans-serif",
+  audiowide: "'Audiowide', 'Space Grotesk Variable', system-ui, sans-serif",
 };
 
 export const FONTS = {

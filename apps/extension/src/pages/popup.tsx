@@ -1529,4 +1529,4 @@ function SecurityTab({
   );
 }
 
-void mount(<Popup />);
+void mount(<Popup />, 'popup');

@@ -2,9 +2,10 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV15Schema,
+  ConfigV16Schema,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
+  defaultUiV16Additions,
   SESSION_RECORDER_LIST_ID,
   HAGEZI_PRO_LIST_ID,
   defaultNotificationPrefs,
@@ -183,6 +184,15 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return out;
     },
   },
+  {
+    from: 15,
+    describe:
+      'Display settings for 3.0.0 (accent, font, shape, power and motion styles, popup size and start tab) at their defaults; a timed "off on all sites".',
+    migrate: (input) => {
+      const ui = typeof input['ui'] === 'object' && input['ui'] !== null ? input['ui'] : {};
+      return { ...input, schemaVersion: 16, ui: { ...ui, ...defaultUiV16Additions() } };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -194,7 +204,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV15Schema,
+    schema: ConfigV16Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -240,7 +250,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV15Schema,
+      schema: opts.schema ?? ConfigV16Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -300,7 +310,11 @@ export class ConfigRepository {
   update(patch: ConfigPatch): Promise<Config> {
     return this.#mutate((current) => ({
       ...current,
-      ui: { ...current.ui, ...stripUndefined(patch.ui) },
+      ui: {
+        ...current.ui,
+        ...stripUndefined(patch.ui),
+        motionFx: { ...current.ui.motionFx, ...stripUndefined(patch.ui?.motionFx) },
+      },
       stats: { ...current.stats, ...stripUndefined(patch.stats) },
       storage: { ...current.storage, ...stripUndefined(patch.storage) },
       notifications: { ...current.notifications, ...stripUndefined(patch.notifications) },
@@ -370,12 +384,37 @@ export class ConfigRepository {
     }));
   }
 
-  /** Global switch and mode. */
+  /**
+   * Global switch and mode. Turning off with `resumeAfter` sets when NoAd
+   * turns on again; any change to `enabled` replaces an earlier time.
+   */
   updateProtection(patch: ProtectionPatch): Promise<Config> {
-    return this.#mutate((current) => ({
-      ...current,
-      protection: { ...current.protection, ...stripUndefined(patch) },
-    }));
+    const { resumeAfter, ...rest } = patch;
+    if (resumeAfter !== undefined && patch.enabled !== false)
+      return Promise.reject(new Error('A time to turn on again needs NoAd to be turned off.'));
+    return this.#mutate((current) => {
+      const protection = { ...current.protection, ...stripUndefined(rest) };
+      if (patch.enabled !== undefined) {
+        delete protection.offUntil;
+        if (resumeAfter !== undefined)
+          protection.offUntil = resumeAfter === 'restart' ? 'restart' : this.#now() + resumeAfter * 60_000;
+      }
+      return { ...current, protection };
+    });
+  }
+
+  /**
+   * Turns NoAd on again when a timed "off on all sites" is due: at its time,
+   * or at a browser start for `restart`. Returns true when it turned NoAd on.
+   */
+  async resumeIfDue(browserStart: boolean): Promise<boolean> {
+    const { config: current, readOnly } = await this.load();
+    const until = current.protection.offUntil;
+    if (readOnly || current.protection.enabled || until === undefined) return false;
+    const due = until === 'restart' ? browserStart : until <= this.#now();
+    if (!due) return false;
+    await this.updateProtection({ enabled: true });
+    return true;
   }
 
   /**

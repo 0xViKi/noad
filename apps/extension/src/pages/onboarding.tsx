@@ -3,7 +3,7 @@ import type { ThemePreference } from '@noad/shared-types';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { BRAND } from '@noad/shared-types';
 import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
-import { mount, setTheme } from './shared/bootstrap.tsx';
+import { mount, setAppearance } from './shared/bootstrap.tsx';
 import { LookChoices } from './shared/look.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
@@ -172,7 +172,7 @@ function AppearanceStep() {
   const current = config.status === 'ready' ? config.data.config.ui.theme : undefined;
   async function choose(theme: ThemePreference) {
     const next = await rpc.call('config.update', { ui: { theme } });
-    setTheme(next.ui.theme);
+    setAppearance(next.ui);
     refresh();
   }
   return (

@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { Config, ConfigPatch, ThemePreference } from '@noad/shared-types';
 import { Panel } from '@noad/ui-components';
-import { setTheme } from './shared/bootstrap.tsx';
+import { setAppearance } from './shared/bootstrap.tsx';
 import { LookChoices, Segmented } from './shared/look.tsx';
 import { rpc } from './shared/rpc.ts';
 
@@ -36,7 +36,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       .call('config.update', patch)
       .then((next) => {
         setConfig(next);
-        setTheme(next.ui.theme);
+        setAppearance(next.ui);
         onConfig?.(next);
       })
       .catch((e: unknown) => setError(errorText(e)))

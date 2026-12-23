@@ -8,12 +8,19 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 15;
+export const CONFIG_SCHEMA_VERSION = 16;
 
-export const ThemePreference = v.picklist(['system', 'light', 'dark']);
+/** Themes up to version 15. */
+export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
+/** Version 16 adds a high-contrast theme. */
+export const THEMES = ['system', 'light', 'dark', 'contrast'] as const;
+export const ThemePreference = v.picklist(THEMES);
 export const UiMode = v.picklist(['simple', 'advanced']);
 /** How the popup and Overview show the protection mode (display only). */
-export const MODE_PICKER_STYLES = ['chip', 'pips', 'cards'] as const;
+export const MODE_PICKER_STYLES_V14 = ['chip', 'pips', 'cards'] as const;
+const ModePickerStyleV14 = v.picklist(MODE_PICKER_STYLES_V14);
+/** Version 16 adds three styles (Hex cells, Terminal, Threat ladder). */
+export const MODE_PICKER_STYLES = [...MODE_PICKER_STYLES_V14, 'hexcells', 'terminal', 'ladder'] as const;
 export const ModePickerStyle = v.picklist(MODE_PICKER_STYLES);
 /** How the popup shows Site settings and Site broken? (display only). */
 export const SITE_LAYOUTS = ['cards', 'tiles', 'chips'] as const;
@@ -39,7 +46,7 @@ export const ConfigV1Schema = v.strictObject({
     completedAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
   }),
   ui: v.strictObject({
-    theme: ThemePreference,
+    theme: ThemePreferenceV1,
     mode: UiMode,
   }),
   stats: v.strictObject({
@@ -475,12 +482,11 @@ export const ConfigV13Schema = v.strictObject({
 
 /** Version 14: two display settings (mode picker style, site controls layout). */
 export const UiSettingsV14Schema = v.strictObject({
-  theme: ThemePreference,
+  theme: ThemePreferenceV1,
   mode: UiMode,
-  modePicker: ModePickerStyle,
+  modePicker: ModePickerStyleV14,
   siteLayout: SiteLayout,
 });
-export type UiSettings = v.InferOutput<typeof UiSettingsV14Schema>;
 
 export const ConfigV14Schema = v.strictObject({
   ...ConfigV13Schema.entries,
@@ -494,7 +500,105 @@ export const ConfigV15Schema = v.strictObject({
   schemaVersion: v.literal(15),
 });
 
-export type Config = v.InferOutput<typeof ConfigV15Schema>;
+/** Display choices added in version 16 (Dashboard → Appearance). */
+export const ACCENTS = ['volt', 'cyan', 'magenta', 'lime', 'amber', 'violet'] as const;
+export const FONT_CHOICES = ['grotesk', 'orbitron', 'chakra', 'oxanium', 'audiowide'] as const;
+export const SHAPES = ['rectangle', 'chamfer', 'chamfer2', 'hud', 'neon', 'circuit'] as const;
+export const POWER_STYLES = ['hex', 'reactor', 'keycap', 'slide', 'dial'] as const;
+export const DENSITIES = ['comfortable', 'compact'] as const;
+/** Full follows the system "reduce motion" option (then reduced); reduced keeps short fades; off has none. */
+export const MOTIONS = ['full', 'reduced', 'off'] as const;
+export const NUMBER_STYLES = ['full', 'short'] as const;
+export const POPUP_TEXT_SIZES = ['small', 'medium', 'large'] as const;
+export const POPUP_WIDTHS = [380, 460] as const;
+export const POPUP_STARTS = ['site', 'hide', 'stats', 'security'] as const;
+export const DASHBOARD_STARTS = ['overview', 'last'] as const;
+
+/** Dashboard animations, one choice each (Appearance → Dashboard → Motion). The first is the default. */
+export const MOTION_FX = {
+  section: ['rise', 'slide', 'blur', 'scan', 'glitch', 'none'],
+  panels: ['stagger', 'scale', 'boot', 'none'],
+  nav: ['slide', 'trail', 'jump'],
+  numbers: ['count', 'roll', 'decode', 'static'],
+  charts: ['grow', 'static'],
+  hover: ['glow', 'lift', 'sweep', 'brackets', 'none'],
+  power: ['fade', 'crt', 'instant'],
+  theme: ['fade', 'circle', 'instant'],
+  feed: ['slide', 'type', 'none'],
+  loading: ['nothing', 'shimmer', 'scan'],
+  ambient: ['still', 'drift', 'sweep'],
+  toggles: ['slide', 'instant'],
+} as const;
+export type MotionFxKey = keyof typeof MOTION_FX;
+export const MotionFxSchema = v.strictObject({
+  section: v.picklist(MOTION_FX.section),
+  panels: v.picklist(MOTION_FX.panels),
+  nav: v.picklist(MOTION_FX.nav),
+  numbers: v.picklist(MOTION_FX.numbers),
+  charts: v.picklist(MOTION_FX.charts),
+  hover: v.picklist(MOTION_FX.hover),
+  power: v.picklist(MOTION_FX.power),
+  theme: v.picklist(MOTION_FX.theme),
+  feed: v.picklist(MOTION_FX.feed),
+  loading: v.picklist(MOTION_FX.loading),
+  ambient: v.picklist(MOTION_FX.ambient),
+  toggles: v.picklist(MOTION_FX.toggles),
+});
+export type MotionFx = v.InferOutput<typeof MotionFxSchema>;
+
+export const UiSettingsSchema = v.strictObject({
+  ...UiSettingsV14Schema.entries,
+  theme: ThemePreference,
+  modePicker: ModePickerStyle,
+  /** Colour of active tabs, main buttons, the selected mode, the toolbar badge and other highlights. */
+  accent: v.picklist(ACCENTS),
+  /** Font of headings, numbers, tabs and buttons (body text stays Inter). */
+  font: v.picklist(FONT_CHOICES),
+  /** Outline of panels, cards, tiles and buttons (dashboard and popup). */
+  shape: v.picklist(SHAPES),
+  /** The "NoAd on all sites" switch in Overview. */
+  powerStyle: v.picklist(POWER_STYLES),
+  /** Dashboard spacing. */
+  density: v.picklist(DENSITIES),
+  /** Animation level; `motionFx` chooses each dashboard animation. */
+  motion: v.picklist(MOTIONS),
+  motionFx: MotionFxSchema,
+  /** 1,284 or 1.3k. */
+  numbers: v.picklist(NUMBER_STYLES),
+  /** Popup text and control size. */
+  popupText: v.picklist(POPUP_TEXT_SIZES),
+  popupWidth: v.picklist(POPUP_WIDTHS),
+  /** The popup tab shown first. */
+  popupStart: v.picklist(POPUP_STARTS),
+  /** The dashboard section shown first: Overview, or the one open last. */
+  dashboardStart: v.picklist(DASHBOARD_STARTS),
+  /** The faint background grid. */
+  grid: v.boolean(),
+});
+export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
+
+/** When NoAd turns itself back on after "off on all sites" (version 16). */
+export const OffUntilSchema = v.union([v.pipe(v.number(), v.integer(), v.minValue(0)), v.literal('restart')]);
+export type OffUntil = v.InferOutput<typeof OffUntilSchema>;
+
+const ProtectionSchemaV16 = v.strictObject({
+  ...ProtectionSchema.entries,
+  /**
+   * Set while NoAd is off for a time: the time (ms since epoch) it turns on
+   * again, or `restart` (the next browser start). Absent: off until turned on.
+   */
+  offUntil: v.optional(OffUntilSchema),
+});
+
+/** Version 16: more display settings, a high-contrast theme and a timed "off on all sites". */
+export const ConfigV16Schema = v.strictObject({
+  ...ConfigV15Schema.entries,
+  schemaVersion: v.literal(16),
+  ui: UiSettingsSchema,
+  protection: ProtectionSchemaV16,
+});
+
+export type Config = v.InferOutput<typeof ConfigV16Schema>;
 
 /** The annoyance kinds hidden on `hostname` (the most specific listed site). */
 export function annoyancesFor(sites: readonly AnnoyanceSite[], hostname: string): AnnoyanceKind[] {
@@ -569,17 +673,52 @@ export function defaultListSettings(): ListSettings {
   return { autoUpdate: true, disabled: [...DEFAULT_OFF_LISTS], custom: [] };
 }
 export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
-export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;
+export type ProtectionSettings = v.InferOutput<typeof ProtectionSchemaV16>;
 export type ThemePreference = v.InferOutput<typeof ThemePreference>;
 export type UiMode = v.InferOutput<typeof UiMode>;
 export type ModePickerStyle = v.InferOutput<typeof ModePickerStyle>;
 export type SiteLayout = v.InferOutput<typeof SiteLayout>;
 
+export function defaultMotionFx(): MotionFx {
+  const out = {} as Record<MotionFxKey, string>;
+  for (const k of Object.keys(MOTION_FX) as MotionFxKey[]) out[k] = MOTION_FX[k][0];
+  return out as MotionFx;
+}
+
+/** Display settings version 16 adds, at their defaults (also the 15 → 16 migration). */
+export function defaultUiV16Additions(): Omit<UiSettings, 'theme' | 'mode' | 'modePicker' | 'siteLayout'> {
+  return {
+    accent: 'magenta',
+    font: 'grotesk',
+    shape: 'neon',
+    powerStyle: 'hex',
+    density: 'comfortable',
+    motion: 'full',
+    motionFx: defaultMotionFx(),
+    numbers: 'full',
+    popupText: 'medium',
+    popupWidth: 380,
+    popupStart: 'site',
+    dashboardStart: 'overview',
+    grid: true,
+  };
+}
+
+export function defaultUiSettings(): UiSettings {
+  return {
+    theme: 'dark',
+    mode: 'simple',
+    modePicker: 'chip',
+    siteLayout: 'cards',
+    ...defaultUiV16Additions(),
+  };
+}
+
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 15,
+    schemaVersion: 16,
     onboarding: { completedAt: null },
-    ui: { theme: 'dark', mode: 'simple', modePicker: 'chip', siteLayout: 'cards' },
+    ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },
     storage: { budgetMB: 200 },
     protection: {
@@ -603,7 +742,9 @@ export function defaultConfig(): Config {
 
 /** The subset of configuration the UI may change through `config.update`. */
 export const ConfigPatchSchema = v.strictObject({
-  ui: v.optional(v.partial(UiSettingsV14Schema)),
+  ui: v.optional(
+    v.partial(v.strictObject({ ...UiSettingsSchema.entries, motionFx: v.partial(MotionFxSchema) })),
+  ),
   stats: v.optional(
     v.partial(
       v.strictObject({
@@ -624,7 +765,19 @@ export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
 
 /** Changes to protection settings; paused sites change through `protection.pauseSite`. */
 export const ProtectionPatchSchema = v.partial(
-  v.strictObject({ enabled: v.boolean(), mode: ProtectionMode, cnameUncloak: v.boolean() }),
+  v.strictObject({
+    enabled: v.boolean(),
+    mode: ProtectionMode,
+    cnameUncloak: v.boolean(),
+    /**
+     * With `enabled: false` only: turn on again after this many minutes (1 to
+     * 1440), or at the next browser start (`restart`). Absent: until turned on.
+     */
+    resumeAfter: v.union([
+      v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1440)),
+      v.literal('restart'),
+    ]),
+  }),
 );
 export type ProtectionPatch = v.InferOutput<typeof ProtectionPatchSchema>;
 

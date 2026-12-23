@@ -715,4 +715,4 @@ function Dashboard() {
   );
 }
 
-void mount(<Dashboard />);
+void mount(<Dashboard />, 'dashboard');

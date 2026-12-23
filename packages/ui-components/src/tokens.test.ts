@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.ts';
-import { PALETTES, type Palette } from './tokens.ts';
-import { resolveTheme } from './theme.ts';
+import { ACCENT_COLOURS, PALETTES, PAUSED_ACCENT, type Accent, type Palette } from './tokens.ts';
+import { paletteFor, resolveTheme } from './theme.ts';
 
 const TEXT_KEYS: Array<keyof Palette> = ['text', 'muted', 'cyan', 'magenta', 'lime', 'amber', 'crimson'];
 const BACKGROUNDS: Array<keyof Palette> = ['bg', 'surface', 'surface2'];
@@ -26,10 +26,34 @@ describe.each(Object.entries(PALETTES))('%s palette', (_name, palette) => {
   });
 });
 
+describe('accent colours', () => {
+  const accents = Object.keys(ACCENT_COLOURS) as Accent[];
+  it.each(accents)('%s: text on the fill meets WCAG AA (4.5:1)', (a) => {
+    expect(contrastRatio(ACCENT_COLOURS[a].onFill, ACCENT_COLOURS[a].fill)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(accents.flatMap((a) => (['dark', 'light'] as const).map((t) => [a, t] as const)))(
+    '%s ink in the %s theme is readable on every surface (4.5:1)',
+    (a, t) => {
+      const p = paletteFor(t, a);
+      for (const bg of BACKGROUNDS) expect(contrastRatio(p.accent, p[bg])).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+  it('the contrast theme keeps its own yellow', () => {
+    expect(paletteFor('contrast', 'magenta').volt).toBe(PALETTES.contrast.volt);
+  });
+  it('the paused badge colour is a different accent, and the pairs are symmetric', () => {
+    for (const a of accents) {
+      expect(PAUSED_ACCENT[a]).not.toBe(a);
+      expect(PAUSED_ACCENT[PAUSED_ACCENT[a]]).toBe(a);
+    }
+  });
+});
+
 describe('resolveTheme', () => {
   it('follows the system only when asked', () => {
     expect(resolveTheme('system', true)).toBe('dark');
     expect(resolveTheme('system', false)).toBe('light');
     expect(resolveTheme('light', true)).toBe('light');
+    expect(resolveTheme('contrast', false)).toBe('contrast');
   });
 });

@@ -13,6 +13,9 @@ export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: st
   chip: { label: 'Sliding chip', hint: 'A chip slides to your mode.' },
   pips: { label: 'Level pips', hint: 'Buttons with 1 to 4 pips.' },
   cards: { label: 'Shield cards', hint: 'A hexagon fills a quarter per level.' },
+  hexcells: { label: 'Hex cells', hint: 'Cells fill up to your mode, like a power cell.' },
+  terminal: { label: 'Terminal', hint: 'A command line; your mode is the marked flag.' },
+  ladder: { label: 'Threat ladder', hint: 'Steps from Light to Aggressive beside a meter.' },
 };
 
 export const SITE_LAYOUT_TEXT: Record<SiteLayout, { label: string; hint: string }> = {

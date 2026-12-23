@@ -13,7 +13,11 @@ import { formatCount, SERIES } from './charts.tsx';
 /** The author's handle and profile (credit in the dashboard and setup footers). */
 export const AUTHOR = { handle: '0xViKi', url: 'https://github.com/0xViKi' } as const;
 
-function reducedMotion(): boolean {
+/** Reduced motion: the Appearance choice (`data-motion` on the root), else the system setting. */
+export function reducedMotion(): boolean {
+  const choice = globalThis.document?.documentElement.dataset['motion'];
+  if (choice === 'reduced') return true;
+  if (choice === 'full') return false;
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
