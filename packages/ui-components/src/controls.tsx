@@ -1,5 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
-import { MODES, type ProtectionMode } from '@noad/shared-types';
+import { MODES, type ModePickerStyle, type ProtectionMode } from '@noad/shared-types';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -14,10 +14,18 @@ export const MODE_INFO: Record<ProtectionMode, { label: string; adds: string }> 
   },
 };
 
+/** Short "what it adds" lines for the mode cards (Shield cards style). */
+export const MODE_SHORT: Record<ProtectionMode, string> = {
+  light: 'ads',
+  medium: '+ trackers',
+  strong: '+ annoyances',
+  aggressive: '+ hosts lists',
+};
+
 /**
- * An on/off switch (role="switch") drawn as a two-part ON | OFF button: the
- * lit half shows the state, so the state does not depend on colour alone.
- * Styles: `.noad-switch` in theme.css.
+ * An on/off switch (role="switch"): a chip slides to ON or OFF, so the state
+ * shows in its place and its text, not in colour alone. Styles: `.noad-switch`
+ * in theme.css (150 ms; instant with reduced motion).
  */
 export function PowerSwitch({
   on,
@@ -44,35 +52,23 @@ export function PowerSwitch({
       className="noad-switch group shrink-0"
     >
       <span aria-hidden="true" className="noad-switch-track">
-        <span className="noad-switch-half" data-lit={on || undefined}>
-          ON
-        </span>
-        <span className="noad-switch-half" data-lit={!on || undefined}>
-          OFF
-        </span>
+        <span className="noad-switch-half">ON</span>
+        <span className="noad-switch-half">OFF</span>
+        <span className="noad-switch-chip">{on ? 'ON' : 'OFF'}</span>
       </span>
     </button>
   );
 }
 
-/**
- * The four protection modes as a stepped track (a radio group): arrow keys
- * move between stops, as on a slider.
- */
-export function ModeSelector({
-  value,
-  onChange,
-  disabled = false,
-  compact = false,
-}: {
-  value: ProtectionMode;
-  onChange: (mode: ProtectionMode) => void;
-  disabled?: boolean;
-  compact?: boolean;
-}) {
-  const id = useId();
-  const index = MODES.indexOf(value);
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+/** Arrow keys move along a row of radio buttons (the ARIA radio group pattern). */
+function useRadioKeys<T extends string>(
+  values: readonly T[],
+  value: T,
+  onChange: (v: T) => void,
+  disabled: boolean,
+  attr: string,
+) {
+  return (e: KeyboardEvent<HTMLDivElement>) => {
     const step =
       e.key === 'ArrowRight' || e.key === 'ArrowUp'
         ? 1
@@ -81,11 +77,80 @@ export function ModeSelector({
           : 0;
     if (step === 0 || disabled) return;
     e.preventDefault();
-    const next = MODES[Math.min(MODES.length - 1, Math.max(0, index + step))]!;
-    if (next !== value) onChange(next);
-    const el = e.currentTarget.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`);
-    el?.focus();
+    // Step from the focused option: the saved value can lag behind fast key presses.
+    const focused = (e.target as HTMLElement).getAttribute(attr) as T | null;
+    const index = values.indexOf(focused ?? value);
+    const next = values[Math.min(values.length - 1, Math.max(0, index + step))]!;
+    if (next !== (focused ?? value)) onChange(next);
+    e.currentTarget.querySelector<HTMLButtonElement>(`[${attr}="${next}"]`)?.focus();
   };
+}
+
+/** A two-way choice as a cyan chip that slides (All sites | This site). */
+export function ScopeChip<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  testIdPrefix,
+}: {
+  options: readonly [{ value: T; label: string }, { value: T; label: string }];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  testIdPrefix?: string;
+}) {
+  const index = options.findIndex((o) => o.value === value);
+  return (
+    <div className="noad-scope" role="group" aria-label={label} data-at={index}>
+      <span aria-hidden="true" className="noad-scope-chip" />
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          data-testid={testIdPrefix ? `${testIdPrefix}-${o.value}` : undefined}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The hexagon of a mode card: one quarter fills per level. */
+function ModeHex({ level }: { level: number }) {
+  const hex = 'M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z';
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="noad-mode-hex">
+      <path d={hex} className="noad-mode-hex-base" />
+      <path d={hex} pathLength={100} strokeDasharray={`${level * 25} 100`} className="noad-mode-hex-fill" />
+    </svg>
+  );
+}
+
+/**
+ * The four protection modes as a radio group, in one of three looks (a
+ * display setting): a sliding chip, level pips, or shield cards. Arrow keys
+ * move between modes in every look.
+ */
+export function ModeSelector({
+  value,
+  onChange,
+  disabled = false,
+  compact = false,
+  look = 'chip',
+}: {
+  value: ProtectionMode;
+  onChange: (mode: ProtectionMode) => void;
+  disabled?: boolean;
+  compact?: boolean;
+  look?: ModePickerStyle;
+}) {
+  const id = useId();
+  const index = MODES.indexOf(value);
+  const onKey = useRadioKeys(MODES, value, onChange, disabled, 'data-mode');
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -93,52 +158,38 @@ export function ModeSelector({
         aria-label="Protection mode"
         aria-describedby={`${id}-desc`}
         onKeyDown={onKey}
-        className={cx('relative grid grid-cols-4 gap-1', disabled && 'opacity-50')}
+        data-look={look}
+        data-at={index}
+        className={cx('noad-modes', disabled && 'opacity-50')}
       >
-        {/* Track: fills up to the selected stop. */}
-        <div
-          aria-hidden="true"
-          className="bg-surface2 absolute top-[11px] right-[12.5%] left-[12.5%] h-0.5"
-        />
-        <div
-          aria-hidden="true"
-          className="bg-volt light:bg-text absolute top-[11px] left-[12.5%] h-0.5 transition-[width] duration-150"
-          style={{ width: `${(index / (MODES.length - 1)) * 75}%` }}
-        />
+        {look === 'chip' && <span aria-hidden="true" className="noad-modes-chip" />}
         {MODES.map((mode, i) => {
           const selected = mode === value;
-          const reached = i <= index;
           return (
             <button
               key={mode}
               type="button"
               role="radio"
               aria-checked={selected}
+              aria-label={MODE_INFO[mode].label}
               data-mode={mode}
               tabIndex={selected ? 0 : -1}
               disabled={disabled}
               onClick={() => onChange(mode)}
-              className="group relative flex flex-col items-center gap-1.5 disabled:cursor-not-allowed"
+              className="noad-mode"
             >
-              <span
-                aria-hidden="true"
-                className={cx(
-                  'relative z-10 size-6 rotate-45 border-2 transition-colors duration-150',
-                  selected
-                    ? 'border-volt bg-volt light:border-text'
-                    : reached
-                      ? 'border-volt bg-surface light:border-text'
-                      : 'border-line bg-surface group-hover:border-volt/60 group-hover:bg-volt/10',
-                )}
-              />
-              <span
-                className={cx(
-                  'font-display text-[11px] font-semibold tracking-wider uppercase',
-                  selected ? 'text-text' : 'text-muted group-hover:text-text transition-colors duration-150',
-                )}
-              >
-                {MODE_INFO[mode].label}
+              {look === 'pips' && (
+                <span aria-hidden="true" className="noad-pips">
+                  {MODES.map((m, j) => (
+                    <span key={m} data-on={j <= i || undefined} />
+                  ))}
+                </span>
+              )}
+              {look === 'cards' && <ModeHex level={i + 1} />}
+              <span className="noad-mode-label">
+                {look === 'cards' ? MODE_INFO[mode].label : MODE_LABEL_SHORT[mode]}
               </span>
+              {look === 'cards' && <span className="noad-mode-sub">{MODE_SHORT[mode]}</span>}
             </button>
           );
         })}
@@ -149,3 +200,11 @@ export function ModeSelector({
     </div>
   );
 }
+
+/** Mode names that fit a quarter of the 380 px popup. */
+const MODE_LABEL_SHORT: Record<ProtectionMode, string> = {
+  light: 'Light',
+  medium: 'Medium',
+  strong: 'Strong',
+  aggressive: 'Aggr.',
+};

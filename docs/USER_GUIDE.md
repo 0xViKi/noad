@@ -40,14 +40,18 @@ browser lets NoAd do.
 
 ## 3. The toolbar popup
 
-- **On/off switch** (ON | OFF, the lit half is the state): protection everywhere.
+- **NoAd on all sites** is in Dashboard → Overview → Protection, not in the popup (pause a site
+  instead). While NoAd is off everywhere, the popup shows a grey shield, "Off everywhere", a note
+  and a **Turn on** button in the header; the tabs are dimmed.
 - **Mode**: Light, Medium (default), Strong or Aggressive.
   - Light: ads, plus the fixes that keep sites working.
   - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
   - Strong: Medium, plus annoyances and cookie notices.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
-  - **All sites / This site**: choose **This site** to give the site its own mode (it covers the
+  - The mode picker has three looks (Dashboard → Settings → Appearance, or the setup Look step):
+    **Sliding chip** (default), **Level pips** or **Shield cards**. Arrow keys move between modes.
+  - **All sites / This site** (a sliding chip): choose **This site** to give the site its own mode (it covers the
     site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
     sites with their own mode.
   - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
@@ -60,11 +64,23 @@ browser lets NoAd do.
   switch and the counts by kind.
 - **Site** tab:
   - **Mode** (above).
-  - **Quick chips**: **Pause 1 h**, **Block scripts** (on this site; press again to undo),
-    **Reader view** and **Hide an element** (element picker).
-  - **Site settings**: the site's profile and switches.
-  - **Site broken?**: use the next lower mode on this site, pause NoAd on it, or find the request
-    in the Logger.
+  - **Actions** (one row of four):
+    - **Pause ▾**: 15 minutes, 1 hour, 24 hours or until you resume. Arrow keys move in the menu.
+    - **Reader**: Reader view on this page.
+    - **Clean link**: copies the page address without tracking parameters (`utm_*`, `fbclid` and
+      others) and names the ones it removed.
+    - **Forget**: deletes the site's cookies, storage and cache, after a confirmation. The first
+      time, the browser asks for the "browsing data" permission.
+  - **Stats strip** (Chips and Two cards layouts): today, 7 days, all time and the week's bars.
+    Click it to open the Stats tab.
+  - **Site settings** and **Site broken?** (use the next lower mode on this site, pause NoAd on it
+    for 1 hour, or find the request in the Logger). How they show depends on **Site controls
+    layout** (Dashboard → Settings → Appearance, or the setup Look step):
+    - **Two cards** (default): each card opens a panel from the bottom; Esc or Close closes it. The
+      Site settings card sums up the settings that are on and the site profile.
+    - **Tiles**: every setting as a tile (press to change), and the fixes as numbered steps.
+    - **Chips**: one row of setting chips, and the fixes as buttons.
+  - Block scripts is in Site settings; to hide an element, use the **Hide** tab.
 - **Hide** tab:
   - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
     reloads). `Ctrl+Z` undoes, Esc stops. Scrolling is unlocked after each zap.

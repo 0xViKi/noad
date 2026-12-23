@@ -3,7 +3,7 @@
 NoAd is local-first. It has no account, no server of its own and no telemetry. Everything it
 learns about your browsing stays in your browser, and you can delete it.
 
-This document describes what NoAd stores, what it sends, and to whom. It covers version 1.2.0. The
+This document describes what NoAd stores, what it sends, and to whom. It covers version 2.0.0. The
 source of truth for storage is [ARCHITECTURE §9](docs/ARCHITECTURE.md#9-storage-layout), and for
 permissions [PERMISSIONS.md](docs/PERMISSIONS.md).
 
@@ -30,6 +30,11 @@ Optional features that you start yourself:
 - **Firefox CNAME uncloaking** (off by default) uses Firefox's `dns` API. Your browser resolves the
   names as it does anyway; NoAd sends nothing extra.
 - **Firefox AMO signing** happens on the release machine, not in your browser.
+- **Dashboard → About** shows the author's picture from NoAd's own package. Its links (GitHub,
+  What's new, Report a problem) open only when you click them, in a normal browser tab; Report a
+  problem opens an empty GitHub issue form and NoAd fills in nothing.
+- **Popup → Clean link** writes the page address, without tracking parameters, to your clipboard.
+  It is not stored or sent.
 
 ## What NoAd stores on your device
 

@@ -17,11 +17,20 @@ test.describe('Chromium build: foundation smoke test', () => {
     await expect(popup.getByRole('radio', { name: 'Medium' })).toHaveAttribute('aria-checked', 'true');
     await popup.getByRole('radio', { name: 'Strong' }).click();
     await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
-    const power = popup.getByRole('switch', { name: 'Turn NoAd off everywhere' });
-    await power.click();
+    // The global switch lives in the dashboard; the popup offers Turn on while NoAd is off.
+    await expect(popup.getByRole('switch', { name: /everywhere|all sites/ })).toHaveCount(0);
+    const dash = await openExtensionPage('dashboard.html');
+    await dash.getByRole('switch', { name: 'NoAd on all sites' }).click();
+    await expect(dash.getByTestId('dashboard-status')).toContainText('Off everywhere');
+    await popup.reload();
     await expect(popup.getByTestId('protection-status')).toHaveText('Off everywhere');
-    await popup.getByRole('switch', { name: 'Turn NoAd on' }).click();
+    await popup.getByTestId('turn-on').click();
     await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
+    await dash.reload();
+    await expect(dash.getByRole('switch', { name: 'NoAd on all sites' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await popup.reload();
     await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
     await expect(popup.getByTestId('page-blocked')).toHaveText('0');

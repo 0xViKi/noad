@@ -26,6 +26,7 @@ const ALL = [
   ['import-export', /Import\/Export/],
   ['settings', /Settings/],
   ['diagnostics', /Diagnostics/],
+  ['about', /About/],
 ] as const;
 
 test.describe('Dashboard', () => {
@@ -83,9 +84,58 @@ test.describe('Dashboard', () => {
     await expect
       .poll(async () => ((await rpc(ui, 'stats.overview')) as { retentionDays: number }).retentionDays)
       .toBe(90);
+    // Appearance: the mode picker style and the site controls layout, with a live preview.
+    const look = ui.getByTestId('appearance-look');
+    await look
+      .getByRole('radiogroup', { name: 'Mode picker style' })
+      .getByRole('radio', { name: 'Shield cards' })
+      .click();
+    await expect(look.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute(
+      'data-look',
+      'cards',
+    );
+    await look
+      .getByRole('radiogroup', { name: 'Site controls layout' })
+      .getByRole('radio', { name: 'Two cards' })
+      .focus();
+    await ui.keyboard.press('ArrowRight');
+    await ui.keyboard.press('ArrowRight');
+    await expect
+      .poll(async () => ((await rpc(ui, 'config.get')) as { config: { ui: unknown } }).config.ui)
+      .toMatchObject({ modePicker: 'cards', siteLayout: 'chips' });
+    // Overview uses the chosen style.
+    await ui.goto(ui.url().replace(/#.*$/, '#overview'));
+    await expect(ui.getByRole('radiogroup', { name: 'Protection mode' })).toHaveAttribute(
+      'data-look',
+      'cards',
+    );
+    await rpc(ui, 'config.update', { ui: { modePicker: 'chip', siteLayout: 'cards' } });
+    await ui.goto(ui.url().replace(/#.*$/, '#settings'));
     // The dashboard selector follows Settings.
     await ui.getByLabel('Dashboard sections').selectOption('advanced');
     await expect(ui.getByRole('navigation').getByRole('link', { name: 'Logger' })).toBeVisible();
+    expect(pageErrors(ui)).toEqual([]);
+  });
+
+  test('About: the author, this build, and credits; nothing loads from the internet', async ({
+    openExtensionPage,
+  }) => {
+    const external: string[] = [];
+    const ui = await openExtensionPage('dashboard.html#about');
+    ui.on('request', (r) => !r.url().startsWith('chrome-extension://') && external.push(r.url()));
+    await ui.reload();
+    await expect(ui.getByTestId('about-handle')).toHaveText('0xViKi');
+    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · TITAN$/);
+    await expect(ui.getByTestId('about-github')).toHaveAttribute('href', 'https://github.com/0xViKi');
+    await expect(ui.getByTestId('about-github')).toHaveAttribute('rel', 'noopener noreferrer');
+    const picture = ui.getByTestId('about-author').locator('image');
+    await expect(picture).toHaveAttribute('href', '/author/0xviki.png');
+    const loaded = await ui.evaluate(() => fetch('/author/0xviki.png').then((r) => r.ok));
+    expect(loaded).toBe(true);
+    const credits = ui.getByTestId('about-credits');
+    for (const name of ['EasyList', 'uBlock Origin 1.77.4', 'Readability', 'Unified hosts', 'OFL-1.1'])
+      await expect(credits).toContainText(name);
+    expect(external).toEqual([]);
     expect(pageErrors(ui)).toEqual([]);
   });
 
