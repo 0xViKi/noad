@@ -148,6 +148,19 @@ test('popup: the Tiles and Chips layouts and the mode picker looks', async ({
   await tile.click();
   await expect(tile).toHaveAttribute('aria-pressed', 'false');
   await expect(popup.getByTestId('report-broken').getByTestId('report-logger')).toBeVisible();
+  // The style applies to every tab.
+  await popup.getByTestId('popup-tab-hide').click();
+  await expect(popup.getByTestId('popup-hide')).toHaveAttribute('data-layout', 'tiles');
+  const hiding = popup.getByTestId('hide-switch-tile');
+  await expect(hiding).toHaveAttribute('aria-pressed', 'true');
+  await expect(popup.getByTestId('hide-annoyances').getByRole('button')).toHaveCount(4);
+  await popup.getByTestId('popup-tab-stats').click();
+  await expect(popup.getByTestId('stats-overview')).toHaveAttribute('data-layout', 'tiles');
+  await expect(popup.getByTestId('today-kinds').locator('li')).toHaveCount(4);
+  await popup.getByTestId('popup-tab-security').click();
+  await expect(popup.getByTestId('popup-security')).toHaveAttribute('data-layout', 'tiles');
+  await expect(popup.getByTestId('grade-why').locator('li').first()).toBeVisible();
+  await popup.getByTestId('popup-tab-site').click();
 
   await rpc(ui, 'config.update', { ui: { siteLayout: 'chips', modePicker: 'cards' } });
   await popup.reload();
@@ -158,6 +171,13 @@ test('popup: the Tiles and Chips layouts and the mode picker looks', async ({
     'cards',
   );
   await expect(popup.getByRole('radio', { name: 'Strong' })).toContainText('+ annoyances');
+  await popup.getByTestId('popup-tab-hide').click();
+  await expect(popup.getByTestId('popup-hide')).toHaveAttribute('data-layout', 'chips');
+  const kind = popup.getByTestId('hide-annoyances').getByRole('button').first();
+  await expect(kind).toHaveAttribute('aria-pressed', /true|false/);
+  await popup.getByTestId('popup-tab-security').click();
+  await expect(popup.getByTestId('popup-security')).toHaveAttribute('data-layout', 'chips');
+  await popup.getByTestId('popup-tab-site').click();
   // Arrow keys move the mode in every look.
   await popup.getByRole('radio', { name: 'Medium' }).focus();
   await popup.keyboard.press('ArrowRight');
@@ -235,4 +255,39 @@ test('popup: Undo after a pause, the grade card, the icon footer', async ({
   await expect(popup.getByRole('button', { name: 'Logger' })).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Settings' })).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Setup & capabilities' })).toBeVisible();
+});
+
+test('popup: the height follows the open tab, up to 600 px', async ({
+  context,
+  extensionId,
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html');
+  await expect
+    .poll(async () => ((await rpc(ui, 'protection.get')) as { backend: { ready: boolean } }).backend.ready)
+    .toBe(true);
+  const site = await context.newPage();
+  await site.goto(`http://news.test:${port}/`);
+  const popup = await context.newPage();
+  await site.bringToFront();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('popup-panel')).toBeVisible();
+  // A background page pauses animations: show the popup page from here on.
+  await popup.bringToFront();
+  const panel = popup.getByTestId('popup-panel');
+  const fits = () =>
+    panel.evaluate((p) => {
+      const inner = (p.firstElementChild as HTMLElement).offsetHeight;
+      const main = p.closest('main')!.getBoundingClientRect().height;
+      return main >= 599.5 ? 'max' : Math.abs(p.getBoundingClientRect().height - inner) < 1 ? 'fits' : 'off';
+    });
+  for (const tab of ['hide', 'security', 'stats', 'site']) {
+    await popup.getByTestId(`popup-tab-${tab}`).click();
+    await expect.poll(fits).not.toBe('off');
+    expect(await popup.locator('main').evaluate((m) => m.getBoundingClientRect().height)).toBeLessThanOrEqual(
+      600,
+    );
+  }
+  // The panel animates its height; the first height has no transition.
+  await expect(panel).toHaveClass(/transition-\[height\]/);
 });

@@ -6,7 +6,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
-Three new filter lists and a fix for slow page loads on Chromium with user scripts allowed.
+Three new filter lists, a fix for slow page loads on Chromium with user scripts allowed, and a new
+Appearance section with one popup style for every tab.
 Settings migrate on their own (configuration version 14 → 15): the new optional list starts off,
 also in saved protection profiles. Nothing else changes.
 
@@ -28,6 +29,10 @@ and formats pages) states a licence or terms of use.
   the bundled lists, build and match times) before it joins the catalogue.
 - uBlock Origin and AdGuard backups that use these lists map to them on import. uBO's own edition
   of the URL tracking list maps to AdGuard's as "approximated".
+- Dashboard → **Appearance**: the theme (System, Light, Dark), the popup style and the mode picker
+  style, as cards with a picture of each choice, a live preview and the popup size rule.
+- Popup: the height follows the open tab, up to 600 px, with a 200 ms animation when you switch tabs
+  (instant with reduced motion). The new tab's content fades in. The popup opens at its size.
 
 ### Changed
 
@@ -36,6 +41,13 @@ and formats pages) states a licence or terms of use.
 - The extension package is about 5 MB larger: HaGeZi's Multi PRO ships as a snapshot and a ruleset,
   also while it is off.
 - Filter lists: an optional list that is off shows "Off (optional)" and what turning it on costs.
+- The **site controls layout** is now the **popup style** (Cards, Tiles, Chips) and applies to the
+  Hide, Stats and Security tabs too: Tiles shows Hiding as an on/off tile, annoyance kinds as toggle
+  tiles, counts by kind as tiles and security checks as tiles; Chips shows annoyance kinds and
+  security checks as chips; Cards puts each section in a card. "Two cards" is now "Cards". The
+  stored setting is the same, so your choice stays.
+- Dashboard → Settings keeps the Dashboard (Simple/Advanced), Notifications and Data panels, with a
+  link to Appearance.
 - About page, README, third-party notices and licence audit credit the new lists.
 - `scripts/bench.ts`, the engine budget test and `noad diagnose` measure a mode's lists as a new
   install has them, without the opt-in lists.

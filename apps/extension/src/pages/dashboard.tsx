@@ -350,6 +350,7 @@ const NAV_ICON: Record<string, string> = {
   performance: 'M13 3L5 14h6l-1 7 8-11h-6z',
   activity: 'M3 12h4l3-7 4 14 3-7h4',
   'import-export': 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  appearance: 'M15 4l5 5-8 8-5-5zM7 12l-3 3v5h5l3-3',
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   diagnostics: 'M10 3h4M12 3v4M6 21h12l-4-9V7h-4v5z',
@@ -562,6 +563,7 @@ const SECTIONS = [
     advanced: false,
     Page: section(() => import('./import-export.tsx'), 'ImportExportPage'),
   },
+  { id: 'appearance', label: 'Appearance', advanced: false, Page: null },
   { id: 'settings', label: 'Settings', advanced: false, Page: null },
   {
     id: 'diagnostics',
@@ -573,6 +575,7 @@ const SECTIONS = [
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
+const AppearancePage = lazy(() => import('./appearance.tsx').then((m) => ({ default: m.AppearancePage })));
 const SettingsPage = lazy(() => import('./settings.tsx').then((m) => ({ default: m.SettingsPage })));
 
 const sectionFromHash = (): SectionId =>
@@ -691,6 +694,8 @@ function Dashboard() {
           <Suspense fallback={<p className="text-muted text-sm">Loading…</p>}>
             {current === 'overview' ? (
               <Overview look={look} />
+            ) : current === 'appearance' ? (
+              <AppearancePage onConfig={(c: Config) => setLook(c.ui.modePicker)} />
             ) : current === 'settings' ? (
               <SettingsPage
                 onConfig={(c: Config) => {

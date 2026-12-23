@@ -49,7 +49,7 @@ browser lets NoAd do.
   - Strong: Medium, plus annoyances and cookie notices.
   - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
     to break.
-  - The mode picker has three looks (Dashboard → Settings → Appearance, or the setup Look step):
+  - The mode picker has three looks (Dashboard → Appearance, or the setup Look step):
     **Sliding chip** (default), **Level pips** or **Shield cards**. Arrow keys move between modes.
   - **All sites / This site** (a sliding chip): choose **This site** to give the site its own mode (it covers the
     site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
@@ -71,23 +71,33 @@ browser lets NoAd do.
       others) and names the ones it removed.
     - **Forget**: deletes the site's cookies, storage and cache, after a confirmation. The first
       time, the browser asks for the "browsing data" permission.
-  - **Stats strip** (Chips and Two cards layouts): today, 7 days, all time and the week's bars.
+  - **Stats strip** (Cards and Chips styles): today, 7 days, all time and the week's bars.
     Click it to open the Stats tab.
   - **Site settings** and **Site broken?** (use the next lower mode on this site, pause NoAd on it
-    for 1 hour, or find the request in the Logger). How they show depends on **Site controls
-    layout** (Dashboard → Settings → Appearance, or the setup Look step):
-    - **Two cards** (default): each card opens a panel from the bottom; Esc or Close closes it. The
+    for 1 hour, or find the request in the Logger). How they show depends on the **popup style**
+    (below):
+    - **Cards** (default): each card opens a panel from the bottom; Esc or Close closes it. The
       Site settings card sums up the settings that are on and the site profile.
     - **Tiles**: every setting as a tile (press to change), and the fixes as numbered steps.
     - **Chips**: one row of setting chips, and the fixes as buttons.
   - Block scripts is in Site settings; to hide an element, use the **Hide** tab.
+- **Popup style** (Dashboard → Appearance, or the setup Look step): one style for all four tabs.
+  It changes only how the popup looks.
+  - **Cards** (default): one card per topic.
+  - **Tiles**: everything visible at a glance. On the Hide tab the **Hiding** tile is the on/off
+    switch for the site, and the annoyance kinds are tiles; Stats shows counts by kind as tiles;
+    Security shows each check as a tile (point at it for the detail).
+  - **Chips**: the most compact. Annoyance kinds and security checks are chips.
+- **Popup size**: the width stays 380 px; the height follows the open tab, up to 600 px (the
+  browsers' limit). A taller tab scrolls. The change is animated (200 ms), or instant if your system
+  asks for reduced motion. The popup opens at its size without an animation.
 - **Hide** tab:
   - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
     reloads). `Ctrl+Z` undoes, Esc stops. Scrolling is unlocked after each zap.
   - **Picker**: the element picker; the filter it saves stays.
   - **Unlock scroll**: gives scrolling back and removes a page-covering backdrop.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
-  - **Annoyances on this site** (open it to see the switches): sticky headers and footers, floating
+  - **Annoyances on this site** (in Cards, open it to see the switches): sticky headers and footers, floating
     video players, newsletter pop-ups, chat widgets. Reload the page to apply.
   - **Zapped in this tab**: **Keep** saves one to My filters (choose this site, the whole domain or
     all sites); **Show** brings it back; **Undo last**, **Show all**.

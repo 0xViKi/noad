@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
   BreakageReason,
   CapabilityReport,
@@ -794,7 +794,42 @@ function Tabs({
   );
 }
 
+/**
+ * The tab panel's height follows its content (ResizeObserver), so the popup
+ * window grows and shrinks with the open tab. The popup's max height (600 px,
+ * the browsers' limit) caps it through flex shrink; a taller tab scrolls. The
+ * first height is set without a transition, so the popup opens at its size.
+ */
+function useFitHeight() {
+  const [inner, setInner] = useState<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  const [animate, setAnimate] = useState(false);
+  // The panel's content element changes with the tab (keyed), so observe each one.
+  useLayoutEffect(() => {
+    if (!inner) return;
+    const measure = () => setHeight(inner.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [inner]);
+  useEffect(() => {
+    if (height === null || animate) return;
+    // Two frames: the first height is painted before the transition turns on.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setAnimate(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [height, animate]);
+  return { ref: setInner, height, animate };
+}
+
 function Popup() {
+  const { ref: fitRef, height: fitHeight, animate: fitAnimate } = useFitHeight();
   const [tab, setTab] = useState<ActiveTab | null>(null);
   const [state, setState] = useState<ProtectionState | null>(null);
   // First meaningful render: the tab and protection state are on screen.
@@ -1006,125 +1041,136 @@ function Popup() {
             id={`popup-panel-${section}`}
             role="tabpanel"
             aria-labelledby={`popup-tab-${section}`}
-            className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 ${state.settings.enabled ? '' : 'opacity-45'}`}
+            data-testid="popup-panel"
+            className={`min-h-0 shrink overflow-y-auto ${
+              fitAnimate ? 'transition-[height] duration-200 ease-out' : ''
+            } ${state.settings.enabled ? '' : 'opacity-45'}`}
+            style={fitHeight === null ? undefined : { height: fitHeight }}
           >
-            {section === 'site' && (
-              <>
-                {paywall && (
-                  <p className="text-muted text-xs" data-testid="popup-paywall">
-                    The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it
-                    does not bypass paywalls.
-                  </p>
-                )}
-                {page && page.recorders.length > 0 && state.settings.enabled && (
-                  <RecordersNote ids={page.recorders} />
-                )}
-                {page && page.breakage.length > 0 && host !== null && state.settings.enabled && (
-                  <MayBeBroken
-                    reasons={page.breakage}
-                    paused={isSitePaused(state.settings.pausedSites, host)}
-                    busy={busy}
-                    onPause={() => pauseSite(true)}
-                  />
-                )}
-                {profiles?.active && (
-                  <p className="text-muted text-xs" data-testid="popup-profile">
-                    Protection profile:{' '}
-                    <span className="text-text">
-                      {profiles.protection.find((p) => p.id === profiles.active)?.name}
-                    </span>
-                    {profiles.modified && <span className="text-amber"> (changed)</span>}
-                  </p>
-                )}
-                <ModeControl
-                  look={look.modePicker}
-                  state={state}
-                  hostname={host}
-                  target={caps?.target ?? null}
-                  busy={busy}
-                  onGlobal={(mode) => void mutate(() => rpc.call('protection.update', { mode }), true)}
-                  onSite={(h, mode) =>
-                    void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
-                  }
-                />
-                {host !== null && tabId !== null && (
-                  <>
-                    <PauseUntil state={state} hostname={host} />
-                    <ActionRow
-                      hostname={host}
-                      tabId={tabId}
-                      url={tab.url}
+            <div
+              ref={fitRef}
+              key={section}
+              className={`flex flex-col gap-3 px-4 py-3 ${fitAnimate ? 'animate-tab' : ''}`}
+            >
+              {section === 'site' && (
+                <>
+                  {paywall && (
+                    <p className="text-muted text-xs" data-testid="popup-paywall">
+                      The site marks this page as for subscribers only. NoAd blocks ads and trackers, but it
+                      does not bypass paywalls.
+                    </p>
+                  )}
+                  {page && page.recorders.length > 0 && state.settings.enabled && (
+                    <RecordersNote ids={page.recorders} />
+                  )}
+                  {page && page.breakage.length > 0 && host !== null && state.settings.enabled && (
+                    <MayBeBroken
+                      reasons={page.breakage}
                       paused={isSitePaused(state.settings.pausedSites, host)}
-                      disabled={busy || !state.settings.enabled}
                       busy={busy}
-                      onPause={(minutes) => pauseSite(true, minutes)}
-                      onError={(e) => setError(errorText(e))}
-                    />
-                    <SiteControls
-                      layout={look.siteLayout}
-                      state={state}
-                      hostname={host}
-                      tabId={tabId}
-                      busy={busy}
-                      siteProfiles={profiles?.site ?? []}
-                      stats={stats}
-                      onOpenStats={() => setSection('stats')}
-                      onSite={(h, patch) =>
-                        void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
-                      }
-                      onAssign={(h, id) =>
-                        void mutate(() => rpc.call('profiles.assign', { host: h, id }), true)
-                      }
-                      onReset={(h) => void mutate(() => rpc.call('sites.reset', { host: h }), true)}
-                      onPause={(minutes) => pauseSite(true, minutes)}
-                      onSiteMode={(h, mode) =>
-                        void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
-                      }
-                    />
-                  </>
-                )}
-              </>
-            )}
-            {section === 'hide' &&
-              (host !== null && tabId !== null ? (
-                <HideTab
-                  state={state}
-                  hostname={host}
-                  tabId={tabId}
-                  busy={busy}
-                  onSite={(h, patch) => void mutate(() => rpc.call('sites.set', { host: h, patch }), true)}
-                  onError={onHideError}
-                />
-              ) : (
-                <p className="text-muted text-sm">Hiding works on web pages only.</p>
-              ))}
-            {section === 'stats' &&
-              (stats ? (
-                <div className="flex flex-col gap-3" data-testid="popup-stats">
-                  <StatsOverviewPanel stats={stats} tabId={tabId} />
-                  {stats.page !== null && (
-                    <DomainLists
-                      stats={stats}
-                      hostname={host}
-                      tabId={tabId}
-                      onChanged={() => setNeedsReload(true)}
+                      onPause={() => pauseSite(true)}
                     />
                   )}
-                  {stats.page !== null && (
-                    <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />
+                  {profiles?.active && (
+                    <p className="text-muted text-xs" data-testid="popup-profile">
+                      Protection profile:{' '}
+                      <span className="text-text">
+                        {profiles.protection.find((p) => p.id === profiles.active)?.name}
+                      </span>
+                      {profiles.modified && <span className="text-amber"> (changed)</span>}
+                    </p>
                   )}
-                </div>
-              ) : (
-                <p className="text-muted text-sm">Loading…</p>
-              ))}
-            {section === 'security' &&
-              (security && tabId !== null ? (
-                <SecurityTab site={security} warnings={warnings} tabId={tabId} />
-              ) : (
-                <p className="text-muted text-sm">
-                  {host === null ? 'NoAd does not check this page.' : 'Checking this page…'}
-                </p>
-              ))}
+                  <ModeControl
+                    look={look.modePicker}
+                    state={state}
+                    hostname={host}
+                    target={caps?.target ?? null}
+                    busy={busy}
+                    onGlobal={(mode) => void mutate(() => rpc.call('protection.update', { mode }), true)}
+                    onSite={(h, mode) =>
+                      void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
+                    }
+                  />
+                  {host !== null && tabId !== null && (
+                    <>
+                      <PauseUntil state={state} hostname={host} />
+                      <ActionRow
+                        hostname={host}
+                        tabId={tabId}
+                        url={tab.url}
+                        paused={isSitePaused(state.settings.pausedSites, host)}
+                        disabled={busy || !state.settings.enabled}
+                        busy={busy}
+                        onPause={(minutes) => pauseSite(true, minutes)}
+                        onError={(e) => setError(errorText(e))}
+                      />
+                      <SiteControls
+                        layout={look.siteLayout}
+                        state={state}
+                        hostname={host}
+                        tabId={tabId}
+                        busy={busy}
+                        siteProfiles={profiles?.site ?? []}
+                        stats={stats}
+                        onOpenStats={() => setSection('stats')}
+                        onSite={(h, patch) =>
+                          void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
+                        }
+                        onAssign={(h, id) =>
+                          void mutate(() => rpc.call('profiles.assign', { host: h, id }), true)
+                        }
+                        onReset={(h) => void mutate(() => rpc.call('sites.reset', { host: h }), true)}
+                        onPause={(minutes) => pauseSite(true, minutes)}
+                        onSiteMode={(h, mode) =>
+                          void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
+                        }
+                      />
+                    </>
+                  )}
+                </>
+              )}
+              {section === 'hide' &&
+                (host !== null && tabId !== null ? (
+                  <HideTab
+                    state={state}
+                    hostname={host}
+                    tabId={tabId}
+                    busy={busy}
+                    layout={look.siteLayout}
+                    onSite={(h, patch) => void mutate(() => rpc.call('sites.set', { host: h, patch }), true)}
+                    onError={onHideError}
+                  />
+                ) : (
+                  <p className="text-muted text-sm">Hiding works on web pages only.</p>
+                ))}
+              {section === 'stats' &&
+                (stats ? (
+                  <div className="flex flex-col gap-3" data-testid="popup-stats">
+                    <StatsOverviewPanel stats={stats} tabId={tabId} layout={look.siteLayout} />
+                    {stats.page !== null && (
+                      <DomainLists
+                        stats={stats}
+                        hostname={host}
+                        tabId={tabId}
+                        onChanged={() => setNeedsReload(true)}
+                      />
+                    )}
+                    {stats.page !== null && (
+                      <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted text-sm">Loading…</p>
+                ))}
+              {section === 'security' &&
+                (security && tabId !== null ? (
+                  <SecurityTab site={security} warnings={warnings} tabId={tabId} layout={look.siteLayout} />
+                ) : (
+                  <p className="text-muted text-sm">
+                    {host === null ? 'NoAd does not check this page.' : 'Checking this page…'}
+                  </p>
+                ))}
+            </div>
           </div>
         </>
       )}
@@ -1334,10 +1380,12 @@ function SecurityTab({
   site,
   warnings,
   tabId,
+  layout,
 }: {
   site: SiteSecurity;
   warnings: SiteSecurity['findings'];
   tabId: number;
+  layout: SiteLayout;
 }) {
   const { score } = site;
   const [focus, setFocus] = useState<string | null>(null);
@@ -1346,10 +1394,19 @@ function SecurityTab({
     .sort((a, b) => b.points - a.points)
     .slice(0, 3);
   return (
-    <div className="flex flex-col gap-3" data-testid="popup-security">
-      <div className="bg-surface border-line flex items-center gap-3 border p-3" data-testid="privacy-score">
+    <div className="flex flex-col gap-3" data-testid="popup-security" data-layout={layout}>
+      <div
+        className={`flex items-center gap-3 ${
+          layout === 'chips'
+            ? ''
+            : `bg-surface border-line border p-3 ${layout === 'cards' ? 'chamfer border-l-volt border-l-2' : ''}`
+        }`}
+        data-testid="privacy-score"
+      >
         <span
-          className={`chamfer-sm font-display grid size-14 shrink-0 place-items-center text-3xl font-bold ${GRADE_BG[score.grade]}`}
+          className={`chamfer-sm font-display grid shrink-0 place-items-center font-bold ${
+            layout === 'chips' ? 'size-9 text-xl' : 'size-14 text-3xl'
+          } ${GRADE_BG[score.grade]}`}
         >
           {score.grade}
         </span>
@@ -1383,36 +1440,75 @@ function SecurityTab({
           </div>
         </div>
       </div>
-      <div className="flex flex-col gap-1">
+      <div
+        className={`flex flex-col gap-1 ${layout === 'cards' ? 'bg-surface border-line border p-2.5' : ''}`}
+      >
         <p className="text-muted text-[11px] tracking-wider uppercase">Why</p>
-        <ul className="flex flex-col text-xs" data-testid="grade-why">
-          {score.items.map((i) => (
-            <li
-              key={i.id}
-              id={`why-${i.id}`}
-              className={`flex gap-2 px-1 py-0.5 transition-colors duration-150 ${focus === i.id ? 'bg-amber/15' : ''}`}
-            >
-              <span
-                aria-hidden="true"
-                className={`w-3 shrink-0 font-semibold ${i.points > 0 ? 'text-amber' : 'text-lime'}`}
+        {layout !== 'cards' ? (
+          <ul
+            className={layout === 'tiles' ? 'grid grid-cols-3 gap-1.5' : 'flex flex-wrap gap-1.5'}
+            data-testid="grade-why"
+          >
+            {score.items.map((i) => (
+              <li
+                key={i.id}
+                id={`why-${i.id}`}
+                title={i.detail}
+                data-tone={i.points > 0 ? 'amber' : 'lime'}
+                className={`border text-[10px] font-semibold tracking-[0.08em] uppercase transition-colors duration-150 ${
+                  i.points > 0 ? 'border-amber text-amber' : 'border-lime/60 text-lime'
+                } ${focus === i.id ? 'bg-amber/15' : ''} ${
+                  layout === 'tiles'
+                    ? 'chamfer-sm bg-surface2 grid min-h-10 place-items-center px-1 py-1.5 text-center'
+                    : 'px-2 py-1'
+                }`}
               >
-                {i.points > 0 ? '!' : '✓'}
-              </span>
-              <span className="text-text">
-                {i.label}
-                <span className="text-muted">: {i.detail}</span>
-              </span>
-            </li>
-          ))}
-          {score.notMeasured.map((n) => (
-            <li key={n} className="text-muted flex gap-2 px-1 py-0.5">
-              <span aria-hidden="true" className="w-3 shrink-0">
-                –
-              </span>
-              Not measured: {n}
-            </li>
-          ))}
-        </ul>
+                <span>
+                  <span aria-hidden="true">{i.points > 0 ? '! ' : '✓ '}</span>
+                  {i.label}
+                  <span className="sr-only">: {i.detail}</span>
+                </span>
+              </li>
+            ))}
+            {score.notMeasured.map((n) => (
+              <li
+                key={n}
+                className="border-line text-muted flex items-center gap-1 border px-2 py-1 text-[10px]"
+              >
+                Not measured: {n}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="flex flex-col text-xs" data-testid="grade-why">
+            {score.items.map((i) => (
+              <li
+                key={i.id}
+                id={`why-${i.id}`}
+                className={`flex gap-2 px-1 py-0.5 transition-colors duration-150 ${focus === i.id ? 'bg-amber/15' : ''}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-3 shrink-0 font-semibold ${i.points > 0 ? 'text-amber' : 'text-lime'}`}
+                >
+                  {i.points > 0 ? '!' : '✓'}
+                </span>
+                <span className="text-text">
+                  {i.label}
+                  <span className="text-muted">: {i.detail}</span>
+                </span>
+              </li>
+            ))}
+            {score.notMeasured.map((n) => (
+              <li key={n} className="text-muted flex gap-2 px-1 py-0.5">
+                <span aria-hidden="true" className="w-3 shrink-0">
+                  –
+                </span>
+                Not measured: {n}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       {warnings.length > 0 ? (
         <FindingList findings={warnings.slice(0, 4)} testId="popup-findings" />
