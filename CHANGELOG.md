@@ -6,6 +6,16 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Fixed
+
+- Chromium with user scripts allowed: a refused scriptlet registration no longer makes NoAd register
+  every scriptlet again one at a time. Each register call holds page loads while Chromium rebuilds
+  its pattern index (1.3–3 s with the bundled lists), so this could stop pages from loading for
+  minutes, most of all in Strong and Aggressive mode. NoAd now makes at most 3 register calls per
+  change and drops only the scriptlet the browser names; that scriptlet is injected at commit.
+- Mode, pause and list changes re-register only the scriptlet registrations that changed (for
+  example 56 of 91 from Medium to Aggressive), not all of them.
+
 ## [2.0.0] - 2026-12-23 · TITAN
 
 Version 2 (codename **TITAN**): a new popup layout, more statistics, a choice of looks, a detailed dark
