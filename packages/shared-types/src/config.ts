@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 14;
+export const CONFIG_SCHEMA_VERSION = 15;
 
 export const ThemePreference = v.picklist(['system', 'light', 'dark']);
 export const UiMode = v.picklist(['simple', 'advanced']);
@@ -404,6 +404,12 @@ export const ConfigV11Schema = v.strictObject({
 /** NoAd's session-recorder block list (generated; see @noad/catalog). */
 export const SESSION_RECORDER_LIST_ID = 'noad-session-recorders';
 
+/** HaGeZi's Multi PRO (catalogue): optional, off until the user turns it on. */
+export const HAGEZI_PRO_LIST_ID = 'hagezi-pro';
+
+/** Lists that are off in a new install (in `lists.disabled`) until the user turns them on. */
+export const DEFAULT_OFF_LISTS: readonly string[] = [SESSION_RECORDER_LIST_ID, HAGEZI_PRO_LIST_ID];
+
 /** What NoAd does about session-recording scripts (P8). */
 export const SESSION_RECORDER_MODES = ['off', 'warn', 'block'] as const;
 export type SessionRecorderMode = (typeof SESSION_RECORDER_MODES)[number];
@@ -482,7 +488,13 @@ export const ConfigV14Schema = v.strictObject({
   ui: UiSettingsV14Schema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV14Schema>;
+/** Version 15: new optional catalogue lists start off (no shape change). */
+export const ConfigV15Schema = v.strictObject({
+  ...ConfigV14Schema.entries,
+  schemaVersion: v.literal(15),
+});
+
+export type Config = v.InferOutput<typeof ConfigV15Schema>;
 
 /** The annoyance kinds hidden on `hostname` (the most specific listed site). */
 export function annoyancesFor(sites: readonly AnnoyanceSite[], hostname: string): AnnoyanceKind[] {
@@ -553,8 +565,8 @@ export type CustomList = v.InferOutput<typeof CustomListSchema>;
 export type ListSettings = v.InferOutput<typeof ListsSchema>;
 
 export function defaultListSettings(): ListSettings {
-  // NoAd's session-recorder list is opt-in (Dashboard → Privacy → Session recorders: Block).
-  return { autoUpdate: true, disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
+  // Opt-in lists: session recorders (Dashboard → Privacy → Session recorders: Block) and HaGeZi Multi PRO (Lists).
+  return { autoUpdate: true, disabled: [...DEFAULT_OFF_LISTS], custom: [] };
 }
 export type ProtectionMode = v.InferOutput<typeof ProtectionMode>;
 export type ProtectionSettings = v.InferOutput<typeof ProtectionSchema>;
@@ -565,7 +577,7 @@ export type SiteLayout = v.InferOutput<typeof SiteLayout>;
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 14,
+    schemaVersion: 15,
     onboarding: { completedAt: null },
     ui: { theme: 'dark', mode: 'simple', modePicker: 'chip', siteLayout: 'cards' },
     stats: { retentionDays: 30, perSiteBreakdown: false },

@@ -39,6 +39,19 @@ test.describe('Dashboard: filter lists', () => {
     await easylist.getByRole('switch').click();
     await expect(easylist.getByTestId('list-status')).toHaveText('In use');
 
+    // The optional HaGeZi Multi PRO is off until turned on, says what it costs, then works in Medium.
+    const pro = page.getByTestId('list-hagezi-pro');
+    await expect(pro.getByTestId('list-status')).toHaveText('Off (optional)');
+    await expect(pro.getByTestId('list-optional')).toContainText('240,000 domains');
+    expect(((await rpc(page, 'protection.get')) as ProtectionState).backend.active).not.toContain(
+      'hagezi-pro',
+    );
+    await pro.getByRole('switch').click();
+    await expect(pro.getByTestId('list-status')).toHaveText('In use');
+    expect(((await rpc(page, 'protection.get')) as ProtectionState).backend.active).toContain('hagezi-pro');
+    await pro.getByRole('switch').click();
+    await expect(pro.getByTestId('list-status')).toHaveText('Off (optional)');
+
     // Update one list, then roll it back.
     await easylist.getByRole('button', { name: 'Update' }).click();
     await expect(page.getByTestId('update-report')).toContainText('EasyList: updated');

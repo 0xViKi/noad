@@ -431,10 +431,11 @@ describe('WebRequestBackend', () => {
       'ubo-filters',
       'urlhaus',
       'phishing-filter',
+      // Not in this selection's off-list: on.
+      'hagezi-pro',
       'custom-a',
       'noad-url-cleaning',
       'noad-extras',
-      // Not in this selection's off-list: on.
       'noad-session-recorders',
     ]);
     expect(req('ads.example')).toBeUndefined();

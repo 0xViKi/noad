@@ -11,7 +11,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
-import { listsForMode } from '../packages/catalog/src/index.ts';
+import { catalogIdsFor } from '../packages/catalog/src/index.ts';
 import {
   compileSegment,
   deserializeSegment,
@@ -29,7 +29,8 @@ const ids = process.argv.slice(2);
 const MODES = ['light', 'medium', 'strong', 'aggressive'] as const;
 const mode =
   MODES.find((m) => ids.length === 1 && ids[0] === m) ?? (ids.length === 0 ? 'aggressive' : undefined);
-const listIds = mode ? listsForMode(mode).map((e) => e.id) : ids;
+// A mode's lists as a new install has them (opt-in lists off).
+const listIds = mode ? catalogIdsFor(mode) : ids;
 const lists = await Promise.all(
   listIds.map(async (id) => ({ id, text: await readFile(`${root}apps/extension/lists/${id}.txt`, 'utf8') })),
 );
@@ -90,7 +91,7 @@ function compileAll(): {
     tParse += tp;
     tCompile += tc;
     snapshots.push(serializeSegment(seg));
-    all.push(...network);
+    for (const r of network) all.push(r);
   }
   return { snapshots, corpus: buildCorpus(all), ruleCount: all.length, tParse, tCompile };
 }

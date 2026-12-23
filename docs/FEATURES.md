@@ -65,7 +65,7 @@ Every feature, including the small ones, with its status. It is updated as each 
 | **Popup stats**: top blocked domain on this page | ✅ P3 |
 | Toolbar badge with the blocked count | ✅ P3 |
 | Dashboard page: Overview (switch, mode, stats) + capability report | ✅ P3 |
-| Bundled default lists (EasyList, EasyPrivacy), with licence attribution | ✅ P3 |
+| Bundled default lists (EasyList, EasyPrivacy), with licence attribution | ✅ P3. 19 lists in all; from Strong also AdGuard URL Tracking and uBO LAN. Optional, off by default: HaGeZi's Multi PRO (about 240,000 domains) |
 | Statistics stored as daily totals only, kept 30 days, one-click clear, automatic trimming | ✅ P3 |
 | Correctness tests against Ghostery's engine on full real lists | ✅ P3 |
 | Speed and memory benchmarks | ✅ P3 |

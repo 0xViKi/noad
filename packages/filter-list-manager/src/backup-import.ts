@@ -29,6 +29,7 @@ const UBO_TO_CATALOG: Readonly<Record<string, string>> = {
   'ublock-privacy': 'ubo-privacy',
   'ublock-unbreak': 'ubo-unbreak',
   'ublock-quick-fixes': 'ubo-quick-fixes',
+  'block-lan': 'ubo-lan',
   'ublock-annoyances': 'ubo-annoyances',
   'ublock-cookies-adguard': 'ubo-cookies',
   'ublock-cookies-easylist': 'ubo-cookies',
@@ -36,6 +37,13 @@ const UBO_TO_CATALOG: Readonly<Record<string, string>> = {
   easyprivacy: 'easyprivacy',
   'urlhaus-1': 'urlhaus',
   'curben-phishing': 'phishing-filter',
+};
+/** uBO lists close to, not the same as, a catalogue list: catalogue id and why. */
+const UBO_APPROX: Readonly<Record<string, readonly [string, string]>> = {
+  'adguard-spyware-url': [
+    'adguard-url-tracking',
+    ' uBlock Origin hosts its own edition of this list; NoAd uses the edition AdGuard builds.',
+  ],
 };
 /** uBO lists that Fanboy's Annoyance List contains (it combines them). */
 const UBO_IN_FANBOY = new Set([
@@ -49,6 +57,7 @@ const ADGUARD_TO_CATALOG: Readonly<Record<string, string>> = {
   '101': 'easylist',
   '118': 'easyprivacy',
   '122': 'fanboy-annoyance',
+  '17': 'adguard-url-tracking',
 };
 const ADGUARD_IN_FANBOY = new Set(['123']);
 
@@ -236,8 +245,11 @@ function fromUbo(b: Json): BackupImportPlan {
     if (id === 'user-filters') continue;
     const catalogId = own(UBO_TO_CATALOG, id);
     const known = own(UBO_LISTS, id);
+    const approx = own(UBO_APPROX, id);
     if (catalogId) {
       p.catalogList(catalogEntry(catalogId)!, id);
+    } else if (approx) {
+      p.catalogList(catalogEntry(approx[0])!, id, 'approximated', approx[1]);
     } else if (UBO_IN_FANBOY.has(id)) {
       p.catalogList(
         catalogEntry('fanboy-annoyance')!,

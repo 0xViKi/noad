@@ -203,10 +203,11 @@ NoAd is made by **[0xViKi](https://github.com/0xViKi)**. It stands on the work o
 | List | By | Licence |
 |---|---|---|
 | EasyList, EasyPrivacy, Fanboy's Annoyance List | [The EasyList authors](https://easylist.to/) | GPL-3.0 or CC BY-SA 3.0 |
-| uBlock filters (Unbreak, Quick fixes, Ads, Privacy, Badware risks, Cookie notices, Other annoyances) | [uBlock Origin contributors (uAssets)](https://github.com/uBlockOrigin/uAssets) | GPL-3.0 |
+| uBlock filters (Unbreak, Quick fixes, Ads, Privacy, Badware risks, Cookie notices, Other annoyances, LAN intrusion) | [uBlock Origin contributors (uAssets)](https://github.com/uBlockOrigin/uAssets) | GPL-3.0 |
+| AdGuard URL Tracking | [AdGuard](https://github.com/AdguardTeam/AdguardFilters) and contributors | GPL-3.0 |
 | Unified hosts | [Steven Black](https://github.com/StevenBlack/hosts) and the sources it merges | MIT |
 | Online Malicious URL Blocklist, Phishing URL Blocklist | [Ming Di Leom (malware-filter)](https://gitlab.com/malware-filter); data from URLhaus (abuse.ch), PhishTank, OpenPhish, IPThreat | CC0-1.0 and MIT |
-| HaGeZi's Fake | [Gerd Hagezi](https://github.com/hagezi/dns-blocklists) and contributors | GPL-3.0 |
+| HaGeZi's Fake, HaGeZi's Multi PRO (optional) | [Gerd Hagezi](https://github.com/hagezi/dns-blocklists) and contributors | GPL-3.0 |
 | Scam Blocklist | [durablenapkin](https://github.com/durablenapkin/scamblocklist) and contributors | MIT |
 | NoCoin | [Hosh Sadiq](https://github.com/hoshsadiq/adblock-nocoin-list) and contributors | MIT |
 

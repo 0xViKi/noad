@@ -22,6 +22,8 @@ export interface ListRow {
   url: string | null;
   homepage: string | null;
   license: string | null;
+  /** Optional catalogue list (off by default): what turning it on costs. */
+  optional: string | null;
   /** Catalogue: not turned off by the user. Custom: turned on. */
   enabled: boolean;
   /** Enforced right now (enabled, and used by the current mode). */

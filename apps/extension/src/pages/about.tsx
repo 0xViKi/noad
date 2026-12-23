@@ -30,10 +30,16 @@ export const CREDITS: readonly {
         url: 'https://easylist.to/',
       },
       {
-        name: 'uBlock filters (7 lists)',
+        name: 'uBlock filters (8 lists)',
         by: 'uBlock Origin contributors (uAssets)',
         licence: 'GPL-3.0',
         url: 'https://github.com/uBlockOrigin/uAssets',
+      },
+      {
+        name: 'AdGuard URL Tracking',
+        by: 'AdGuard Software Ltd and contributors',
+        licence: 'GPL-3.0',
+        url: 'https://github.com/AdguardTeam/AdguardFilters',
       },
       {
         name: 'Unified hosts',
@@ -48,7 +54,7 @@ export const CREDITS: readonly {
         url: 'https://gitlab.com/malware-filter',
       },
       {
-        name: "HaGeZi's Fake",
+        name: "HaGeZi's Fake and Multi PRO",
         by: 'Gerd Hagezi and contributors',
         licence: 'GPL-3.0',
         url: 'https://github.com/hagezi/dns-blocklists',

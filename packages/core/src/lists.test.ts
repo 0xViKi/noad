@@ -175,9 +175,13 @@ describe('list management (background)', () => {
     const h = harness({});
     const o = (await h.call('lists.setEnabled', { id: 'easyprivacy', enabled: false })) as Overview;
     expect(row(o, 'easyprivacy')).toMatchObject({ enabled: false, inUse: false });
-    expect(h.applied.at(-1)?.lists?.disabled?.toSorted()).toEqual(['easyprivacy', 'noad-session-recorders']);
+    expect(h.applied.at(-1)?.lists?.disabled?.toSorted()).toEqual([
+      'easyprivacy',
+      'hagezi-pro',
+      'noad-session-recorders',
+    ]);
     await h.call('lists.setEnabled', { id: 'easyprivacy', enabled: true });
-    expect(h.applied.at(-1)?.lists?.disabled).toEqual(['noad-session-recorders']);
+    expect(h.applied.at(-1)?.lists?.disabled?.toSorted()).toEqual(['hagezi-pro', 'noad-session-recorders']);
   });
 
   it('subscribes to a custom URL only when its host is allowed', async () => {
@@ -266,7 +270,7 @@ describe('list management (background)', () => {
     // Every catalogue list is the same bundled text here: all near-duplicates of each other.
     const custom = first.lists.find((l) => l.id.startsWith('custom-'))!;
     expect(custom.unique).toBe(1);
-    expect(first.lists).toHaveLength(17); // 16 catalogue lists and the custom one
+    expect(first.lists).toHaveLength(20); // 19 catalogue lists and the custom one
     expect(first.warnings.some((w) => w.code === 'duplicate-list' && w.listIds.includes(custom.id))).toBe(
       true,
     );

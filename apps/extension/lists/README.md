@@ -13,6 +13,8 @@ Third-party data, redistributed under each list's licence. Refreshed only on pur
 | `phishing-filter.txt` | Phishing URL Blocklist (PhishTank, OpenPhish, IPThreat), domain-level edition | CC0-1.0 (data), MIT (scripts) | https://gitlab.com/malware-filter/phishing-filter |
 | `hagezi-fake.txt` | HaGeZi's Fake (scams, fake shops, traps) | GPL-3.0 | https://github.com/hagezi/dns-blocklists |
 | `scam-blocklist.txt` | Scam Blocklist by DurableNapkin | MIT | https://github.com/durablenapkin/scamblocklist |
+| `hagezi-pro.txt` | HaGeZi's Multi PRO (optional, off by default) | GPL-3.0 | https://github.com/hagezi/dns-blocklists |
+| `adguard-url-tracking.txt` | AdGuard URL Tracking, uBlock Origin edition | GPL-3.0 | https://github.com/AdguardTeam/AdguardFilters |
 | `nocoin.txt` | NoCoin (cryptomining scripts) | MIT | https://github.com/hoshsadiq/adblock-nocoin-list |
 
 `licenses/` holds the full licence texts of the MIT and CC0 lists; every build copies them to `licenses/list-*.txt`.

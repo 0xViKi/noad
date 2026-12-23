@@ -5,7 +5,13 @@
  * Keep this file free of package imports (relative imports only): build
  * scripts execute it directly with Node.
  */
-import { MODES, type ProtectionMode, SESSION_RECORDER_LIST_ID } from '../../shared-types/src/config.ts';
+import {
+  DEFAULT_OFF_LISTS,
+  HAGEZI_PRO_LIST_ID,
+  MODES,
+  type ProtectionMode,
+  SESSION_RECORDER_LIST_ID,
+} from '../../shared-types/src/config.ts';
 import type { BlockCategory } from '../../shared-types/src/stats.ts';
 import { DOMAIN_KINDS, type DomainKind } from '../../shared-types/src/my-domains.ts';
 import { SESSION_RECORDERS } from '../../shared-types/src/recorders.ts';
@@ -31,6 +37,12 @@ export interface CatalogEntry {
    * list does not state one and the licence comes from its repository.
    */
   licenseHeader: string | null;
+  /**
+   * Optional lists are off until the user turns them on (their id is in
+   * DEFAULT_OFF_LISTS, so `lists.disabled` holds it by default). The text says
+   * what turning it on costs; the Lists section shows it.
+   */
+  optional?: string;
 }
 
 const UASSETS_LICENSE = {
@@ -170,6 +182,27 @@ export const CATALOG: readonly CatalogEntry[] = [
     licenseHeader: 'https://mit-license.org/',
   },
   {
+    id: 'adguard-url-tracking',
+    title: 'AdGuard URL Tracking (tracking parameters)',
+    category: 'privacy',
+    minMode: 'strong',
+    // The uBlock Origin edition AdGuard builds (uBO uses it too).
+    url: 'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/17.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    license: 'GPL-3.0',
+    licenseUrl: 'https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE',
+    licenseHeader: 'https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE',
+  },
+  {
+    id: 'ubo-lan',
+    title: 'uBlock filters – Block outsider intrusion into LAN',
+    category: 'security',
+    minMode: 'strong',
+    url: `${UASSETS}/lan-block.txt`,
+    homepage: 'https://github.com/uBlockOrigin/uAssets',
+    ...UASSETS_LICENSE,
+  },
+  {
     id: 'ubo-cookies',
     title: 'uBlock filters – Cookie notices',
     category: 'annoyances',
@@ -206,6 +239,20 @@ export const CATALOG: readonly CatalogEntry[] = [
     license: 'MIT',
     licenseUrl: 'https://github.com/StevenBlack/hosts/blob/master/license.txt',
     licenseHeader: null,
+  },
+  {
+    id: HAGEZI_PRO_LIST_ID,
+    title: "HaGeZi's Multi PRO (ads, trackers, telemetry, scams)",
+    category: 'hosts',
+    // Every mode once turned on.
+    minMode: 'light',
+    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt',
+    homepage: 'https://github.com/hagezi/dns-blocklists',
+    license: 'GPL-3.0',
+    licenseUrl: 'https://github.com/hagezi/dns-blocklists/blob/main/LICENSE',
+    licenseHeader: 'https://github.com/hagezi/dns-blocklists/blob/main/LICENSE',
+    optional:
+      'About 240,000 domains (about 130,000 that the other lists miss). It adds about 1 second to each filter rebuild and 16 MB of filter data; blocking stays as fast.',
   },
 ];
 
@@ -348,8 +395,8 @@ export interface ListSelection {
   custom: readonly string[];
 }
 
-/** As a new install: only the opt-in session-recorder list is off. */
-export const DEFAULT_SELECTION: ListSelection = { disabled: [SESSION_RECORDER_LIST_ID], custom: [] };
+/** As a new install: only the opt-in lists (session recorders, optional catalogue lists) are off. */
+export const DEFAULT_SELECTION: ListSelection = { disabled: DEFAULT_OFF_LISTS, custom: [] };
 
 /** Catalogue lists a mode uses, without those the user turned off. */
 export function catalogIdsFor(mode: ProtectionMode, sel: ListSelection = DEFAULT_SELECTION): string[] {

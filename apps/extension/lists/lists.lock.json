@@ -119,6 +119,24 @@
     "fetchedAt": "2026-12-16T14:47:12.186Z"
   },
   {
+    "id": "adguard-url-tracking",
+    "url": "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/17.txt",
+    "includes": [],
+    "sha256": "8133c13949960a68ab6b099a286f0d71e40fd19b20d9c24be8608ec12db7be61",
+    "bytes": 180907,
+    "lines": 4096,
+    "fetchedAt": "2026-12-23T02:33:13.374Z"
+  },
+  {
+    "id": "ubo-lan",
+    "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/lan-block.txt",
+    "includes": [],
+    "sha256": "cc8c46bdbb1859115293d5fbddedb49fb99c70e0e83ef76218a7a6b0f1190fcb",
+    "bytes": 10835,
+    "lines": 194,
+    "fetchedAt": "2026-12-23T02:33:13.404Z"
+  },
+  {
     "id": "ubo-cookies",
     "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt",
     "includes": [],
@@ -153,5 +171,14 @@
     "bytes": 2739162,
     "lines": 97588,
     "fetchedAt": "2026-12-15T15:12:52.109Z"
+  },
+  {
+    "id": "hagezi-pro",
+    "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt",
+    "includes": [],
+    "sha256": "6e478009216060cf866c5da3986967ee5bafd361abdeb2f5da4c3bbb3c59e375",
+    "bytes": 5533601,
+    "lines": 239334,
+    "fetchedAt": "2026-12-23T02:33:13.627Z"
   }
 ]

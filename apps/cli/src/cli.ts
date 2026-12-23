@@ -6,6 +6,7 @@
 import { parseArgs } from 'node:util';
 import {
   CATALOG,
+  DEFAULT_SELECTION,
   GENERATED_LISTS,
   engineListIds,
   generatedList,
@@ -895,7 +896,9 @@ async function diagnose(io: Io, values: Values): Promise<number> {
     let unchecked = 0;
     let rejected = 0;
     let enabledRules = 0;
-    const enabled = new Set(rulesetIdsForMode('medium'));
+    const enabled = new Set(
+      rulesetIdsForMode('medium').filter((id) => !DEFAULT_SELECTION.disabled.includes(id)),
+    );
     for (const src of [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)]) {
       const source = await bundledList(io, dir, src).catch(() => null);
       if (!source) continue;

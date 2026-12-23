@@ -193,7 +193,14 @@ These are on by default (Dashboard → Privacy):
   encrypted. Read the address before you type.
 
 From Medium mode, NoAd also blocks known scam and fake-shop sites (HaGeZi's Fake, DurableNapkin's
-Scam Blocklist).
+Scam Blocklist). From Strong mode, it removes more tracking parameters from addresses (AdGuard URL
+Tracking) and stops public websites from reaching your router and other devices on your local
+network (uBO's LAN list). If the web page of a device in your home network stops working in Strong
+mode, turn off "uBlock filters – Block outsider intrusion into LAN" in Dashboard → Filter lists.
+
+**HaGeZi's Multi PRO** is optional and off by default. Turn it on in Dashboard → Filter lists to
+block about 240,000 more ad, tracker and telemetry domains in every mode. It adds about 1 second to
+each filter rebuild and 16 MB of filter data; blocking stays as fast.
 
 ### Forget a site
 
