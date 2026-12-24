@@ -76,7 +76,6 @@ flowchart TB
       BG["background<br/>(Chromium: service worker,<br/>Firefox: event page)"]
       CS["content scripts<br/>cosmetic · picker · reader · audit"]
       POP["popup (React)"]
-      PICKUI["picker UI iframe<br/>(extension origin)"]
       BLK["blocked-page"]
       DASH["dashboard (React)"]
     end
@@ -147,7 +146,6 @@ flowchart LR
     BG[background]
     POP[popup]
     DASH[dashboard]
-    PICKUI[picker UI iframe]
   end
   subgraph T2["Semi-trusted: isolated world in web page"]
     CS[content scripts]
@@ -157,8 +155,8 @@ flowchart LR
     MAIN[scriptlets in MAIN world]
     NET[downloaded lists, feeds, imported files]
   end
-  POP & DASH & PICKUI -- "RPC: full method set" --> BG
-  CS -- "RPC: read-only + page-scoped methods" --> BG
+  POP & DASH -- "RPC: full method set" --> BG
+  CS -- "RPC: read-only + page-scoped methods,\nzapper and picker with a session token" --> BG
   PAGE -. "can observe/tamper DOM" .-> CS
   NET -- "parsed as data only" --> BG
   BG -- "named scriptlet + JSON args" --> MAIN
@@ -168,11 +166,13 @@ Rules:
 
 1. **Only the background mutates configuration.** Every RPC message is validated against a schema (`shared-types`), and the sender is checked (`sender.id === runtime.id`). The sender's context class decides which methods it may call.
 2. **Content scripts are treated as potentially compromised**, since a compromised renderer can forge their messages. They get a restricted method set: fetch cosmetic data for *their own* frame's hostname and report page-audit observations. They can never save rules or change settings.
-3. **The element picker's privileged UI runs in an extension-origin iframe**, so saving a rule is an extension-origin call. The page-side picker script only highlights and measures. In detail:
-   - Only the popup starts the picker (`picker.start`, extension pages only), for its tab. The background makes a session: a random 32-character token, the tab and its host. It injects `picker.js` into the top frame (isolated world; `activeTab` covers a site without host access) and gives it the token.
-   - The page script puts its highlight boxes and the UI frame (`picker.html`) in a closed shadow root. The token is in the frame's address (`#token`), which the page cannot read; the UI removes it at once. The page script sends a `MessageChannel` port with the token to the UI's origin only, and the UI accepts a port only with its own token.
-   - A web page can frame any web-accessible page, so the UI is a third sender class, `embedded-page` (an extension URL in a sub-frame of a web tab). It may call only `picker.save` and `picker.undo`. The background checks the token against the session of the sender's tab, checks that the tab is still on the same site, and checks the filter again (`checkPickerFilter`): one hiding rule for that site or a parent domain, or one network block rule. Exceptions, scriptlets, styles, HTML filters and generic rules are refused. Chromium serves `picker.html` with `use_dynamic_url`, so a page cannot frame it by its static address.
+3. **The element picker and the zapper save only inside a session the user started.** Since 3.4.0 the picker's whole UI is in the page script (as the zapper's is): a bar and a sheet in a closed shadow root in the browser's top layer, with a glass layer that takes the pointer. In detail:
+   - Only the popup (or the keyboard shortcut) starts the picker (`picker.start`, extension pages only), for its tab. The background makes a session: a random 32-character token, the tab and its host. It injects `picker.js` into the top frame (isolated world; `activeTab` covers a site without host access) and gives it the token, the host and the registrable domain as script arguments. The page cannot read them: they exist only in the isolated world.
+   - The content script installs an event hub at `document_start`, before any page script runs, so its window listeners come first in the capture phase. While a tool runs, the hub stops pointer and click events from reaching the page (an overlay that blocks every click cannot stop the tool) and runs the tool's buttons itself. Events a script made are ignored.
+   - `picker.save` and `picker.undo` are content-script methods that need the token: the background checks it against the session of the sender's tab, accepts it only from the top frame, checks that the tab is still on the same site, and checks the filter again (`checkPickerFilter`): one hiding rule for that site or a parent domain (all sites only when the user chose it), or one network block rule. Exceptions, scriptlets, styles and HTML filters are refused. The `embedded-page` sender class remains for safety: NoAd frames none of its pages into web pages, and such a sender gets no method.
+   - Trade-off: a compromised renderer can read the isolated world's token, so while a session is open it could save one checked filter of those kinds. Before 3.4.0 the UI was an extension-origin frame; the in-page UI was chosen so a full-page overlay at the top z-index cannot cover or block the picker. A session ends after one hour or when the tab closes, and a save is refused once the tab has moved to another site.
    - Saved filters go to the "My filters" list (`custom-myfilters`), compiled and enforced like any custom list. A cosmetic filter is also inserted as a user stylesheet at once.
+   - **Pop-up guard and notice (3.4.0).** When a page opens a new tab, the background decides in this order: the site's pop-up policy (Block all or Allow, config `hiding.popups`), then `$popup` filters, then the guard (Medium and up). For the guard it asks the opener frame's content script for the last trusted click (`tabs.sendMessage` to that frame only): a link address or "not a link", and its age. A click under 5 s old on a non-link, or on a link to a different site, that opens a tab on another site (not a sign-in or payment site) closes the tab. The notice is sent to the opener tab's top frame with a random token; its buttons call `popups.notice` with that token, which the background accepts only from the top frame of that tab while it is on the same site. It can open that blocked address once, allow pop-ups on that site, or turn the notice off. The click getter answers the background only; the page cannot ask it.
 4. **Lists, feeds, imports and page content are data.** No `eval`, `new Function`, or remote script. A scriptlet is referenced by name from the bundled library (uBlock Origin's, vendored and hash-checked). Arguments are strings passed as JSON. `trusted-*` scriptlets are accepted only from uBlock Origin's own lists, as in uBO (custom lists and user rules may not use them yet). User scripts contain only packaged files and NoAd's generated dispatcher, whose rule tables are JSON.
 5. **CSP:** extension pages use `script-src 'self'; object-src 'self'`, with no `unsafe-eval`. `wasm-unsafe-eval` is not requested ([ADR-0002](adr/0002-typescript-engine-no-wasm.md)).
 

@@ -404,6 +404,20 @@ export class CosmeticService {
     return (await this.#indexFor(modeForSite(s, top))).popup(url, opener);
   }
 
+  /**
+   * Pop-up blocking at the opener's site: `on` when NoAd is on there (not
+   * paused); `guard` when the pop-up guard applies too (Medium mode and up).
+   */
+  async popupState(opener: string): Promise<{ on: boolean; guard: boolean }> {
+    await this.#ready;
+    const s = this.#settings;
+    const top = hostnameOf(opener);
+    if (s === null || !s.enabled || top === null || isSitePaused(s.pausedSites, top)) {
+      return { on: false, guard: false };
+    }
+    return { on: true, guard: modeForSite(s, top) !== 'light' };
+  }
+
   /** `cosmetic.page`: injects the frame's stylesheet and returns what the content script runs. */
   async frame(ctx: RpcCallContext): Promise<FrameCosmetics | null> {
     const c = await this.#context(ctx);

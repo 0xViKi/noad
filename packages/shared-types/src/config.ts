@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 16;
+export const CONFIG_SCHEMA_VERSION = 17;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
@@ -598,7 +598,44 @@ export const ConfigV16Schema = v.strictObject({
   protection: ProtectionSchemaV16,
 });
 
-export type Config = v.InferOutput<typeof ConfigV16Schema>;
+/**
+ * A site's pop-up policy (Popup → Site): `block` closes every new tab or
+ * window its pages open; `allow` turns pop-up blocking off there (filters and
+ * the pop-up guard). Sites not listed follow the filters and the guard.
+ */
+export const POPUP_POLICIES = ['block', 'allow'] as const;
+export type PopupPolicy = (typeof POPUP_POLICIES)[number];
+export const PopupSiteSchema = v.strictObject({ host: HostnameSchema, policy: v.picklist(POPUP_POLICIES) });
+export type PopupSite = v.InferOutput<typeof PopupSiteSchema>;
+
+export const HidingSettingsV17Schema = v.strictObject({
+  ...HidingSettingsSchema.entries,
+  popups: v.pipe(v.array(PopupSiteSchema), v.maxLength(5000)),
+});
+
+export const NotificationPrefsV17Schema = v.strictObject({
+  ...NotificationPrefsSchema.entries,
+  /** A notice in the page when NoAd blocks a pop-up, with the reason. */
+  popups: v.boolean(),
+});
+
+/** Version 17: per-site pop-up policy and the blocked pop-up notice. */
+export const ConfigV17Schema = v.strictObject({
+  ...ConfigV16Schema.entries,
+  schemaVersion: v.literal(17),
+  hiding: HidingSettingsV17Schema,
+  notifications: NotificationPrefsV17Schema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV17Schema>;
+
+/** The pop-up policy of `hostname` (the most specific listed site), or null. */
+export function popupPolicyFor(sites: readonly PopupSite[], hostname: string): PopupPolicy | null {
+  let best: PopupSite | null = null;
+  for (const s of sites)
+    if (coversHost(s.host, hostname) && (best === null || s.host.length > best.host.length)) best = s;
+  return best ? best.policy : null;
+}
 
 /** The annoyance kinds hidden on `hostname` (the most specific listed site). */
 export function annoyancesFor(sites: readonly AnnoyanceSite[], hostname: string): AnnoyanceKind[] {
@@ -717,7 +754,7 @@ export function defaultUiSettings(): UiSettings {
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 16,
+    schemaVersion: 17,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -734,9 +771,9 @@ export function defaultConfig(): Config {
     lists: defaultListSettings(),
     profiles: defaultProfiles(),
     privacy: defaultPrivacySettings(),
-    hiding: { annoyances: [] },
+    hiding: { annoyances: [], popups: [] },
     reader: defaultReaderSettings(),
-    notifications: defaultNotificationPrefs(),
+    notifications: { ...defaultNotificationPrefs(), popups: true },
     recommendations: { enabled: false },
   };
 }
@@ -759,7 +796,7 @@ export const ConfigPatchSchema = v.strictObject({
       v.strictObject({ budgetMB: v.pipe(v.number(), v.integer(), v.minValue(10), v.maxValue(4096)) }),
     ),
   ),
-  notifications: v.optional(v.partial(NotificationPrefsSchema)),
+  notifications: v.optional(v.partial(NotificationPrefsV17Schema)),
   recommendations: v.optional(v.partial(RecommendationPrefsSchema)),
 });
 export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;

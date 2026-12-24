@@ -137,7 +137,7 @@ describe('TempCosmetics (zapper)', () => {
     await expect(t.svc.keep(7, undefined, '.gone', 'site')).rejects.toThrow(/no longer exists/);
   });
 
-  it('runs Unlock scroll in the top frame', async () => {
+  it('runs Unlock page in the top frame', async () => {
     const t = setup();
     expect(await t.svc.unlock(7)).toEqual({ unlocked: true, backdrops: 1 });
     expect(t.scripts.at(-1)).toMatchObject({ target: { tabId: 7, frameIds: [0] } });

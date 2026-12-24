@@ -8,11 +8,17 @@ import { hasConsentBanner, pageLanguage } from './page-signals.ts';
 import { collectSecurityFacts } from './security.ts';
 import { recordersIn } from '@noad/shared-types/recorders';
 import { watchPasswordFields } from './password-warning.ts';
+import { installToolHub } from '@noad/cosmetic-engine/tool-hub';
+import { showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
+import { watchClicks } from './last-click.ts';
 
 const begin = performance.now();
 
 interface RuntimeLike {
   sendMessage(message: unknown): Promise<unknown>;
+  onMessage?: {
+    addListener(f: (message: unknown, sender: unknown, respond: (r: unknown) => void) => void): void;
+  };
 }
 const g = globalThis as { browser?: { runtime?: RuntimeLike }; chrome?: { runtime?: RuntimeLike } };
 const runtime = g.browser?.runtime ?? g.chrome?.runtime;
@@ -33,7 +39,37 @@ const REPORT_DELAY_MS = 2000;
 if (runtime !== undefined && document instanceof HTMLDocument) {
   const meter: CostMeter = { ms: 0, passes: 0 };
   const top = window === window.top;
+  // Zapper and picker: their event hub comes before any page listener.
+  if (top) installToolHub(window);
   void startCosmetics(document, send, meter);
+  // Pop-ups: the background asks where the user last clicked (pop-up guard),
+  // and tells the top frame when it closed a pop-up (the notice).
+  const lastClick = watchClicks(window);
+  runtime.onMessage?.addListener((message, _sender, respond) => {
+    const m = message as {
+      noad?: unknown;
+      token?: unknown;
+      count?: unknown;
+      url?: unknown;
+      why?: unknown;
+    } | null;
+    if (m?.noad === 'last-click') {
+      respond(lastClick());
+    } else if (
+      m?.noad === 'popup-notice' &&
+      top &&
+      typeof m.token === 'string' &&
+      typeof m.count === 'number' &&
+      typeof m.url === 'string' &&
+      typeof m.why === 'string'
+    ) {
+      const data = { token: m.token, count: m.count, url: m.url, why: m.why };
+      showPopupNotice(document, data, async (token, action) => {
+        const r = await send<{ done: boolean }>('popups.notice', { token, action });
+        return r?.done === true;
+      });
+    }
+  });
   // Password-field warning (S6): checks only when a password field gets focus.
   if (location.protocol === 'https:' || location.protocol === 'http:') watchPasswordFields(document, send);
   meter.ms += performance.now() - begin;

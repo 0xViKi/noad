@@ -526,42 +526,33 @@ void test('element picker: pick, save to My filters, hide', async () => {
     `http://news.test:${port}/cosmetic`,
   );
   await rpc('picker.start', { tabId });
-  // The panel is the page's only frame (inside a closed shadow root, still in window.frames).
-  const inPanel = async <T>(body: string): Promise<T> => {
-    await ff.switchTo(webTab);
-    await ff.frame(0);
-    try {
-      return await ff.run<T>(body);
-    } finally {
-      await ff.frame(null);
-    }
-  };
-  const until = async (body: string, what: string) => {
-    for (let i = 0; i < 50; i++) {
-      if (await inPanel<boolean>(body).catch(() => false)) return;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    assert.fail(what);
-  };
-  await until(`return !!document.querySelector('[data-testid="picker-hint"]');`, 'panel connected');
-  assert.equal(await inPanel<string>('return location.href;'), `${EXT}/picker.html`);
-  // Hover #normal, then Enter (the keyboard path the page script offers).
+  // The picker is in the page (a closed shadow root); no extension frame.
   await ff.switchTo(webTab);
-  await ff.run(`
-    const el = document.getElementById('normal');
-    const r = el.getBoundingClientRect();
-    el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, composed: true, clientX: r.left + 2, clientY: r.top + 2 }));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));`);
-  await until(
-    `return document.querySelector('[data-testid="picker-filter"]')?.value === 'news.test###normal';`,
-    'proposed news.test###normal',
+  for (
+    let i = 0;
+    i < 50 && !(await ff.run<boolean>("return !!document.querySelector('noad-picker');"));
+    i++
+  ) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(
+    await ff.run<boolean>("return document.querySelector('noad-picker')?.shadowRoot === null;"),
+    true,
   );
-  await until(
-    `const b = document.querySelector('[data-testid="picker-save"]');
-     if (b && !b.disabled) b.click();
-     return !!document.querySelector('[data-testid="picker-saved"]');`,
-    'saved',
-  );
+  assert.equal(await ff.run<number>('return window.frames.length;'), 0);
+  // Hover #normal (real pointer events), Enter picks it, Enter again saves news.test###normal.
+  const r = await ff.run<{ x: number; y: number }>(`
+    const r = document.getElementById('normal').getBoundingClientRect();
+    return { x: r.left + 2, y: r.top + 2 };`);
+  await ff.mouse(1, 1);
+  await ff.mouse(r.x, r.y);
+  // Enter until saved (the first one may come before the picker handled the move; Enter after saving does nothing).
+  for (let i = 0; i < 20; i++) {
+    await ff.switchTo(webTab); // rpc() switches to the extension's tab
+    await ff.keys('\uE007');
+    await new Promise((res) => setTimeout(res, 300));
+    if ((await rpc<{ filters: string[] }>('myFilters.get')).filters.length > 0) break;
+  }
   await ff.switchTo(webTab);
   assert.equal(
     await ff.run<string>("return getComputedStyle(document.getElementById('normal')).display;"),

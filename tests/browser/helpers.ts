@@ -38,3 +38,81 @@ export async function waitReady(page: Page): Promise<void> {
   }
   throw new Error('protection did not become ready');
 }
+
+/** A control of NoAd's zapper or picker, read through the DevTools protocol. */
+export interface ToolPart {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  value: string | null;
+  disabled: boolean;
+  hidden: boolean;
+  checked: boolean;
+  pressed: string | null;
+}
+
+interface CdpNode {
+  nodeId: number;
+  nodeName: string;
+  children?: CdpNode[];
+  shadowRoots?: CdpNode[];
+}
+
+/**
+ * Reads a part (`data-k`) of an on-page tool. The tools live in a closed
+ * shadow root, which pages and Playwright cannot open; the DevTools protocol
+ * can (`pierce`), so tests read and click them as the user sees them.
+ */
+export async function toolPart(
+  page: Page,
+  host: 'noad-picker' | 'noad-zapper' | 'noad-notice',
+  key: string,
+): Promise<ToolPart | null> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: CdpNode };
+    const find = (n: CdpNode): CdpNode | null => {
+      if (n.nodeName === host.toUpperCase()) return n;
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+        const f = find(c);
+        if (f) return f;
+      }
+      return null;
+    };
+    const shadow = find(root)?.shadowRoots?.[0];
+    if (!shadow) return null;
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: shadow.nodeId,
+      selector: `[data-k="${key}"]`,
+    });
+    if (nodeId === 0) return null;
+    const { object } = (await cdp.send('DOM.resolveNode', { nodeId })) as { object: { objectId: string } };
+    const { result } = (await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      returnByValue: true,
+      functionDeclaration: `function () {
+        const r = this.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height, text: this.textContent ?? '',
+          value: 'value' in this ? String(this.value) : null, disabled: !!this.disabled,
+          hidden: this.closest('[hidden]') !== null, checked: !!this.checked,
+          pressed: this.getAttribute('aria-pressed') };
+      }`,
+    })) as { result: { value: ToolPart } };
+    return result.value;
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/** Clicks a part of an on-page tool, as the user would. */
+export async function clickTool(
+  page: Page,
+  host: 'noad-picker' | 'noad-zapper' | 'noad-notice',
+  key: string,
+): Promise<void> {
+  const p = await toolPart(page, host, key);
+  if (!p || p.hidden || p.w === 0) throw new Error(`${host} has no visible "${key}"`);
+  await page.mouse.click(p.x + p.w / 2, p.y + p.h / 2);
+}

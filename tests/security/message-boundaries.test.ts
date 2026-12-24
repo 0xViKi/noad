@@ -50,13 +50,17 @@ const CONTENT_SCRIPT = [
   'page.report',
   'password.check',
   'password.used',
+  'picker.save',
+  'picker.undo',
+  'popups.notice',
   'reader.fonts',
   'reader.savePrefs',
   'system.ping',
   'zapper.undo',
   'zapper.zap',
 ];
-const EMBEDDED_PAGE = ['picker.save', 'picker.undo'];
+/** NoAd frames none of its pages into web pages: a framed extension page gets nothing. */
+const EMBEDDED_PAGE: string[] = [];
 
 const methods = Object.keys(RPC_METHODS) as RpcMethod[];
 

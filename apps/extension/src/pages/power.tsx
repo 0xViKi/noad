@@ -18,12 +18,12 @@ export function setOffLook(off: boolean): void {
 
 /**
  * Starts the Motion → Turning on or off effect: `data-power-run` on the root
- * for 1.2 s, with the power button's centre as the effect's origin. The CSS
+ * for 1.2 s, with the centre of the switch (`origin`) as the effect's origin. The CSS
  * moves only transform and opacity; Reduced and Off motion skip it.
  */
-export function playPowerEffect(on: boolean): () => void {
+export function playPowerEffect(on: boolean, origin = '[data-testid="power-button"]'): () => void {
   const root = document.documentElement;
-  const button = document.querySelector('[data-testid="power-button"]')?.getBoundingClientRect();
+  const button = document.querySelector(origin)?.getBoundingClientRect();
   if (button) {
     root.style.setProperty('--noad-px', `${Math.round(button.left + button.width / 2)}px`);
     root.style.setProperty('--noad-py', `${Math.round(button.top + button.height / 2)}px`);

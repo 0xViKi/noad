@@ -20,3 +20,41 @@ export const ANNOYANCE_LABEL: Record<AnnoyanceKind, string> = {
   newsletter: 'Newsletter and sign-up pop-ups',
   chat: 'Chat widgets',
 };
+
+/** A pop-up NoAd closed (popup Site tab, the in-page notice). */
+export interface BlockedPopupView {
+  id: number;
+  /** Where the pop-up was going ('' when it closed before it had an address). */
+  url: string;
+  at: number;
+  kind: 'filter' | 'site' | 'guard';
+  /** The reason, in words. */
+  why: string;
+  /** The filter and its list, for `filter`. */
+  rule: string | null;
+  list: string | null;
+}
+
+/** `popups.recent`: a tab's blocked pop-ups and its site's pop-up settings. */
+export interface PopupsView {
+  /** The tab's site, or null (not a web page). */
+  host: string | null;
+  /** The site's policy (Popup → Site), or null: filters and the guard decide. */
+  policy: 'block' | 'allow' | null;
+  /** The pop-up guard is on for the site (Medium mode and up). */
+  guard: boolean;
+  /** The in-page notice is on (Settings → Notifications). */
+  notice: boolean;
+  items: BlockedPopupView[];
+}
+
+/** What the background sends the top frame's content script when it blocks a pop-up. */
+export interface PopupNoticeMessage {
+  noad: 'popup-notice';
+  /** Proves the notice's buttons come from this notice (`popups.notice`). */
+  token: string;
+  /** Pop-ups blocked on this page while the notice shows. */
+  count: number;
+  url: string;
+  why: string;
+}

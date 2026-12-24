@@ -42,8 +42,8 @@ export function classifySender(api: ExtensionApi, sender: MessageSender): Sender
   if (sender.id !== api.runtime.id) return null;
   const extensionOrigin = api.runtime.getURL('');
   if (typeof sender.url === 'string' && sender.url.startsWith(extensionOrigin)) {
-    // Framed by a web page (the picker UI): any page can frame a web-accessible
-    // extension page, so it gets only the picker's token-checked methods.
+    // Framed by a web page: any page can frame a web-accessible extension
+    // page. NoAd frames none of its pages, so this sender gets no method.
     const framed =
       sender.tab !== undefined &&
       sender.frameId !== undefined &&

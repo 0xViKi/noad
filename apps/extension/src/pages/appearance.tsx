@@ -511,8 +511,9 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               </Row>
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
                 The height follows the open tab, up to 520 px (more with large text; the browsers&apos; limit
-                is 600 px). A taller tab scrolls. The popup keeps its short tab fade; the motion choices are
-                for the dashboard only (Motion group).
+                is 600 px). A taller tab scrolls. The popup uses the Motion choices too (hover, numbers,
+                switches, turning on or off, tab change, blocks, feed, theme change, loading), not the
+                side-menu marker, the background or charts.
               </p>
             </div>
           </Group>

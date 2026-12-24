@@ -86,6 +86,8 @@ browser lets NoAd do.
     - **Tiles**: every setting as a tile (press to change), and the fixes as numbered steps.
     - **Chips**: one row of setting chips, and the fixes as buttons.
   - Block scripts is in Site settings; to hide an element, use the **Hide** tab.
+  - **Pop-ups on this site**: **Filters** (default), **Block all** or **Allow**, and the site's
+    last blocked pop-ups with **Why?** and **Open** (see "Stop ad pop-ups" below).
 - **Popup style** (Dashboard → Appearance, or the setup Look step): one style for all four tabs.
   It changes only how the popup looks.
   - **Cards** (default): one card per topic.
@@ -99,9 +101,11 @@ browser lets NoAd do.
   asks for reduced motion. The popup opens at its size without an animation.
 - **Hide** tab:
   - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
-    reloads). `Ctrl+Z` undoes, Esc stops. Scrolling is unlocked after each zap.
-  - **Picker**: the element picker; the filter it saves stays.
-  - **Unlock scroll**: gives scrolling back and removes a page-covering backdrop.
+    reloads). ↑/↓ choose a larger or smaller element, Enter zaps. **Hide** or **Remove** sets how
+    it goes. **Unlock page** gives scrolling back and removes blur and empty backdrops. `Ctrl+Z`
+    undoes, Esc stops. Scrolling is unlocked after each zap.
+  - **Picker**: the element picker, as a bar and a sheet on the page; the filter it saves stays.
+  - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
   - **Annoyances on this site** (in Cards, open it to see the switches): sticky headers and footers, floating
     video players, newsletter pop-ups, chat widgets. Reload the page to apply.
@@ -220,13 +224,42 @@ sites are listed in Sites.
 
 ### Hide something NoAd missed
 
-Popup → **Hide an element**, or `Alt+Shift+E`. Move the pointer over the element (arrow keys widen
-or narrow the choice), check the proposed rule and its count, press **Preview** to see the page
-without it, choose **Hide on** (this site, the whole domain, or all sites), and save. The rule goes
-to My filters and works at once. Esc quits.
+Popup → **Hide an element**, or `Alt+Shift+E`. A bar opens at the top of the page.
+
+1. Move the pointer over the element (↑/↓ choose a larger or smaller element) and click it, or
+   press Enter.
+2. In the sheet: move the slider from exact to broad and read the match count. **Preview** shows
+   the page without the matches. **Edit** changes the filter by hand.
+3. Choose **Hide** or **Remove**, and **This site**, **Domain** or **All sites**. For an image or
+   frame, **Block its request** blocks its address instead.
+4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
+
+Esc quits. The picker and the zapper sit above everything on the page, so they also pick full-page
+covers such as age-verification overlays.
 
 For a quick clean-up that ends with the tab, use Popup → Hide → **Zapper** and click each thing to
-hide. A page that will not scroll: Popup → Hide → **Unlock scroll**.
+hide. A page that will not scroll or stays blurred: Popup → Hide → **Unlock page**.
+
+### Stop ad pop-ups
+
+NoAd closes a new tab when:
+
+- a filter list has a `$popup` rule for its address (all modes), or
+- the **pop-up guard** finds it (Medium, Strong, Aggressive): you clicked a part of the page that
+  is not a link (for example a video player), or a link to a different site, and the page opened
+  a tab on another site. A link to the site that opens is let through, and so are sign-in and
+  payment sites (Google, Microsoft, Apple, GitHub, PayPal, Stripe and others).
+
+A notice at the bottom right of the page tells you what was closed and why:
+
+- **Open it once** opens the address in a new tab.
+- **Allow on this site** lets every pop-up from this site through.
+- **Don't show again** turns the notice off (turn it on again in Dashboard → Settings →
+  Notifications → **Blocked pop-ups**).
+
+In Popup → Site → **Pop-ups on this site** choose **Filters** (default), **Block all** (every new
+tab from this site, links too) or **Allow**. The list below shows the last 20 blocked pop-ups;
+**Why?** shows the reason, **Open** opens one.
 
 ### Find out why something was blocked
 

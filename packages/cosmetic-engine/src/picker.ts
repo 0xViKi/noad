@@ -1,6 +1,6 @@
 /**
  * Checks a filter made with the element picker before NoAd saves it to
- * "My filters". The picker UI edits free text, so the background checks it
+ * "My filters". The picker sheet edits free text, so the background checks it
  * again: one rule, a cosmetic hiding rule for the picked site (or a parent
  * domain), or a network blocking rule. Exceptions, scriptlets and HTML filters
  * are refused; generic cosmetic rules (every site) only when the user chose

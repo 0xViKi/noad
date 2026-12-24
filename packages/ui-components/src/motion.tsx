@@ -23,7 +23,7 @@ export function reducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
-/** A dashboard motion choice (`data-fx-<key>` on the root); undefined outside the dashboard. */
+/** A motion choice (`data-fx-<key>` on the root); undefined where the page does not use it. */
 export function motionChoice(key: string): string | undefined {
   return globalThis.document?.documentElement.dataset[`fx${key[0]!.toUpperCase()}${key.slice(1)}`];
 }

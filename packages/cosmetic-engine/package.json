@@ -11,6 +11,8 @@
     "./picker-page": "./src/content/picker.ts",
     "./zapper-page": "./src/content/zapper.ts",
     "./unlock": "./src/content/unlock.ts",
+    "./tool-hub": "./src/content/tool-hub.ts",
+    "./popup-notice": "./src/content/popup-notice.ts",
     "./html": "./src/html-filter.ts"
   },
   "dependencies": {

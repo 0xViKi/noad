@@ -129,12 +129,6 @@ export function buildManifest(target: Target, version: string): Record<string, u
         matches: ['<all_urls>'],
         ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
       },
-      {
-        // The element picker's panel, framed by its page script.
-        resources: ['picker.html'],
-        matches: ['<all_urls>'],
-        ...(target === 'firefox' ? {} : { use_dynamic_url: true }),
-      },
     ],
     // Keyboard shortcuts (changeable in the browser's shortcut settings); a shortcut also grants activeTab.
     // Chromium accepts suggested keys for at most four commands; the others start without one.

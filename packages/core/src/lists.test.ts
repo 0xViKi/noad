@@ -349,21 +349,21 @@ describe('list management (background)', () => {
     expect(await h.call('myFilters.get')).toEqual({ filters: [] });
     expect(await h.call('picker.start', { tabId: 7 })).toEqual({ started: true });
     expect(h.injected[0]).toEqual({ tabId: 7, files: ['picker.js'] });
-    const [token, uiUrl, origin] = h.injected[1]!.args as [string, string, string];
+    const [token, host, domain] = h.injected[1]!.args as [string, string, string];
     expect(token).toMatch(/^[a-z0-9]{32}$/);
-    expect(uiUrl).toBe('chrome-extension://x/picker.html');
-    expect(origin).toBe('chrome-extension://x');
+    expect([host, domain]).toEqual(['www.news.example', 'news.example']);
     await expect(h.call('picker.start', { tabId: 8 })).rejects.toThrow(/web pages/);
 
+    // The picker's page script: the tab's top frame (a content script).
     const panel = {
       id: 'x',
-      url: h.api.runtime.getURL('picker.html'),
-      frameId: 4,
+      url: 'https://www.news.example/a',
+      frameId: 0,
       tab: { id: 7, url: 'https://www.news.example/a' },
     };
     const save = (filter: string, t = token, sender: Record<string, unknown> = panel) =>
       h.call('picker.save', { token: t, filter }, sender);
-    // Wrong token, another tab, another page, not the panel.
+    // Wrong token, another tab, another page, a sub-frame, not a content script.
     await expect(save('news.example##.ad', 'z'.repeat(32))).rejects.toThrow(/session has ended/);
     await expect(
       save('news.example##.ad', token, { ...panel, tab: { id: 9, url: panel.tab.url } }),
@@ -371,6 +371,9 @@ describe('list management (background)', () => {
     await expect(
       save('news.example##.ad', token, { ...panel, tab: { id: 7, url: 'https://evil.example/' } }),
     ).rejects.toThrow(/page changed/);
+    await expect(save('news.example##.ad', token, { ...panel, frameId: 3 })).rejects.toThrow(
+      /session has ended/,
+    );
     await expect(save('news.example##.ad', token, { id: 'x', url: panel.url })).rejects.toThrow();
     // Checked again here, whatever the panel allowed.
     await expect(save('##.ad')).rejects.toThrow(/every site/);

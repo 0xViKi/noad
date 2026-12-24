@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Frame, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
-import { rpc, waitReady } from './helpers.ts';
+import type { Page } from '@playwright/test';
+import { expect, pageErrors, test } from './fixtures.ts';
+import { clickTool, rpc, toolPart, waitReady } from './helpers.ts';
 
 /**
  * Hiding elements: the zapper (temporary, per tab, with scroll unlock), the
@@ -29,6 +29,33 @@ ${STORY}</body>`,
   <p>Join our newsletter for 10% off</p><input type="email" name="email"><button>Sign up</button></div>
 <div id="float" style="position:fixed;right:10px;bottom:100px;width:240px;height:135px"><video width="240" height="135"></video></div>
 <div style="height:60px"></div>${STORY}</body>`,
+  // An age-check cover like AgeVerif's: added late at the highest z-index, shown again
+  // (inline !important) and added again by its script, the page blurred and locked under it,
+  // and a click blocker on window registered before NoAd's tools start.
+  '/agegate': `<!doctype html><title>age</title>
+<body style="overflow:hidden;margin:0">
+<div id="content" style="filter:blur(10px)">${STORY}</div>
+<script>
+window.blocked = 0;
+for (const t of ['click', 'mousedown', 'pointerdown']) {
+  window.addEventListener(t, (e) => { window.blocked++; e.stopImmediatePropagation(); e.preventDefault(); }, true);
+}
+function cover() {
+  const o = document.createElement('div');
+  o.id = 'overlay';
+  o.style.cssText = 'display:flex;justify-content:center;align-items:center;position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.85);backdrop-filter:blur(10px)';
+  o.innerHTML = '<div style="width:320px;background:#fff;border-radius:12px;padding:24px;text-align:center"><h1>Verify your age</h1><button>Start</button></div>';
+  document.body.append(o);
+}
+setTimeout(() => {
+  cover();
+  setInterval(() => {
+    const o = document.getElementById('overlay');
+    if (!o) cover();
+    else o.style.setProperty('display', 'flex', 'important');
+  }, 100);
+}, 150);
+</script></body>`,
 };
 
 let server: Server;
@@ -59,11 +86,6 @@ async function clickAt(page: Page, selector: string) {
   const box = (await page.locator(selector).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-async function pickerPanel(page: Page): Promise<Frame> {
-  await expect.poll(() => page.frames().some((f) => f.url().includes('/picker.html'))).toBe(true);
-  return page.frames().find((f) => f.url().includes('/picker.html'))!;
 }
 
 test.describe('with all-sites access', () => {
@@ -137,6 +159,61 @@ test.describe('with all-sites access', () => {
     await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(0);
   });
 
+  test('zapper: a full-page cover at the top z-index, shown again by its script, is zapped; the page is unlocked', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://age.test:${port}/agegate`;
+    await page.goto(url);
+    await expect(page.locator('#overlay')).toBeVisible();
+    const tabId = await tabIdOf(ui, url);
+    await rpc(ui, 'zapper.start', { tabId });
+    await page.bringToFront();
+    // In the top layer: above the cover, which has the same z-index and came later.
+    expect(await page.evaluate(() => document.querySelector('noad-zapper')!.matches(':popover-open'))).toBe(
+      true,
+    );
+    // The dark part of the cover, away from its card and from NoAd's bar.
+    await page.mouse.move(40, 200);
+    await page.mouse.click(40, 200);
+    await expect
+      .poll(async () => ((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors)
+      .toEqual(['#overlay']);
+    // The page's own click blocker never saw the click (NoAd's listener comes first).
+    expect(await page.evaluate(() => (window as unknown as { blocked: number }).blocked)).toBe(0);
+    // Hidden, although the script keeps setting display:flex !important and adds it again.
+    await page.waitForTimeout(400);
+    await expect(page.locator('#overlay')).toBeHidden();
+    // Unlocked: scrolling back, blur off.
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe('auto');
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('content')!).filter)).toBe(
+      'none',
+    );
+    // ↑ bigger: from the card to the cover (Undo, then pick the card and go up).
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#overlay')).toBeVisible();
+    await expect
+      .poll(async () => ((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors)
+      .toEqual([]);
+    const card = (await page.locator('#overlay h1').boundingBox())!;
+    await page.mouse.move(card.x + 5, card.y + 5);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => ((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors)
+      .toEqual(['#overlay']);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('noad-zapper')).toHaveCount(0);
+    // After the zapper ends, the script's re-adds stay hidden (NoAd's user stylesheet).
+    await page.waitForTimeout(300);
+    await expect(page.locator('#overlay')).toBeHidden();
+    expect(pageErrors(page)).toEqual([]);
+  });
+
   test('zapping a modal unlocks scrolling and removes the backdrop; Unlock scroll works alone', async ({
     context,
     openExtensionPage,
@@ -148,7 +225,7 @@ test.describe('with all-sites access', () => {
     await page.goto(url);
     const tabId = await tabIdOf(ui, url);
 
-    expect(await rpc(ui, 'hiding.unlock', { tabId })).toEqual({ unlocked: true, backdrops: 1 });
+    expect(await rpc(ui, 'hiding.unlock', { tabId })).toEqual({ unlocked: true, backdrops: 1, unblurred: 0 });
     await expect(page.locator('#backdrop')).toBeHidden();
     expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe('auto');
     await expect(page.locator('#modal')).toBeVisible(); // has text: not a backdrop
@@ -161,7 +238,7 @@ test.describe('with all-sites access', () => {
     expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe('auto');
   });
 
-  test('picker: Preview is a button, and "All sites" saves a filter without a site', async ({
+  test('picker: Preview is a button, Remove adds :remove(), and "All sites" saves a filter without a site', async ({
     context,
     openExtensionPage,
   }) => {
@@ -171,30 +248,67 @@ test.describe('with all-sites access', () => {
     const url = `http://pick.test:${port}/`;
     await page.goto(url);
     await rpc(ui, 'picker.start', { tabId: await tabIdOf(ui, url) });
-    const panel = await pickerPanel(page);
-    await expect(panel.getByTestId('picker-hint')).toBeVisible();
+    await expect
+      .poll(async () => (await toolPart(page, 'noad-picker', 'hint'))?.text)
+      .toContain('Click an element');
+    // The picker's glass takes the pointer: move to the element's place.
+    const box = (await page.locator('#promo').boundingBox())!;
     await page.mouse.move(5, 5);
-    await page.hover('#promo');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.keyboard.press('Enter');
-    const filter = panel.getByTestId('picker-filter');
-    await expect(filter).toHaveValue('pick.test###promo');
+    const part = (k: string) => toolPart(page, 'noad-picker', k);
+    await expect.poll(async () => (await part('filter'))?.value).toBe('pick.test###promo');
 
-    const preview = panel.getByTestId('picker-preview');
-    await expect(preview).toHaveRole('button');
-    await expect(preview).toHaveAttribute('aria-pressed', 'false');
-    await preview.click();
-    await expect(preview).toHaveAttribute('aria-pressed', 'true');
-    await expect(preview).toHaveText('Stop preview');
+    const preview = await part('preview');
+    expect(preview?.pressed).toBe('false');
+    await clickTool(page, 'noad-picker', 'preview');
+    await expect.poll(async () => (await part('preview'))?.text).toBe('Stop preview');
     await expect(page.locator('#promo')).toBeHidden();
-    await preview.click();
+    await clickTool(page, 'noad-picker', 'preview');
     await expect(page.locator('#promo')).toBeVisible();
 
-    await panel.getByTestId('picker-scope-all').click();
-    await expect(filter).toHaveValue('###promo');
-    await panel.getByTestId('picker-save').click();
-    await expect(panel.getByTestId('picker-saved')).toBeVisible();
+    await clickTool(page, 'noad-picker', 'mode-remove');
+    await expect.poll(async () => (await part('filter'))?.value).toBe('pick.test###promo:remove()');
+    await clickTool(page, 'noad-picker', 'mode-hide');
+    await clickTool(page, 'noad-picker', 'scope-all');
+    await expect.poll(async () => (await part('filter'))?.value).toBe('###promo');
+    await clickTool(page, 'noad-picker', 'save');
+    await expect.poll(async () => (await part('saved'))?.hidden).toBe(false);
     expect(await rpc(ui, 'myFilters.get')).toEqual({ filters: ['###promo'] });
     await rpc(ui, 'myFilters.remove', { filter: '###promo' });
+  });
+
+  test('picker: picks a full-page cover at the top z-index and saves it', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://gate.test:${port}/agegate`;
+    await page.goto(url);
+    await expect(page.locator('#overlay')).toBeVisible();
+    await rpc(ui, 'picker.start', { tabId: await tabIdOf(ui, url) });
+    await expect
+      .poll(async () => (await toolPart(page, 'noad-picker', 'hint'))?.text)
+      .toContain('Click an element');
+    await page.mouse.move(40, 200);
+    await page.mouse.click(40, 200);
+    expect(await page.evaluate(() => (window as unknown as { blocked: number }).blocked)).toBe(0);
+    await expect
+      .poll(async () => (await toolPart(page, 'noad-picker', 'filter'))?.value)
+      .toBe('gate.test###overlay');
+    await clickTool(page, 'noad-picker', 'save');
+    await expect.poll(async () => (await toolPart(page, 'noad-picker', 'saved'))?.hidden).toBe(false);
+    // The page's own click blocker never saw a click on the picker.
+    expect(await page.evaluate(() => (window as unknown as { blocked: number }).blocked)).toBe(0);
+    await expect(page.locator('#overlay')).toBeHidden();
+    expect(await rpc(ui, 'myFilters.get')).toEqual({ filters: ['gate.test###overlay'] });
+    await clickTool(page, 'noad-picker', 'undo');
+    await expect.poll(() => rpc(ui, 'myFilters.get')).toEqual({ filters: [] });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('noad-picker')).toHaveCount(0);
+    expect(pageErrors(page)).toEqual([]);
   });
 
   test('annoyance kinds hide chat, sign-up pop-ups and floating video, and unstick bars', async ({

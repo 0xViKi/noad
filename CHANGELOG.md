@@ -6,6 +6,40 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-24 · CHAMELEON
+
+Stronger pop-up blocking with a notice that says why, a picker that works like the zapper, and a
+zapper and picker that reach full-page covers.
+
+### Added
+
+- **Pop-up guard** (Medium, Strong and Aggressive): when a click on a part of the page that is not
+  a link (for example a video player) opens a tab on another site, NoAd closes that tab. A click on
+  a link to another site still opens it, and so do sign-in and payment sites (Google, Microsoft,
+  Apple, GitHub, PayPal, Stripe and others). Light mode has no guard.
+- **Pop-ups on this site** in the popup's Site tab: **Filters** (default: filter lists and the
+  guard), **Block all** (every new tab the site opens) or **Allow** (none). It lists the site's
+  last blocked pop-ups (up to 20) with **Why?** and **Open**.
+- **Blocked pop-up notice** at the bottom right of the page: the address, the reason and **Open it
+  once**, **Allow on this site**, **Don't show again**. It closes after 6 seconds (not while the
+  pointer is on it), and several pop-ups share one notice. Turn it off in Dashboard → Settings →
+  Notifications → **Blocked pop-ups**.
+- Zapper: **Hide** or **Remove**, ↑/↓ to choose a larger or smaller element, and **Unlock page**
+  (gives scrolling back and removes blur and empty backdrops).
+
+### Changed
+
+- **Picker** is now a bar and a sheet on the page, like the zapper (the separate picker window is
+  gone): ↑/↓ and Enter to pick, a slider for exact or broad, **Preview**, **Edit**, **Hide** or
+  **Remove**, **This site**, **Domain** or **All sites**, **Block its request**, then Save and Undo.
+- The zapper and the picker sit in the browser's top layer above the page, and a glass layer takes
+  the pointer, so they work on full-page covers such as age-verification overlays at the top
+  z-index, and on pages that stop clicks.
+- Popup: the All sites / This site chip uses your accent colour; the popup follows the dashboard's
+  hover effects and motion setting.
+- Configuration version 17: `hiding.popups` (per-site pop-up policy) and `notifications.popups`
+  (on). Older configurations migrate with no site policies and the notice on.
+
 ## [3.3.0] - 2026-12-24 · CHAMELEON
 
 NoAd's own filter lists, kept in NoAd's repository and updated in every NoAd every 24 hours.

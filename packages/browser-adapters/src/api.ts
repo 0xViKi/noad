@@ -85,6 +85,8 @@ export interface ExtensionApi {
     update?(tabId: number, props: { url: string }): Promise<unknown>;
     /** Closes a tab (blocked pop-ups). Needs no permission. */
     remove?(tabId: number): Promise<void>;
+    /** A message to a tab's content script (one frame with `frameId`). */
+    sendMessage?(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
   };
   /** Navigation events (`webNavigation` permission): scriptlets are injected at commit. */
   webNavigation?: {

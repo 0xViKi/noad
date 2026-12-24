@@ -72,7 +72,7 @@ The background decides the sender's kind from browser-provided fields only (`sen
 |---|---|---|
 | `extension-page` | popup, dashboard, onboarding, blocked page | E |
 | `content-script` | NoAd's content script in a web page (treated as possibly compromised) | C |
-| `embedded-page` | an extension page framed by a web page (the element picker's UI) | F |
+| `embedded-page` | an extension page framed by a web page (NoAd frames none; this sender gets no method) | F |
 
 A message from another extension, or from an extension page that pretends to be one, is refused.
 `tests/security/message-boundaries.test.ts` checks every method against every sender kind.
@@ -158,8 +158,12 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `backup.importPreview` | E | text |
 | `backup.import` | E | text |
 | `picker.start` | E | tabId |
-| `picker.save` | F | token, filter, generic |
-| `picker.undo` | F | token, filter |
+| `picker.save` | C | token, filter, generic |
+| `picker.undo` | C | token, filter |
+| `popups.recent` | E | tabId |
+| `popups.setPolicy` | E | host, policy |
+| `popups.open` | E | tabId, id |
+| `popups.notice` | C | token, action |
 | `myFilters.get` | E | — |
 | `myFilters.view` | E | — |
 | `myFilters.save` | E | text |

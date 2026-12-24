@@ -21,6 +21,8 @@ import {
   ProtectionPatchSchema,
   type AnnoyanceSite,
   type Config,
+  POPUP_POLICIES,
+  type PopupSite,
   ReaderPrefsPatchSchema,
   ReaderPrefsSchema,
   type ReaderSettings,
@@ -49,7 +51,7 @@ import type { BlockedInfo } from './blocked.ts';
 import type { DnsCheck } from './dns.ts';
 import type { LoadedDomain, PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
-import { ANNOYANCE_KINDS, COSMETIC_SCOPES, type TempCosmeticsView } from './hiding.ts';
+import { ANNOYANCE_KINDS, COSMETIC_SCOPES, type PopupsView, type TempCosmeticsView } from './hiding.ts';
 import {
   BROWSER_PRIVACY_IDS,
   type ForgetResult,
@@ -67,10 +69,11 @@ const AnyProfileIdSchema = v.pipe(v.string(), v.regex(/^[ps]-[a-z0-9]{8}$/));
  *
  * - `extension-page`: popup, dashboard, onboarding (extension origin, not framed by a web page).
  * - `content-script`: a script running in a web page's isolated world. Treated as
- *   potentially compromised: it only gets read-only, page-scoped methods.
- * - `embedded-page`: an extension page in a frame of a web page (the element
- *   picker's UI). Any web page can frame a web-accessible extension page, so
- *   it only gets the picker's methods, which need the session's secret token.
+ *   potentially compromised: it gets read-only, page-scoped methods, and the
+ *   zapper's and picker's methods, which need the session's secret token and
+ *   the top frame of the session's tab.
+ * - `embedded-page`: an extension page in a frame of a web page. NoAd frames
+ *   none of its pages into web pages, so this sender gets no method.
  */
 export type SenderContext = 'extension-page' | 'content-script' | 'embedded-page';
 
@@ -340,8 +343,8 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['extension-page'],
   },
-  // Element picker: started from the popup for the active tab; its UI frame
-  // (embedded in the page) saves with the session token.
+  // Element picker: started from the popup for the active tab; its page
+  // script (top frame, isolated world) saves with the session token.
   'picker.start': {
     params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
     allowedFrom: ['extension-page'],
@@ -349,9 +352,9 @@ export const RPC_METHODS = {
   'picker.save': {
     // generic: the user chose "All sites" (a filter without a site name).
     params: v.strictObject({ token: PickerToken, filter: PickerFilter, generic: v.optional(v.boolean()) }),
-    allowedFrom: ['embedded-page'],
+    allowedFrom: ['content-script'],
   },
-  // Zapper (temporary hiding until the tab closes) and "Unlock scroll".
+  // Zapper (temporary hiding until the tab closes) and "Unlock page".
   'zapper.start': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
   'zapper.zap': {
     params: v.strictObject({ token: PickerToken, selector: Selector }),
@@ -388,7 +391,23 @@ export const RPC_METHODS = {
   },
   'picker.undo': {
     params: v.strictObject({ token: PickerToken, filter: PickerFilter }),
-    allowedFrom: ['embedded-page'],
+    allowedFrom: ['content-script'],
+  },
+  // Pop-ups: a tab's blocked pop-ups, the site's policy, open one once.
+  'popups.recent': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  'popups.setPolicy': {
+    params: v.strictObject({ host: HostnameSchema, policy: v.nullable(v.picklist(POPUP_POLICIES)) }),
+    allowedFrom: ['extension-page'],
+  },
+  'popups.open': {
+    params: v.strictObject({ tabId: TabId, id: v.pipe(v.number(), v.integer(), v.minValue(1)) }),
+    allowedFrom: ['extension-page'],
+  },
+  // The in-page notice's buttons (top frame), with the notice's token: open
+  // the pop-up once, allow pop-ups on this site, or stop showing the notice.
+  'popups.notice': {
+    params: v.strictObject({ token: PickerToken, action: v.picklist(['open', 'allow', 'mute']) }),
+    allowedFrom: ['content-script'],
   },
   'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
   // Rule editor (P9.3): the whole text, saved versions.
@@ -533,6 +552,10 @@ export interface RpcResults {
   'picker.start': { started: true };
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };
+  'popups.recent': PopupsView;
+  'popups.setPolicy': { sites: PopupSite[] };
+  'popups.open': { opened: boolean };
+  'popups.notice': { done: boolean };
   'zapper.start': { started: true };
   'zapper.zap': { count: number };
   'zapper.undo': { removed: boolean };
@@ -541,7 +564,7 @@ export interface RpcResults {
   'hiding.tempRemove': TempCosmeticsView;
   'hiding.tempClear': TempCosmeticsView;
   'hiding.tempKeep': { filter: string };
-  'hiding.unlock': { unlocked: boolean; backdrops: number };
+  'hiding.unlock': { unlocked: boolean; backdrops: number; unblurred: number };
   'hiding.setAnnoyances': { sites: AnnoyanceSite[] };
   'myFilters.get': { filters: string[] };
   'myFilters.view': MyFiltersView;

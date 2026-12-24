@@ -1,5 +1,5 @@
 /**
- * Temporary hiding (zapper) and "Unlock scroll", background side.
+ * Temporary hiding (zapper) and "Unlock page", background side.
  *
  * The popup starts the zapper for its tab: NoAd injects `zapper.js` into the
  * top frame (isolated world; `activeTab` gives access) with a random token.
@@ -157,7 +157,13 @@ export class TempCosmetics {
   #session(ctx: RpcCallContext, token: string): { tabId: number; host: string } {
     const tabId = ctx.tabId;
     const s = tabId === undefined ? undefined : this.#sessions.get(tabId);
-    if (tabId === undefined || s === undefined || s.token !== token || s.expires < this.#now()) {
+    if (
+      tabId === undefined ||
+      ctx.frameId !== 0 ||
+      s === undefined ||
+      s.token !== token ||
+      s.expires < this.#now()
+    ) {
       throw new Error('This zapper session has ended. Start it again from the NoAd button.');
     }
     if (hostOf(ctx.tabUrl) !== s.host) throw new Error('The page changed. Start the zapper again.');
@@ -265,13 +271,13 @@ export class TempCosmetics {
     return { filter: c.filter };
   }
 
-  /** "Unlock scroll" for the tab's top frame. */
+  /** "Unlock page" for the tab's top frame. */
   async unlock(tabId: number): Promise<UnlockResult> {
     await this.#hostOfTab(tabId);
     const res = (await this.#scripting.executeScript({
       target: { tabId, frameIds: [0] },
       func: unlockScroll,
     })) as { result?: UnlockResult }[] | undefined;
-    return res?.[0]?.result ?? { unlocked: false, backdrops: 0 };
+    return res?.[0]?.result ?? { unlocked: false, backdrops: 0, unblurred: 0 };
   }
 }

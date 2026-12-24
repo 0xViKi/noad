@@ -14,6 +14,7 @@
  *   its fate (`request`, `failed`, `redirected`); `onRuleMatchedDebug`
  *   (unpacked installs) names the DNR rule (`dnrMatch`, *observed*).
  */
+import type { PopupReason } from './popups.ts';
 import { type ExtensionApi, SITE_SETTINGS_LIST } from '@noad/browser-adapters';
 import type { Decision } from '@noad/filter-engine';
 import { registrableDomain } from '@noad/filter-engine';
@@ -206,18 +207,26 @@ export class RequestLogger {
 
   #popups = 0;
 
-  /** A `$popup` filter closed a new tab that a page in `tabId` opened. */
-  popupBlocked(tabId: number, url: string, rule: NetworkRule, openerUrl: string): void {
+  /** NoAd closed a new tab that a page in `tabId` opened (a `$popup` filter, the guard or the site's policy). */
+  popupBlocked(tabId: number, url: string, reason: PopupReason, openerUrl: string): void {
     const e = this.#entry(
       { requestId: `popup-${++this.#popups}`, url, type: 'popup', tabId },
       hostOf(openerUrl),
     );
     if (!e) return;
     e.outcome = 'blocked';
-    // The rule comes from the list's cosmetic bundle, which keeps no line numbers.
-    e.rule = { text: rule.raw, listId: rule.origin.listId, line: null, exception: false };
+    if (reason.kind === 'filter') {
+      // The rule comes from the list's cosmetic bundle, which keeps no line numbers.
+      const rule = reason.rule;
+      e.rule = { text: rule.raw, listId: rule.origin.listId, line: null, exception: false };
+    }
     e.attribution = 'observed';
-    e.note = 'Pop-up closed';
+    e.note =
+      reason.kind === 'filter'
+        ? 'Pop-up closed'
+        : reason.kind === 'site'
+          ? 'Pop-up closed: Block all pop-ups is on for this site'
+          : 'Pop-up closed by the pop-up guard';
     this.#touch(e);
   }
 

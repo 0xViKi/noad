@@ -48,7 +48,6 @@ describe('manifests', () => {
       expect(m.externally_connectable).toBeUndefined();
       expect(m.web_accessible_resources.flatMap((w) => w.resources).sort()).toEqual([
         'blocked.html',
-        'picker.html',
         'skip.html',
         'war/*',
       ]);
