@@ -1,6 +1,6 @@
 /**
  * Popup → Hide: the zapper (hide until the tab closes), the element picker
- * (hide for good), "Unlock scroll", per-site hiding on/off, per-site
+ * (hide for good), "Unlock page", per-site hiding on/off, per-site
  * annoyance kinds, and this site's temporary and saved hiding filters.
  */
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -36,7 +36,7 @@ const BOX_CLASS: Record<SiteLayout, string> = {
 };
 const ACTION_SUB = 'text-muted text-[10px] font-normal tracking-normal normal-case';
 const small =
-  'neon border-line hover:border-cyan hover:text-cyan text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
+  'neon border-line hover:border-accent hover:text-accent text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
 
 /** The site part of a saved cosmetic filter, or null for other filters. */
 function cosmeticSite(filter: string): { site: string; selector: string } | null {
@@ -150,24 +150,29 @@ export function HideTab({
           className={ACTION_CLASS[layout]}
           disabled={busy || working}
           data-testid="unlock-scroll"
-          title="Give scrolling back and remove page-covering backdrops"
+          title="Give scrolling back, remove the blur and page-covering backdrops"
           onClick={() =>
             void run(async () => {
               const r = await rpc.call('hiding.unlock', { tabId });
+              const done = [
+                r.unlocked ? 'scrolling unlocked' : '',
+                r.unblurred > 0 ? 'blur removed' : '',
+                r.backdrops > 0 ? `${r.backdrops} backdrop${r.backdrops === 1 ? '' : 's'} removed` : '',
+              ].filter((x) => x !== '');
               setNote(
-                r.unlocked || r.backdrops > 0
-                  ? `Scrolling unlocked${r.backdrops > 0 ? `, ${r.backdrops} backdrop${r.backdrops === 1 ? '' : 's'} removed` : ''}.`
-                  : 'The page did not lock scrolling.',
+                done.length > 0
+                  ? `${done.join(', ').replace(/^./, (c) => c.toUpperCase())}.`
+                  : 'The page did not lock scrolling or blur its content.',
               );
             })
           }
         >
-          Unlock scroll
+          Unlock page
           {layout !== 'chips' && <span className={ACTION_SUB}>this page</span>}
         </button>
       </nav>
       {note && (
-        <p className="text-cyan text-xs" role="status" data-testid="hide-note">
+        <p className="text-accent text-xs" role="status" data-testid="hide-note">
           {note}
         </p>
       )}

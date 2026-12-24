@@ -7,7 +7,7 @@ import {
   logEntriesToCsv,
   logEntriesToJson,
   ConfigPatchSchema,
-  ConfigV16Schema,
+  ConfigV17Schema,
   CustomListSchema,
   DIAGNOSTICS,
   RPC_METHODS,
@@ -22,27 +22,27 @@ import {
 
 describe('config schema', () => {
   it('accepts the defaults', () => {
-    expect(v.safeParse(ConfigV16Schema, defaultConfig()).success).toBe(true);
+    expect(v.safeParse(ConfigV17Schema, defaultConfig()).success).toBe(true);
   });
 
   it('rejects unknown keys (strict objects)', () => {
     const bad = { ...defaultConfig(), extra: true };
-    expect(v.safeParse(ConfigV16Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV17Schema, bad).success).toBe(false);
   });
 
   it('bounds Reader view preferences', () => {
     const bad = defaultConfig();
     bad.reader.defaults.fontSize = 80;
-    expect(v.safeParse(ConfigV16Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV17Schema, bad).success).toBe(false);
     const site = defaultConfig();
     site.reader.sites.push({ host: 'Not A Host', auto: true });
-    expect(v.safeParse(ConfigV16Schema, site).success).toBe(false);
+    expect(v.safeParse(ConfigV17Schema, site).success).toBe(false);
   });
 
   it('rejects out-of-range retention', () => {
     const bad = defaultConfig();
     bad.stats.retentionDays = 0;
-    expect(v.safeParse(ConfigV16Schema, bad).success).toBe(false);
+    expect(v.safeParse(ConfigV17Schema, bad).success).toBe(false);
   });
 
   it('patch schema rejects fields the UI may not change', () => {
@@ -89,7 +89,11 @@ describe('rpc contract', () => {
   it('exposes only page-scoped methods to content scripts', () => {
     // All read-only except page.report and page.recorders, which only record (in memory, bounded)
     // facts about the sender's own frame, and reader.savePrefs, which changes
-    // Reader view preferences only (the site is the sender's top frame).
+    // Reader view preferences only (the site is the sender's top frame). The
+    // zapper's and picker's methods need the session's secret token and the
+    // top frame of the session's tab. popups.notice needs the notice's token
+    // (top frame, same tab and site) and changes only that site's pop-ups or
+    // turns the notice off.
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
@@ -103,8 +107,11 @@ describe('rpc contract', () => {
       'cosmetic.generic',
       'reader.savePrefs',
       'reader.fonts',
+      'picker.save',
       'zapper.zap',
       'zapper.undo',
+      'picker.undo',
+      'popups.notice',
     ]);
   });
 

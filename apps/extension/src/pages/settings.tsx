@@ -147,6 +147,18 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   onChange={(listFailures) => save({ notifications: { listFailures } })}
                 />
               </Row>
+              <Row
+                label="Blocked pop-ups"
+                hint="A notice in the page when NoAd blocks a pop-up, with the reason. Not a browser notification."
+              >
+                <PowerSwitch
+                  on={config.notifications.popups}
+                  disabled={busy}
+                  size="sm"
+                  label="Show a notice when a pop-up is blocked"
+                  onChange={(popups) => save({ notifications: { popups } })}
+                />
+              </Row>
             </div>
           </Panel>
           <Panel title="Data kept on this device">

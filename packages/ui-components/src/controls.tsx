@@ -86,7 +86,7 @@ function useRadioKeys<T extends string>(
   };
 }
 
-/** A two-way choice as a cyan chip that slides (All sites | This site). */
+/** A two-way choice as a chip in the accent colour that slides (All sites | This site). */
 export function ScopeChip<T extends string>({
   options,
   value,

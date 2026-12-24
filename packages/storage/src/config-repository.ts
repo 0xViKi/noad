@@ -2,7 +2,8 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV16Schema,
+  ConfigV17Schema,
+  type PopupPolicy,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
   defaultUiV16Additions,
@@ -193,6 +194,20 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return { ...input, schemaVersion: 16, ui: { ...ui, ...defaultUiV16Additions() } };
     },
   },
+  {
+    from: 16,
+    describe: 'Per-site pop-up policy (none set) and the blocked pop-up notice (on).',
+    migrate: (input) => {
+      const obj = (k: string) =>
+        typeof input[k] === 'object' && input[k] !== null ? (input[k] as Record<string, unknown>) : {};
+      return {
+        ...input,
+        schemaVersion: 17,
+        hiding: { ...obj('hiding'), popups: [] },
+        notifications: { ...obj('notifications'), popups: true },
+      };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -204,7 +219,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV16Schema,
+    schema: ConfigV17Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -250,7 +265,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV16Schema,
+      schema: opts.schema ?? ConfigV17Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -334,8 +349,19 @@ export class ConfigRepository {
       const unique = ANNOYANCE_KINDS.filter((k) => kinds.includes(k));
       return {
         ...c,
-        hiding: { annoyances: unique.length > 0 ? [...others, { host, kinds: unique }] : others },
+        hiding: {
+          ...c.hiding,
+          annoyances: unique.length > 0 ? [...others, { host, kinds: unique }] : others,
+        },
       };
+    });
+  }
+
+  /** A site's pop-up policy (null: the site follows the filters and the pop-up guard). */
+  setPopupPolicy(host: string, policy: PopupPolicy | null): Promise<Config> {
+    return this.#mutate((c) => {
+      const others = c.hiding.popups.filter((s) => s.host !== host);
+      return { ...c, hiding: { ...c.hiding, popups: policy ? [...others, { host, policy }] : others } };
     });
   }
 

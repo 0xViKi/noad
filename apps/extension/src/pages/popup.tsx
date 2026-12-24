@@ -49,9 +49,11 @@ import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
 import { offText, useNow } from './shared/off-time.ts';
 import { FindingList, gradeClass } from './security.tsx';
 import { HideTab } from './popup-hide.tsx';
+import { PopupsSection } from './popup-popups.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
 import { ActionRow, SiteControls, pauseSuffix } from './popup-site.tsx';
 import { PageSummary } from './popup-stats.tsx';
+import { playPowerEffect } from './power.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const BREAKAGE_TEXT: Record<BreakageReason, string> = {
@@ -414,7 +416,7 @@ function BlockedDomains({
                     className={`w-14 shrink-0 border px-1.5 py-0.5 text-[11px] disabled:opacity-50 ${
                       isAllowed
                         ? 'neon border-amber text-amber'
-                        : 'neon noad-row-action border-cyan text-cyan'
+                        : 'neon noad-row-action border-accent text-accent'
                     }`}
                     disabled={busy !== null}
                     aria-label={`${isAllowed ? 'Undo allowing' : 'Allow'} ${d.domain} on ${hostname}`}
@@ -870,6 +872,20 @@ function Popup() {
   useEffect(() => {
     if (ready) markReady();
   }, [ready]);
+  // Motion → Turning on or off: the effect plays over the popup when NoAd turns on or off here.
+  const isOn =
+    state && tab
+      ? state.settings.enabled &&
+        !(tab.hostname !== null && isSitePaused(state.settings.pausedSites, tab.hostname))
+      : null;
+  const lastOn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isOn === null) return;
+    const before = lastOn.current;
+    lastOn.current = isOn;
+    if (before === null || before === isOn) return;
+    return playPowerEffect(isOn, '[data-testid="popup-main"] .noad-switch');
+  }, [isOn]);
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [caps, setCaps] = useState<CapabilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1038,7 +1054,7 @@ function Popup() {
         )}
         {!state && !error && <p className="text-muted text-sm">Loading…</p>}
         {state && tab && (
-          <div className="animate-rise chamfer bg-surface noad-raised border-line border p-3">
+          <div className="noad-hov animate-rise chamfer bg-surface noad-raised border-line border p-3">
             <Hero state={state} tab={tab} stats={stats} busy={busy} onPause={(p) => pauseSite(p)} />
             {!state.settings.enabled && (
               <p className="text-muted mt-2 text-xs" data-testid="off-note">
@@ -1088,11 +1104,7 @@ function Popup() {
             style={fitHeight === null ? undefined : { height: fitHeight }}
             onTransitionEnd={fitEnd}
           >
-            <div
-              ref={fitRef}
-              key={section}
-              className={`flex flex-col gap-3 px-4 py-3 ${fitAnimate ? 'animate-tab' : ''}`}
-            >
+            <div ref={fitRef} key={section} className="noad-section-in flex flex-col gap-3 px-4 py-3">
               {section === 'site' && (
                 <>
                   {paywall && (
@@ -1167,6 +1179,13 @@ function Popup() {
                         onSiteMode={(h, mode) =>
                           void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true)
                         }
+                      />
+                      <PopupsSection
+                        tabId={tabId}
+                        hostname={host}
+                        layout={look.siteLayout}
+                        disabled={busy || !state.settings.enabled}
+                        onError={(e) => setError(errorText(e))}
                       />
                     </>
                   )}
@@ -1338,7 +1357,7 @@ function UndoBar({
       {onReload && (
         <button
           type="button"
-          className="neon text-cyan border-cyan border px-2 py-0.5 font-semibold tracking-wider uppercase"
+          className="neon text-accent border-accent border px-2 py-0.5 font-semibold tracking-wider uppercase"
           data-testid="reload-page"
           onClick={onReload}
         >
@@ -1587,4 +1606,11 @@ function SecurityTab({
   );
 }
 
-void mount(<Popup />, 'popup');
+void mount(
+  // .noad-ambient and the effect layer: Motion → Turning on or off plays over the popup too.
+  <div className="noad-ambient">
+    <div aria-hidden="true" className="noad-power-fx" />
+    <Popup />
+  </div>,
+  'popup',
+);

@@ -349,7 +349,7 @@
   color: var(--noad-text);
 }
 
-/* All sites | This site: a cyan chip slides under the chosen side. */
+/* All sites | This site: a chip in the accent colour slides under the chosen side. */
 .noad-scope {
   position: relative;
   display: inline-grid;
@@ -373,16 +373,13 @@
   color: var(--noad-text);
 }
 .noad-scope > button[aria-pressed='true'] {
-  color: var(--noad-bg);
-}
-[data-theme='light'] .noad-scope > button[aria-pressed='true'] {
-  color: #ffffff;
+  color: var(--noad-onVolt);
 }
 .noad-scope-chip {
   position: absolute;
   inset: 1px auto 1px 1px;
   width: calc(50% - 1px);
-  background: var(--noad-cyan);
+  background: var(--noad-volt);
   transition: transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .noad-scope[data-at='1'] .noad-scope-chip {
@@ -719,7 +716,7 @@
   border-bottom-color: color-mix(in srgb, var(--noad-volt) 45%, transparent);
   text-shadow: 0 0 8px color-mix(in srgb, var(--noad-volt) 45%, transparent);
 }
-/* Icon buttons: cyan outline, glow and a tooltip with the name. */
+/* Icon buttons: an accent outline, glow and a tooltip with the name. */
 .noad-icon-btn {
   position: relative;
   transition:
@@ -728,9 +725,9 @@
     box-shadow 120ms ease-out;
 }
 .noad-icon-btn:is(:hover, :focus-visible) {
-  color: var(--noad-cyan);
-  border-color: var(--noad-cyan);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--noad-cyan) 45%, transparent);
+  color: var(--noad-accent);
+  border-color: var(--noad-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--noad-accent) 45%, transparent);
 }
 .noad-icon-btn::after {
   content: attr(data-tip);
@@ -738,7 +735,7 @@
   right: 0;
   bottom: calc(100% + 6px);
   padding: 3px 7px;
-  border: 1px solid var(--noad-cyan);
+  border: 1px solid var(--noad-accent);
   background: var(--noad-surface2);
   color: var(--noad-text);
   font: 11px/1.3 var(--noad-font-body);
@@ -750,7 +747,7 @@
 .noad-icon-btn:is(:hover, :focus-visible)::after {
   opacity: 1;
 }
-/* Primary buttons lift and glow; secondary ones take a cyan edge. */
+/* Primary buttons lift and glow; secondary ones take an accent edge. */
 .noad-btn-primary {
   transition:
     filter 120ms ease-out,
@@ -777,7 +774,7 @@
 }
 /* List rows: a tint in the row's colour (--row); the row's action shows on hover or focus. */
 .noad-row {
-  --row: var(--noad-cyan);
+  --row: var(--noad-accent);
   transition: background-color 120ms ease-out;
 }
 .noad-row:is(:hover, :focus-within) {
@@ -900,7 +897,7 @@
   color: #ffffff;
 }
 .noad-toggle:hover:not(:disabled) {
-  border-color: var(--noad-cyan);
+  border-color: var(--noad-accent);
 }
 /* Popup bottom sheet: slides up, 180 ms. */
 @keyframes noad-sheet-up {
@@ -1364,6 +1361,14 @@
   animation-delay: 300ms;
 }
 
+/* The entry animations keep their last frame, so each panel is its own stacking
+   layer: lift the one with an open menu above the panels after it. */
+.noad-section-in > :has([role='menu']),
+.noad-section-in .noad-shape:has([role='menu']) {
+  position: relative;
+  z-index: 30;
+}
+
 /* Sidebar marker: slides, trails a glow, or jumps to the open section */
 .noad-nav-list {
   position: relative;
@@ -1474,6 +1479,95 @@
 }
 :root[data-fx-hover='brackets'] main .noad-shape:hover::before {
   opacity: 1;
+}
+
+/* Hover in the popup: the same choice on its tiles, cards and rows. The popup's
+   panels draw a top highlight with ::before, so the effects use ::after. */
+:root[data-page='popup'] :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn) {
+  position: relative;
+}
+:root[data-page='popup']:not([data-fx-hover='lift']) .lift:hover:not(:disabled) {
+  transform: none;
+}
+:root[data-page='popup'][data-fx-hover='lift'] :is(.lift, .noad-tile, .noad-hov) {
+  transition: transform 160ms ease-out;
+}
+:root[data-page='popup'][data-fx-hover='lift'] :is(.lift, .noad-tile, .noad-hov):hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+:root[data-page='popup']:is([data-fx-hover='glow'], [data-fx-hover='brackets'], [data-fx-hover='sweep'])
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+:root[data-page='popup'][data-fx-hover='glow']
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn)::after {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--noad-accent) 70%, transparent),
+    0 0 10px color-mix(in srgb, var(--noad-accent) 40%, transparent);
+}
+:root[data-page='popup'][data-fx-hover='brackets']
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn)::after {
+  inset: -2px;
+  background:
+    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 10px 2px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 2px 10px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 10px 2px,
+    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 2px 10px;
+  background-repeat: no-repeat;
+}
+:root[data-page='popup']:is([data-fx-hover='glow'], [data-fx-hover='brackets'])
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn):hover::after {
+  opacity: 1;
+}
+/* Sweep: a light band runs across once when the pointer comes in. */
+:root[data-page='popup'][data-fx-hover='sweep']
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn) {
+  overflow: clip;
+}
+:root[data-page='popup'][data-fx-hover='sweep']
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn)::after {
+  opacity: 1;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    color-mix(in srgb, var(--noad-accent) 18%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-101%);
+  transition: none;
+}
+:root[data-page='popup'][data-fx-hover='sweep']
+  :is(.lift, .noad-tile, .noad-row, .noad-hov):not(.noad-icon-btn):hover::after {
+  transform: translateX(101%);
+  transition: transform 700ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+/* Popup tab change: the Section choice; the tab's blocks arrive by the Panels
+   choice, shorter than on the dashboard (150 ms in all). */
+:root[data-page='popup'][data-fx-panels='stagger'] .noad-section-in > * {
+  animation: noad-rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-page='popup'][data-fx-panels='scale'] .noad-section-in > * {
+  animation: noad-scale-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-page='popup'][data-fx-panels='boot'] .noad-section-in > * {
+  animation: noad-boot 260ms linear both;
+}
+:root[data-page='popup'] .noad-section-in > :nth-child(2) {
+  animation-delay: 30ms;
+}
+:root[data-page='popup'] .noad-section-in > :nth-child(3) {
+  animation-delay: 60ms;
+}
+:root[data-page='popup'] .noad-section-in > :nth-child(4) {
+  animation-delay: 90ms;
+}
+:root[data-page='popup'] .noad-section-in > :nth-child(n + 5) {
+  animation-delay: 120ms;
 }
 
 /*

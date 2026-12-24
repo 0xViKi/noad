@@ -48,7 +48,7 @@ export function Glyph({ d, className = 'size-4' }: { d: string; className?: stri
 }
 
 const actionBtn =
-  'lift chamfer-sm bg-surface2 noad-raised border-line text-text hover:border-cyan flex flex-col items-center justify-center gap-1 border py-2 text-[10px] font-semibold tracking-[0.12em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
+  'lift chamfer-sm bg-surface2 noad-raised border-line text-text hover:border-accent flex flex-col items-center justify-center gap-1 border py-2 text-[10px] font-semibold tracking-[0.12em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
  * One row of four actions for this site: Pause (with a menu of lengths),
@@ -531,7 +531,7 @@ function Sheet({
             onClose();
           }
         }}
-        className={`noad-sheet bg-surface noad-raised relative flex max-h-[85%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'cyan' ? 'border-cyan' : 'border-amber'}`}
+        className={`noad-sheet bg-surface noad-raised relative flex max-h-[85%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'cyan' ? 'border-accent' : 'border-amber'}`}
       >
         <span aria-hidden="true" className="bg-line mx-auto h-1 w-9 rounded-full" />
         <div className="flex items-center justify-between gap-2">
@@ -579,9 +579,9 @@ function OpenCard({
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={onOpen}
-      className={`lift chamfer-sm noad-raised bg-surface2 border-line flex items-center gap-2 border px-2.5 py-2.5 text-left ${tone === 'cyan' ? 'hover:border-cyan' : 'hover:border-amber'}`}
+      className={`lift chamfer-sm noad-raised bg-surface2 border-line flex items-center gap-2 border px-2.5 py-2.5 text-left ${tone === 'cyan' ? 'hover:border-accent' : 'hover:border-amber'}`}
     >
-      <span className={tone === 'cyan' ? 'text-cyan' : 'text-amber'}>
+      <span className={tone === 'cyan' ? 'text-accent' : 'text-amber'}>
         <Glyph d={icon} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">

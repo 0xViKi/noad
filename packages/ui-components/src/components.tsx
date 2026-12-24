@@ -88,7 +88,7 @@ export function Button({
         'chamfer-sm font-display px-4 py-2 text-sm font-semibold tracking-wider uppercase transition-[filter,background-color,color,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary'
           ? 'noad-btn-primary bg-volt text-on-volt'
-          : 'bg-surface2 text-text hover:bg-line hover:text-cyan focus-visible:text-cyan',
+          : 'bg-surface2 text-text hover:bg-line hover:text-accent focus-visible:text-accent',
         className,
       )}
     />

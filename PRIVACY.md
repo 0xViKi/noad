@@ -57,6 +57,8 @@ Optional features that you start yourself:
 | Forget sites: the origins of pages open in each tab | `storage.session` | until the browser closes; only while "Forget sites" has its permission |
 | Zapper: the CSS selectors you zapped, with the tab and the site's host name | `storage.session` | until the tab closes (or the browser closes) |
 | Annoyances by site: host names and the kinds you turned on | `storage.local` | until you clear them (Dashboard → Hiding) |
+| Pop-up policy by site (Block all or Allow): host names | `storage.local` | until you change them (Popup → Site → Pop-ups on this site) |
+| Blocked pop-ups: address, time and reason, per tab (the last 20) | memory only | forgotten when the tab closes or the browser restarts |
 
 NoAd does not store the addresses of the pages you visit, page content, form values, cookies or
 passwords (the password warning keeps site names only, as above). Statistics keep counts and domains of blocked requests, not page addresses.
@@ -81,8 +83,12 @@ passwords (the password warning keeps site names only, as above). Statistics kee
   see them there, as it can see that Reader view is open). Read aloud uses only speech voices
   installed on your computer, so the text is not sent to an online speech service.
 - The zapper and the picker run in the top frame only when you start them. The zapper sends the
-  selector of each element you hide to NoAd's background. **Unlock scroll** and the annoyance
-  checks change only the page's styles; they send nothing.
+  selector of each element you hide to NoAd's background; the picker sends the filter you save.
+  **Unlock page** and the annoyance checks change only the page's styles; they send nothing.
+- The content script keeps the address of the link you last clicked (or "not a link") and how long
+  ago, in memory. NoAd's background asks for it only when the page opens a new tab, to decide on
+  the pop-up guard. It is not stored. The blocked pop-up notice shows inside the page in a closed
+  shadow root; the page cannot read it.
 - Popup → Stats → **Loaded from others** reads the host names in the page's own list of loaded
   resources when you open that view. They are shown in the popup and not stored.
 

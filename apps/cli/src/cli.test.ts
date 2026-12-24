@@ -135,7 +135,7 @@ describe('noad CLI', () => {
     expect(r.engine.firefox).toMatchObject({ action: 'allow', rule: { tier: 'user-exception' } });
     expect(r.chromium.action).toBe('allow');
     expect(await run(['test-url', 'ftp://x'], memIo())).toBe(2);
-  });
+  }, 30_000); // builds the engine for every target (about 4 s alone)
 
   it('test-url --corpus answers one JSON line per request', async () => {
     const corpus = [

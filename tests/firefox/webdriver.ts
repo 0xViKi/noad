@@ -204,6 +204,29 @@ export class Firefox {
     await this.#cmd('DELETE', '/actions');
   }
 
+  /** Moves the mouse to a viewport point (a real, trusted event), and clicks there if asked. */
+  async mouse(x: number, y: number, click = false): Promise<void> {
+    await this.#cmd('POST', '/actions', {
+      actions: [
+        {
+          type: 'pointer',
+          id: 'mouse',
+          parameters: { pointerType: 'mouse' },
+          actions: [
+            { type: 'pointerMove', origin: 'viewport', x: Math.round(x), y: Math.round(y) },
+            ...(click
+              ? [
+                  { type: 'pointerDown', button: 0 },
+                  { type: 'pointerUp', button: 0 },
+                ]
+              : []),
+          ],
+        },
+      ],
+    });
+    await this.#cmd('DELETE', '/actions');
+  }
+
   /** The viewport as a PNG. */
   async screenshot(): Promise<Buffer> {
     return Buffer.from((await this.#cmd('GET', '/screenshot')) as string, 'base64');

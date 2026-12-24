@@ -87,12 +87,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 16, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 17, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 16, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 17, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -109,7 +109,7 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 16,
+      schemaVersion: 17,
       ui: {
         theme: 'dark',
         mode: 'advanced',
@@ -117,7 +117,7 @@ describe('ConfigRepository', () => {
         siteLayout: 'cards',
         ...defaultUiV16Additions(),
       },
-      notifications: { security: true, listFailures: true },
+      notifications: { security: true, listFailures: true, popups: true },
       recommendations: { enabled: false },
       protection: {
         enabled: true,
@@ -142,7 +142,7 @@ describe('ConfigRepository', () => {
         },
         sites: [],
       },
-      hiding: { annoyances: [] },
+      hiding: { annoyances: [], popups: [] },
     });
     expect(Object.keys(area.dump()).some((k) => k.startsWith(CONFIG_BACKUP_PREFIX))).toBe(true);
   });
@@ -362,7 +362,7 @@ describe('config v11: dark becomes the default theme', () => {
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
     expect(migrateConfigData(v10('dark')).config).toMatchObject({
-      schemaVersion: 16,
+      schemaVersion: 17,
       ui: { theme: 'dark', modePicker: 'chip', siteLayout: 'cards' },
     });
   });
@@ -376,7 +376,7 @@ describe('config v12: privacy and security additions', () => {
       privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
     };
     const { config } = migrateConfigData(v11);
-    expect(config.schemaVersion).toBe(16);
+    expect(config.schemaVersion).toBe(17);
     expect(config.privacy).toEqual({
       ...defaultPrivacySettings(),
       blockNotificationPrompts: true,
@@ -414,8 +414,8 @@ describe('config v13: per-site annoyance hiding', () => {
     const { hiding: _drop, ...rest } = defaultConfig();
     const v12 = { ...rest, schemaVersion: 12, ui: { theme: 'light', mode: 'advanced' } };
     const { config } = migrateConfigData(v12);
-    expect(config.schemaVersion).toBe(16);
-    expect(config.hiding).toEqual({ annoyances: [] });
+    expect(config.schemaVersion).toBe(17);
+    expect(config.hiding).toEqual({ annoyances: [], popups: [] });
     expect(config.ui).toMatchObject({ theme: 'light', mode: 'advanced' });
   });
 
@@ -443,7 +443,7 @@ describe('config v15: optional HaGeZi Multi PRO', () => {
       profiles: { protection: [{ id: 'p-abcd1234', name: 'Work', setup }], active: null, site: [] },
     };
     const { config } = migrateConfigData(v14);
-    expect(config.schemaVersion).toBe(16);
+    expect(config.schemaVersion).toBe(17);
     expect(config.lists).toEqual({ autoUpdate: false, disabled: ['easyprivacy', 'hagezi-pro'], custom: [] });
     expect(config.profiles.protection[0]?.setup.disabledLists).toEqual(['easylist', 'hagezi-pro']);
     expect(defaultConfig().lists.disabled).toContain('hagezi-pro');
@@ -506,5 +506,31 @@ describe('config v16: display settings for 3.0.0 and a timed "off on all sites"'
     expect(c.protection.offUntil).toBeUndefined();
     expect(await repo.resumeIfDue(true)).toBe(false);
     await expect(repo.updateProtection({ resumeAfter: 15 })).rejects.toThrow(/turned off/);
+  });
+});
+
+describe('config v17: pop-ups', () => {
+  it('adds no site policies and turns the pop-up notice on, keeping the rest', () => {
+    const v16 = { ...defaultConfig(), schemaVersion: 16 } as Record<string, unknown>;
+    v16['hiding'] = { annoyances: [{ host: 'a.example', kinds: ['chat'] }] };
+    v16['notifications'] = { security: false, listFailures: true };
+    const { config, migratedFrom } = migrateConfigData(v16);
+    expect(migratedFrom).toBe(16);
+    expect(config.schemaVersion).toBe(17);
+    expect(config.hiding).toEqual({ annoyances: [{ host: 'a.example', kinds: ['chat'] }], popups: [] });
+    expect(config.notifications).toEqual({ security: false, listFailures: true, popups: true });
+  });
+
+  it('keeps one policy per site', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    await repo.setPopupPolicy('a.example', 'block');
+    await repo.setPopupPolicy('a.example', 'allow');
+    expect((await repo.setPopupPolicy('b.example', 'block')).hiding.popups).toEqual([
+      { host: 'a.example', policy: 'allow' },
+      { host: 'b.example', policy: 'block' },
+    ]);
+    expect((await repo.setPopupPolicy('a.example', null)).hiding.popups).toEqual([
+      { host: 'b.example', policy: 'block' },
+    ]);
   });
 });

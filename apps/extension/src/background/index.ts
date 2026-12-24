@@ -348,7 +348,7 @@ const dnrBackend =
 // compiled here (and cached per version) for downloaded and custom lists.
 const COSMETIC_PREFIX = 'cosmetic/';
 async function loadBundle(id: string): Promise<CosmeticBundle> {
-  // Generated lists are tiny: compiled here (NoAd extras has `$popup` rules).
+  // Generated lists are tiny: compiled here (their `$popup` rules work like any list's).
   const generated = generatedList(id);
   if (generated) return compileListCosmetics(id, generated.text, target);
   const st = await listManager.state(id);

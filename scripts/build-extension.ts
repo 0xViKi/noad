@@ -148,7 +148,6 @@ for (const target of targets) {
           popup: `${extDir}/src/pages/popup.html`,
           onboarding: `${extDir}/src/pages/onboarding.html`,
           dashboard: `${extDir}/src/pages/dashboard.html`,
-          picker: `${extDir}/src/pages/picker.html`,
           blocked: `${extDir}/src/pages/blocked.html`,
           skip: `${extDir}/src/pages/skip.html`,
         },

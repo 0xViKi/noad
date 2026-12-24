@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { chromium } from '@playwright/test';
 import { CHROMIUM_DIST, expect, test } from './fixtures.ts';
-import { rpc, waitReady } from './helpers.ts';
+import { clickTool, rpc, toolPart, waitReady } from './helpers.ts';
 
 /**
  * Pop-up blocking with the bundled lists: EasyList `||popads.net^$popup`.
@@ -46,6 +46,20 @@ setTimeout(() => {
 </script>`;
 }
 
+/**
+ * A video page whose player opens an ad in a new tab on click (no link), and
+ * an ordinary link that opens a story in a new tab.
+ */
+const VIDEO_PAGE = () => `<!doctype html><title>video</title>
+<div id="player" style="width:600px;height:300px;background:#000"></div>
+<p><a id="story" href="http://friends.test:${port}/article" target="_blank">A story</a></p>
+<script>
+window.w = null;
+document.getElementById('player').addEventListener('click', () => {
+  window.w = window.open('http://cheap-deals.test:${port}/landing');
+});
+</script>`;
+
 test.beforeAll(async () => {
   server = createServer((req, res) => {
     const u = new URL(req.url ?? '/', 'http://x');
@@ -55,9 +69,11 @@ test.beforeAll(async () => {
       return;
     }
     const html =
-      u.pathname === '/opener'
-        ? openerPage(Number(u.searchParams.get('n')), 4, u.searchParams.get('n') === '4')
-        : '<!doctype html><title>page</title><p>page';
+      u.pathname === '/video'
+        ? VIDEO_PAGE()
+        : u.pathname === '/opener'
+          ? openerPage(Number(u.searchParams.get('n')), 4, u.searchParams.get('n') === '4')
+          : '<!doctype html><title>page</title><p>page';
     res.writeHead(200, { 'content-type': 'text/html' }).end(html);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -138,5 +154,118 @@ test.describe('Pop-up blocking', () => {
     await rpc(ui, 'protection.pauseSite', { hostname: 'news.test', paused: true });
     // Paused: nothing is checked, so the pop-up stays.
     expect(await popupClosed(page, `http://www.popads.net:${port}/pop?n=9`)).toBe(false);
+  });
+
+  test.describe('pop-up guard', () => {
+    test.use({ allSites: true });
+
+    test('closes the ad tab a click on a video opens, shows why, and follows the site policy', async ({
+      context,
+      extensionId,
+      openExtensionPage,
+    }) => {
+      const ui = await openExtensionPage('popup.html');
+      await waitReady(ui);
+      const page = await context.newPage();
+      const url = `http://video.test:${port}/video`;
+      await page.goto(url);
+      const tabId = await ui.evaluate(
+        async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)!.id!,
+        url,
+      );
+      const opened = () => page.evaluate(() => (window as unknown as { w: Window | null }).w);
+      const closed = () => page.evaluate(() => (window as unknown as { w: Window | null }).w?.closed ?? null);
+      const pages = () => context.pages().filter((p) => p.url().includes('cheap-deals.test')).length;
+
+      // A click on the player (not a link) opens another site: closed, with a notice.
+      await page.mouse.click(100, 100);
+      await expect.poll(closed).toBe(true);
+      type View = {
+        policy: string | null;
+        guard: boolean;
+        items: { kind: string; url: string; why: string }[];
+      };
+      await expect
+        .poll(async () => ((await rpc(ui, 'popups.recent', { tabId })) as View).items.length)
+        .toBe(1);
+      const view = (await rpc(ui, 'popups.recent', { tabId })) as View;
+      expect(view).toMatchObject({ policy: null, guard: true });
+      expect(view.items[0]).toMatchObject({ kind: 'guard', url: `http://cheap-deals.test:${port}/landing` });
+      expect(view.items[0]!.why).toBe(
+        'Pop-up guard: you clicked a part of the page that is not a link, and the page opened cheap-deals.test.',
+      );
+      await expect
+        .poll(async () => (await toolPart(page, 'noad-notice', 'title'))?.text)
+        .toBe('NoAd blocked a pop-up');
+      expect((await toolPart(page, 'noad-notice', 'why'))?.text).toBe(view.items[0]!.why);
+
+      // The popup's Site tab lists it, with the reason.
+      const popup = await context.newPage();
+      await page.bringToFront();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      const section = popup.getByTestId('site-popups');
+      await expect(section).toBeVisible();
+      await expect(popup.getByTestId('popups-filters')).toHaveAttribute('aria-pressed', 'true');
+      await section.getByRole('button', { name: 'Why?' }).click();
+      await expect(popup.getByTestId('popups-why')).toHaveText(view.items[0]!.why);
+      await popup.close();
+
+      // A link to another site is let through.
+      await page.click('#story');
+      await expect.poll(() => context.pages().some((p) => p.url().includes('friends.test'))).toBe(true);
+
+      // The notice's "Allow on this site": pop-ups stay open on this site.
+      await page.mouse.click(100, 100);
+      await expect.poll(async () => (await toolPart(page, 'noad-notice', 'allow'))?.hidden).toBe(false);
+      await clickTool(page, 'noad-notice', 'allow');
+      await expect
+        .poll(async () => ((await rpc(ui, 'popups.recent', { tabId })) as View).policy)
+        .toBe('allow');
+      const before = pages();
+      await page.mouse.click(100, 100);
+      await expect.poll(pages).toBe(before + 1);
+      expect(await opened()).not.toBeNull();
+      expect(await closed()).toBe(false);
+
+      // Block all: even the link is closed.
+      await rpc(ui, 'popups.setPolicy', { host: 'video.test', policy: 'block' });
+      const links = context.pages().filter((p) => p.url().includes('friends.test')).length;
+      await page.click('#story');
+      await expect
+        .poll(async () => ((await rpc(ui, 'popups.recent', { tabId })) as View).items[0]?.kind)
+        .toBe('site');
+      expect(context.pages().filter((p) => p.url().includes('friends.test')).length).toBe(links);
+      await rpc(ui, 'popups.setPolicy', { host: 'video.test', policy: null });
+    });
+
+    test('Light mode has no guard; "Don\'t show again" turns the notice off', async ({
+      context,
+      openExtensionPage,
+    }) => {
+      const ui = await openExtensionPage('popup.html');
+      await waitReady(ui);
+      const page = await context.newPage();
+      await page.goto(`http://video.test:${port}/video`);
+      const closed = () => page.evaluate(() => (window as unknown as { w: Window | null }).w?.closed ?? null);
+      await page.mouse.click(100, 100);
+      await expect.poll(closed).toBe(true);
+      await expect.poll(async () => (await toolPart(page, 'noad-notice', 'mute'))?.hidden).toBe(false);
+      await clickTool(page, 'noad-notice', 'mute');
+      await expect
+        .poll(
+          async () =>
+            ((await rpc(ui, 'config.get')) as { config: { notifications: { popups: boolean } } }).config
+              .notifications.popups,
+        )
+        .toBe(false);
+      await rpc(ui, 'config.update', { notifications: { popups: true } });
+
+      await rpc(ui, 'protection.update', { mode: 'light' });
+      await page.reload();
+      await page.mouse.click(100, 100);
+      await page.waitForTimeout(1500);
+      expect(await closed()).toBe(false);
+      await rpc(ui, 'protection.update', { mode: 'medium' });
+    });
   });
 });

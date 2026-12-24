@@ -3,15 +3,15 @@
  *
  * The popup starts a session for its tab: NoAd injects `picker.js` into the
  * top frame (isolated world; `activeTab` gives access even without site
- * access) and hands it a random token. The page script only highlights and
- * measures. Its UI is an extension page in a frame (`picker.html`), which
- * gets the token from the page script over a private channel and saves with
- * it. The background checks the token against the tab's session, takes the
- * site from the browser (never from the UI), checks the filter again and
- * saves it to "My filters".
+ * access) and hands it a random token with the page's site and domain. The
+ * page script shows the picker (a bar in a closed shadow root) and saves
+ * with the token. The background accepts the token only from the top frame
+ * of that tab, takes the site from the browser (never from the page), checks
+ * the filter again and saves it to "My filters".
  */
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { checkPickerFilter } from '@noad/cosmetic-engine';
+import { analyzeHostname } from '@noad/security-engine';
 
 interface ScriptingApi {
   executeScript(details: {
@@ -60,26 +60,16 @@ function hostOf(url: string | undefined): string | null {
   }
 }
 
-function newToken(): string {
+export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return [...bytes].map((b) => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
 }
 
 /** Runs in the page's isolated world, after picker.js defined its entry point. */
-function startInPage(token: string, uiUrl: string, uiOrigin: string): void {
-  const start = (globalThis as { __noadPicker?: (token: string, uiUrl: string, uiOrigin: string) => void })
+function startInPage(token: string, host: string, domain: string): void {
+  const start = (globalThis as { __noadPicker?: (token: string, host: string, domain: string) => void })
     .__noadPicker;
-  start?.(token, uiUrl, uiOrigin);
-}
-
-/**
- * The origin the UI frame's document has. Chromium hands out a per-session
- * address for `use_dynamic_url` resources, but the document loaded from it
- * still has the extension's own origin; the token goes only there.
- */
-function uiOrigin(api: ExtensionApi): string {
-  const url = new URL(api.runtime.getURL(''));
-  return url.protocol === 'chrome-extension:' ? `chrome-extension://${api.runtime.id}` : url.origin;
+  start?.(token, host, domain);
 }
 
 const hideCss = (selector: string) => `${selector}{display:none!important}\n`;
@@ -118,16 +108,22 @@ export class PickerService {
     await scripting.executeScript({
       target,
       func: startInPage,
-      args: [token, this.#d.api.runtime.getURL('picker.html'), uiOrigin(this.#d.api)],
+      args: [token, host, analyzeHostname(host).registrable || host],
     });
     return { started: true };
   }
 
-  /** The session of the calling picker UI, checked against the tab it is in. */
+  /** The session of the calling picker (the page script in the tab's top frame). */
   #session(ctx: RpcCallContext, token: string): { tabId: number; host: string } {
     const tabId = ctx.tabId;
     const s = tabId === undefined ? undefined : this.#sessions.get(tabId);
-    if (tabId === undefined || s === undefined || s.token !== token || s.expires < this.#now()) {
+    if (
+      tabId === undefined ||
+      ctx.frameId !== 0 ||
+      s === undefined ||
+      s.token !== token ||
+      s.expires < this.#now()
+    ) {
       throw new Error('This picker session has ended. Start the picker again from the NoAd button.');
     }
     // The page may have navigated since the session started.

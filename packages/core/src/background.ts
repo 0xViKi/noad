@@ -9,7 +9,7 @@ import {
 } from '@noad/shared-types';
 import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
 import { registrableDomain } from '@noad/filter-engine';
-import { PopupGuard } from './popups.ts';
+import { PopupService } from './popup-service.ts';
 import type { UrlSkipService } from './url-skip.ts';
 import type { ForgetService } from './forget.ts';
 import type { PasswordSites } from './passwords.ts';
@@ -31,6 +31,8 @@ import {
 import type { ListSelection } from '@noad/catalog';
 
 const listTitle = (id: string) => catalogEntry(id)?.title ?? id;
+/** The stats source of pop-ups closed by the guard or a site's "Block all". */
+export const POPUP_GUARD_LIST = 'noad-popup-guard';
 import type { ListManager } from '@noad/filter-list-manager';
 import type { Config, DnsCheck, TempRule } from '@noad/shared-types';
 import type { BlockedPageService } from './blocked.ts';
@@ -198,6 +200,7 @@ export function createRpcHandlers(
     recommendations?: RecommendationService;
     sessionRules?: SessionRules;
     hiding?: TempCosmetics;
+    popups?: PopupService;
   } = {},
 ): RpcHandlers {
   const sessionRules =
@@ -256,6 +259,10 @@ export function createRpcHandlers(
   const P = (): PickerService => {
     if (!picker) throw new Error('The element picker is not available.');
     return picker;
+  };
+  const U = (): PopupService => {
+    if (!extra.popups) throw new Error('Pop-up blocking is not available in this build.');
+    return extra.popups;
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
@@ -493,6 +500,10 @@ export function createRpcHandlers(
       return { sites: c.hiding.annoyances };
     },
     'picker.undo': ({ token, filter }, ctx) => P().undo(ctx, token, filter),
+    'popups.recent': ({ tabId }) => U().recent(tabId),
+    'popups.setPolicy': ({ host, policy }) => U().setPolicy(host, policy),
+    'popups.open': ({ tabId, id }) => U().open(tabId, id),
+    'popups.notice': ({ token, action }, ctx) => U().notice(ctx, token, action),
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.view': () => L().myFiltersView(),
     'myFilters.save': async ({ text }) => {
@@ -719,6 +730,31 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   });
   const hiding = lists && deps.api.scripting ? new TempCosmetics({ api: deps.api, myFilters: lists }) : null;
   hiding?.start();
+  // Pop-ups: the site's policy, `$popup` filters and the pop-up guard close the new tab (every build).
+  const cosmeticsForPopups = deps.cosmetics;
+  const popups =
+    cosmeticsForPopups && deps.api.webNavigation
+      ? new PopupService({
+          api: deps.api,
+          config: deps.config,
+          popupRule: (url, opener) => cosmeticsForPopups.popupRule(url, opener),
+          tabUrl: (tabId) => cosmeticsForPopups.tabUrl(tabId),
+          state: (opener) => cosmeticsForPopups.popupState(opener),
+          ...(deps.now ? { now: deps.now } : {}),
+          onBlocked: (b) => {
+            const listId = b.reason.kind === 'filter' ? b.reason.rule.origin.listId : POPUP_GUARD_LIST;
+            deps.stats.record({
+              tabId: b.openerTabId,
+              category: b.reason.kind === 'filter' ? blockCategory(listId) : 'ads',
+              domain: domainOf(b.url),
+              list: listId,
+              site: domainOf(b.openerUrl),
+            });
+            deps.logger?.popupBlocked(b.openerTabId, b.url, b.reason, b.openerUrl);
+          },
+        })
+      : null;
+  popups?.start();
   void sessionRules.restore().catch((e: unknown) => debugLog.add('error', 'session-rules', errorMessage(e)));
   listenForRpc(
     deps.api,
@@ -728,6 +764,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       recommendations: new RecommendationService(deps.api.storage.local),
       sessionRules,
       ...(hiding ? { hiding } : {}),
+      ...(popups ? { popups } : {}),
     }),
   );
   // Scheduled list updates: one alarm checks which lists are due.
@@ -797,23 +834,6 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       void cosmetics.onCommitted(nav).catch(() => undefined); // a closed or restricted frame
     });
     deps.api.tabs.onRemoved?.addListener((tabId) => cosmetics.forgetTab(tabId));
-    // Pop-ups: `$popup` filters close the new tab (every build; the rules ride in the cosmetic bundles).
-    new PopupGuard({
-      api: deps.api,
-      popupRule: (url, opener) => cosmetics.popupRule(url, opener),
-      tabUrl: (tabId) => cosmetics.tabUrl(tabId),
-      onBlocked: (b) => {
-        const listId = b.rule.origin.listId;
-        deps.stats.record({
-          tabId: b.openerTabId,
-          category: blockCategory(listId),
-          domain: domainOf(b.url),
-          list: listId,
-          site: domainOf(b.openerUrl),
-        });
-        deps.logger?.popupBlocked(b.openerTabId, b.url, b.rule, b.openerUrl);
-      },
-    }).start();
   }
   // Request logger: observe-only listeners now, or once the optional permission is granted.
   const logger = deps.logger;
