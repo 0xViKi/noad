@@ -129,7 +129,7 @@ flowchart TB
 | `storage` | Typed repositories over `storage.local`, `storage.session` and IndexedDB. Schema versions, migrations, quotas, pruning. | Via adapters |
 | `browser-adapters` | The **only** package that touches `chrome.*` or `browser.*`. Capability detection, permission handling, DNR and webRequest enforcement backends, messaging transport. | Yes |
 | `core` | Background orchestration: settings, profiles, per-site policies, precedence configuration, stats aggregation, notifications policy, the RPC service layer. | Via adapters |
-| `ui-components` | Design tokens, the theme (light, dark, system) and accessible primitives shared by the popup and dashboard. | No |
+| `ui-components` | Design tokens, the theme (dark, light, system, high contrast), six accent colours, display fonts, panel shapes, the power button and accessible primitives shared by the popup and dashboard. | No |
 
 ### 3.2 Site security report (Phase 6)
 
@@ -501,6 +501,8 @@ The decision ([ADR-0006](adr/0006-reader-mode-readability-hybrid.md)) is to use 
   - Angular motifs: chamfered panel corners (`clip-path`), hairline borders, corner-bracket focus rings, a geometric display face for headings and the wordmark (Space Grotesk, OFL), Inter for body text and JetBrains Mono for data. All fonts are bundled locally and never loaded from a CDN.
   - Glow and motion only on interaction and state changes (120–200 ms). No glitch or scanline effects on data. `prefers-reduced-motion` and `prefers-contrast` are honoured. WCAG 2.2 AA contrast is enforced in token tests, and colour is never the only carrier of meaning.
   - The look is original: it uses no CD PROJEKT assets, fonts or logos.
+  - **3.0 (CHAMELEON): the look is a set of user choices** (`config.ui`, v16), applied by `applyTheme` and data attributes on the root element: the accent (`--noad-volt` is the fill, `--noad-accent` the line and text colour per theme; the logo keeps `--noad-brand` yellow), `--noad-font-display`, `data-shape` (clip paths and outlines), `data-grid`, `data-density` and `data-motion`. The dashboard also gets one `data-fx-<idea>` attribute per animation choice; the CSS in `theme.css` reads them, so no animation code runs unless chosen. Motion Reduced and Off, and the system's reduce-motion option, stop all of them except short fades (Reduced). The theme-change animation uses view transitions where the browser has them.
+  - The toolbar badge (`core/toolbar.ts`) follows the accent: the count in the accent colour, a pause sign in the paired opposite colour on a paused site, and a grey icon with no number while NoAd is off on all sites.
 
 ---
 

@@ -14,7 +14,7 @@ licences NoAd ships, whether they are compatible, and how this stays true.
 | CodeMirror 6 and its packages (`@codemirror/*`, `@lezer/*`, `style-mod`, `w3c-keyname`, `crelt`, `@marijn/find-cluster-break`) | MIT | yes | extension |
 | Tailwind CSS base styles (compiled into the CSS) | MIT | yes | extension |
 | `@mozilla/readability` | Apache-2.0 | yes (GPLv3 accepts Apache-2.0 code) | extension |
-| Inter, JetBrains Mono, Space Grotesk (Fontsource) | OFL-1.1 | yes (fonts may be bundled with any software; they are not sold alone) | extension |
+| Inter, JetBrains Mono, Space Grotesk, Orbitron, Chakra Petch, Oxanium, Audiowide (Fontsource; Audiowide has the Reserved Font Name "Audiowide", kept unmodified) | OFL-1.1 | yes (fonts may be bundled with any software; they are not sold alone) | extension |
 | uBlock Origin scriptlets and redirect resources (1.77.4, vendored) | GPL-3.0 | yes (same licence) | extension |
 | EasyList, EasyPrivacy, Fanboy's Annoyance | GPL-3.0 OR CC-BY-SA-3.0 | yes (taken under GPL-3.0) | extension (data) |
 | uBlock filters (uAssets) | GPL-3.0 | yes | extension (data) |

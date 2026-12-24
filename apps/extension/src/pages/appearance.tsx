@@ -132,8 +132,7 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
       <div
         style={{
           width: ui.popupWidth,
-          transform: `scale(${scale})`,
-          transformOrigin: 'top left',
+          zoom: scale,
           fontSize: text,
         }}
         className="flex flex-col gap-3 p-3"
@@ -162,7 +161,6 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
         <ModeSelector compact look={ui.modePicker} value="medium" onChange={() => undefined} />
         <LayoutSketch layout={ui.siteLayout} />
       </div>
-      <div style={{ height: 0 }} />
     </div>
   );
 }
