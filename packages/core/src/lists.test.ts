@@ -253,8 +253,8 @@ describe('list management (background)', () => {
     await h.call('lists.setAutoUpdate', { enabled: true });
     h.alarmListeners[0]!({ name: LIST_UPDATE_ALARM });
     await vi.waitFor(() => expect(h.refreshed.length).toBeGreaterThan(0));
-    // Medium: twelve catalogue lists are due; only EasyList answers here.
-    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(12));
+    // Medium: sixteen catalogue lists are due (four are NoAd's own); only EasyList answers here.
+    await vi.waitFor(() => expect(vi.mocked(h.fetch).mock.calls.length).toBe(16));
   });
 
   it('reports list intelligence over every list with a version, cached per version', async () => {
@@ -270,7 +270,7 @@ describe('list management (background)', () => {
     // Every catalogue list is the same bundled text here: all near-duplicates of each other.
     const custom = first.lists.find((l) => l.id.startsWith('custom-'))!;
     expect(custom.unique).toBe(1);
-    expect(first.lists).toHaveLength(20); // 19 catalogue lists and the custom one
+    expect(first.lists).toHaveLength(24); // 23 catalogue lists (four are NoAd's own) and the custom one
     expect(first.warnings.some((w) => w.code === 'duplicate-list' && w.listIds.includes(custom.id))).toBe(
       true,
     );

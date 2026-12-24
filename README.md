@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.1.1 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.3.0 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -36,6 +36,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 - uBlock Origin's **99 scriptlets and 48 redirect resources** (uBO 1.77.4, hash-locked); run before the page's own scripts when user scripts are allowed
 - **Per-site mode**, pause, script block and site settings
 - **Filter list manager**: safe updates, version history, rollback, custom lists, uBO and AdGuard backup import
+- **NoAd lists**: domains the big lists miss (ads, trackers, malware, crypto miners), kept in [`filters/`](filters/) and updated every 24 hours
 
 </td>
 <td width="50%" valign="top">
@@ -64,7 +65,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 ### 🧰 Tools
 - **Rule editor** with highlighting, linting, explanations and version history
 - **Simulator**: what each build does with a request, and why
-- **`noad` CLI**: validate, compile to DNR, test URLs, import/export, diagnose
+- **`noad` CLI**: validate, compile to DNR, test URLs, import/export, diagnose, add to the NoAd lists
 - **Reader view** in a closed shadow root, with a Contents bar that tracks your place
 - Backups, profiles, command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>)
 

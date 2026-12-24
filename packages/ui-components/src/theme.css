@@ -1182,7 +1182,7 @@
 @keyframes noad-blur-in {
   from {
     opacity: 0;
-    filter: blur(6px);
+    filter: blur(4px);
   }
 }
 @keyframes noad-scan-in {
@@ -1279,9 +1279,7 @@
 }
 @keyframes noad-drift {
   to {
-    background-position:
-      28px 28px,
-      28px 28px;
+    transform: translate(28px, 28px);
   }
 }
 @keyframes noad-sweep {
@@ -1293,36 +1291,25 @@
   }
 }
 @keyframes noad-power-fade {
-  0% {
-    filter: none;
-  }
   40% {
-    filter: brightness(0.6) saturate(0.4);
-  }
-  100% {
-    filter: none;
+    opacity: 0.45;
   }
 }
 @keyframes noad-crt {
   0% {
     transform: none;
-    filter: none;
   }
   25% {
     transform: scaleY(0.04) scaleX(1.02);
-    filter: brightness(2.5);
   }
   45% {
     transform: scaleY(0.04) scaleX(0.3);
-    filter: brightness(3);
   }
   70% {
     transform: scaleY(1.03);
-    filter: brightness(1.4);
   }
   100% {
     transform: none;
-    filter: none;
   }
 }
 @keyframes noad-circle-in {
@@ -1342,7 +1329,7 @@
   animation: noad-slide-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 :root[data-fx-section='blur'] .noad-section-in {
-  animation: noad-blur-in 320ms ease-out both;
+  animation: noad-blur-in 220ms ease-out both;
 }
 :root[data-fx-section='scan'] .noad-section-in {
   animation: noad-scan-in 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
@@ -1391,16 +1378,16 @@
 .noad-nav-list .noad-nav[aria-current='page'] {
   border-left-color: transparent;
 }
+.noad-nav-mark {
+  top: 0;
+  will-change: transform;
+}
 :root[data-fx-nav='slide'] .noad-nav-mark {
-  transition:
-    top 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    height 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 :root[data-fx-nav='trail'] .noad-nav-mark {
   box-shadow: 0 0 10px var(--noad-volt);
-  transition:
-    top 460ms cubic-bezier(0.7, 0, 0.2, 1),
-    height 460ms cubic-bezier(0.7, 0, 0.2, 1);
+  transition: transform 460ms cubic-bezier(0.7, 0, 0.2, 1);
 }
 
 /* Numbers: Roll (each digit turns) */
@@ -1427,31 +1414,48 @@
 }
 
 /* Hover on panels */
-:root[data-fx-hover] main .noad-shape {
-  transition:
-    transform 160ms ease-out,
-    filter 160ms ease-out;
-}
-:root[data-fx-hover='glow'] main .noad-shape:hover {
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--noad-accent) 45%, transparent));
+/* Only transform and opacity move (the GPU draws them; nothing repaints). */
+:root[data-fx-hover='lift'] main .noad-shape {
+  transition: transform 160ms ease-out;
 }
 :root[data-fx-hover='lift'] main .noad-shape:hover {
   transform: translateY(-2px);
 }
-:root[data-fx-hover='sweep'] main .noad-shape-in {
-  background-image: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in srgb, var(--noad-accent) 9%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  background-repeat: no-repeat;
-  transition: background-position 600ms ease-out;
+/* Glow: a ready-drawn glow layer fades in. */
+:root[data-fx-hover='glow'] main .noad-shape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--noad-accent) 45%, transparent);
+  transition: opacity 160ms ease-out;
 }
-:root[data-fx-hover='sweep'] main .noad-shape:hover > .noad-shape-in {
-  background-position: -50% 0;
+:root[data-fx-hover='glow'] main .noad-shape:hover::before {
+  opacity: 1;
+}
+/* Sweep: the panel keeps its fill; a light band on its own layer runs across once
+   when the pointer comes in (it does not run back). */
+:root[data-fx-hover='sweep'] main .noad-shape-in {
+  position: relative;
+  overflow: clip;
+}
+:root[data-fx-hover='sweep'] main .noad-shape-in::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    color-mix(in srgb, var(--noad-accent) 16%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-101%);
+}
+:root[data-fx-hover='sweep'] main .noad-shape:hover > .noad-shape-in::after {
+  transform: translateX(101%);
+  transition: transform 700ms cubic-bezier(0.3, 0.6, 0.2, 1);
 }
 :root[data-fx-hover='brackets'] main .noad-shape::before {
   content: '';
@@ -1472,12 +1476,236 @@
   opacity: 1;
 }
 
-/* Turning NoAd on or off (Overview → Power) */
-:root[data-fx-power='fade'] .noad-power-run {
+/*
+ * Turning NoAd on or off (Overview → Power; Motion → Turning on or off). The
+ * effect plays over the whole dashboard from the power button (--noad-px,
+ * --noad-py) while `data-power-run` is on the root. Only transform and opacity
+ * move. Reduced and Off motion end every animation at once (base layer).
+ */
+.noad-power-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  --c: var(--noad-volt);
+}
+:root[data-power-run='off'] .noad-power-fx {
+  --c: var(--noad-magenta);
+}
+:root[data-power-run] .noad-power-fx {
+  opacity: 1;
+}
+.noad-power-fx::before,
+.noad-power-fx::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+/* While NoAd is off on all sites, the panels stay dimmed (not the Power panel). A
+   filter, not opacity: the panels' arrival animation keeps its end opacity. */
+:root[data-noad-off] .noad-ambient main .noad-shape:not(.noad-power-panel) {
+  filter: saturate(0.3) brightness(0.6);
+}
+@keyframes noad-fx-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* Fade: the page dims and comes back. */
+:root[data-power-run][data-fx-power='fade'] .noad-ambient main {
   animation: noad-power-fade 600ms ease-out;
 }
-:root[data-fx-power='crt'] .noad-power-run {
+/* CRT: the page collapses to a line and opens, with a flash. */
+:root[data-power-run][data-fx-power='crt'] .noad-ambient main {
+  transform-origin: 50% 40vh;
   animation: noad-crt 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+:root[data-power-run][data-fx-power='crt'] .noad-power-fx::before {
+  inset: 0;
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  animation: noad-fx-fade-out 520ms ease-out;
+}
+/* Surge: a ring of light runs out from the button across the page. */
+@keyframes noad-surge {
+  from {
+    opacity: 1;
+    transform: scale(0.02);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+:root[data-power-run][data-fx-power='surge'] .noad-power-fx::before {
+  left: calc(var(--noad-px, 50vw) - 150vmax);
+  top: calc(var(--noad-py, 50vh) - 150vmax);
+  width: 300vmax;
+  height: 300vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 0 46%,
+    color-mix(in srgb, var(--c) 45%, transparent) 49%,
+    transparent 50.5%
+  );
+  animation: noad-surge 800ms cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+/* Glitch: a short RGB split and jitter. */
+@keyframes noad-glitch-run {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-5px, 1px);
+  }
+  30% {
+    transform: translate(4px, -1px);
+  }
+  45% {
+    transform: translate(-2px, 0);
+  }
+  60% {
+    transform: translate(2px, 1px);
+  }
+  80% {
+    transform: translate(-1px, 0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes noad-glitch-band {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  10% {
+    opacity: 0.5;
+    transform: translateX(-12px);
+  }
+  35% {
+    opacity: 0.4;
+    transform: translateX(10px) translateY(18vh);
+  }
+  60% {
+    opacity: 0.5;
+    transform: translateX(-6px) translateY(46vh);
+  }
+  80% {
+    opacity: 0.2;
+    transform: translateX(4px) translateY(30vh);
+  }
+}
+:root[data-power-run][data-fx-power='glitch'] .noad-ambient main {
+  animation: noad-glitch-run 450ms steps(1, end);
+}
+:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::before,
+:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::after {
+  left: 0;
+  right: 0;
+  height: 6vh;
+  top: 18vh;
+  background: color-mix(in srgb, var(--noad-magenta) 40%, transparent);
+  animation: noad-glitch-band 450ms steps(1, end);
+}
+:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::after {
+  top: 40vh;
+  height: 3vh;
+  background: color-mix(in srgb, var(--noad-cyan) 40%, transparent);
+  animation-direction: reverse;
+}
+/* Reactor: the power button spins up and its core flashes. */
+@keyframes noad-reactor {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: rotate(180deg) scale(0.86);
+  }
+  80% {
+    transform: rotate(360deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes noad-reactor-glow {
+  0% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+:root[data-power-run][data-fx-power='reactor'] .noad-power-panel [data-testid='power-button'] {
+  animation: noad-reactor 800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+:root[data-power-run][data-fx-power='reactor'] .noad-power-fx::before {
+  left: calc(var(--noad-px, 50vw) - 40vmax);
+  top: calc(var(--noad-py, 50vh) - 40vmax);
+  width: 80vmax;
+  height: 80vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 55%);
+  animation: noad-reactor-glow 800ms ease-out;
+}
+/* Scan: a bright line runs down the page. */
+@keyframes noad-scan-line {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100vh);
+  }
+}
+:root[data-power-run][data-fx-power='scan'] .noad-power-fx::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: var(--c);
+  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--c) 60%, transparent);
+  animation: noad-scan-line 650ms linear;
+}
+:root[data-power-run][data-fx-power='scan'] .noad-ambient main {
+  animation: noad-power-fade 650ms ease-out;
+}
+/* Blackout: off, the light goes out from the edges; on, a flash of the accent. */
+@keyframes noad-blackout {
+  0% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+:root[data-power-run='off'][data-fx-power='blackout'] .noad-power-fx::before {
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 15%, #000 80%);
+  animation: noad-blackout 800ms ease-in;
+}
+:root[data-power-run='on'][data-fx-power='blackout'] .noad-power-fx::before {
+  inset: 0;
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  animation: noad-fx-fade-out 450ms ease-out;
 }
 
 /* Theme change (browsers with view transitions; others change at once) */
@@ -1526,8 +1754,31 @@
 }
 
 /* Background */
-:root[data-fx-ambient='drift'] .noad-ambient.grid-backdrop {
+/* Drift: the grid is a fixed layer that moves (transform); the page does not repaint. */
+.noad-ambient {
+  isolation: isolate;
+}
+:root[data-fx-ambient='drift'][data-grid='on'] .noad-ambient.grid-backdrop {
+  background-image: none;
+}
+:root[data-fx-ambient='drift'][data-grid='on'] .noad-ambient::after {
+  content: '';
+  position: fixed;
+  inset: -28px 0 0 -28px;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  will-change: transform;
   animation: noad-drift 6s linear infinite;
+}
+/* Hidden tab: endless animations wait. */
+:root[data-page-hidden] *,
+:root[data-page-hidden] *::before,
+:root[data-page-hidden] *::after {
+  animation-play-state: paused !important;
 }
 :root[data-fx-ambient='sweep'] .noad-ambient::before {
   content: '';

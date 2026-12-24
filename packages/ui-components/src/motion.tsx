@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   BRAND,
   RELEASE_CODENAME,
@@ -30,34 +30,6 @@ export function motionChoice(key: string): string | undefined {
 
 const DIGITS = '0123456789';
 
-/** Decode effect: digits flicker through random values, then settle left to right. */
-function useDecode(text: string, durationMs = 520): string {
-  const [shown, setShown] = useState(text);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current || reducedMotion() || typeof requestAnimationFrame !== 'function') {
-      first.current = false;
-      setShown(text);
-      return;
-    }
-    let frame = 0;
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / durationMs);
-      const fixed = Math.floor(k * text.length);
-      setShown(
-        [...text]
-          .map((ch, i) => (i < fixed || !DIGITS.includes(ch) ? ch : DIGITS[Math.floor(Math.random() * 10)]))
-          .join(''),
-      );
-      if (k < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [text, durationMs]);
-  return shown;
-}
-
 /** Roll effect: each digit is a column of 0–9 that turns to its new value. */
 function Roll({ text }: { text: string }) {
   return (
@@ -80,42 +52,6 @@ function Roll({ text }: { text: string }) {
 }
 
 /**
- * A number that counts to its new value (ease-out, about 0.6 s). Shows the
- * value at once with reduced motion, on the first render, and in tests
- * without requestAnimationFrame.
- */
-export function useCountUp(value: number, durationMs = 600): number {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    const start = from.current;
-    if (
-      start === value ||
-      durationMs <= 0 ||
-      reducedMotion() ||
-      typeof requestAnimationFrame !== 'function'
-    ) {
-      from.current = value;
-      setShown(value);
-      return;
-    }
-    let frame = 0;
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / durationMs);
-      const eased = 1 - (1 - k) ** 3;
-      const now = Math.round(start + (value - start) * eased);
-      from.current = now;
-      setShown(now);
-      if (k < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [value, durationMs]);
-  return shown;
-}
-
-/**
  * A count that animates to new values. Assistive technology and tests read
  * the final value: the animated digits are hidden from them.
  */
@@ -132,16 +68,47 @@ export function CountUp({
 }) {
   // Dashboard: Appearance → Motion → Numbers (count, roll, decode, static). Elsewhere: count.
   const effect = motionChoice('numbers') ?? 'count';
-  const counted = useCountUp(value, effect === 'count' ? 600 : 0);
-  const text = formatCount(effect === 'count' ? counted : value);
-  const decoded = useDecode(text);
+  const text = formatCount(value);
+  const shown = useRef<HTMLSpanElement>(null);
+  const from = useRef(value);
+  // Count and Decode change the text node directly on each frame: React draws the number once.
+  useLayoutEffect(() => {
+    const start = from.current;
+    from.current = value;
+    const node = shown.current?.firstChild;
+    if (!(node instanceof Text) || (effect !== 'count' && effect !== 'decode')) return;
+    if (start === value || reducedMotion() || typeof requestAnimationFrame !== 'function') return;
+    const duration = effect === 'decode' ? 520 : 600;
+    const frameText = (k: number): string => {
+      if (effect === 'decode') {
+        const fixed = Math.floor(k * text.length);
+        return [...text]
+          .map((ch, i) => (i < fixed || !DIGITS.includes(ch) ? ch : DIGITS[Math.floor(Math.random() * 10)]))
+          .join('');
+      }
+      return formatCount(Math.round(start + (value - start) * (1 - (1 - k) ** 3)));
+    };
+    node.nodeValue = frameText(0);
+    let frame = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / duration);
+      node.nodeValue = k < 1 ? frameText(k) : text;
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      node.nodeValue = text;
+    };
+  }, [value, effect, text]);
   return (
     <span className={cx('relative inline-block tabular-nums', className)} title={title}>
-      <span aria-hidden="true">
-        {effect === 'roll' ? <Roll text={text} /> : effect === 'decode' ? decoded : text}
+      <span aria-hidden="true" ref={shown}>
+        {effect === 'roll' ? <Roll text={text} /> : text}
       </span>
       <span className="sr-only" data-testid={testId}>
-        {formatCount(value)}
+        {text}
       </span>
     </span>
   );

@@ -79,6 +79,23 @@ and not in a cold run.
   - content script, idle page: first load 5.6 ms, then 4.5–6.3 ms, median 4.9–5.5 ms; of which
     4.2 ms median at load (measured with the deferred top-frame checks left out).
 
+- **Dashboard motion** (3.2.0): every animation moves only `transform` or `opacity`, so the
+  browser's compositor draws it without painting the page again:
+  - Drift (background) moved the whole page's grid with `background-position` (a full repaint
+    on every frame). Now the grid is a fixed layer that moves with `transform`.
+  - Sweep (panel hover) is a band on its own layer that runs across once; Glow fades in a
+    ready-drawn glow layer (before: a `drop-shadow` filter, drawn again on every frame).
+  - The sidebar marker moves with `transform` (before: `top` and `height`, a layout per frame).
+  - Counting numbers change their text node directly: React draws the number once, not on
+    every frame.
+  - The effects for turning NoAd on or off use overlay layers with `transform` and `opacity`.
+  - Endless animations stop while the dashboard tab is hidden.
+  - Main thread over 3 s on Overview with the pointer moving over panels (Chromium, headless,
+    two runs each; `Performance.getMetrics`): still + glow 149–187 ms (3.1.1: 142–177 ms);
+    drift + sweep 198–220 ms (3.1.1: 133–164 ms). Headless Chromium does not run CSS
+    animations, so these figures show no regression in script and style work only; frame
+    times and paint were not measured (see Not measured).
+
 ## Gates
 
 | Gate | Where | Limit |
@@ -95,3 +112,5 @@ and not in a cold run.
   report an extension's memory to itself).
 - Chromium Full in a policy-installed Chrome (needs a policy install, done by hand).
 - Battery or CPU over a browsing session.
+- Frame times and paint cost of the dashboard animations: headless Chromium does not run CSS
+  animations, and a headed browser did not start in the test container.

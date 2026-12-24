@@ -7,7 +7,7 @@
  * The backup is untrusted input: it is size-limited by the caller, parsed as
  * JSON only, and every field is type-checked before use.
  */
-import { CATALOG, type CatalogEntry, catalogEntry } from '@noad/catalog';
+import { CATALOG, type CatalogEntry, catalogEntry, isNoAdList } from '@noad/catalog';
 import {
   type BackupImportItem,
   type BackupImportPlan,
@@ -217,9 +217,14 @@ class PlanBuilder {
     let rank = 0;
     for (const e of CATALOG) if (this.catalog.has(e.id)) rank = Math.max(rank, MODE_RANK[e.minMode]);
     const mode = MODE_BY_RANK[Math.min(rank, 2)]!;
-    // Threat lists stay on: an import never lowers protection against malware and phishing.
+    // Threat lists and NoAd's own lists stay on: an import never lowers protection
+    // against malware and phishing, and other blockers do not have NoAd's lists.
     const turnOff = CATALOG.filter(
-      (e) => MODE_RANK[e.minMode] <= rank && !this.catalog.has(e.id) && e.category !== 'security',
+      (e) =>
+        MODE_RANK[e.minMode] <= rank &&
+        !this.catalog.has(e.id) &&
+        e.category !== 'security' &&
+        !isNoAdList(e.id),
     ).map((e) => e.id);
     return {
       format,

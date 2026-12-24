@@ -1,0 +1,12 @@
+! Title: NoAd – ad domains
+! Description: Ad domains the big lists miss. Blocked on every site, also as pop-ups.
+! Homepage: https://github.com/0xViKi/noad
+! License: GPL-3.0-or-later
+! Expires: 1 day
+! Version: 2026.12.24.1
+! Format: one entry = a "! why" line, then its rules. Newest first.
+
+! clickadu.tech · Clickadu ad network: video banners, tracking pixels, pop-ups.
+! Seen 2026-12. The big lists block clickadu.com, .io and .net only.
+||clickadu.tech^
+||clickadu.tech^$popup

@@ -37,6 +37,7 @@ import type {
   BackupImportPlan,
   BackupImportResult,
   ListIntelligence,
+  NoAdListsView,
   ListUpdateSummary,
   ListsOverview,
   RuleBudget,
@@ -322,6 +323,7 @@ export const RPC_METHODS = {
   'lists.removeCustom': { params: ListIdParams, allowedFrom: ['extension-page'] },
   'lists.budget': { params: NoParams, allowedFrom: ['extension-page'] },
   'lists.intelligence': { params: NoParams, allowedFrom: ['extension-page'] },
+  'lists.noad': { params: NoParams, allowedFrom: ['extension-page'] },
   'backup.preview': {
     params: v.strictObject({ text: v.pipe(v.string(), v.maxLength(MAX_IMPORT_CHARS)) }),
     allowedFrom: ['extension-page'],
@@ -527,6 +529,7 @@ export interface RpcResults {
   /** Null where enforcement does not use DNR deltas (Firefox). */
   'lists.budget': RuleBudget | null;
   'lists.intelligence': ListIntelligence;
+  'lists.noad': NoAdListsView;
   'picker.start': { started: true };
   'picker.save': { filter: string; kind: 'cosmetic' | 'network' };
   'picker.undo': { removed: boolean };

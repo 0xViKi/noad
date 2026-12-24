@@ -175,27 +175,36 @@ Extension Shortcuts in Firefox. The Power panel shows the key you set.
 
 ### Change how NoAd looks
 
-Dashboard → **Appearance** has four groups:
+Dashboard → **Appearance** has five groups that fold. A closed group shows its current values on
+one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
+in this browser; Colour is open the first time.
 
-- **Theme and colour**: theme (System, Light, Dark, High contrast), accent colour (volt, cyan,
-  magenta, lime, amber, violet), heading font (Space Grotesk, Orbitron, Chakra Petch, Oxanium,
-  Audiowide; body text stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets,
-  Neon glow, Circuit), background grid, number style (1,284 or 1.3K) and motion (Full, Reduced,
-  Off). If your system asks for reduced motion, Full acts as Reduced.
+- **Colour**: theme (System, Light, Dark, High contrast), accent colour (volt, cyan, magenta,
+  lime, amber, violet) and the toolbar icon: what the badge shows, in your colours.
+- **Style**: heading font (Space Grotesk, Orbitron, Chakra Petch, Oxanium, Audiowide; body text
+  stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets, Neon glow,
+  Circuit), background grid, number style (1,284 or 1.3K) and density.
+- **Popup**: style (Cards, Tiles, Chips), mode picker, width, text size and the tab it opens on.
+- **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Keycap,
+  Slide bolt, Rotary dial).
+- **Motion**: the level (Full, Reduced, Off) and one choice for each of twelve animations, in four
+  small groups: Page, Data, Pointer and Big changes. If your system asks for reduced motion, Full
+  acts as Reduced. The theme change animation needs a Chromium browser; Firefox changes the theme
+  at once.
+  - **Turning on or off** plays over the whole dashboard, from the power button: Fade, CRT,
+    Surge (a ring of light), Glitch, Reactor (the button spins up), Scan (a line runs down) and
+    Blackout, or Instant. While NoAd is off on all sites, the dashboard's panels stay dimmed;
+    the Power panel does not.
   - **No animations?** The browser follows the system's reduce-motion option. Turn animations on:
     - Windows 11: Settings → Accessibility → Visual effects → **Animation effects** on.
     - Windows 10: Settings → Ease of Access → Display → **Show animations in Windows** on.
     - macOS: System Settings → Accessibility → Display → **Reduce motion** off.
     - Linux (GNOME): Settings → Accessibility → **Reduce animation** off.
     Then restart the browser.
-- **Popup**: style (Cards, Tiles, Chips), mode picker, width, text size and the tab it opens on.
-- **Dashboard**: the section it opens on, density, the power button (Hex ring, Reactor core, Keycap,
-  Slide bolt, Rotary dial) and one choice for each of twelve animations. The theme change animation
-  needs a Chromium browser; Firefox changes the theme at once.
-- **Toolbar icon**: what the badge shows, in your colours.
 
-The popup preview on the right follows your choices (on wide windows). **Reset to defaults** sets
-every display setting back (magenta, Neon glow, Dark); **Undo** brings your settings back.
+On wide windows a preview is on the right: the popup while the Popup group is open, else a
+dashboard panel. **Reset to defaults** sets every display setting back (Lime, Neon glow, Dark);
+**Undo** brings your settings back.
 
 ## 5. Common tasks
 
@@ -312,6 +321,19 @@ is in [FILTER_SYNTAX.md](FILTER_SYNTAX.md).
 Dashboard → **Filter lists** → add by address (https) or from a file. NoAd checks each download and
 keeps earlier versions; **Roll back** returns to the previous one. A list on a host NoAd has no
 access to asks for that access first.
+
+### NoAd lists (domains the big lists miss)
+
+Dashboard → **Filter lists** starts with the **NoAd lists** group: NoAd – ad domains, trackers,
+malware and scams, and crypto miners. NoAd keeps them on GitHub (`filters/` in its repository),
+checks them every 24 hours, and ships a copy, so they work at once. They are on in every mode; you
+can turn each one off. Open a list's line ("1 domain · blocks …") to see each domain, why it is
+listed and when it was seen. **Update NoAd lists** checks them now; **Source on GitHub** opens the
+files.
+
+An ad that NoAd does not block on your own computer: add its domain in Dashboard → **Blocked
+domains** (this browser only). To add it for every NoAd user, add it to the NoAd lists on GitHub
+(`filters/README.md` says how; the CLI has `noad extras add`).
 
 ### Move from uBlock Origin or AdGuard
 

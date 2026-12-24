@@ -1,0 +1,9 @@
+! Title: NoAd – trackers
+! Description: Tracking and analytics domains the big lists miss.
+! Homepage: https://github.com/0xViKi/noad
+! License: GPL-3.0-or-later
+! Expires: 1 day
+! Version: 2026.12.24.1
+! Format: one entry = a "! why" line, then its rules. Newest first.
+
+! (empty: add entries here)

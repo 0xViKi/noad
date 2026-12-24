@@ -1,5 +1,41 @@
 [
   {
+    "id": "noad-ads",
+    "url": "https://raw.githubusercontent.com/0xViKi/noad/main/filters/noad-ads.txt",
+    "includes": [],
+    "sha256": "e6b6b8447fdaca82c8674f9b343b2d6362043efc44ec023284e0a85873f107c1",
+    "bytes": 486,
+    "lines": 12,
+    "fetchedAt": "2026-12-24T14:55:23.024Z"
+  },
+  {
+    "id": "noad-privacy",
+    "url": "https://raw.githubusercontent.com/0xViKi/noad/main/filters/noad-privacy.txt",
+    "includes": [],
+    "sha256": "aa44c1c95133f913b9c995b65a180fb4654ca1b1c882b38c0feaa38e2dfad94c",
+    "bytes": 302,
+    "lines": 9,
+    "fetchedAt": "2026-12-24T14:55:23.029Z"
+  },
+  {
+    "id": "noad-malware",
+    "url": "https://raw.githubusercontent.com/0xViKi/noad/main/filters/noad-malware.txt",
+    "includes": [],
+    "sha256": "e863796c9ad789f1c44c582b2921e4c947524ae3c33051de49596be521a60613",
+    "bytes": 337,
+    "lines": 9,
+    "fetchedAt": "2026-12-24T14:55:23.030Z"
+  },
+  {
+    "id": "noad-miners",
+    "url": "https://raw.githubusercontent.com/0xViKi/noad/main/filters/noad-miners.txt",
+    "includes": [],
+    "sha256": "7321cb24d876ff85b8e9cb421b76e477ca551533ed3f8d1d3ea71b221ad27cf8",
+    "bytes": 300,
+    "lines": 9,
+    "fetchedAt": "2026-12-24T14:55:23.030Z"
+  },
+  {
     "id": "ubo-unbreak",
     "url": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt",
     "includes": [],

@@ -34,7 +34,11 @@ if (typeof window !== 'undefined')
     { capture: true, passive: true },
   );
 
-type ViewTransitionDoc = Document & { startViewTransition?: (update: () => void) => unknown };
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (
+    update: () => void,
+  ) => { skipTransition?: () => void; ready?: Promise<unknown>; finished?: Promise<unknown> } | undefined;
+};
 
 /**
  * Applies the stored display settings: theme, accent, font, shape, motion,
@@ -74,7 +78,12 @@ export function setAppearance(ui: UiSettings): void {
   ) {
     root.style.setProperty('--noad-vt-x', `${pointer.x}${pointer.unit}`);
     root.style.setProperty('--noad-vt-y', `${pointer.y}${pointer.unit}`);
-    doc.startViewTransition(apply);
+    // A view transition covers the page until it ends; never let one stall (a hidden
+    // or throttled tab) and hold the clicks: it ends after 800 ms at the latest.
+    const run = doc.startViewTransition(apply);
+    run?.ready?.catch(() => undefined); // a skipped transition rejects these: not an error
+    run?.finished?.catch(() => undefined);
+    setTimeout(() => run?.skipTransition?.(), 800);
   } else apply();
 }
 
@@ -89,6 +98,13 @@ export function markReady(): void {
 /** Applies the stored theme before first render, then mounts the page. */
 export async function mount(node: ReactNode, kind: 'dashboard' | 'popup' | 'other' = 'other'): Promise<void> {
   page = kind;
+  // A hidden tab: endless animations wait (theme.css, data-page-hidden).
+  const hidden = () => {
+    if (document.hidden) document.documentElement.dataset['pageHidden'] = '';
+    else delete document.documentElement.dataset['pageHidden'];
+  };
+  hidden();
+  document.addEventListener('visibilitychange', hidden);
   setTheme('dark'); // the default, until the stored preference arrives
   try {
     const { config } = await rpc.call('config.get');

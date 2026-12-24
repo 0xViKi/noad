@@ -5,9 +5,11 @@ import type {
   ListUpdateOutcome,
   ListUpdateSummary,
   ListsOverview,
+  NoAdListsView,
   ProtectionState,
   RuleBudget,
 } from '@noad/shared-types';
+import { NOAD_LIST_IDS, isNoAdList } from '@noad/catalog';
 import { Button, Panel, StatusDot, formatCount } from '@noad/ui-components';
 import { RecommendationsPanel } from './recommendations.tsx';
 import { api, rpc } from './shared/rpc.ts';
@@ -324,6 +326,104 @@ function ListRowView({
 }
 
 /** Subscribing by address: the page asks for the host first (only a page may show that prompt). */
+/**
+ * NoAd's own lists: kept in NoAd's repository (filters/), checked every 24
+ * hours. Read-only here; each list's domains open in a table.
+ */
+function NoAdListsPanel({
+  rows,
+  mode,
+  busy,
+  act,
+}: {
+  rows: readonly ListRow[];
+  mode: string;
+  busy: boolean;
+  act: (run: () => Promise<ListsOverview | ListUpdateSummary>) => void;
+}) {
+  const [view, setView] = useState<NoAdListsView | null>(null);
+  // Read again when a list's version changes (after an update or a rollback).
+  const versions = rows.map((r) => r.active?.sha256 ?? '').join(',');
+  useEffect(() => {
+    rpc.call('lists.noad').then(setView, () => setView(null));
+  }, [versions]);
+  const total = view?.lists.reduce((n, l) => n + l.entries.length, 0) ?? 0;
+  return (
+    <Panel title={`NoAd lists · ${formatCount(total)} ${total === 1 ? 'domain' : 'domains'}`} accent="volt">
+      <div className="flex flex-col gap-3" data-testid="noad-lists">
+        <p className="text-muted text-xs">
+          Domains the big lists miss, kept by NoAd on GitHub. NoAd checks them every 24 hours. They are on in
+          every mode; you can turn each one off.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            className="px-3 py-1 text-xs"
+            disabled={busy}
+            data-testid="noad-lists-update"
+            onClick={() => act(() => rpc.call('lists.update', { ids: [...NOAD_LIST_IDS] }))}
+          >
+            Update NoAd lists
+          </Button>
+          {view && (
+            <a
+              className="border-line text-cyan hover:text-text border px-3 py-1 text-xs"
+              href={view.source}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="noad-lists-source"
+            >
+              Source on GitHub
+            </a>
+          )}
+        </div>
+        <ul>
+          {rows.map((r) => {
+            const l = view?.lists.find((x) => x.id === r.id);
+            return (
+              <li key={r.id} className="border-line border-t first:border-t-0">
+                <ul>
+                  <ListRowView row={r} mode={mode} busy={busy} act={act} />
+                </ul>
+                {l && (
+                  <details className="mb-3 ml-12" data-testid={`noad-entries-${r.id}`}>
+                    <summary className="text-muted hover:text-text cursor-pointer text-xs">
+                      {l.entries.length} {l.entries.length === 1 ? 'domain' : 'domains'} · blocks {l.blocks}
+                      {l.version && ` · version ${l.version}`}
+                    </summary>
+                    {l.entries.length === 0 ? (
+                      <p className="text-muted mt-2 text-xs">No domains yet.</p>
+                    ) : (
+                      <table className="mt-2 w-full text-left text-xs">
+                        <thead className="text-muted">
+                          <tr>
+                            <th className="py-1 pr-3 font-normal">Domain</th>
+                            <th className="py-1 pr-3 font-normal">Why</th>
+                            <th className="py-1 font-normal">Seen</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {l.entries.map((e) => (
+                            <tr key={e.domain} className="border-line border-t align-top">
+                              <td className="text-text py-1 pr-3 font-mono">{e.domain}</td>
+                              <td className="text-muted py-1 pr-3">{e.why}</td>
+                              <td className="text-muted py-1 whitespace-nowrap">{e.seen ?? '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </details>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+
 function AddCustomList({
   act,
   busy,
@@ -580,10 +680,13 @@ export function ListsPage() {
     (query === '' || `${r.title} ${r.id} ${r.url ?? ''}`.toLowerCase().includes(query.toLowerCase()));
   const groups: { key: string; label: string; rows: ListRow[] }[] = [];
   for (const [key, label] of Object.entries(CATEGORY_LABEL)) {
-    const inGroup = rows.filter((r) => r.kind === 'catalog' && r.category === key && match(r));
+    const inGroup = rows.filter(
+      (r) => r.kind === 'catalog' && !isNoAdList(r.id) && r.category === key && match(r),
+    );
     if (inGroup.length > 0) groups.push({ key, label, rows: inGroup });
   }
   const custom = rows.filter((r) => r.kind === 'custom' && match(r));
+  const noad = rows.filter((r) => isNoAdList(r.id) && match(r));
   const mode = protection?.settings.mode ?? 'medium';
   const lastCheck = rows.reduce<number | null>(
     (m, r) => (r.lastCheckAt !== null && (m === null || r.lastCheckAt > m) ? r.lastCheckAt : m),
@@ -646,6 +749,7 @@ export function ListsPage() {
         </div>
       </Panel>
       {budget && <BudgetPanel budget={budget} />}
+      {noad.length > 0 && <NoAdListsPanel rows={noad} mode={mode} busy={busy} act={act} />}
       <div className="flex flex-wrap gap-2">
         <input
           className="bg-surface2 text-text border-line min-w-48 flex-1 border px-2 py-1.5 text-sm"

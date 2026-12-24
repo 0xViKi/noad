@@ -224,4 +224,45 @@ describe('noad CLI', () => {
     expect(r.checks.some((c) => c.area === 'dnr')).toBe(true);
     expect(code).toBe(r.checks.some((c) => c.status === 'problem') ? 1 : 0);
   }, 60_000);
+
+  it('extras: adds a domain to a NoAd list and its bundled copy, lists and checks the lists', async () => {
+    const io = memIo();
+    const filters = `${LISTS}/../../../filters`;
+    expect(await run(['extras', 'check'], io)).toBe(0);
+    expect(io.stdout).toContain('NoAd lists: no problems.');
+
+    expect(
+      await run(['extras', 'add', 'Pop.Example', '--kind', 'ads', '--why', 'Pop-under network.'], io),
+    ).toBe(0);
+    expect(io.stdout).toContain('Added pop.example to noad-ads.txt');
+    const written = io.files.get(`${filters}/noad-ads.txt`)!;
+    expect(written).toContain(
+      '! pop.example · Pop-under network. Seen 2026-12-17.\n||pop.example^\n||pop.example^$popup',
+    );
+    expect(written).toContain('! Version: 2026.12.17.1');
+    expect(written.indexOf('pop.example')).toBeLessThan(written.indexOf('clickadu.tech'));
+    expect(io.files.get(`${LISTS}/noad-ads.txt`)).toBe(written);
+    const lock = JSON.parse(io.files.get(`${LISTS}/lists.lock.json`)!) as { id: string; fetchedAt: string }[];
+    expect(lock.find((l) => l.id === 'noad-ads')?.fetchedAt).toBe('2026-12-17T00:00:00.000Z');
+    expect(await run(['extras', 'check'], io)).toBe(0);
+
+    const listed = memIo();
+    expect(await run(['extras', 'list', '--kind', 'ads', '--json'], listed)).toBe(0);
+    const out = JSON.parse(listed.stdout) as { entries: { domain: string }[] }[];
+    expect(out[0]!.entries.map((e) => e.domain)).toEqual(['clickadu.tech']);
+
+    // Usage errors: a listed domain, no kind, no reason, a bad kind.
+    expect(await run(['extras', 'add', 'pop.example', '--kind', 'ads', '--why', 'x'], io)).toBe(2);
+    expect(io.stderr).toContain('already in noad-ads.txt');
+    expect(await run(['extras', 'add', 'a.example', '--why', 'x'], io)).toBe(2);
+    expect(await run(['extras', 'add', 'a.example', '--kind', 'ads'], io)).toBe(2);
+    expect(await run(['extras', 'add', 'a.example', '--kind', 'popups', '--why', 'x'], io)).toBe(2);
+
+    // A list that differs from its bundled copy fails the check.
+    const drift = memIo({
+      [`${filters}/noad-miners.txt`]: `${readFileSync(`${repo}filters/noad-miners.txt`, 'utf8')}\n! extra\n`,
+    });
+    expect(await run(['extras', 'check', '--kind', 'miners'], drift)).toBe(1);
+    expect(drift.stdout).toContain('the bundled copy differs');
+  });
 });

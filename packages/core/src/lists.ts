@@ -11,6 +11,11 @@ import {
   generatedList,
   isCatalogList,
   catalogEntry,
+  isNoAdList,
+  NOAD_FILTERS_PAGE,
+  NOAD_LISTS,
+  NOAD_LIST_KINDS,
+  parseNoAdList,
   MY_DOMAIN_LISTS,
   myDomainRules,
 } from '@noad/catalog';
@@ -35,6 +40,7 @@ import type {
   Config,
   CustomList,
   ListIntelligence,
+  NoAdListsView,
   ListRow,
   ListUpdateSummary,
   ListsOverview,
@@ -133,7 +139,7 @@ export class ListService {
   /** The source record for any list id (catalogue or custom). */
   source(id: string, config?: Config): ListSource | null {
     const entry = catalogEntry(id);
-    if (entry) return { id, url: entry.url, bundled: true };
+    if (entry) return { id, url: entry.url, bundled: true, ...(isNoAdList(id) ? { mayBeEmpty: true } : {}) };
     const custom = config?.lists.custom.find((c) => c.id === id);
     if (custom) return { id, url: custom.url, bundled: false };
     if (id.startsWith('custom-')) return { id, url: null, bundled: false };
@@ -778,6 +784,36 @@ export class ListService {
    * Parsing every list takes a second or two, so results are cached per set
    * of list versions (and per day, for staleness).
    */
+  /** NoAd's own lists: the entries of the version in use (read-only; they are edited on GitHub). */
+  async noadLists(): Promise<NoAdListsView> {
+    const lists: NoAdListsView['lists'] = [];
+    for (const kind of NOAD_LIST_KINDS) {
+      const info = NOAD_LISTS[kind];
+      let text: string | null = null;
+      try {
+        text = await this.#d.manager.activeText({ id: info.id, url: null, bundled: true });
+      } catch {
+        // no text in this build: the table says so
+      }
+      const parsed = text === null ? null : parseNoAdList(text);
+      lists.push({
+        id: info.id,
+        title: info.title,
+        blocks: info.blocks,
+        version: parsed?.header.version ?? null,
+        entries: (parsed?.entries ?? [])
+          .filter((e) => e.domain !== '')
+          .map((e) => ({
+            domain: e.domain,
+            // An entry's why line starts with its domain ("clickadu.tech · …"): the table has a column for it.
+            why: e.why.startsWith(`${e.domain} · `) ? e.why.slice(e.domain.length + 3) : e.why,
+            seen: e.seen,
+          })),
+      });
+    }
+    return { source: NOAD_FILTERS_PAGE, lists };
+  }
+
   intelligence(): Promise<ListIntelligence> {
     this.#intelRunning ??= this.#intelligence().finally(() => (this.#intelRunning = null));
     return this.#intelRunning;

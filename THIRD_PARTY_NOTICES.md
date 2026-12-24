@@ -28,6 +28,8 @@ Bundled as data snapshots in `lists/` (Firefox and Chromium Full) and compiled i
 | Scam Blocklist by DurableNapkin | durablenapkin and contributors | MIT | https://github.com/durablenapkin/scamblocklist/blob/master/LICENSE | https://github.com/durablenapkin/scamblocklist |
 | NoCoin (cryptomining scripts) | Hosh Sadiq and contributors | MIT | https://github.com/hoshsadiq/adblock-nocoin-list/blob/master/LICENSE | https://github.com/hoshsadiq/adblock-nocoin-list |
 
+NoAd's own lists are not third-party: NoAd – ad domains, NoAd – trackers, NoAd – malware and scams and NoAd – crypto miners (`filters/` in NoAd's repository), GPL-3.0-or-later as NoAd (https://github.com/0xViKi/noad/blob/main/LICENSE). They are listed here because they ship and update the same way as the lists above.
+
 The StevenBlack list states no licence in its header; its repository licence (MIT, checked 2026-12-16) applies. It merges hosts from other projects, which the repository credits in its readme.
 
 The malware-filter lists (URLhaus, phishing) are dedicated to the public domain (CC0-1.0); the scripts that build them are MIT. NoAd bundles their domain-level editions. The full licence texts of the MIT and CC0 lists are in `licenses/list-<id>.txt` (from `apps/extension/lists/licenses/`).

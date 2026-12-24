@@ -17,7 +17,7 @@ import { build, type InlineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { TARGETS, buildManifest, type Target } from '../apps/extension/manifest.ts';
-import { CATALOG, trustsScriptlets } from '../packages/catalog/src/index.ts';
+import { CATALOG, isNoAdList, trustsScriptlets } from '../packages/catalog/src/index.ts';
 import { WAR_DIR } from '../packages/scriptlets/src/catalog.ts';
 import { generate as generateScriptlets } from '../packages/scriptlets/src/generate.ts';
 import { compileListCosmetics } from '../packages/cosmetic-engine/src/index.ts';
@@ -292,10 +292,12 @@ for (const target of targets) {
     const total = reports.reduce((n, r) => n + r.rules, 0);
     console.log(`  ${reports.length} rulesets, ${total} DNR rules`);
   }
-  if (target !== 'chromium') {
-    await mkdir(`${outDir}/lists`, { recursive: true });
-    for (const e of CATALOG) await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
-  }
+  // List text: every list for the engine builds; NoAd's own lists (under 1 KB each) also for
+  // Chromium Standard, so Dashboard → Filter lists can show their domains.
+  await mkdir(`${outDir}/lists`, { recursive: true });
+  for (const e of CATALOG)
+    if (target !== 'chromium' || isNoAdList(e.id))
+      await copyFile(`${LISTS_DIR}/${e.id}.txt`, `${outDir}/lists/${e.id}.txt`);
   await copyFile(`${LISTS_DIR}/lists.lock.json`, `${outDir}/lists.lock.json`);
   // Cosmetic bundles for the bundled list versions (every target: Chromium
   // Standard ships no list text, and the others skip parsing at startup).
