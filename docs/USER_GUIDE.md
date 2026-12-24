@@ -77,7 +77,7 @@ browser lets NoAd do.
     - **Forget**: deletes the site's cookies, storage and cache, after a confirmation. The first
       time, the browser asks for the "browsing data" permission.
   - **Stats strip** (Cards and Chips styles): today, 7 days, all time and the week's bars.
-    Click it to open the Stats tab.
+    Click it to open Dashboard → Statistics.
   - **Site settings** and **Site broken?** (use the next lower mode on this site, pause NoAd on it
     for 1 hour, or find the request in the Logger). How they show depends on the **popup style**
     (below):
@@ -90,11 +90,12 @@ browser lets NoAd do.
   It changes only how the popup looks.
   - **Cards** (default): one card per topic.
   - **Tiles**: everything visible at a glance. On the Hide tab the **Hiding** tile is the on/off
-    switch for the site, and the annoyance kinds are tiles; Stats shows counts by kind as tiles;
+    switch for the site, and the annoyance kinds are tiles;
     Security shows each check as a tile (point at it for the detail).
   - **Chips**: the most compact. Annoyance kinds and security checks are chips.
-- **Popup size**: the width stays 380 px; the height follows the open tab, up to 600 px (the
-  browsers' limit). A taller tab scrolls. The change is animated (200 ms), or instant if your system
+- **Popup size**: the width stays 380 px (or 460 px); the height follows the open tab, up to
+  520 px (478 px with small text, 572 px with large text; the browsers' limit is 600 px). A taller
+  tab scrolls between the tabs and the footer. The change is animated (200 ms), or instant if your system
   asks for reduced motion. The popup opens at its size without an animation.
 - **Hide** tab:
   - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
@@ -107,7 +108,9 @@ browser lets NoAd do.
   - **Zapped in this tab**: **Keep** saves one to My filters (choose this site, the whole domain or
     all sites); **Show** brings it back; **Undo last**, **Show all**.
   - **Saved for this site**: hiding filters in My filters that name the site, with **Delete**.
-- **Stats** tab:
+- **Page** tab (until 3.1.1 "Stats"; the page's count shows on the tab):
+  - **Blocked here** and **Other sites on this page**: how many of the other sites the page loaded
+    from NoAd blocked.
   - **Blocked** domains on this page, most blocked first. **Allow** lets a domain load on this site
     (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
   - **Loaded from others**: the other sites this page loaded from. **Block** blocks one on this
@@ -115,7 +118,8 @@ browser lets NoAd do.
   - **Live**: the latest 5 blocks, newest first, with the list that blocked each and its age. Kept
     in memory only. Chromium reports the blocked address only to an extension loaded unpacked;
     a packed install shows the kind (Ads, Trackers…) in place of the domain.
-  - Today, total, the last 7 days and the top domain.
+  - **All statistics in the dashboard** opens Dashboard → Statistics (today, 7 days, all time, the
+    top domains and lists).
 - **Security** tab (its grade shows on the tab): a card with the site's letter grade, its score
   and up to three items that took points off; **Why** lists every score item (✓ or !) and what was
   not measured; then any warnings.

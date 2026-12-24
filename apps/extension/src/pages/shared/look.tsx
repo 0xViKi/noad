@@ -252,7 +252,7 @@ export function LookChoices({
         <div className="flex flex-col gap-0.5">
           <span className="text-text text-sm">Popup style</span>
           <span className="text-muted text-xs">
-            One style for every popup tab: Site, Hide, Stats and Security.
+            One style for every popup tab: Site, Hide, Page and Security.
           </span>
         </div>
         <ChoiceCards

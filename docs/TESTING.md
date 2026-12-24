@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-24, release 3.1.0)
+## Current results (2026-12-24, release 3.1.1)
+
+- Unit: 912 tests in 89 files, all passing (`pnpm check`).
+- Chromium (Playwright): 93 tests, all passing (13.9 min). New: the popup page has no minimum height in the dark theme and its main area stays under the 520 px cap (and under 600 px with large text). Changed: the height test checks the fit on each tab up to 520 px; the popup test checks the Page tab label count, the Page summary, and that the stats strip opens Dashboard → Statistics; the Appearance text says 520 px.
+- Firefox: 25 tests, all passing.
+- Checked in screenshots: the Page and Security tabs in Cards, Tiles and Chips at 380 px.
+- Not checked: the popup window resize in Vivaldi and Firefox by eye.
+
+## Results for release 3.1.0 (2026-12-24)
 
 - Unit, integration, security, regression and performance: 912 tests in 89 files, all passing (`pnpm check`). New for 3.1.0: Reader overlay accent variables, text size presets and stepper, the T, S and F keys, Contents beside the text in a wide window, minutes per section; the toolbar icon per accent (and an icon set for every accent) and skipping tab id −1; the Lime default. Known flaky: `apps/cli/src/cli.test.ts` "test-url explains the decision…" failed in 2 of 5 full `pnpm check` runs on a loaded machine and passes alone; it probably hits the 5 s test timeout. Not yet fixed.
 - Chromium (Playwright): 92 tests, all passing. Changed: the tracker graph test also zooms with the button, the + key and the wheel, and resets; the dashboard test checks the menu groups and that the selected item's fade is not the old fixed yellow; the Appearance test expects Lime.

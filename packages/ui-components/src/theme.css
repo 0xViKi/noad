@@ -641,6 +641,8 @@
  * line; tinted tabs and tiles. The light theme keeps its flat look.
  */
 [data-theme='dark'] body {
+  /* Not in the popup: there 100vh is the popup window's own height, so the
+     window could grow but never shrink again (3.1.1 fix). */
   min-height: 100vh;
   background:
     radial-gradient(
@@ -1604,4 +1606,9 @@
 .noad-graph:focus-visible {
   outline: 2px solid var(--noad-accent);
   outline-offset: 2px;
+}
+
+/* The popup window takes the page's height: nothing may hold it at its tallest. */
+[data-theme] body.noad-popup-body {
+  min-height: 0;
 }

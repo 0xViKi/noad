@@ -6,6 +6,29 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-24 · CHAMELEON
+
+Popup fixes.
+
+### Fixed
+
+- The popup stayed at full height after a long tab (Stats, Security). The dark theme gave the
+  popup page `min-height: 100vh`, and in a popup 100vh is the window's own height, so the window
+  could grow but not shrink. The popup page now has no minimum height; the dashboard keeps it.
+
+### Changed
+
+- The popup is 520 px tall at most (medium text; 478 px with small text, 572 px with large text).
+  A longer tab scrolls between the tabs and the footer.
+- The Stats tab is now the **Page** tab and shows only this page: blocked here, other sites on
+  this page (blocked of loaded), the Blocked and Loaded from others lists with Allow and Block,
+  the last 5 blocks, and a link to Dashboard → Statistics. Its label shows the page's count
+  (`Page 14`). Today, 7 days, all time, by kind, the most blocked domain and the top lists are in
+  the Site tab's strip and in Dashboard → Statistics. A saved start tab "Stats" opens Page.
+- A click on the Site tab's stats strip opens Dashboard → Statistics.
+- The Security tab is more compact: a smaller grade card and smaller Why tiles. Its content is
+  the same.
+
 ## [3.1.0] - 2026-12-24 · CHAMELEON
 
 A new Reader view layout, a tracker graph you can move and zoom, a grouped dashboard menu, and

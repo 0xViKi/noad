@@ -89,7 +89,7 @@ test.describe('Dashboard', () => {
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
     await theme.getByRole('radio', { name: 'Dark' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(ui.getByTestId('appearance-size')).toContainText('up to 600 px');
+    await expect(ui.getByTestId('appearance-size')).toContainText('up to 520 px');
     // Appearance: the mode picker style and the popup style, with a live preview.
     const look = ui.getByTestId('appearance-look');
     await look
