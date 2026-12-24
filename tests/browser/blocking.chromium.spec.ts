@@ -161,6 +161,23 @@ test.describe('Chromium Standard: blocking with bundled lists', () => {
     await expect(ui.getByTestId('stats-lists')).toContainText('EasyPrivacy');
     await expect(ui.getByTestId('stats-top-trackers')).toContainText('stats.test');
     await expect(ui.getByTestId('tracker-graph')).toBeVisible();
+    // Move, zoom and reset: buttons, keys and the wheel change the view, not the data.
+    const zoom = ui.getByTestId('graph-zoom');
+    await expect(zoom).toHaveText('100%');
+    await ui.getByTestId('graph-zoom-in').click();
+    await expect(zoom).not.toHaveText('100%');
+    await ui.getByTestId('graph-reset').click();
+    await expect(zoom).toHaveText('100%');
+    await ui.getByTestId('tracker-graph-frame').focus();
+    await ui.keyboard.press('+');
+    await expect(zoom).not.toHaveText('100%');
+    await ui.keyboard.press('0');
+    await expect(zoom).toHaveText('100%');
+    const frame = (await ui.getByTestId('tracker-graph-frame').boundingBox())!;
+    await ui.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+    await ui.mouse.wheel(0, -300);
+    await expect(zoom).not.toHaveText('100%');
+    await ui.getByTestId('graph-reset').click();
     await ui.getByRole('button', { name: /^news\.test, site/ }).focus();
     await expect(ui.getByTestId('graph-readout')).toContainText('news.test · site');
     await ui.getByRole('button', { name: 'Show table' }).last().click();

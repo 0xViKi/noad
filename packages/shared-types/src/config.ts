@@ -689,7 +689,7 @@ export function defaultMotionFx(): MotionFx {
 /** Display settings version 16 adds, at their defaults (also the 15 → 16 migration). */
 export function defaultUiV16Additions(): Omit<UiSettings, 'theme' | 'mode' | 'modePicker' | 'siteLayout'> {
   return {
-    accent: 'magenta',
+    accent: 'lime',
     font: 'grotesk',
     shape: 'neon',
     powerStyle: 'hex',

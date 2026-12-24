@@ -1,5 +1,6 @@
 import {
   type ComponentType,
+  Fragment,
   Suspense,
   lazy,
   useCallback,
@@ -492,96 +493,147 @@ function Overview({
   );
 }
 
+/** A menu group label: small capitals with a thin line to the edge. */
+function NavGroup({ label }: { label: string }) {
+  return (
+    <li className="noad-nav-group" data-testid="nav-group">
+      {label}
+    </li>
+  );
+}
+
 /** Each section is its own chunk, loaded when first opened. */
 const section = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
 
+/**
+ * The sections in menu order: the most-used first (no label), then the
+ * Protection, Customize, Tools and Help groups. The command palette uses
+ * the same order.
+ */
 const SECTIONS = [
-  { id: 'overview', label: 'Overview', advanced: false, Page: null },
+  { id: 'overview', group: 'top', label: 'Overview', advanced: false, Page: null },
   {
     id: 'statistics',
+    group: 'top',
     label: 'Statistics',
     advanced: false,
     Page: section(() => import('./statistics.tsx'), 'StatisticsPage'),
   },
   {
-    id: 'privacy',
-    label: 'Privacy',
+    id: 'sites',
+    group: 'top',
+    label: 'Sites',
     advanced: false,
-    Page: section(() => import('./privacy.tsx'), 'PrivacyPage'),
+    Page: section(() => import('./sites.tsx'), 'SitesPage'),
   },
   {
-    id: 'logger',
-    label: 'Logger',
-    advanced: true,
-    Page: section(() => import('./logger.tsx'), 'LoggerPage'),
+    id: 'activity',
+    group: 'top',
+    label: 'Activity',
+    advanced: false,
+    Page: section(() => import('./activity.tsx'), 'ActivityPage'),
   },
   {
     id: 'lists',
+    group: 'Protection',
     label: 'Filter lists',
     advanced: false,
     Page: section(() => import('./lists.tsx'), 'ListsPage'),
   },
   {
     id: 'domains',
+    group: 'Protection',
     label: 'Blocked domains',
     advanced: false,
     Page: section(() => import('./domains.tsx'), 'DomainsPage'),
   },
   {
     id: 'hiding',
+    group: 'Protection',
     label: 'Hiding',
     advanced: false,
     Page: section(() => import('./hiding.tsx'), 'HidingPage'),
   },
-  { id: 'rules', label: 'Rules', advanced: true, Page: section(() => import('./rules.tsx'), 'RulesPage') },
-  { id: 'sites', label: 'Sites', advanced: false, Page: section(() => import('./sites.tsx'), 'SitesPage') },
+  {
+    id: 'privacy',
+    group: 'Protection',
+    label: 'Privacy',
+    advanced: false,
+    Page: section(() => import('./privacy.tsx'), 'PrivacyPage'),
+  },
+  {
+    id: 'security',
+    group: 'Protection',
+    label: 'Security',
+    advanced: false,
+    Page: section(() => import('./security.tsx'), 'SecurityPage'),
+  },
+  { id: 'appearance', group: 'Customize', label: 'Appearance', advanced: false, Page: null },
+  {
+    id: 'reader',
+    group: 'Customize',
+    label: 'Reader view',
+    advanced: false,
+    Page: section(() => import('./reader.tsx'), 'ReaderPage'),
+  },
+  { id: 'settings', group: 'Customize', label: 'Settings', advanced: false, Page: null },
   {
     id: 'profiles',
+    group: 'Customize',
     label: 'Profiles',
     advanced: true,
     Page: section(() => import('./profiles.tsx'), 'ProfilesPage'),
   },
   {
-    id: 'security',
-    label: 'Security',
-    advanced: false,
-    Page: section(() => import('./security.tsx'), 'SecurityPage'),
+    id: 'logger',
+    group: 'Tools',
+    label: 'Logger',
+    advanced: true,
+    Page: section(() => import('./logger.tsx'), 'LoggerPage'),
   },
-  { id: 'dns', label: 'DNS', advanced: true, Page: section(() => import('./dns.tsx'), 'DnsPage') },
   {
-    id: 'reader',
-    label: 'Reader view',
-    advanced: false,
-    Page: section(() => import('./reader.tsx'), 'ReaderPage'),
+    id: 'rules',
+    group: 'Tools',
+    label: 'Rules',
+    advanced: true,
+    Page: section(() => import('./rules.tsx'), 'RulesPage'),
+  },
+  {
+    id: 'dns',
+    group: 'Tools',
+    label: 'DNS',
+    advanced: true,
+    Page: section(() => import('./dns.tsx'), 'DnsPage'),
   },
   {
     id: 'performance',
+    group: 'Tools',
     label: 'Performance',
     advanced: true,
     Page: section(() => import('./performance.tsx'), 'PerformancePage'),
   },
   {
-    id: 'activity',
-    label: 'Activity',
-    advanced: false,
-    Page: section(() => import('./activity.tsx'), 'ActivityPage'),
-  },
-  {
-    id: 'import-export',
-    label: 'Import/Export',
-    advanced: false,
-    Page: section(() => import('./import-export.tsx'), 'ImportExportPage'),
-  },
-  { id: 'appearance', label: 'Appearance', advanced: false, Page: null },
-  { id: 'settings', label: 'Settings', advanced: false, Page: null },
-  {
     id: 'diagnostics',
+    group: 'Tools',
     label: 'Diagnostics',
     advanced: true,
     Page: section(() => import('./diagnostics.tsx'), 'DiagnosticsPage'),
   },
-  { id: 'about', label: 'About', advanced: false, Page: section(() => import('./about.tsx'), 'AboutPage') },
+  {
+    id: 'import-export',
+    group: 'Tools',
+    label: 'Import/Export',
+    advanced: false,
+    Page: section(() => import('./import-export.tsx'), 'ImportExportPage'),
+  },
+  {
+    id: 'about',
+    group: 'Help',
+    label: 'About',
+    advanced: false,
+    Page: section(() => import('./about.tsx'), 'AboutPage'),
+  },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -725,18 +777,22 @@ function Dashboard() {
             )}
             {shown
               .filter((x) => x.id !== 'about')
-              .map((x) => (
-                <li key={x.id}>
-                  <a
-                    aria-current={current === x.id ? 'page' : undefined}
-                    href={`#${x.id}`}
-                    className={navClass(x.id)}
-                  >
-                    <NavIcon id={x.id} />
-                    {x.label}
-                  </a>
-                </li>
+              .map((x, i, all) => (
+                <Fragment key={x.id}>
+                  {x.group !== 'top' && x.group !== all[i - 1]?.group && <NavGroup label={x.group} />}
+                  <li>
+                    <a
+                      aria-current={current === x.id ? 'page' : undefined}
+                      href={`#${x.id}`}
+                      className={navClass(x.id)}
+                    >
+                      <NavIcon id={x.id} />
+                      {x.label}
+                    </a>
+                  </li>
+                </Fragment>
               ))}
+            <NavGroup label="Help" />
             <li>
               <button
                 type="button"

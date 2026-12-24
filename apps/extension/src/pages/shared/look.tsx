@@ -372,14 +372,16 @@ export function AccentPicker({
             tabIndex={on ? 0 : -1}
             disabled={disabled}
             onClick={() => onChange(a)}
+            // The swatch and the name on one row; the width follows the name.
             className={cx(
-              'flex flex-col items-center gap-1 border p-1.5 text-[10px] tracking-wider uppercase',
-              on ? 'border-text text-text' : 'border-line text-muted hover:text-text',
+              'inline-flex w-auto items-center gap-2 border py-1.5 pr-3 pl-1.5 text-[11px] tracking-wider uppercase',
+              on ? 'border-accent text-text' : 'border-line text-muted hover:text-text',
             )}
+            style={on ? { boxShadow: `inset 0 0 0 1px ${ACCENT_COLOURS[a].fill}` } : undefined}
           >
             <span
               aria-hidden="true"
-              className="block size-6"
+              className="block size-5 shrink-0"
               style={{ background: ACCENT_COLOURS[a].fill }}
             />
             {a}

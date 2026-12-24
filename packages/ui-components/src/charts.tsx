@@ -1,4 +1,12 @@
-import { useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { BLOCK_CATEGORIES, sumCounts, type BlockCategory, type Counts } from '@noad/shared-types';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
@@ -398,12 +406,247 @@ export function layoutGraph(
  * dashed. Hover or focus a node to highlight its links; a table view lists
  * every link with its kind.
  */
+/** The graph view: the visible part of the graph (x, y, zoom k; viewBox units). */
+interface GraphViewBox {
+  x: number;
+  y: number;
+  k: number;
+}
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 8;
+const HOME: GraphViewBox = { x: 0, y: 0, k: 1 };
+
+/**
+ * Move and zoom for the tracker graph: drag to move, the wheel zooms at the
+ * pointer, buttons and keys (arrows, + and −, 0) do the same; Fit shows every
+ * node; Reset goes back to the first view.
+ */
+export function useGraphView(w: number, h: number, pos: ReadonlyMap<string, { x: number; y: number }>) {
+  const [view, setView] = useState<GraphViewBox>(HOME);
+  const [drag, setDrag] = useState<{ id: number; x: number; y: number; from: GraphViewBox } | null>(null);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const [svg, setSvg] = useState<SVGSVGElement | null>(null);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const clampK = (k: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
+  /** Zoom by f with the graph point (gx, gy) kept where it is on screen. */
+  const zoomAt = useCallback((f: number, gx: number, gy: number) => {
+    setView((v) => {
+      const k = clampK(v.k * f);
+      const s = v.k / k;
+      return { k, x: gx - (gx - v.x) * s, y: gy - (gy - v.y) * s };
+    });
+  }, []);
+  const centre = (v: GraphViewBox) => ({ gx: v.x + w / v.k / 2, gy: v.y + h / v.k / 2 });
+  const zoomBy = (f: number) => {
+    const { gx, gy } = centre(viewRef.current);
+    zoomAt(f, gx, gy);
+  };
+  /** Screen pixels to graph units. */
+  const scale = () => (svg ? w / viewRef.current.k / svg.getBoundingClientRect().width : 1);
+  // The wheel needs a non-passive listener to keep the page from scrolling.
+  useEffect(() => {
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = svg.getBoundingClientRect();
+      const v = viewRef.current;
+      const gx = v.x + ((e.clientX - r.left) / r.width) * (w / v.k);
+      const gy = v.y + ((e.clientY - r.top) / r.height) * (h / v.k);
+      zoomAt(Math.exp(-e.deltaY * 0.0015), gx, gy);
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, [svg, w, h, zoomAt]);
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ id: e.pointerId, x: e.clientX, y: e.clientY, from: viewRef.current });
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const s = scale();
+    setView({
+      ...drag.from,
+      x: drag.from.x - (e.clientX - drag.x) * s,
+      y: drag.from.y - (e.clientY - drag.y) * s,
+    });
+  };
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    if (drag?.id === e.pointerId) setDrag(null);
+  };
+  const fit = () => {
+    if (pos.size === 0) return setView(HOME);
+    const xs = [...pos.values()].map((p) => p.x);
+    const ys = [...pos.values()].map((p) => p.y);
+    const pad = 40;
+    const x0 = Math.min(...xs) - pad;
+    const y0 = Math.min(...ys) - pad;
+    const bw = Math.max(...xs) + pad - x0;
+    const bh = Math.max(...ys) + pad - y0;
+    const k = clampK(Math.min(w / bw, h / bh));
+    setView({ k, x: x0 + bw / 2 - w / k / 2, y: y0 + bh / 2 - h / k / 2 });
+  };
+  const reset = () => setView(HOME);
+  const centreOn = (gx: number, gy: number) =>
+    setView((v) => {
+      const k = clampK(Math.max(v.k, 2.5));
+      return { k, x: gx - w / k / 2, y: gy - h / k / 2 };
+    });
+  const jumpTo = (gx: number, gy: number) =>
+    setView((v) => ({ k: v.k, x: gx - w / v.k / 2, y: gy - h / v.k / 2 }));
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== frame) return;
+    const step = 60 / viewRef.current.k;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const m = moves[e.key];
+    if (m) setView((v) => ({ ...v, x: v.x + m[0], y: v.y + m[1] }));
+    else if (e.key === '+' || e.key === '=') zoomBy(1.4);
+    else if (e.key === '-') zoomBy(1 / 1.4);
+    else if (e.key === '0') reset();
+    else return;
+    e.preventDefault();
+  };
+  return {
+    view,
+    drag,
+    setFrame,
+    setSvg,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onKey,
+    zoomBy,
+    fit,
+    reset,
+    centreOn,
+    jumpTo,
+  };
+}
+
+function GraphButton({
+  label,
+  onClick,
+  testId,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      data-testid={testId}
+      className="border-line text-text hover:text-accent focus-visible:text-accent grid size-8 place-items-center border-b text-sm font-bold last:border-b-0"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The whole graph, small, with a frame round the part on screen; a click moves there. */
+function GraphMiniMap({
+  nodes,
+  edges,
+  pos,
+  w,
+  h,
+  view,
+  onJump,
+}: {
+  nodes: readonly GraphNode[];
+  edges: readonly GraphEdge[];
+  pos: ReadonlyMap<string, { x: number; y: number }>;
+  w: number;
+  h: number;
+  view: GraphViewBox;
+  onJump: (gx: number, gy: number) => void;
+}) {
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+      data-testid="graph-minimap"
+      className="bg-surface border-line absolute top-2 left-2 h-[72px] w-[124px] cursor-pointer border"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        onJump(((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h);
+      }}
+    >
+      {edges.map((e) => {
+        const a = pos.get(e.source);
+        const b = pos.get(e.target);
+        return a && b ? (
+          <line
+            key={`${e.source}>${e.target}`}
+            x1={a.x}
+            y1={a.y}
+            x2={b.x}
+            y2={b.y}
+            stroke="var(--noad-muted)"
+            strokeWidth={2}
+            opacity={0.4}
+          />
+        ) : null;
+      })}
+      {nodes.map((nd) => {
+        const p = pos.get(nd.id);
+        return p ? (
+          <circle
+            key={nd.id}
+            cx={p.x}
+            cy={p.y}
+            r={8}
+            fill={nd.kind === 'site' ? 'var(--noad-muted)' : 'var(--noad-seriesTrackers)'}
+          />
+        ) : null;
+      })}
+      <rect
+        x={view.x}
+        y={view.y}
+        width={w / view.k}
+        height={h / view.k}
+        fill="none"
+        stroke="var(--noad-accent)"
+        strokeWidth={8}
+      />
+    </svg>
+  );
+}
+
 export function ForceGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }) {
   const W = 720;
   const H = 420;
   const [focus, setFocus] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const pos = layoutGraph(nodes, edges, W, H);
+  const {
+    view,
+    drag,
+    setFrame,
+    setSvg,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onKey,
+    zoomBy,
+    fit,
+    reset,
+    centreOn,
+    jumpTo,
+  } = useGraphView(W, H, pos);
   const max = Math.max(1, ...nodes.map((nd) => nd.count));
   const size = (c: number) => 5 + 9 * Math.sqrt(c / max);
   const linked = (id: string) =>
@@ -480,87 +723,133 @@ export function ForceGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphE
         </div>
       ) : (
         <div className="relative">
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="bg-surface2 block h-auto w-full rounded-[4px]"
-            role="img"
-            aria-label={`${nodes.filter((nd) => nd.kind === 'site').length} sites and ${nodes.filter((nd) => nd.kind === 'tracker').length} blocked domains, ${edges.length} links. Use “Show table” for the list.`}
-            data-testid="tracker-graph"
+          <div
+            ref={setFrame}
+            tabIndex={0}
+            className="noad-graph bg-surface2 relative overflow-hidden rounded-[4px]"
+            aria-label="Tracker graph view. Arrow keys move, plus and minus zoom, 0 resets."
+            onKeyDown={onKey}
+            data-testid="tracker-graph-frame"
           >
-            {edges.map((e) => {
-              const a = pos.get(e.source);
-              const b = pos.get(e.target);
-              if (!a || !b) return null;
-              const on = focus === null || e.source === focus || e.target === focus;
-              return (
-                <line
-                  key={`${e.source}>${e.target}`}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke="var(--noad-muted)"
-                  strokeWidth={on && focus !== null ? 2 : 1}
-                  strokeDasharray={e.kind === 'inferred' ? '5 4' : undefined}
-                  opacity={on ? 0.8 : 0.12}
-                />
-              );
-            })}
-            {nodes.map((nd) => {
-              const p = pos.get(nd.id)!;
-              const r = size(nd.count);
-              const on = linked(nd.id);
-              return (
-                <g
-                  key={nd.id}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${nd.id}, ${nd.kind === 'site' ? 'site' : 'blocked domain'}, ${formatCount(nd.count)} blocks`}
-                  onMouseEnter={() => setFocus(nd.id)}
-                  onMouseLeave={() => setFocus(null)}
-                  onFocus={() => setFocus(nd.id)}
-                  onBlur={() => setFocus(null)}
-                  opacity={on ? 1 : 0.25}
-                  className="cursor-default outline-none"
-                >
-                  <circle cx={p.x} cy={p.y} r={r + 8} fill="transparent" />
-                  {nd.kind === 'site' ? (
-                    <rect
-                      x={p.x - r}
-                      y={p.y - r}
-                      width={2 * r}
-                      height={2 * r}
-                      rx={2}
-                      fill="var(--noad-muted)"
-                      stroke="var(--noad-surface2)"
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={r}
-                      fill="var(--noad-seriesTrackers)"
-                      stroke="var(--noad-surface2)"
-                      strokeWidth={2}
-                    />
-                  )}
-                  {(focus === nd.id || nd.kind === 'site' || nd.count >= max / 3) && (
-                    <text
-                      x={p.x}
-                      y={p.y - r - 5}
-                      textAnchor="middle"
-                      fontSize="11"
-                      fill="var(--noad-text)"
-                      className="font-mono"
-                    >
-                      {nd.id}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+            <svg
+              ref={setSvg}
+              viewBox={`${view.x} ${view.y} ${W / view.k} ${H / view.k}`}
+              className={`block h-auto w-full touch-none select-none ${drag ? 'cursor-grabbing' : 'cursor-grab'}`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              role="img"
+              aria-label={`${nodes.filter((nd) => nd.kind === 'site').length} sites and ${nodes.filter((nd) => nd.kind === 'tracker').length} blocked domains, ${edges.length} links. Use “Show table” for the list.`}
+              data-testid="tracker-graph"
+            >
+              {edges.map((e) => {
+                const a = pos.get(e.source);
+                const b = pos.get(e.target);
+                if (!a || !b) return null;
+                const on = focus === null || e.source === focus || e.target === focus;
+                return (
+                  <line
+                    key={`${e.source}>${e.target}`}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke="var(--noad-muted)"
+                    strokeWidth={on && focus !== null ? 2 : 1}
+                    vectorEffect="non-scaling-stroke"
+                    strokeDasharray={e.kind === 'inferred' ? '5 4' : undefined}
+                    opacity={on ? 0.8 : 0.12}
+                  />
+                );
+              })}
+              {nodes.map((nd) => {
+                const p = pos.get(nd.id)!;
+                const r = size(nd.count);
+                const on = linked(nd.id);
+                return (
+                  <g
+                    key={nd.id}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${nd.id}, ${nd.kind === 'site' ? 'site' : 'blocked domain'}, ${formatCount(nd.count)} blocks`}
+                    onMouseEnter={() => setFocus(nd.id)}
+                    onMouseLeave={() => setFocus(null)}
+                    onFocus={() => setFocus(nd.id)}
+                    onBlur={() => setFocus(null)}
+                    onDoubleClick={() => centreOn(p.x, p.y)}
+                    opacity={on ? 1 : 0.25}
+                    className="cursor-default outline-none"
+                  >
+                    <circle cx={p.x} cy={p.y} r={r + 8} fill="transparent" />
+                    {nd.kind === 'site' ? (
+                      <rect
+                        x={p.x - r}
+                        y={p.y - r}
+                        width={2 * r}
+                        height={2 * r}
+                        rx={2}
+                        fill="var(--noad-muted)"
+                        stroke="var(--noad-surface2)"
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r={r}
+                        fill="var(--noad-seriesTrackers)"
+                        stroke="var(--noad-surface2)"
+                        strokeWidth={2}
+                      />
+                    )}
+                    {(focus === nd.id || nd.kind === 'site' || nd.count >= max / 3 || view.k >= 2) && (
+                      <text
+                        x={p.x}
+                        y={p.y - r - 5 / view.k}
+                        textAnchor="middle"
+                        fontSize={11 / view.k}
+                        fill="var(--noad-text)"
+                        className="font-mono"
+                      >
+                        {nd.id}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            <GraphMiniMap nodes={nodes} edges={edges} pos={pos} w={W} h={H} view={view} onJump={jumpTo} />
+            <div className="absolute top-2 right-2 flex items-start gap-1.5">
+              <span
+                className="bg-surface border-line text-muted border px-1.5 py-1 font-mono text-[10px]"
+                data-testid="graph-zoom"
+              >
+                {Math.round(view.k * 100)}%
+              </span>
+              <div
+                className="bg-surface border-line flex flex-col border"
+                role="group"
+                aria-label="Graph view"
+              >
+                <GraphButton label="Zoom in" onClick={() => zoomBy(1.4)} testId="graph-zoom-in">
+                  +
+                </GraphButton>
+                <GraphButton label="Zoom out" onClick={() => zoomBy(1 / 1.4)} testId="graph-zoom-out">
+                  −
+                </GraphButton>
+                <GraphButton label="Fit all" onClick={fit} testId="graph-fit">
+                  ⤢
+                </GraphButton>
+                <GraphButton label="Reset view" onClick={reset} testId="graph-reset">
+                  ↺
+                </GraphButton>
+              </div>
+            </div>
+            <span className="text-muted pointer-events-none absolute bottom-1.5 left-2 font-mono text-[10px]">
+              drag · wheel · double-click a node
+            </span>
+          </div>
           <p
             className="text-muted mt-1 h-4 font-mono text-[11px]"
             aria-live="polite"

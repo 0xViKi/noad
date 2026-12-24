@@ -33,6 +33,8 @@ export interface OverlayOptions {
   onPrefs?: (prefs: ReaderPrefs, siteOnly: boolean) => void;
   /** Called when the bundled fonts the view needs change (see fonts.ts). */
   onFonts?: (names: ReaderFontFile[]) => void;
+  /** The NoAd accent: the fill (progress bar) and the line colours for dark and light themes. */
+  accent?: { fill: string; dark: string; light: string } | undefined;
   /** Tests only: an open shadow root. */
   shadowMode?: 'open' | 'closed';
 }
@@ -156,6 +158,7 @@ const ICONS = {
   play: 'M8 5.5v13l10.5-6.5z',
   pause: 'M8.5 5.5v13M15.5 5.5v13',
   stop: 'M6.5 6.5h11v11h-11z',
+  focus: 'M12 4v3M12 17v3M4 12h3M17 12h3M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
 } as const;
 
 function icon(doc: Document, name: keyof typeof ICONS): SVGSVGElement {
@@ -173,7 +176,11 @@ const FOCUS_BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, figure, dt
 /** Blocks read aloud (the innermost ones, so nothing is read twice). */
 const SPEAK_BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, figcaption';
 /** Contents lists headings when there are at least this many. */
-export const MIN_TOC_HEADINGS = 3;
+export const MIN_TOC_HEADINGS = 2;
+/** From this window width, Contents is a bar beside the text and open at the start. */
+export const TOC_SIDE_MIN_WIDTH = 1100;
+/** Text size presets (px): the four "A" buttons in the settings. */
+export const SIZE_PRESETS = [16, 19, 22, 26] as const;
 /** The reading line, as a share of the article area's height from its top. */
 const READING_LINE = 0.35;
 
@@ -187,6 +194,26 @@ interface SpeechLike {
   removeEventListener?(type: 'voiceschanged', fn: () => void): void;
 }
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Minutes to read each section: its share of the article's words (at least 1). */
+export function sectionMinutes(
+  doc: Document,
+  content: Element,
+  headings: readonly Element[],
+  words: number,
+  minutes: number,
+): number[] {
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  return headings.map((h, i) => {
+    const range = doc.createRange();
+    range.setStartBefore(h);
+    const next = headings[i + 1];
+    if (next) range.setEndBefore(next);
+    else range.setEndAfter(content.lastChild ?? content);
+    const n = count(range.toString());
+    return Math.max(1, Math.round((n / Math.max(1, words)) * minutes));
+  });
+}
 
 /** Opens the overlay. The caller keeps the handle; only one should be open per page. */
 export function openOverlay(doc: Document, article: ReaderArticle, opts: OverlayOptions): ReaderOverlay {
@@ -251,8 +278,7 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
     attrs: { type: 'button', title: 'Close Reader view (Esc)', 'aria-label': 'Close Reader view' },
   });
   const settingsBtn = el(doc, 'button', {
-    class: 'icon aa',
-    text: 'Aa',
+    class: 'chip aa',
     attrs: {
       type: 'button',
       title: 'Reading settings',
@@ -261,6 +287,11 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
       'aria-controls': 'noad-settings',
     },
   });
+  settingsBtn.append(
+    el(doc, 'span', { class: 'aa-mark', text: 'Aa', attrs: { 'aria-hidden': 'true' } }),
+    el(doc, 'span', { class: 'chip-text', text: 'Text and theme' }),
+    el(doc, 'span', { class: 'caret', text: '▾', attrs: { 'aria-hidden': 'true' } }),
+  );
   const leftLabel = el(doc, 'span', { class: 'left' });
   const siteLabel = el(
     doc,
@@ -273,30 +304,49 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
   const headings = [...content.querySelectorAll<HTMLElement>('h1, h2, h3, h4')].filter(
     (h) => (h.textContent ?? '').trim() !== '',
   );
+  // Contents: the headings on a line that fills as you read, the minutes of
+  // each section, and a progress bar under the section being read.
   const toc = el(doc, 'nav', {
     class: 'toc',
     attrs: { id: 'noad-toc', 'aria-label': 'Contents', hidden: '' },
   });
   const tocButtons: HTMLButtonElement[] = [];
+  const tocItems: HTMLLIElement[] = [];
+  const tocBars: HTMLElement[] = [];
+  const tocLeft = el(doc, 'span', { class: 'toc-left' });
+  const tocFill = el(doc, 'span', { class: 'tl-fill', attrs: { 'aria-hidden': 'true' } });
   let tocBtn: HTMLButtonElement | null = null;
   if (headings.length >= MIN_TOC_HEADINGS) {
     const top = Math.min(...headings.map((h) => Number(h.tagName[1])));
+    const minutes = sectionMinutes(doc, content, headings, article.words, article.minutes);
     const list = el(doc, 'ol');
-    for (const h of headings) {
+    headings.forEach((h, i) => {
       const level = Math.min(4, 2 + Number(h.tagName[1]) - top);
-      const b = el(doc, 'button', {
-        text: (h.textContent ?? '').trim().slice(0, 140),
-        attrs: { type: 'button' },
-      });
+      const title = (h.textContent ?? '').trim().slice(0, 140);
+      const fill = el(doc, 'i');
+      const b = el(
+        doc,
+        'button',
+        { attrs: { type: 'button' } },
+        el(doc, 'span', { class: 't', text: title }),
+        el(doc, 'small', { class: 'min', text: `${minutes[i]} min` }),
+        el(doc, 'span', { class: 'sbar', attrs: { 'aria-hidden': 'true' } }, fill),
+      );
       b.addEventListener('click', () => {
         scrollToEl(h, 0.08);
-        setToc(false);
+        if (frame.dataset['toc'] !== 'side') setToc(false);
         scroller.focus({ preventScroll: true });
       });
       tocButtons.push(b);
-      list.append(el(doc, 'li', { attrs: { 'data-level': String(level) } }, b));
-    }
-    toc.append(list);
+      tocBars.push(fill);
+      const li = el(doc, 'li', { attrs: { 'data-level': String(level) } }, b);
+      tocItems.push(li);
+      list.append(li);
+    });
+    toc.append(
+      el(doc, 'div', { class: 'toc-head' }, el(doc, 'span', { class: 'label', text: 'Contents' }), tocLeft),
+      el(doc, 'div', { class: 'tl' }, tocFill, list),
+    );
     tocBtn = el(doc, 'button', {
       class: 'icon contents',
       attrs: {
@@ -315,12 +365,26 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
     attrs: { type: 'button', title: 'Read aloud', 'aria-label': 'Read aloud', 'aria-pressed': 'false' },
   });
   speakBtn.append(icon(doc, 'speak'));
+  // Focus mode in one click: off → dim others → dim + ruler → off.
+  const focusBtn = el(doc, 'button', {
+    class: 'icon focus-toggle',
+    attrs: { type: 'button', title: 'Focus mode (F)', 'aria-label': 'Focus mode' },
+  });
+  focusBtn.append(icon(doc, 'focus'));
+  const nextFocus = () => {
+    const order = READER_FOCUS;
+    const now = order.indexOf(prefs.focus ?? 'off');
+    change({ focus: order[(now + 1) % order.length]! });
+  };
+  focusBtn.addEventListener('click', nextFocus);
 
   const toolbar = el(doc, 'div', {
     class: 'toolbar',
     attrs: { role: 'toolbar', 'aria-label': 'Reader view' },
   });
-  toolbar.append(closeBtn, ...(tocBtn ? [tocBtn] : []), siteLabel, speakBtn, settingsBtn);
+  toolbar.append(closeBtn, ...(tocBtn ? [tocBtn] : []), siteLabel, settingsBtn, speakBtn, focusBtn);
+  tocBtn?.setAttribute('title', 'Contents (T)');
+  settingsBtn.setAttribute('title', 'Reading settings (S)');
 
   // Read aloud bar.
   const playBtn = el(doc, 'button', {
@@ -415,12 +479,59 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
     return value;
   };
   choiceRow('theme', 'Theme', READER_THEMES);
-  const sizeValue = stepper(
-    'Text size',
-    () => bump(-1),
-    () => bump(1),
+  // Text size: four presets (an "A" in each size) and − 19 + for any size.
+  const presetButtons = SIZE_PRESETS.map((px, i) => {
+    const b = el(doc, 'button', {
+      class: 'preset',
+      text: 'A',
+      attrs: {
+        type: 'button',
+        'data-size': String(px),
+        'aria-label': `Text size ${['small', 'medium', 'large', 'extra large'][i]} (${px}px)`,
+        style: `font-size: ${12 + i * 3}px`,
+      },
+    });
+    b.addEventListener('click', () => change({ fontSize: px }));
+    return b;
+  });
+  const sizeValue = el(doc, 'output', { class: 'value' });
+  const sizeDown = el(doc, 'button', {
+    class: 'step',
+    text: '−',
+    attrs: { type: 'button', 'aria-label': 'Text size: smaller' },
+  });
+  const sizeUp = el(doc, 'button', {
+    class: 'step',
+    text: '+',
+    attrs: { type: 'button', 'aria-label': 'Text size: larger' },
+  });
+  sizeDown.addEventListener('click', () => bump(-1));
+  sizeUp.addEventListener('click', () => bump(1));
+  panel.append(
+    el(
+      doc,
+      'div',
+      { class: 'row', attrs: { role: 'group', 'aria-label': 'Text size' } },
+      el(doc, 'span', { class: 'label', text: 'Text size' }),
+      el(
+        doc,
+        'div',
+        { class: 'sizes' },
+        el(doc, 'div', { class: 'presets' }, ...presetButtons),
+        el(doc, 'div', { class: 'stepper' }, sizeDown, sizeValue, sizeUp),
+      ),
+    ),
   );
   choiceRow('fontFamily', 'Font', READER_FONTS);
+  // Each font button shows "Aa" in its own face, with the name under it.
+  for (const b of choiceGroups.get('fontFamily') ?? []) {
+    const name = b.textContent ?? '';
+    b.textContent = '';
+    b.setAttribute('aria-label', name);
+    b.append(el(doc, 'span', { class: 'aa', text: 'Aa' }), el(doc, 'small', { text: name }));
+  }
+  const sample = el(doc, 'p', { class: 'sample', text: 'The quick brown fox reads in peace.' });
+  panel.append(sample);
   const lineValue = stepper(
     'Line spacing',
     () =>
@@ -466,6 +577,12 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
     stage,
   );
   shadow.append(frame);
+  if (opts.accent) {
+    frame.dataset['accent'] = '';
+    frame.style.setProperty('--ac-fill', opts.accent.fill);
+    frame.style.setProperty('--ac-dark', opts.accent.dark);
+    frame.style.setProperty('--ac-light', opts.accent.light);
+  }
 
   // Preferences.
   const pressedValue = (key: keyof ReaderPrefs): unknown =>
@@ -481,6 +598,11 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
     frame.style.setProperty('--size', `${prefs.fontSize}px`);
     frame.style.setProperty('--leading', String(prefs.lineHeight));
     sizeValue.textContent = `${prefs.fontSize}px`;
+    const focus = prefs.focus ?? 'off';
+    focusBtn.setAttribute('aria-pressed', String(focus !== 'off'));
+    focusBtn.setAttribute('aria-label', `Focus mode: ${LABELS[focus] ?? focus}`);
+    for (const b of presetButtons)
+      b.setAttribute('aria-pressed', String(Number(b.dataset['size']) === prefs.fontSize));
     lineValue.textContent = prefs.lineHeight.toFixed(1);
     rateValue.textContent = `${speechRate().toFixed(2).replace(/0$/, '')}×`;
     for (const [key, buttons] of choiceGroups) {
@@ -536,6 +658,19 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
         if (h.getBoundingClientRect().top - box.top <= box.height * 0.2) at = i;
       });
       tocButtons.forEach((b, i) => b.setAttribute('aria-current', String(i === at)));
+      tocItems.forEach((li, i) => li.toggleAttribute('data-done', i < at));
+      tocLeft.textContent = leftLabel.textContent;
+      // The section bar: how far into the current section the reading line is.
+      tocBars.forEach((bar, i) => {
+        if (i !== at) return void (bar.style.width = '0');
+        const start = headings[i]!.getBoundingClientRect().top;
+        const next = headings[i + 1];
+        const end = next ? next.getBoundingClientRect().top : articleEl.getBoundingClientRect().bottom;
+        const line = box.top + box.height * 0.2;
+        bar.style.width = `${Math.round(clamp((line - start) / Math.max(1, end - start), 0, 1) * 100)}%`;
+      });
+      const li = tocItems[at];
+      tocFill.style.height = li ? `${li.offsetTop + 12}px` : '0';
     }
     if ((prefs.focus ?? 'off') === 'off') return setCurrent(null);
     const root = shadow as ShadowRoot & { elementFromPoint?: (x: number, y: number) => Element | null };
@@ -564,15 +699,20 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
   const setPanel = (open: boolean) => {
     panel.toggleAttribute('hidden', !open);
     settingsBtn.setAttribute('aria-expanded', String(open));
-    if (open) setToc(false);
+    if (open && frame.dataset['toc'] === 'over') setToc(false);
   };
-  const setToc = (open: boolean) => {
+  /** Wide windows: Contents sits beside the text. Narrow windows: it opens over the text. */
+  const wide = () => (win?.innerWidth ?? 0) >= TOC_SIDE_MIN_WIDTH;
+  const setToc = (open: boolean, focus = true) => {
     if (!tocBtn) return;
     toc.toggleAttribute('hidden', !open);
     tocBtn.setAttribute('aria-expanded', String(open));
-    if (open) {
+    if (open) frame.dataset['toc'] = wide() ? 'side' : 'over';
+    else delete frame.dataset['toc'];
+    if (open && frame.dataset['toc'] === 'over') {
       setPanel(false);
-      (tocButtons.find((b) => b.getAttribute('aria-current') === 'true') ?? tocButtons[0])?.focus();
+      if (focus)
+        (tocButtons.find((b) => b.getAttribute('aria-current') === 'true') ?? tocButtons[0])?.focus();
     }
   };
   settingsBtn.addEventListener('click', () => setPanel(panel.hasAttribute('hidden')));
@@ -713,16 +853,20 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
 
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = (e.target as Element | null)?.closest?.('select, input, textarea') != null;
     if (e.key === 'Escape') {
       if (!panel.hasAttribute('hidden')) {
         setPanel(false);
         settingsBtn.focus();
-      } else if (!toc.hasAttribute('hidden')) {
+      } else if (frame.dataset['toc'] === 'over') {
         setToc(false);
         tocBtn?.focus();
       } else close();
     } else if (e.key === '+' || e.key === '=') bump(1);
     else if (e.key === '-' || e.key === '_') bump(-1);
+    else if (!typing && (e.key === 't' || e.key === 'T') && tocBtn) setToc(toc.hasAttribute('hidden'));
+    else if (!typing && (e.key === 's' || e.key === 'S')) setPanel(panel.hasAttribute('hidden'));
+    else if (!typing && (e.key === 'f' || e.key === 'F')) nextFocus();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -735,6 +879,7 @@ export function openOverlay(doc: Document, article: ReaderArticle, opts: Overlay
   raise(host);
   body?.setAttribute('inert', '');
   scroller.focus({ preventScroll: true });
+  if (wide()) setToc(true, false);
   update();
 
   let closed = false;

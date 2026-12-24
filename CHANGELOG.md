@@ -6,6 +6,56 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-24 · CHAMELEON
+
+A new Reader view layout, a tracker graph you can move and zoom, a grouped dashboard menu, and
+your accent colour in more places: the toolbar icon, the logo, the scroll bars, Reader view and the
+selected tab. Also fixes for the popup and the toolbar badge.
+
+New installs start with the **Lime** accent and **Neon glow** panels. Existing settings do not
+change: no configuration migration in this release.
+
+### Added
+
+- Reader view, **top bar**: a "Text and theme" button opens the settings: theme tiles that show each
+  theme's colours, "Aa" font buttons in their own face, text size presets (small, medium, large, extra
+  large: 16, 19, 22, 26 px) with − and + for any size from 12 to 32 px, and a sample line. Read
+  aloud and **focus mode** are icon buttons in the bar (focus steps off → dim others → dim + ruler).
+- Reader view, **Contents bar**: a line with a mark per heading that fills as you read, the minutes
+  for each section, a progress bar under the section you are reading and the minutes left. In
+  windows 1100 px or wider it stays open beside the text, see-through at rest and solid on hover or
+  keyboard focus (always solid on touch screens). In narrower windows it opens over the text.
+  Contents now shows for 2 or more headings (was 3).
+- Reader view keys: **T** Contents, **S** settings, **F** focus mode.
+- Reader view uses your accent colour for links, the progress bar, marks and pressed buttons in
+  every theme but High contrast (which keeps yellow). Light themes use the accent's dark line colour
+  so text stays at 4.5:1 or more.
+- Tracker graph: drag to move, wheel or + and − to zoom (50 % to 800 %) at the pointer, double-click a
+  node to zoom to it, **Fit** and **Reset** buttons, a zoom readout and a mini-map you can click to
+  jump. Keys on the graph: arrows, +, −, 0. Labels keep their size at every zoom.
+- Dashboard menu in groups, most-used first: Overview, Statistics, Sites, Activity, then
+  **Protection**, **Customize**, **Tools** and **Help**.
+- Toolbar icon in your accent colour (one icon set per accent).
+- Thin scroll bars in the accent colour (popup, dashboard).
+
+### Changed
+
+- Default look for new installs: Lime accent with Neon glow panels (was magenta).
+- Neon glow: a dimmer rest state and a brighter hover ("Ignite").
+- Circuit panels keep their fill colour, and hover lights the edge in the accent colour (was a cyan
+  wash that made text hard to read).
+- The NoAd logo, the selected tab in the popup, the selected dashboard item and the panel hover use
+  the accent colour (were fixed yellow or cyan).
+- Appearance → accent swatches: wider buttons with the colour name.
+
+### Fixed
+
+- Toolbar badge: no more "No tab with id: -1" error from prerendered pages.
+- Popup: no scroll bar flash when the height changes between tabs.
+- Popup: the security grade letter is no longer cut at 380 px; the stats strip says "Trend" so it
+  fits at large text; the profile line wraps instead of being cut; a lone tile in the Tiles security
+  grid now fills the row; clearer Hide tab text when a site has no saved filters.
+
 ## [3.0.0] - 2026-12-23 · CHAMELEON
 
 Version 3 (codename **CHAMELEON**): NoAd takes your colours. Accent colours, heading fonts, panel

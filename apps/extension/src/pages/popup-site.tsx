@@ -325,9 +325,11 @@ export function StatsStrip({ stats, onOpen }: { stats: StatsSummary; onOpen: () 
       {cell('Today', sumCounts(stats.today), 'strip-today')}
       {cell('7 days', week, 'strip-week')}
       {cell('All time', sumCounts(stats.total), 'strip-total')}
-      <span className="flex flex-col justify-end gap-1 px-2 py-1.5">
-        <span className="text-muted text-[9.5px] tracking-[0.14em] uppercase">Last 7 days</span>
-        <WeekBars days={stats.last7} height={16} />
+      <span className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
+        <span className="text-muted text-[9.5px] tracking-[0.14em] whitespace-nowrap uppercase">Trend</span>
+        <span className="flex h-5 items-end">
+          <WeekBars days={stats.last7} height={16} />
+        </span>
       </span>
     </button>
   );
@@ -586,7 +588,10 @@ function OpenCard({
         <span className="font-display text-text text-[11px] font-semibold tracking-[0.12em] uppercase">
           {title}
         </span>
-        <span className="text-muted truncate text-[11px]" data-testid={`${testId}-sub`}>
+        <span
+          className="text-muted text-[11px] leading-snug [overflow-wrap:anywhere]"
+          data-testid={`${testId}-sub`}
+        >
           {sub}
         </span>
       </span>

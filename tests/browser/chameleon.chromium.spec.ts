@@ -68,10 +68,10 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
 }) => {
   const ui = await openExtensionPage('dashboard.html#appearance');
   const html = ui.locator('html');
-  // Defaults for 3.0.0.
+  // Defaults for 3.1.0: Lime accent with Neon panels.
   await expect(html).toHaveAttribute('data-shape', 'neon');
   expect(await uiOf(ui)).toMatchObject({
-    accent: 'magenta',
+    accent: 'lime',
     font: 'grotesk',
     powerStyle: 'hex',
     motion: 'full',
@@ -123,14 +123,14 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
   // Reset to defaults, then Undo.
   await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
   await ui.getByRole('button', { name: 'Reset to defaults' }).click();
-  await expect.poll(async () => (await uiOf(ui)).accent).toBe('magenta');
+  await expect.poll(async () => (await uiOf(ui)).accent).toBe('lime');
   expect(await uiOf(ui)).toMatchObject({ shape: 'neon', theme: 'dark', powerStyle: 'hex' });
   await ui.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await uiOf(ui)).accent).toBe('violet');
   expect(await uiOf(ui)).toMatchObject({ shape: 'hud', theme: 'contrast', powerStyle: 'keycap' });
   await rpc(ui, 'config.update', {
     ui: {
-      accent: 'magenta',
+      accent: 'lime',
       shape: 'neon',
       theme: 'dark',
       font: 'grotesk',

@@ -2,7 +2,9 @@ import { isSitePaused, type ExtensionApi } from '@noad/browser-adapters';
 import { ACCENT_COLOURS, PAUSED_ACCENT, type Config } from '@noad/shared-types';
 
 const SIZES = ['16', '32', '48', '128'] as const;
-const ICON_ON = Object.fromEntries(SIZES.map((s) => [s, `icons/${s}.png`]));
+/** The toolbar icon in the accent colour (scripts/render-icons.mjs renders one set per accent). */
+export const iconFor = (accent: Config['ui']['accent']): Record<string, string> =>
+  Object.fromEntries(SIZES.map((s) => [s, `icons/${accent}/${s}.png`]));
 const ICON_OFF = Object.fromEntries(SIZES.map((s) => [s, `icons/off-${s}.png`]));
 /** The badge text on a tab where NoAd is paused (a pause sign). */
 export const PAUSED_BADGE = 'II';
@@ -13,8 +15,8 @@ export function badgeCount(n: number): string {
 }
 
 /**
- * The toolbar button: the badge shows the page's blocked count in the accent
- * colour; a pause sign in the accent's opposite colour where NoAd is paused;
+ * The toolbar button: the icon's mark and the badge (the page's blocked
+ * count) are in the accent colour; a pause sign in the accent's opposite colour where NoAd is paused;
  * and nothing, with a grey icon, while NoAd is off on all sites.
  */
 export class Toolbar {
@@ -22,7 +24,8 @@ export class Toolbar {
   #config: Pick<Config, 'ui' | 'protection'> | null = null;
   readonly #hosts = new Map<number, string>();
   readonly #counts = new Map<number, number>();
-  #iconOff: boolean | null = null;
+  /** The icon set now shown: an accent name, or 'off'. */
+  #icon: string | null = null;
 
   constructor(api: ExtensionApi) {
     this.#api = api;
@@ -34,9 +37,10 @@ export class Toolbar {
     const action = this.#api.action;
     if (!action) return;
     const on = config.protection.enabled;
-    if (this.#iconOff !== !on) {
-      this.#iconOff = !on;
-      void action.setIcon?.({ path: on ? ICON_ON : ICON_OFF }).catch(() => undefined);
+    const icon = on ? config.ui.accent : 'off';
+    if (this.#icon !== icon) {
+      this.#icon = icon;
+      void action.setIcon?.({ path: on ? iconFor(config.ui.accent) : ICON_OFF }).catch(() => undefined);
     }
     const accent = ACCENT_COLOURS[config.ui.accent];
     void action.setBadgeBackgroundColor({ color: accent.fill }).catch(() => undefined);
@@ -44,8 +48,12 @@ export class Toolbar {
     for (const tabId of new Set([...this.#hosts.keys(), ...this.#counts.keys()])) this.#paint(tabId);
   }
 
-  /** A tab's top page changed. */
+  /**
+   * A tab's top page changed. A prerendered page has tab id -1 until it is
+   * shown; the browser rejects badge calls for it, so it is skipped.
+   */
   onCommitted(tabId: number, url: string): void {
+    if (tabId < 0) return;
     let host: string | null = null;
     try {
       const u = new URL(url);
@@ -60,6 +68,7 @@ export class Toolbar {
 
   /** The number of requests blocked on a tab's page. */
   setCount(tabId: number, n: number): void {
+    if (tabId < 0) return;
     this.#counts.set(tabId, n);
     this.#paint(tabId);
   }
@@ -87,7 +96,8 @@ export class Toolbar {
   #paint(tabId: number): void {
     const action = this.#api.action;
     const b = this.badgeFor(tabId);
-    if (!action || b === null) return;
+    // The browser throws at once (no rejected promise) for a tab id below 0.
+    if (!action || b === null || tabId < 0) return;
     void action.setBadgeText({ tabId, text: b.text }).catch(() => undefined);
     void action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => undefined);
     if (b.textColor !== '')

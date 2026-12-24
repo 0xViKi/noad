@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.0.0 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.1.0 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -65,7 +65,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 - **Rule editor** with highlighting, linting, explanations and version history
 - **Simulator**: what each build does with a request, and why
 - **`noad` CLI**: validate, compile to DNR, test URLs, import/export, diagnose
-- **Reader view** in a closed shadow root
+- **Reader view** in a closed shadow root, with a Contents bar that tracks your place
 - Backups, profiles, command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>)
 
 </td>
@@ -74,10 +74,11 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 <td width="50%" valign="top">
 
 ### 🎨 Your look (3.0 CHAMELEON)
-- Dark, Light, System or **High contrast**; six **accent colours**, also on the toolbar badge
+- Dark, Light, System or **High contrast**; six **accent colours**, also on the toolbar icon, badge, logo and Reader view
 - Five heading fonts, six panel shapes, five power buttons, six mode pickers
 - Twelve dashboard animations, each a choice; Motion Full, Reduced or Off
 - Popup width, text size and start tab; a live preview and Reset with Undo
+- A tracker graph you can move and zoom; a grouped dashboard menu (3.1)
 
 </td>
 <td width="50%" valign="top">
