@@ -10,3 +10,7 @@
 ! Seen 2026-12. The big lists block clickadu.com, .io and .net only.
 ||clickadu.tech^
 ||clickadu.tech^$popup
+! full-measure.org · full-measure ad network: video banners, tracking pixels, pop-ups.
+! Seen 2026-12. not blocked by any list.
+||full-measure.org^
+||full-measure.org^$popup
