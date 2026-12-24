@@ -3,13 +3,14 @@
  * (hide for good), "Unlock scroll", per-site hiding on/off, per-site
  * annoyance kinds, and this site's temporary and saved hiding filters.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   ANNOYANCE_KINDS,
   ANNOYANCE_LABEL,
   type AnnoyanceKind,
   type CosmeticScope,
   type ProtectionState,
+  type SiteLayout,
   type SitePolicyPatch,
   type TempCosmeticsView,
   annoyancesFor,
@@ -21,6 +22,19 @@ import { rpc } from './shared/rpc.ts';
 
 const chip =
   'lift chamfer-sm bg-surface2 border-line hover:border-volt hover:bg-volt/10 text-text border px-2.5 py-1.5 text-center text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50';
+/** The three action buttons in each popup style. */
+const ACTION_CLASS: Record<SiteLayout, string> = {
+  cards: `${chip} border-t-volt/60 flex flex-col items-center gap-0.5 border-t-2 py-2 text-[11px] font-semibold tracking-[0.1em] uppercase`,
+  tiles: `${chip} flex h-[54px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold tracking-[0.1em] uppercase`,
+  chips: chip,
+};
+/** A section's box in each popup style. */
+const BOX_CLASS: Record<SiteLayout, string> = {
+  cards: 'bg-surface border-line border-l-volt border border-l-2 p-2.5',
+  tiles: 'bg-surface border-line border p-2.5',
+  chips: '',
+};
+const ACTION_SUB = 'text-muted text-[10px] font-normal tracking-normal normal-case';
 const small =
   'neon border-line hover:border-cyan hover:text-cyan text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -42,9 +56,11 @@ export function HideTab({
   hostname,
   tabId,
   busy,
+  layout = 'cards',
   onSite,
   onError,
 }: {
+  layout?: SiteLayout;
   state: ProtectionState;
   hostname: string;
   tabId: number;
@@ -105,31 +121,33 @@ export function HideTab({
     });
 
   return (
-    <div className="flex flex-col gap-3" data-testid="popup-hide">
+    <div className="flex flex-col gap-3" data-testid="popup-hide" data-layout={layout}>
       <nav aria-label="Hide elements" className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
-          className={chip}
+          className={ACTION_CLASS[layout]}
           disabled={off}
           data-testid="start-zapper"
           title="Click elements to hide them until this tab closes"
           onClick={() => void rpc.call('zapper.start', { tabId }).then(() => window.close(), onError)}
         >
           Zapper
+          {layout !== 'chips' && <span className={ACTION_SUB}>click to hide</span>}
         </button>
         <button
           type="button"
-          className={chip}
+          className={ACTION_CLASS[layout]}
           disabled={off}
           data-testid="hide-start-picker"
           title="Pick an element and save a filter that hides it from now on"
           onClick={() => void rpc.call('picker.start', { tabId }).then(() => window.close(), onError)}
         >
           Picker
+          {layout !== 'chips' && <span className={ACTION_SUB}>save a filter</span>}
         </button>
         <button
           type="button"
-          className={chip}
+          className={ACTION_CLASS[layout]}
           disabled={busy || working}
           data-testid="unlock-scroll"
           title="Give scrolling back and remove page-covering backdrops"
@@ -145,6 +163,7 @@ export function HideTab({
           }
         >
           Unlock scroll
+          {layout !== 'chips' && <span className={ACTION_SUB}>this page</span>}
         </button>
       </nav>
       {note && (
@@ -153,7 +172,30 @@ export function HideTab({
         </p>
       )}
 
-      <div className="flex items-center justify-between gap-3">
+      {layout === 'tiles' && (
+        <div className="grid grid-cols-3 gap-1.5" data-testid="hide-status">
+          <button
+            type="button"
+            aria-pressed={policy.cosmetic}
+            aria-label={`Hide elements on ${site}`}
+            disabled={off || policy.profile !== undefined}
+            data-tone={policy.cosmetic ? 'lime' : 'crimson'}
+            data-testid="hide-switch-tile"
+            onClick={() => onSite(site, { cosmetic: !policy.cosmetic })}
+            className="noad-toggle noad-toggle-tile !h-[54px]"
+          >
+            <span className="font-display text-base leading-none">{policy.cosmetic ? 'On' : 'Off'}</span>
+            Hiding
+          </button>
+          <Count value={temp?.selectors.length ?? 0} label="Zapped" sub="this tab" />
+          <Count value={saved?.length ?? 0} label="Saved" sub="this site" />
+        </div>
+      )}
+      <div
+        className={`flex items-center justify-between gap-3 ${
+          layout === 'cards' ? 'bg-surface border-line border p-2.5' : layout === 'tiles' ? 'hidden' : ''
+        }`}
+      >
         <span className="text-xs">
           Hide elements on <span className="font-mono">{site}</span>
         </span>
@@ -166,7 +208,11 @@ export function HideTab({
         />
       </div>
 
-      <section className="flex flex-col gap-1.5" aria-labelledby="hide-temp" data-testid="hide-temp">
+      <section
+        className={`flex flex-col gap-1.5 ${BOX_CLASS[layout]}`}
+        aria-labelledby="hide-temp"
+        data-testid="hide-temp"
+      >
         <div className="flex items-center justify-between gap-2">
           <h3 id="hide-temp" className="text-muted text-[11px] tracking-wider uppercase">
             Zapped in this tab{temp && temp.selectors.length > 0 ? ` (${temp.selectors.length})` : ''}
@@ -258,7 +304,11 @@ export function HideTab({
         )}
       </section>
 
-      <section className="flex flex-col gap-1.5" aria-labelledby="hide-saved" data-testid="hide-saved">
+      <section
+        className={`flex flex-col gap-1.5 ${BOX_CLASS[layout]}`}
+        aria-labelledby="hide-saved"
+        data-testid="hide-saved"
+      >
         <h3 id="hide-saved" className="text-muted text-[11px] tracking-wider uppercase">
           Saved for this site{saved && saved.length > 0 ? ` (${saved.length})` : ''}
         </h3>
@@ -287,30 +337,80 @@ export function HideTab({
         )}
       </section>
 
-      <details className="group border-line border-t pt-2" data-testid="hide-annoyances">
-        <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
-          Annoyances on {hostname}
-          {kinds && kinds.length > 0 ? ` · ${kinds.length} on` : ''}
-        </summary>
-        <div className="mt-2 flex flex-col gap-1.5">
+      {layout === 'cards' ? (
+        <details className={`group ${BOX_CLASS.cards}`} data-testid="hide-annoyances">
+          <summary className="text-muted hover:text-text cursor-pointer text-[11px] tracking-wider uppercase select-none">
+            Annoyances on {hostname}
+            {kinds && kinds.length > 0 ? ` · ${kinds.length} on` : ''}
+          </summary>
+          <div className="mt-2 flex flex-col gap-1.5">
+            {kinds === null ? (
+              <p className="text-muted text-xs">Loading…</p>
+            ) : (
+              ANNOYANCE_KINDS.map((k) => (
+                <div key={k} className="flex items-center justify-between gap-3">
+                  <span className="text-xs">{ANNOYANCE_LABEL[k]}</span>
+                  <PowerSwitch
+                    size="sm"
+                    on={kinds.includes(k)}
+                    disabled={off || !policy.cosmetic}
+                    label={ANNOYANCE_LABEL[k]}
+                    onChange={(on) => toggleKind(k, on)}
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </details>
+      ) : (
+        <section className="flex flex-col gap-1.5" aria-labelledby="hide-kinds" data-testid="hide-annoyances">
+          <h3 id="hide-kinds" className="text-muted text-[11px] tracking-wider uppercase">
+            Annoyances on {hostname}
+          </h3>
           {kinds === null ? (
             <p className="text-muted text-xs">Loading…</p>
           ) : (
-            ANNOYANCE_KINDS.map((k) => (
-              <div key={k} className="flex items-center justify-between gap-3">
-                <span className="text-xs">{ANNOYANCE_LABEL[k]}</span>
-                <PowerSwitch
-                  size="sm"
-                  on={kinds.includes(k)}
-                  disabled={off || !policy.cosmetic}
-                  label={ANNOYANCE_LABEL[k]}
-                  onChange={(on) => toggleKind(k, on)}
-                />
-              </div>
-            ))
+            <ul className={layout === 'tiles' ? 'grid grid-cols-2 gap-1.5' : 'flex flex-wrap gap-1.5'}>
+              {ANNOYANCE_KINDS.map((k) => {
+                const on = kinds.includes(k);
+                return (
+                  <li key={k} className={layout === 'chips' ? '' : 'min-w-0'}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      disabled={off || !policy.cosmetic}
+                      data-tone={on ? 'lime' : 'off'}
+                      title={on ? 'Hidden on this site' : 'Shown on this site'}
+                      onClick={() => toggleKind(k, !on)}
+                      className={`noad-toggle ${
+                        layout === 'tiles'
+                          ? 'noad-toggle-tile !h-auto !items-start px-2 py-1.5 text-left normal-case tracking-normal'
+                          : 'noad-toggle-chip px-2.5'
+                      }`}
+                    >
+                      <span className={layout === 'tiles' ? 'text-[11px]' : ''}>{ANNOYANCE_LABEL[k]}</span>
+                      {layout === 'tiles' && (
+                        <span className="noad-toggle-word uppercase">{on ? 'Hidden' : 'Shown'}</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
-      </details>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** A status tile: a big value, a label and an optional note. */
+function Count({ value, label, sub }: { value: ReactNode; label: string; sub?: string }) {
+  return (
+    <div className="chamfer-sm bg-surface2 border-line text-text flex h-[54px] flex-col items-center justify-center border">
+      <span className="font-display text-base leading-none font-semibold">{value}</span>
+      <span className="text-[10px] font-semibold tracking-[0.1em] uppercase">{label}</span>
+      {sub && <span className="text-muted text-[9.5px]">{sub}</span>}
     </div>
   );
 }

@@ -1,19 +1,11 @@
 /**
- * Dashboard Settings: appearance, Simple/Advanced dashboard, and what NoAd
- * keeps on this device. Every control here changes stored configuration.
+ * Dashboard Settings: Simple/Advanced dashboard, notifications, and what
+ * NoAd keeps on this device. The theme and styles are in Appearance. Every control here changes stored configuration.
  */
 import { useEffect, useState } from 'react';
-import type {
-  Config,
-  ConfigPatch,
-  NotificationPermission,
-  ThemePreference,
-  UiMode,
-} from '@noad/shared-types';
+import type { Config, ConfigPatch, NotificationPermission, UiMode } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { RECOMMENDATIONS_HINT } from './recommendations.tsx';
-import { setTheme } from './shared/bootstrap.tsx';
-import { LookChoices } from './shared/look.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -63,7 +55,6 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
       .call('config.update', patch)
       .then((next) => {
         setConfig(next);
-        setTheme(next.ui.theme);
         onConfig?.(next);
       })
       .catch((e: unknown) => setError(errorText(e)))
@@ -82,24 +73,11 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
         </p>
       )}
       {config === null ? (
-        !error && <p className="text-muted text-sm">Loading…</p>
+        !error && <p className="noad-loading text-muted text-sm">Loading…</p>
       ) : (
         <>
-          <Panel title="Appearance">
+          <Panel title="Dashboard">
             <div className="flex flex-col">
-              <Row label="Theme" hint="For the popup, dashboard and NoAd's own pages.">
-                <select
-                  aria-label="Theme"
-                  className={field}
-                  value={config.ui.theme}
-                  disabled={busy}
-                  onChange={(e) => save({ ui: { theme: e.target.value as ThemePreference } })}
-                >
-                  <option value="system">Follow the system</option>
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
-              </Row>
               <Row
                 label="Dashboard"
                 hint="Simple shows the everyday sections. Advanced adds the logger, rules, DNS, profiles, performance and diagnostics."
@@ -115,13 +93,16 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   <option value="advanced">Advanced</option>
                 </select>
               </Row>
-              <div className="border-line border-t pt-3" data-testid="appearance-look">
-                <LookChoices
-                  modePicker={config.ui.modePicker}
-                  siteLayout={config.ui.siteLayout}
-                  onChange={(patch) => save({ ui: patch })}
-                />
-              </div>
+              <p
+                className="text-muted border-line border-t pt-3 text-xs"
+                data-testid="settings-appearance-link"
+              >
+                The theme and the popup and mode picker styles are in{' '}
+                <a className="text-cyan underline-offset-2 hover:underline" href="#appearance">
+                  Appearance
+                </a>
+                .
+              </p>
             </div>
           </Panel>
           <Panel title="Notifications">

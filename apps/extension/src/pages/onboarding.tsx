@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { ThemePreference } from '@noad/shared-types';
+import type { ConfigPatch, ThemePreference } from '@noad/shared-types';
 import { requestAllSitesAccess } from '@noad/browser-adapters';
 import { BRAND } from '@noad/shared-types';
 import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
-import { mount, setTheme } from './shared/bootstrap.tsx';
-import { LookChoices } from './shared/look.tsx';
+import { mount, setAppearance } from './shared/bootstrap.tsx';
+import { AccentPicker, FontChoices, LookChoices, THEME_TEXT } from './shared/look.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { api, rpc, useRpcQuery } from './shared/rpc.ts';
 
@@ -172,13 +172,13 @@ function AppearanceStep() {
   const current = config.status === 'ready' ? config.data.config.ui.theme : undefined;
   async function choose(theme: ThemePreference) {
     const next = await rpc.call('config.update', { ui: { theme } });
-    setTheme(next.ui.theme);
+    setAppearance(next.ui);
     refresh();
   }
   return (
     <Panel title="3 · Appearance">
       <div role="radiogroup" aria-label="Theme" className="flex gap-2">
-        {(['dark', 'light', 'system'] as const).map((t) => (
+        {(['dark', 'light', 'system', 'contrast'] as const).map((t) => (
           <Button
             key={t}
             role="radio"
@@ -186,7 +186,7 @@ function AppearanceStep() {
             variant={current === t ? 'primary' : 'secondary'}
             onClick={() => void choose(t)}
           >
-            {t}
+            {THEME_TEXT[t]}
           </Button>
         ))}
       </div>
@@ -199,17 +199,33 @@ function LookStep() {
   const [config, refresh] = useRpcQuery('config.get');
   if (config.status !== 'ready') return null;
   const { ui } = config.data.config;
+  const save = (patch: NonNullable<ConfigPatch['ui']>) =>
+    void rpc
+      .call('config.update', { ui: patch })
+      .then((next) => {
+        setAppearance(next.ui);
+        refresh();
+      })
+      .catch(() => undefined);
   return (
     <Panel title="4 · Look">
       <div className="flex flex-col gap-3" data-testid="look-step">
         <p className="text-muted text-sm">
-          Choose how the popup looks. Only the look changes; protection stays the same. Change it any time in
-          Dashboard → Settings → Appearance.
+          Choose how NoAd looks. Only the look changes; protection stays the same. More choices, and these
+          again, in Dashboard → Appearance.
         </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-text text-sm">Accent colour</span>
+          <AccentPicker value={ui.accent} disabled={false} onChange={(accent) => save({ accent })} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-text text-sm">Heading font</span>
+          <FontChoices value={ui.font} onChange={(font) => save({ font })} />
+        </div>
         <LookChoices
           modePicker={ui.modePicker}
           siteLayout={ui.siteLayout}
-          onChange={(patch) => void rpc.call('config.update', { ui: patch }).then(refresh)}
+          onChange={(patch) => save(patch)}
         />
       </div>
     </Panel>

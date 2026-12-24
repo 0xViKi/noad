@@ -131,8 +131,20 @@ importers:
       '@fontsource-variable/literata':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource-variable/orbitron':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/oxanium':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/space-grotesk':
         specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/audiowide':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/chakra-petch':
+        specifier: 5.3.1
         version: 5.3.1
       '@lezer/highlight':
         specifier: ^1.2.5
@@ -598,8 +610,20 @@ packages:
   '@fontsource-variable/literata@5.3.1':
     resolution: {integrity: sha512-7RoXGs8zRVm1XR8YIkRrc07hTm+63elDGzMLqBpxI4k99USlITpRBhAYUK7gpl/rNY1ZrMGAdHbi9yg7omPthA==}
 
+  '@fontsource-variable/orbitron@5.3.1':
+    resolution: {integrity: sha512-0+QdxEAhUfhdNWCOGPcZSwZWFgpHYfsCMjag+jBUJX0ngq4Hzu8MSjiCv3qBTpVKuci8xIy6UZXNyCGC+RT63g==}
+
+  '@fontsource-variable/oxanium@5.3.1':
+    resolution: {integrity: sha512-SyJ4EXDtrR7OMATBOm+mge+P7LfMsm5+99b7kL3KITOmtBtUUJ9x3ResUoDnpdHcvjSdsTPvIYRPzTuF5zMKsQ==}
+
   '@fontsource-variable/space-grotesk@5.3.1':
     resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
+
+  '@fontsource/audiowide@5.3.1':
+    resolution: {integrity: sha512-4IXduNq4xnH7lltESqFwBrnEkL6e9XwYsybIpaS2k42hvEETYLPS8bLdDhm71meQVkDXaqJRIC8HlOsS6aoj8Q==}
+
+  '@fontsource/chakra-petch@5.3.1':
+    resolution: {integrity: sha512-iaiiswPq+z+jp4eNJBheTqhEnU3ykOHTqHBVYqk/g1qOJBfWAFdzTR7d1iFGmL38ZEFdNIPw7PbYkADYdwb7UA==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -2950,7 +2974,15 @@ snapshots:
 
   '@fontsource-variable/literata@5.3.1': {}
 
+  '@fontsource-variable/orbitron@5.3.1': {}
+
+  '@fontsource-variable/oxanium@5.3.1': {}
+
   '@fontsource-variable/space-grotesk@5.3.1': {}
+
+  '@fontsource/audiowide@5.3.1': {}
+
+  '@fontsource/chakra-petch@5.3.1': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 

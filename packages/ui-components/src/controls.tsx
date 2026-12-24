@@ -131,9 +131,9 @@ function ModeHex({ level }: { level: number }) {
 }
 
 /**
- * The four protection modes as a radio group, in one of three looks (a
- * display setting): a sliding chip, level pips, or shield cards. Arrow keys
- * move between modes in every look.
+ * The four protection modes as a radio group, in one of six looks (a
+ * display setting): a sliding chip, level pips, shield cards, hex cells, a
+ * terminal, or a threat ladder. Arrow keys move between modes in every look.
  */
 export function ModeSelector({
   value,
@@ -163,6 +163,16 @@ export function ModeSelector({
         className={cx('noad-modes', disabled && 'opacity-50')}
       >
         {look === 'chip' && <span aria-hidden="true" className="noad-modes-chip" />}
+        {look === 'terminal' && (
+          <span aria-hidden="true" className="noad-term-prompt">
+            noad:~$ set --mode
+          </span>
+        )}
+        {look === 'ladder' && (
+          <span aria-hidden="true" className="noad-ladder-meter">
+            <span />
+          </span>
+        )}
         {MODES.map((mode, i) => {
           const selected = mode === value;
           return (
@@ -186,10 +196,18 @@ export function ModeSelector({
                 </span>
               )}
               {look === 'cards' && <ModeHex level={i + 1} />}
+              {look === 'hexcells' && i <= index && <span aria-hidden="true" className="noad-cell-on" />}
               <span className="noad-mode-label">
-                {look === 'cards' ? MODE_INFO[mode].label : MODE_LABEL_SHORT[mode]}
+                {look === 'terminal' && <span aria-hidden="true">{selected ? '[*] ' : '[ ] '}</span>}
+                {look === 'cards' || look === 'ladder'
+                  ? MODE_INFO[mode].label
+                  : look === 'terminal'
+                    ? mode
+                    : MODE_LABEL_SHORT[mode]}
               </span>
-              {look === 'cards' && <span className="noad-mode-sub">{MODE_SHORT[mode]}</span>}
+              {(look === 'cards' || look === 'ladder') && (
+                <span className="noad-mode-sub">{MODE_SHORT[mode]}</span>
+              )}
             </button>
           );
         })}

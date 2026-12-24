@@ -1,16 +1,81 @@
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { ThemePreference } from '@noad/shared-types';
-import { applyTheme } from '@noad/ui-components';
+import type { MotionFxKey, ThemePreference, UiSettings } from '@noad/shared-types';
+import { applyTheme, reducedMotion, setNumberStyle } from '@noad/ui-components';
 import { rpc } from './rpc.ts';
 import '../styles.css';
 
 let disposeTheme: () => void = () => {};
+let page: 'dashboard' | 'popup' | 'other' = 'other';
+
+let current: Pick<UiSettings, 'accent' | 'font'> = { accent: 'magenta', font: 'grotesk' };
+let stored: UiSettings | null = null;
+let applied: string | null = null;
+
+/** The display settings in use (null until they arrive from the background). */
+export function currentUi(): UiSettings | null {
+  return stored;
+}
 
 /** Applies a theme preference, replacing any previous OS-theme listener. */
 export function setTheme(pref: ThemePreference): void {
   disposeTheme();
-  disposeTheme = applyTheme(pref);
+  disposeTheme = applyTheme(pref, document, current);
+}
+
+// Where the pointer last pressed: the centre of the "circle" theme change.
+let pointer = { x: 50, y: 50, unit: '%' };
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      pointer = { x: e.clientX, y: e.clientY, unit: 'px' };
+    },
+    { capture: true, passive: true },
+  );
+
+type ViewTransitionDoc = Document & { startViewTransition?: (update: () => void) => unknown };
+
+/**
+ * Applies the stored display settings: theme, accent, font, shape, motion,
+ * number style and grid everywhere; density and the motion choices on the
+ * dashboard only (the popup has its own text size and keeps its short fades).
+ */
+export function setAppearance(ui: UiSettings): void {
+  stored = ui;
+  const root = document.documentElement;
+  const apply = () => {
+    current = { accent: ui.accent, font: ui.font };
+    setTheme(ui.theme);
+    root.dataset['motion'] = ui.motion;
+    root.dataset['shape'] = ui.shape;
+    root.dataset['grid'] = ui.grid ? 'on' : 'off';
+    setNumberStyle(ui.numbers);
+    for (const key of Object.keys(ui.motionFx) as MotionFxKey[]) {
+      const attr = `fx${key[0]!.toUpperCase()}${key.slice(1)}`;
+      if (page === 'dashboard') root.dataset[attr] = ui.motionFx[key];
+      else delete root.dataset[attr];
+    }
+    if (page === 'dashboard') root.dataset['density'] = ui.density;
+    else delete root.dataset['density'];
+  };
+  // A theme or accent change on the dashboard: Motion → Theme change (fade, circle, instant).
+  const look = `${ui.theme}|${ui.accent}`;
+  const changed = applied !== null && applied !== look;
+  applied = look;
+  const doc = document as ViewTransitionDoc;
+  if (
+    changed &&
+    page === 'dashboard' &&
+    ui.motionFx.theme !== 'instant' &&
+    !reducedMotion() &&
+    ui.motion === 'full' &&
+    typeof doc.startViewTransition === 'function'
+  ) {
+    root.style.setProperty('--noad-vt-x', `${pointer.x}${pointer.unit}`);
+    root.style.setProperty('--noad-vt-y', `${pointer.y}${pointer.unit}`);
+    doc.startViewTransition(apply);
+  } else apply();
 }
 
 /**
@@ -22,11 +87,12 @@ export function markReady(): void {
 }
 
 /** Applies the stored theme before first render, then mounts the page. */
-export async function mount(node: ReactNode): Promise<void> {
+export async function mount(node: ReactNode, kind: 'dashboard' | 'popup' | 'other' = 'other'): Promise<void> {
+  page = kind;
   setTheme('dark'); // the default, until the stored preference arrives
   try {
     const { config } = await rpc.call('config.get');
-    setTheme(config.ui.theme);
+    setAppearance(config.ui);
   } catch {
     // Background unavailable: keep the default (dark) theme; the page shows its own error state.
   }

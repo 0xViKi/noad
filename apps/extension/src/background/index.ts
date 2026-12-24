@@ -42,6 +42,7 @@ import {
   describeDnrRule,
   SESSION_LIST_ID,
   startBackground,
+  Toolbar,
   UrlSkipService,
   ForgetService,
   PasswordSites,
@@ -154,19 +155,20 @@ async function loadBlockingIds(): Promise<BlockingIdIndex> {
 }
 
 // ----------------------------------------------------------- badge ----
-// One update per tab per frame of time: a page can block hundreds of requests.
+// The toolbar button follows the accent, pauses and the global switch (core/toolbar.ts).
+// One badge update per tab per frame of time: a page can block hundreds of requests.
+const toolbar = new Toolbar(api);
 const badgeCounts = new Map<number, number>();
 let badgeTimer: ReturnType<typeof setTimeout> | null = null;
 function flushBadges(): void {
   badgeTimer = null;
-  for (const [tabId, n] of badgeCounts) {
-    const text = n === 0 ? '' : n > 999 ? '999+' : String(n);
-    void api.action?.setBadgeText({ tabId, text }).catch(() => undefined);
-  }
+  for (const [tabId, n] of badgeCounts) toolbar.setCount(tabId, n);
   badgeCounts.clear();
 }
-void api.action?.setBadgeBackgroundColor({ color: '#ff2a6d' }).catch(() => undefined);
-void api.action?.setBadgeTextColor?.({ color: '#ffffff' }).catch(() => undefined);
+api.webNavigation?.onCommitted.addListener((nav) => {
+  if (nav.frameId === 0) toolbar.onCommitted(nav.tabId, nav.url);
+});
+api.tabs.onRemoved?.addListener((tabId) => toolbar.forget(tabId));
 
 const stats = new StatsRecorder({
   local: browserStorageArea(api.storage.local),
@@ -776,6 +778,7 @@ startBackground({
     activityLog = log;
   },
   startedAt: STARTED_AT,
+  toolbar,
   api,
   target,
   config: configRepo,

@@ -158,11 +158,17 @@ export class Notifier {
     return granted ? 'granted' : 'not-granted';
   }
 
-  /** Sends a notification for the entry if the user allows it; returns whether one was sent. */
-  async maybeNotify(entry: ActivityEntry): Promise<boolean> {
-    const pref = notificationPref(entry);
-    if (pref === null) return false;
-    if (!(await this.#prefs())[pref]) return false;
+  /**
+   * Sends a notification for the entry if the user allows it; returns whether one was sent.
+   * `always`: the entry has no notification setting of its own (NoAd turned on again);
+   * the browser permission still decides.
+   */
+  async maybeNotify(entry: ActivityEntry, { always = false }: { always?: boolean } = {}): Promise<boolean> {
+    if (!always) {
+      const pref = notificationPref(entry);
+      if (pref === null) return false;
+      if (!(await this.#prefs())[pref]) return false;
+    }
     const last = this.#last.get(entry.kind);
     if (last !== undefined && this.#now() - last < NOTIFY_QUIET_MS) return false;
     if ((await this.permission()) !== 'granted') return false;

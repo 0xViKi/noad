@@ -10,7 +10,13 @@ export const SERIES: Record<BlockCategory, { label: string; className: string; c
   other: { label: 'Other', className: 'bg-series-other', color: 'var(--noad-seriesOther)' },
 };
 
-const fmt = new Intl.NumberFormat();
+const FULL = new Intl.NumberFormat();
+const SHORT = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+let fmt = FULL;
+/** Appearance → Number style: 1,284 (full) or 1.3K (short). */
+export function setNumberStyle(style: 'full' | 'short'): void {
+  fmt = style === 'short' ? SHORT : FULL;
+}
 export const formatCount = (n: number): string => fmt.format(n);
 
 /** `2026-12-15` → `Dec 15`, in the user's locale, without time-zone shifts. */
@@ -189,7 +195,7 @@ export function DailyBars({ days }: { days: ({ date: string } & Counts)[] }) {
                 >
                   {t > 0 && (
                     <div
-                      className="flex flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
+                      className="noad-bar-v flex flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
                       style={{ height: `${(t / max) * 100}%` }}
                     >
                       {BLOCK_CATEGORIES.map((c) =>
@@ -255,7 +261,7 @@ export function RankBars({
           >
             <span
               className={cx(
-                'block h-full rounded-[4px] transition-[filter] group-hover:brightness-125',
+                'noad-bar-h block h-full rounded-[4px] transition-[filter] group-hover:brightness-125',
                 barClass,
               )}
               style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }}

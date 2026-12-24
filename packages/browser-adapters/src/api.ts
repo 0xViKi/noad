@@ -58,6 +58,8 @@ export interface ExtensionApi {
     sendMessage(message: unknown): Promise<unknown>;
     onMessage: EventLike<OnMessageListener>;
     onInstalled: EventLike<(details: { reason: string }) => void>;
+    /** Fires when the browser starts (not when the service worker wakes). */
+    onStartup?: EventLike<() => void>;
     /** Restarts the extension (closes its pages). */
     reload?(): void;
     /** Firefox only. */
@@ -104,12 +106,15 @@ export interface ExtensionApi {
   /** Keyboard shortcuts declared in the manifest (`commands`). */
   commands?: {
     onCommand: EventLike<(command: string, tab?: { id?: number; url?: string }) => void>;
+    /** The commands and their current keys (empty when none is set). */
+    getAll?(): Promise<{ name?: string; shortcut?: string }[]>;
   };
   /** The toolbar button (MV3 `action`). */
   action?: {
     setBadgeText(details: { tabId?: number; text: string }): Promise<void>;
-    setBadgeBackgroundColor(details: { color: string }): Promise<void>;
-    setBadgeTextColor?(details: { color: string }): Promise<void>;
+    setBadgeBackgroundColor(details: { tabId?: number; color: string }): Promise<void>;
+    setBadgeTextColor?(details: { tabId?: number; color: string }): Promise<void>;
+    setIcon?(details: { path: Record<string, string> }): Promise<void>;
   };
   /** Scheduled list updates and pause expiry (`alarms` permission). */
   alarms?: {

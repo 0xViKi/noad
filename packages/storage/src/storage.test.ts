@@ -1,7 +1,12 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import { memoryStorageArea } from '@noad/browser-adapters';
-import { defaultConfig, defaultPrivacySettings } from '@noad/shared-types';
+import {
+  defaultConfig,
+  defaultPrivacySettings,
+  defaultUiSettings,
+  defaultUiV16Additions,
+} from '@noad/shared-types';
 import {
   CONFIG_BACKUP_PREFIX,
   CONFIG_KEY,
@@ -82,12 +87,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 15, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 16, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 15, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 16, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -104,8 +109,14 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 15,
-      ui: { theme: 'dark', mode: 'advanced', modePicker: 'chip', siteLayout: 'cards' },
+      schemaVersion: 16,
+      ui: {
+        theme: 'dark',
+        mode: 'advanced',
+        modePicker: 'chip',
+        siteLayout: 'cards',
+        ...defaultUiV16Additions(),
+      },
       notifications: { security: true, listFailures: true },
       recommendations: { enabled: false },
       protection: {
@@ -316,7 +327,7 @@ describe('ConfigRepository', () => {
     const area = memoryStorageArea();
     const repo = new ConfigRepository(area);
     const next = await repo.update({ ui: { theme: 'dark' }, stats: { retentionDays: 7 } });
-    expect(next.ui).toEqual({ theme: 'dark', mode: 'simple', modePicker: 'chip', siteLayout: 'cards' });
+    expect(next.ui).toEqual(defaultUiSettings());
     expect(next.stats.retentionDays).toBe(7);
     expect(await new ConfigRepository(area).load()).toMatchObject({ config: next });
   });
@@ -324,12 +335,7 @@ describe('ConfigRepository', () => {
   it('serialises concurrent updates', async () => {
     const repo = new ConfigRepository(memoryStorageArea());
     await Promise.all([repo.update({ ui: { theme: 'dark' } }), repo.update({ ui: { mode: 'advanced' } })]);
-    expect((await repo.load()).config.ui).toEqual({
-      theme: 'dark',
-      mode: 'advanced',
-      modePicker: 'chip',
-      siteLayout: 'cards',
-    });
+    expect((await repo.load()).config.ui).toEqual({ ...defaultUiSettings(), mode: 'advanced' });
   });
 
   it('records onboarding completion time', async () => {
@@ -356,7 +362,7 @@ describe('config v11: dark becomes the default theme', () => {
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
     expect(migrateConfigData(v10('dark')).config).toMatchObject({
-      schemaVersion: 15,
+      schemaVersion: 16,
       ui: { theme: 'dark', modePicker: 'chip', siteLayout: 'cards' },
     });
   });
@@ -370,7 +376,7 @@ describe('config v12: privacy and security additions', () => {
       privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
     };
     const { config } = migrateConfigData(v11);
-    expect(config.schemaVersion).toBe(15);
+    expect(config.schemaVersion).toBe(16);
     expect(config.privacy).toEqual({
       ...defaultPrivacySettings(),
       blockNotificationPrompts: true,
@@ -385,7 +391,13 @@ describe('config v14: display settings', () => {
     const v13 = { ...defaultConfig(), schemaVersion: 13, ui: { theme: 'light', mode: 'advanced' } };
     const { config, migratedFrom } = migrateConfigData(v13);
     expect(migratedFrom).toBe(13);
-    expect(config.ui).toEqual({ theme: 'light', mode: 'advanced', modePicker: 'chip', siteLayout: 'cards' });
+    expect(config.ui).toEqual({
+      theme: 'light',
+      mode: 'advanced',
+      modePicker: 'chip',
+      siteLayout: 'cards',
+      ...defaultUiV16Additions(),
+    });
   });
 
   it('saves a new style and layout and rejects unknown ones', async () => {
@@ -402,7 +414,7 @@ describe('config v13: per-site annoyance hiding', () => {
     const { hiding: _drop, ...rest } = defaultConfig();
     const v12 = { ...rest, schemaVersion: 12, ui: { theme: 'light', mode: 'advanced' } };
     const { config } = migrateConfigData(v12);
-    expect(config.schemaVersion).toBe(15);
+    expect(config.schemaVersion).toBe(16);
     expect(config.hiding).toEqual({ annoyances: [] });
     expect(config.ui).toMatchObject({ theme: 'light', mode: 'advanced' });
   });
@@ -431,9 +443,68 @@ describe('config v15: optional HaGeZi Multi PRO', () => {
       profiles: { protection: [{ id: 'p-abcd1234', name: 'Work', setup }], active: null, site: [] },
     };
     const { config } = migrateConfigData(v14);
-    expect(config.schemaVersion).toBe(15);
+    expect(config.schemaVersion).toBe(16);
     expect(config.lists).toEqual({ autoUpdate: false, disabled: ['easyprivacy', 'hagezi-pro'], custom: [] });
     expect(config.profiles.protection[0]?.setup.disabledLists).toEqual(['easylist', 'hagezi-pro']);
     expect(defaultConfig().lists.disabled).toContain('hagezi-pro');
+  });
+});
+
+describe('config v16: display settings for 3.0.0 and a timed "off on all sites"', () => {
+  it('adds the new display settings at their defaults and keeps the old ones', () => {
+    const v15 = {
+      ...defaultConfig(),
+      schemaVersion: 15,
+      ui: { theme: 'light', mode: 'advanced', modePicker: 'pips', siteLayout: 'tiles' },
+    };
+    const { config, migratedFrom } = migrateConfigData(v15);
+    expect(migratedFrom).toBe(15);
+    expect(config.ui).toEqual({
+      theme: 'light',
+      mode: 'advanced',
+      modePicker: 'pips',
+      siteLayout: 'tiles',
+      ...defaultUiV16Additions(),
+    });
+    expect(config.ui).toMatchObject({ accent: 'magenta', shape: 'neon', font: 'grotesk', popupWidth: 380 });
+  });
+
+  it('accepts the contrast theme and the new mode pickers; rejects unknown values', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    const next = await repo.update({ ui: { theme: 'contrast', modePicker: 'ladder', accent: 'violet' } });
+    expect(next.ui).toMatchObject({ theme: 'contrast', modePicker: 'ladder', accent: 'violet' });
+    const bad = { ...defaultConfig(), ui: { ...defaultConfig().ui, shape: 'blob' } };
+    expect(() => migrateConfigData(bad)).toThrow();
+  });
+
+  it('merges one motion choice into the others', async () => {
+    const repo = new ConfigRepository(memoryStorageArea());
+    const next = await repo.update({ ui: { motionFx: { numbers: 'roll' } } });
+    expect(next.ui.motionFx).toEqual({ ...defaultUiSettings().motionFx, numbers: 'roll' });
+  });
+
+  it('turns off for a time and on again when it is due; turning on clears the time', async () => {
+    let now = 1_000_000;
+    const repo = new ConfigRepository(memoryStorageArea(), { now: () => now });
+    let c = await repo.updateProtection({ enabled: false, resumeAfter: 15 });
+    expect(c.protection).toMatchObject({ enabled: false, offUntil: 1_000_000 + 15 * 60_000 });
+    expect(await repo.resumeIfDue(false)).toBe(false);
+    now += 15 * 60_000;
+    expect(await repo.resumeIfDue(false)).toBe(true);
+    c = (await repo.load()).config;
+    expect(c.protection.enabled).toBe(true);
+    expect(c.protection.offUntil).toBeUndefined();
+
+    await repo.updateProtection({ enabled: false, resumeAfter: 'restart' });
+    expect(await repo.resumeIfDue(false)).toBe(false);
+    expect(await repo.resumeIfDue(true)).toBe(true);
+
+    await repo.updateProtection({ enabled: false, resumeAfter: 60 });
+    c = await repo.updateProtection({ enabled: true });
+    expect(c.protection.offUntil).toBeUndefined();
+    c = await repo.updateProtection({ enabled: false });
+    expect(c.protection.offUntil).toBeUndefined();
+    expect(await repo.resumeIfDue(true)).toBe(false);
+    await expect(repo.updateProtection({ resumeAfter: 15 })).rejects.toThrow(/turned off/);
   });
 });

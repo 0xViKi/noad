@@ -66,7 +66,7 @@ function TrackerGraphPanel({
             Off. No per-site data is kept.
           </p>
         ) : graph === null ? (
-          <p className="text-muted text-sm">Loading…</p>
+          <p className="noad-loading text-muted text-sm">Loading…</p>
         ) : graph.nodes.length === 0 ? (
           <p className="text-muted text-sm" data-testid="graph-empty">
             No data yet. Visit some sites; links appear when NoAd blocks something on them.
@@ -127,7 +127,7 @@ export function StatisticsPage() {
         </p>
       )}
       {details === null ? (
-        !error && <p className="text-muted text-sm">Loading…</p>
+        !error && <p className="noad-loading text-muted text-sm">Loading…</p>
       ) : (
         <>
           <Panel

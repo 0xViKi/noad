@@ -92,6 +92,8 @@ export interface BackgroundDeps {
   threatList?(host: string): Promise<string | null>;
   /** When the background script started: `performance.now()` and epoch ms (Performance section). */
   startedAt?: { perf: number; epoch: number };
+  /** The toolbar button: it follows the accent, pauses and the global switch. */
+  toolbar?: { setConfig(config: Config): void };
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -110,6 +112,28 @@ export async function schedulePauseExpiry(deps: Pick<BackgroundDeps, 'api' | 'co
     else await alarms.create(PAUSE_EXPIRY_ALARM, { when: next });
   }
   return after !== before;
+}
+
+export const OFF_RESUME_ALARM = 'noad.off-resume';
+
+/** Sets (or clears) the alarm that turns NoAd on again after a timed "off on all sites". */
+export async function scheduleOffResume(deps: Pick<BackgroundDeps, 'api' | 'config'>): Promise<void> {
+  const alarms = deps.api.alarms;
+  if (!alarms) return;
+  const p = (await deps.config.load()).config.protection;
+  if (!p.enabled && typeof p.offUntil === 'number')
+    await alarms.create(OFF_RESUME_ALARM, { when: p.offUntil });
+  else await alarms.clear(OFF_RESUME_ALARM);
+}
+
+/** "for 15 minutes", "for 1 hour", "until the browser restarts". */
+export function offForText(resumeAfter: number | 'restart'): string {
+  if (resumeAfter === 'restart') return 'until the browser restarts';
+  if (resumeAfter % 60 === 0) {
+    const h = resumeAfter / 60;
+    return `for ${h} hour${h === 1 ? '' : 's'}`;
+  }
+  return `for ${resumeAfter} minute${resumeAfter === 1 ? '' : 's'}`;
 }
 
 /** Minutes between checks for due list updates. Each list has its own schedule. */
@@ -271,6 +295,7 @@ export function createRpcHandlers(
     },
     'config.update': async (patch) => {
       const next = await config.update(patch);
+      deps.toolbar?.setConfig(next);
       // Turning the per-site breakdown off deletes what it kept.
       await stats.setSiteBreakdown(next.stats.perSiteBreakdown);
       await stats.setRetention(next.stats.retentionDays);
@@ -282,11 +307,14 @@ export function createRpcHandlers(
     'protection.get': () => protection.state(),
     'protection.update': async (patch) => {
       const state = await protection.change(() => config.updateProtection(patch));
+      await scheduleOffResume(deps);
       if (patch.enabled !== undefined)
         log(
           'protection',
           'info',
-          patch.enabled ? 'Protection turned on' : 'Protection turned off everywhere',
+          patch.enabled
+            ? 'Protection turned on'
+            : `Protection turned off everywhere${patch.resumeAfter === undefined ? '' : ` ${offForText(patch.resumeAfter)}`}`,
         );
       if (patch.mode !== undefined) log('protection', 'info', `Protection mode set to ${patch.mode}`);
       return state;
@@ -620,6 +648,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     },
   });
   protection.afterSync.push((config) => privacy.syncGuards(config));
+  const toolbar = deps.toolbar;
+  if (toolbar) {
+    protection.afterSync.push((config) => Promise.resolve(toolbar.setConfig(config)));
+    void deps.config
+      .load()
+      .then(({ config }) => toolbar.setConfig(config))
+      .catch(() => undefined);
+  }
   if (deps.https) {
     const https = deps.https;
     protection.afterSync.push(() => https.sync());
@@ -708,6 +744,32 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       }
     })().catch(() => undefined);
   }
+  // A timed "off on all sites" ends on time, or at the next browser start.
+  const resumeIfDue = async (browserStart: boolean) => {
+    const p = (await deps.config.load()).config.protection;
+    const until = p.offUntil;
+    if (p.enabled || until === undefined) return;
+    const due = until === 'restart' ? browserStart : until <= (deps.now ?? Date.now)();
+    if (!due) return scheduleOffResume(deps);
+    let resumed = false;
+    await protection.change(async () => {
+      resumed = await deps.config.resumeIfDue(browserStart);
+    });
+    await scheduleOffResume(deps);
+    if (!resumed) return;
+    const entry = await activity.add(
+      'protection',
+      'info',
+      'NoAd is on again',
+      until === 'restart' ? 'The browser restarted.' : 'The time you chose for NoAd to be off ended.',
+    );
+    await notifier.maybeNotify(entry, { always: true });
+  };
+  deps.api.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name === OFF_RESUME_ALARM) void resumeIfDue(false).catch(() => undefined);
+  });
+  deps.api.runtime.onStartup?.addListener(() => void resumeIfDue(true).catch(() => undefined));
+  void resumeIfDue(false).catch(() => undefined);
   // Temporary pauses end on time, also across restarts.
   deps.api.alarms?.onAlarm.addListener((alarm) => {
     if (alarm.name !== PAUSE_EXPIRY_ALARM) return;

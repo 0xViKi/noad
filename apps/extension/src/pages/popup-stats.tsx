@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ListCount, LoadedDomain, StatsSummary } from '@noad/shared-types';
+import type { ListCount, LoadedDomain, SiteLayout, StatsSummary } from '@noad/shared-types';
 import { BLOCK_CATEGORIES, sumCounts } from '@noad/shared-types';
 import { SERIES, formatCount } from '@noad/ui-components';
 import { listTitle } from './shared/reason.tsx';
@@ -12,15 +12,41 @@ function Tile({
   value,
   sub,
   testId,
+  layout,
 }: {
   label: string;
   value: ReactNode;
   sub: ReactNode;
   testId: string;
+  layout: SiteLayout;
 }) {
+  if (layout === 'chips')
+    return (
+      <span
+        className="bg-surface border-line inline-flex items-baseline gap-1.5 border px-2 py-1"
+        data-testid={testId}
+        title={typeof sub === 'string' ? sub : undefined}
+      >
+        <span className="text-muted text-[10px] tracking-[0.12em] uppercase">{label}</span>
+        <span className="text-text font-mono text-xs font-semibold tabular-nums">{value}</span>
+      </span>
+    );
+  if (layout === 'tiles')
+    return (
+      <div
+        className="noad-tile chamfer-sm bg-surface border-line flex flex-col items-center gap-0.5 border px-1 py-2"
+        data-testid={testId}
+        title={typeof sub === 'string' ? sub : undefined}
+      >
+        <span className="text-text noad-tile-value font-display text-lg leading-tight tabular-nums">
+          {value}
+        </span>
+        <span className="text-muted text-[9.5px] tracking-[0.12em] uppercase">{label}</span>
+      </div>
+    );
   return (
     <div
-      className="noad-tile bg-surface border-line flex flex-col gap-0.5 border px-2.5 py-2"
+      className="noad-tile chamfer-sm bg-surface border-line border-l-volt flex flex-col gap-0.5 border border-l-2 px-2.5 py-2"
       data-testid={testId}
     >
       <span className="text-muted text-[9.5px] tracking-[0.14em] uppercase">{label}</span>
@@ -44,7 +70,22 @@ function Heading({ children, aside }: { children: ReactNode; aside?: ReactNode }
  * page, the last 7 days, the most blocked domain and the lists that blocked
  * most. Every number comes from NoAd's own counters.
  */
-export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabId: number | null }) {
+/** A section's box in each popup style. */
+const BOX: Record<SiteLayout, string> = {
+  cards: 'bg-surface border-line border p-2.5',
+  tiles: 'bg-surface border-line border p-2.5',
+  chips: '',
+};
+
+export function StatsOverviewPanel({
+  stats,
+  tabId,
+  layout = 'cards',
+}: {
+  stats: StatsSummary;
+  tabId: number | null;
+  layout?: SiteLayout;
+}) {
   const [lists, setLists] = useState<{ lists: ListCount[]; days: number } | null>(null);
   const [loaded, setLoaded] = useState<{ available: boolean; domains: LoadedDomain[] } | null>(null);
   useEffect(() => {
@@ -75,10 +116,18 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
   const otherTotal = otherLoaded === null ? null : blockedSites + otherLoaded;
 
   return (
-    <div className="flex flex-col gap-3" data-testid="stats-overview">
-      <div className="grid grid-cols-2 gap-1.5">
+    <div className="flex flex-col gap-3" data-testid="stats-overview" data-layout={layout}>
+      <div
+        className={
+          layout === 'cards'
+            ? 'grid grid-cols-2 gap-1.5'
+            : layout === 'tiles'
+              ? 'grid grid-cols-4 gap-1.5'
+              : 'flex flex-wrap gap-1.5'
+        }
+      >
         <Tile
-          label="This page"
+          label={layout === 'cards' ? 'This page' : 'Page'}
           value={page === null ? '–' : formatCount(page)}
           sub={
             page === null
@@ -86,6 +135,7 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
               : `from ${blockedSites} ${blockedSites === 1 ? 'domain' : 'domains'}`
           }
           testId="tile-page"
+          layout={layout}
         />
         <Tile
           label="Today"
@@ -104,24 +154,42 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
             )
           }
           testId="tile-today"
+          layout={layout}
         />
         <Tile
           label="7 days"
           value={formatCount(week)}
           sub={`${formatCount(Math.round(week / 7))} a day on average`}
           testId="tile-week"
+          layout={layout}
         />
         <Tile
-          label="All time"
+          label={layout === 'cards' ? 'All time' : 'All'}
           value={<span data-testid="total-blocked">{formatCount(sumCounts(stats.total))}</span>}
           sub={`since ${new Date(stats.since).toLocaleDateString()}`}
           testId="tile-total"
+          layout={layout}
         />
       </div>
 
-      <section className="flex flex-col gap-1.5" aria-label="Today by kind">
+      <section className={`flex flex-col gap-1.5 ${BOX[layout]}`} aria-label="Today by kind">
         <Heading aside={formatCount(today)}>Today by kind</Heading>
-        {today === 0 ? (
+        {layout === 'tiles' ? (
+          <ul className="grid grid-cols-4 gap-1.5" data-testid="today-kinds">
+            {BLOCK_CATEGORIES.map((c) => (
+              <li
+                key={c}
+                className="bg-surface2 border-line flex flex-col items-center border border-t-2 py-1.5"
+                style={{ borderTopColor: SERIES[c].color }}
+              >
+                <span className="text-text font-display text-sm font-semibold tabular-nums">
+                  {formatCount(stats.today[c])}
+                </span>
+                <span className="text-muted text-[9.5px] tracking-[0.1em] uppercase">{SERIES[c].label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : today === 0 ? (
           <p className="text-muted text-xs">Nothing blocked today yet.</p>
         ) : (
           <>
@@ -150,7 +218,7 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
 
       {page !== null && otherTotal !== null && otherTotal > 0 && (
         <section
-          className="flex flex-col gap-1.5"
+          className={`flex flex-col gap-1.5 ${BOX[layout]}`}
           aria-label="Other sites on this page"
           data-testid="other-sites"
         >
@@ -165,14 +233,14 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
               style={{ width: `${(blockedSites / otherTotal) * 100}%` }}
             />
           </div>
-          <p className="text-muted text-[11px]">
+          <p className={`text-muted text-[11px] ${layout === 'chips' ? 'sr-only' : ''}`}>
             The page loaded from {otherTotal} other {otherTotal === 1 ? 'site' : 'sites'}; NoAd blocked{' '}
             {blockedSites}.
           </p>
         </section>
       )}
 
-      <section className="flex flex-col gap-1.5" aria-label="Last 7 days">
+      <section className={`flex flex-col gap-1.5 ${BOX[layout]}`} aria-label="Last 7 days">
         <Heading
           aside={
             busiest && busiest.blocked > 0
@@ -182,10 +250,10 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
         >
           Last 7 days
         </Heading>
-        <WeekBars days={stats.last7} height={34} labels />
+        <WeekBars days={stats.last7} height={layout === 'chips' ? 18 : 34} labels={layout !== 'chips'} />
       </section>
 
-      <p className="flex justify-between gap-3 text-xs" data-testid="top-domain">
+      <p className={`flex justify-between gap-3 text-xs ${BOX[layout]}`} data-testid="top-domain">
         <span className="text-muted shrink-0">Most blocked · 7 days</span>
         <span className="text-text truncate font-mono">{stats.topDomain?.domain ?? 'none yet'}</span>
         {stats.topDomain && (
@@ -194,7 +262,11 @@ export function StatsOverviewPanel({ stats, tabId }: { stats: StatsSummary; tabI
       </p>
 
       {lists !== null && lists.lists.length > 0 && (
-        <section className="flex flex-col gap-1" aria-label="Lists that blocked most" data-testid="top-lists">
+        <section
+          className={`flex flex-col gap-1 ${BOX[layout]}`}
+          aria-label="Lists that blocked most"
+          data-testid="top-lists"
+        >
           <Heading aside={`${lists.days} days`}>Lists that blocked most</Heading>
           <ul className="flex flex-col gap-1">
             {lists.lists.map((l) => {

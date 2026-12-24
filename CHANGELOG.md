@@ -6,14 +6,54 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
-Three new filter lists and a fix for slow page loads on Chromium with user scripts allowed.
-Settings migrate on their own (configuration version 14 → 15): the new optional list starts off,
-also in saved protection profiles. Nothing else changes.
+## [3.0.0] - 2026-12-23 · CHAMELEON
+
+Version 3 (codename **CHAMELEON**): NoAd takes your colours. Accent colours, heading fonts, panel
+shapes, a high-contrast theme, five power buttons, six mode pickers and twelve dashboard animations,
+each a choice in Appearance. NoAd can turn itself on again after a time you choose. Also three new
+filter lists and a fix for slow page loads on Chromium with user scripts allowed.
+
+Settings migrate on their own (configuration version 14 → 15 → 16). Version 15: the new optional list
+starts off, also in saved protection profiles. Version 16: the new display settings start at their
+defaults, for new and existing installs alike: **magenta** accent, **Neon glow** panels, Space Grotesk
+headings, the Hex ring power button. Your theme, popup style and mode picker stay as they are.
 
 Checked and not added: Peter Lowe's ad server list. Neither the list nor its site (policy, main
 and formats pages) states a licence or terms of use.
 
 ### Added
+
+- **Overview → Power**: the NoAd on all sites switch moves to its own panel, with a choice of how long
+  NoAd stays off: 15 minutes, 1 hour, until the browser restarts, or until you turn it on. When the
+  time ends, NoAd turns on again, writes "NoAd is on again" to Activity and, if you allowed
+  notifications, shows one. The panel shows the time left and the keyboard shortcut for the switch
+  (none by default; set it on the browser's extension shortcuts page).
+- While NoAd is off on all sites: a banner on every dashboard section with the time it turns on
+  again and a Turn on button; the popup says when it turns on again; the toolbar icon is grey and
+  shows no number.
+- Toolbar badge: the page's count in the accent colour; a pause sign (II) in the opposite colour on a
+  paused site (volt ↔ violet, cyan ↔ amber, magenta ↔ lime).
+- Appearance → Theme and colour: a **High contrast** theme (black, white and yellow), six **accent
+  colours** (volt, cyan, magenta, lime, amber, violet; each with a line and text colour that passes
+  WCAG AA in the light and dark themes), five **heading fonts** (Space Grotesk, Orbitron, Chakra
+  Petch, Oxanium, Audiowide; body text stays Inter), six **panel shapes** (Rectangle, Chamfer, Double
+  chamfer, HUD brackets, Neon glow, Circuit), background grid on or off, number style (1,284 or
+  1.3K) and **motion** (Full, Reduced: short fades only, Off). The system's reduce-motion option
+  still wins over Full.
+- Appearance → Popup: width (380 or 460 px), text size (small, medium, large) and the tab it opens
+  on (Site, Hide, Stats, Security).
+- Appearance → Dashboard: the section it opens on (Overview or the last one), density (comfortable,
+  compact), the **power button** (Hex ring, Reactor core, Keycap, Slide bolt, Rotary dial) and twelve
+  **motion choices**: section change, panels, sidebar marker, numbers (count, roll, decode,
+  static), charts, panel hover, turning on or off (fade, CRT, instant), theme change (fade, circle,
+  instant; Chromium only, others change at once), new list rows, loading, background (still, drift,
+  sweep) and switches.
+- Appearance → Toolbar icon: what the badge shows in each state, in your colours.
+- Appearance: a live popup preview beside the choices, and **Reset to defaults** with Undo.
+- Three more mode picker looks: **Hex cells**, **Terminal** and **Threat ladder**.
+- Setup → Look: the accent colour and heading font; Setup → Appearance offers High contrast.
+- The four display fonts ship with NoAd (SIL Open Font License 1.1); a page loads a font only when
+  it is in use.
 
 - Strong and Aggressive: **AdGuard URL Tracking** (uBlock Origin edition, 2,762 rules) removes about
   2,200 tracking parameters that no other bundled list removes (855 Chromium rules).
@@ -28,14 +68,27 @@ and formats pages) states a licence or terms of use.
   the bundled lists, build and match times) before it joins the catalogue.
 - uBlock Origin and AdGuard backups that use these lists map to them on import. uBO's own edition
   of the URL tracking list maps to AdGuard's as "approximated".
+- Dashboard → **Appearance**: a new section for every display setting above; the popup style and the
+  mode picker style are cards with a picture of each choice.
+- Popup: the height follows the open tab, up to 600 px, with a 200 ms animation when you switch tabs
+  (instant with reduced motion). The new tab's content fades in. The popup opens at its size.
 
 ### Changed
 
+- The popup opens on the tab chosen in Appearance (Site by default), not on the last tab you used.
+- The dashboard shows the background grid in the dark theme too (turn it off in Appearance).
 - 19 bundled lists (was 16). Chromium builds declare 46 rulesets (was 40); Chromium enables at most
   50 at once. The Chromium Standard rulesets with all lists hold 24,740 rules.
 - The extension package is about 5 MB larger: HaGeZi's Multi PRO ships as a snapshot and a ruleset,
   also while it is off.
 - Filter lists: an optional list that is off shows "Off (optional)" and what turning it on costs.
+- The **site controls layout** is now the **popup style** (Cards, Tiles, Chips) and applies to the
+  Hide, Stats and Security tabs too: Tiles shows Hiding as an on/off tile, annoyance kinds as toggle
+  tiles, counts by kind as tiles and security checks as tiles; Chips shows annoyance kinds and
+  security checks as chips; Cards puts each section in a card. "Two cards" is now "Cards". The
+  stored setting is the same, so your choice stays.
+- Dashboard → Settings keeps the Dashboard (Simple/Advanced), Notifications and Data panels, with a
+  link to Appearance.
 - About page, README, third-party notices and licence audit credit the new lists.
 - `scripts/bench.ts`, the engine budget test and `noad diagnose` measure a mode's lists as a new
   install has them, without the opt-in lists.

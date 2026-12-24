@@ -24,6 +24,7 @@ const ALL = [
   ['performance', /Performance/],
   ['activity', /Activity/],
   ['import-export', /Import\/Export/],
+  ['appearance', /Appearance/],
   ['settings', /Settings/],
   ['diagnostics', /Diagnostics/],
   ['about', /About/],
@@ -70,34 +71,24 @@ test.describe('Dashboard', () => {
     await expect(nav.getByRole('link', { name: 'Logger' })).toHaveCount(0);
   });
 
-  test('Settings: theme, statistics retention and per-site data', async ({ openExtensionPage }) => {
-    const ui = await openExtensionPage('dashboard.html#settings');
-    await ui.getByLabel('Theme').selectOption('light');
+  test('Appearance and Settings: theme, styles, statistics retention and per-site data', async ({
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#appearance');
+    const theme = ui.getByRole('radiogroup', { name: 'Theme', exact: true });
+    await theme.getByRole('radio', { name: 'Light' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
-    await ui.getByLabel('Theme').selectOption('dark');
+    await theme.getByRole('radio', { name: 'Dark' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await ui.getByLabel('Keep statistics for').selectOption('90');
-    await ui.getByRole('switch', { name: 'Per-site data for the tracker graph' }).click();
-    await expect
-      .poll(async () => ((await rpc(ui, 'config.get')) as { config: { stats: unknown } }).config.stats)
-      .toEqual({ retentionDays: 90, perSiteBreakdown: true });
-    await expect
-      .poll(async () => ((await rpc(ui, 'stats.overview')) as { retentionDays: number }).retentionDays)
-      .toBe(90);
-    // Appearance: the mode picker style and the site controls layout, with a live preview.
+    await expect(ui.getByTestId('appearance-size')).toContainText('up to 600 px');
+    // Appearance: the mode picker style and the popup style, with a live preview.
     const look = ui.getByTestId('appearance-look');
     await look
       .getByRole('radiogroup', { name: 'Mode picker style' })
       .getByRole('radio', { name: 'Shield cards' })
       .click();
-    await expect(look.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute(
-      'data-look',
-      'cards',
-    );
-    await look
-      .getByRole('radiogroup', { name: 'Site controls layout' })
-      .getByRole('radio', { name: 'Two cards' })
-      .focus();
+    await expect(ui.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute('data-look', 'cards');
+    await look.getByRole('radiogroup', { name: 'Popup style' }).getByRole('radio', { name: 'Cards' }).focus();
     await ui.keyboard.press('ArrowRight');
     await ui.keyboard.press('ArrowRight');
     await expect
@@ -110,7 +101,20 @@ test.describe('Dashboard', () => {
       'cards',
     );
     await rpc(ui, 'config.update', { ui: { modePicker: 'chip', siteLayout: 'cards' } });
+
+    // Settings links to Appearance and keeps the rest.
     await ui.goto(ui.url().replace(/#.*$/, '#settings'));
+    await ui.getByTestId('settings-appearance-link').getByRole('link', { name: 'Appearance' }).click();
+    await expect(ui.locator('main h1').first()).toHaveText('Appearance');
+    await ui.goto(ui.url().replace(/#.*$/, '#settings'));
+    await ui.getByLabel('Keep statistics for').selectOption('90');
+    await ui.getByRole('switch', { name: 'Per-site data for the tracker graph' }).click();
+    await expect
+      .poll(async () => ((await rpc(ui, 'config.get')) as { config: { stats: unknown } }).config.stats)
+      .toEqual({ retentionDays: 90, perSiteBreakdown: true });
+    await expect
+      .poll(async () => ((await rpc(ui, 'stats.overview')) as { retentionDays: number }).retentionDays)
+      .toBe(90);
     // The dashboard selector follows Settings.
     await ui.getByLabel('Dashboard sections').selectOption('advanced');
     await expect(ui.getByRole('navigation').getByRole('link', { name: 'Logger' })).toBeVisible();
@@ -125,7 +129,7 @@ test.describe('Dashboard', () => {
     ui.on('request', (r) => !r.url().startsWith('chrome-extension://') && external.push(r.url()));
     await ui.reload();
     await expect(ui.getByTestId('about-handle')).toHaveText('0xViKi');
-    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · TITAN$/);
+    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · CHAMELEON$/);
     await expect(ui.getByTestId('about-github')).toHaveAttribute('href', 'https://github.com/0xViKi');
     await expect(ui.getByTestId('about-github')).toHaveAttribute('rel', 'noopener noreferrer');
     const picture = ui.getByTestId('about-author').locator('image');

@@ -631,7 +631,7 @@ export function PrivacyPage() {
     rpc.call('privacy.get').then(setView, (e: unknown) => setError(errorText(e)));
   }, []);
   if (error) return <p className="text-crimson">{error}</p>;
-  if (!view) return <p className="text-muted text-sm">Loading…</p>;
+  if (!view) return <p className="noad-loading text-muted text-sm">Loading…</p>;
   return (
     <div className="flex flex-col gap-4" data-testid="privacy-page">
       <header className="flex flex-col gap-1">

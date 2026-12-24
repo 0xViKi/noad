@@ -13,8 +13,70 @@ import { formatCount, SERIES } from './charts.tsx';
 /** The author's handle and profile (credit in the dashboard and setup footers). */
 export const AUTHOR = { handle: '0xViKi', url: 'https://github.com/0xViKi' } as const;
 
-function reducedMotion(): boolean {
+/**
+ * Reduced motion: Appearance → Motion "Reduced" or "Off" (`data-motion` on
+ * the root), or the system setting, which always wins over "Full".
+ */
+export function reducedMotion(): boolean {
+  const choice = globalThis.document?.documentElement.dataset['motion'];
+  if (choice === 'reduced' || choice === 'off') return true;
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/** A dashboard motion choice (`data-fx-<key>` on the root); undefined outside the dashboard. */
+export function motionChoice(key: string): string | undefined {
+  return globalThis.document?.documentElement.dataset[`fx${key[0]!.toUpperCase()}${key.slice(1)}`];
+}
+
+const DIGITS = '0123456789';
+
+/** Decode effect: digits flicker through random values, then settle left to right. */
+function useDecode(text: string, durationMs = 520): string {
+  const [shown, setShown] = useState(text);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current || reducedMotion() || typeof requestAnimationFrame !== 'function') {
+      first.current = false;
+      setShown(text);
+      return;
+    }
+    let frame = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / durationMs);
+      const fixed = Math.floor(k * text.length);
+      setShown(
+        [...text]
+          .map((ch, i) => (i < fixed || !DIGITS.includes(ch) ? ch : DIGITS[Math.floor(Math.random() * 10)]))
+          .join(''),
+      );
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [text, durationMs]);
+  return shown;
+}
+
+/** Roll effect: each digit is a column of 0–9 that turns to its new value. */
+function Roll({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, i) =>
+        DIGITS.includes(ch) ? (
+          <span key={`${text.length}-${i}`} className="noad-roll">
+            <span className="noad-roll-col" style={{ transform: `translateY(-${Number(ch) * 10}%)` }}>
+              {DIGITS.split('').map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </span>
+          </span>
+        ) : (
+          <span key={`${text.length}-${i}`}>{ch}</span>
+        ),
+      )}
+    </>
+  );
 }
 
 /**
@@ -27,7 +89,12 @@ export function useCountUp(value: number, durationMs = 600): number {
   const from = useRef(value);
   useEffect(() => {
     const start = from.current;
-    if (start === value || reducedMotion() || typeof requestAnimationFrame !== 'function') {
+    if (
+      start === value ||
+      durationMs <= 0 ||
+      reducedMotion() ||
+      typeof requestAnimationFrame !== 'function'
+    ) {
       from.current = value;
       setShown(value);
       return;
@@ -63,10 +130,16 @@ export function CountUp({
   testId?: string;
   title?: string;
 }) {
-  const shown = useCountUp(value);
+  // Dashboard: Appearance → Motion → Numbers (count, roll, decode, static). Elsewhere: count.
+  const effect = motionChoice('numbers') ?? 'count';
+  const counted = useCountUp(value, effect === 'count' ? 600 : 0);
+  const text = formatCount(effect === 'count' ? counted : value);
+  const decoded = useDecode(text);
   return (
     <span className={cx('relative inline-block tabular-nums', className)} title={title}>
-      <span aria-hidden="true">{formatCount(shown)}</span>
+      <span aria-hidden="true">
+        {effect === 'roll' ? <Roll text={text} /> : effect === 'decode' ? decoded : text}
+      </span>
       <span className="sr-only" data-testid={testId}>
         {formatCount(value)}
       </span>

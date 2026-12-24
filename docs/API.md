@@ -96,7 +96,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `config.restore` | E | key |
 | `onboarding.complete` | E | — |
 | `protection.get` | E | — |
-| `protection.update` | E | enabled, mode, cnameUncloak |
+| `protection.update` | E | enabled, mode, cnameUncloak, resumeAfter |
 | `protection.pauseSite` | E | hostname, paused, minutes |
 | `protection.allowlistOnly` | E | enabled, hosts |
 | `sites.set` | E | host, patch |

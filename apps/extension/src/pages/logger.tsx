@@ -475,7 +475,7 @@ export function LoggerPage() {
               <th className="w-1/3 px-2 py-1.5 font-normal">Rule</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="noad-feed">
             {rows.map((e) => (
               <tr
                 key={e.id}
