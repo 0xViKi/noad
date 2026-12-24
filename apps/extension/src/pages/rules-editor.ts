@@ -84,7 +84,7 @@ const theme = EditorView.theme({
     fontSize: '13px',
     border: '1px solid var(--noad-line)',
   },
-  '&.cm-focused': { outline: '2px solid var(--noad-cyan)' },
+  '&.cm-focused': { outline: '2px solid var(--noad-accent)' },
   '.cm-scroller': { fontFamily: 'var(--noad-font-mono)', minHeight: '16rem', maxHeight: '32rem' },
   '.cm-content': { caretColor: 'var(--noad-volt)' },
   '.cm-cursor': { borderLeftColor: 'var(--noad-volt)' },
@@ -97,7 +97,7 @@ const theme = EditorView.theme({
     backgroundColor: 'color-mix(in srgb, var(--noad-line) 45%, transparent)',
   },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
-    backgroundColor: 'color-mix(in srgb, var(--noad-cyan) 30%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--noad-accent) 30%, transparent)',
   },
   '.cm-panels': { backgroundColor: 'var(--noad-surface)', color: 'var(--noad-text)' },
   '.cm-panels input, .cm-panels button': { color: 'var(--noad-text)' },
@@ -108,8 +108,8 @@ const theme = EditorView.theme({
     border: '1px solid var(--noad-line)',
   },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
-    backgroundColor: 'var(--noad-cyan)',
-    color: 'var(--noad-bg)',
+    backgroundColor: 'var(--noad-volt)',
+    color: 'var(--noad-onVolt)',
   },
 });
 

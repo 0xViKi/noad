@@ -261,7 +261,7 @@ function SiteRow({
         {site.prefs && (
           <button
             type="button"
-            className="text-cyan ml-2 underline"
+            className="text-accent ml-2 underline"
             disabled={busy}
             onClick={() => onChange(site.host, { prefs: null })}
           >

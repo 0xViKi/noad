@@ -70,6 +70,7 @@ test('popup: "This site may be broken" with the signs, and pause on the site', a
     .poll(async () => (await info(ui, `${plainUrl}*`)).breakage, { timeout: 10_000 })
     .toContain('reloads');
 
+  await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
   const popup = await openExtensionPage('popup.html');
   await plain.bringToFront();
   await popup.reload();

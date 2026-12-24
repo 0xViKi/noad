@@ -98,7 +98,7 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                 data-testid="settings-appearance-link"
               >
                 The theme and the popup and mode picker styles are in{' '}
-                <a className="text-cyan underline-offset-2 hover:underline" href="#appearance">
+                <a className="text-accent underline-offset-2 hover:underline" href="#appearance">
                   Appearance
                 </a>
                 .

@@ -2,7 +2,7 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV17Schema,
+  ConfigV18Schema,
   type PopupPolicy,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
@@ -208,6 +208,19 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    from: 17,
+    describe:
+      'One popup size and layout: drops the popup width and style; existing users open in the Advanced view on their start tab.',
+    migrate: (input) => {
+      const ui =
+        typeof input['ui'] === 'object' && input['ui'] !== null
+          ? (input['ui'] as Record<string, unknown>)
+          : {};
+      const { siteLayout: _layout, popupWidth: _width, ...rest } = ui;
+      return { ...input, schemaVersion: 18, ui: { ...rest, popupView: 'advanced', popupOpens: 'last' } };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -219,7 +232,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV17Schema,
+    schema: ConfigV18Schema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -265,7 +278,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV17Schema,
+      schema: opts.schema ?? ConfigV18Schema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }

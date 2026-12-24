@@ -237,7 +237,7 @@ export function RulesPage() {
                 <button
                   key={`${g.line}`}
                   type="button"
-                  className="text-cyan truncate text-left hover:underline"
+                  className="text-accent truncate text-left hover:underline"
                   onClick={() => view.current && goToLine(view.current, g.line)}
                 >
                   {g.title}

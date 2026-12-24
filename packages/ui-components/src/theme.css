@@ -39,7 +39,7 @@
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
-    outline: 2px solid var(--noad-cyan);
+    outline: 2px solid var(--noad-accent);
     outline-offset: 2px;
   }
   /* Reduced motion: the system setting, or Appearance → Motion "Reduced" or "Off". */
@@ -263,13 +263,13 @@
 
 /*
  * ON | OFF switch (PowerSwitch): a chip slides between ON and OFF, 150 ms.
- * Dark: green chip with a glow and dark text; red chip with dark text.
- * Light: darker chips with white text, no glow. Sizes: md 64x24, sm 52x20.
+ * ON is the accent chip with its own ink colour and a glow; OFF is a red chip
+ * with dark text (white in the light theme, no glow). Sizes: md 64x24, sm 52x20.
  */
 .noad-switch {
-  --sw-on: var(--noad-lime);
+  --sw-on: var(--noad-volt);
   --sw-off: var(--noad-magenta);
-  --sw-ink: var(--noad-bg);
+  --sw-ink: var(--noad-onVolt);
   --sw: var(--sw-on);
   position: relative;
   display: inline-flex;
@@ -281,12 +281,14 @@
   cursor: pointer;
 }
 [data-theme='light'] .noad-switch {
-  --sw-on: #11804a;
   --sw-off: #c2185b;
-  --sw-ink: #ffffff;
 }
 .noad-switch[aria-checked='false'] {
   --sw: var(--sw-off);
+  --sw-ink: var(--noad-bg);
+}
+[data-theme='light'] .noad-switch[aria-checked='false'] {
+  --sw-ink: #ffffff;
 }
 .noad-switch[data-size='sm'] {
   width: 52px;
@@ -838,7 +840,7 @@
   color: var(--noad-volt);
 }
 
-/* Popup site toggles: tiles (layout A) and chips (layout B). data-tone: crimson blocks, lime on, off. */
+/* Popup toggle chips (Hide → annoyances, Site settings). data-tone: crimson blocks, on (accent), off. */
 .noad-toggle {
   --tg: var(--noad-line);
   display: flex;
@@ -867,8 +869,8 @@
 .noad-toggle[data-tone='crimson'] {
   --tg: var(--noad-magenta);
 }
-.noad-toggle[data-tone='lime'] {
-  --tg: var(--noad-lime);
+.noad-toggle[data-tone='on'] {
+  --tg: var(--noad-volt);
 }
 .noad-toggle-tile {
   height: 54px;
@@ -893,7 +895,10 @@
   background: var(--tg);
   color: var(--noad-bg);
 }
-[data-theme='light'] .noad-toggle-chip:not([data-tone='off']) {
+.noad-toggle-chip[data-tone='on'] {
+  color: var(--noad-onVolt);
+}
+[data-theme='light'] .noad-toggle-chip[data-tone='crimson'] {
   color: #ffffff;
 }
 .noad-toggle:hover:not(:disabled) {

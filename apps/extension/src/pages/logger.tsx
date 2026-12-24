@@ -356,7 +356,7 @@ export function LoggerPage() {
             Showing one tab. Requests made before the logger opened are not recorded.
             <button
               type="button"
-              className="text-cyan underline-offset-2 hover:underline"
+              className="text-accent underline-offset-2 hover:underline"
               data-testid="logger-reload-tab"
               onClick={() => void api.tabs.reload?.(askedTab)}
             >

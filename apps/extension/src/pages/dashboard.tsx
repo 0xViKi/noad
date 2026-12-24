@@ -251,7 +251,7 @@ function PausedSites({
               <button
                 type="button"
                 disabled={busy}
-                className="text-cyan text-xs underline-offset-2 hover:underline disabled:opacity-50"
+                className="text-accent text-xs underline-offset-2 hover:underline disabled:opacity-50"
                 onClick={() => onChange(() => rpc.call('protection.pauseSite', { hostname, paused: false }))}
               >
                 Resume

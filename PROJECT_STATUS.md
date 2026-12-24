@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-24. Version **3.4.0** (codename CHAMELEON) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit, the documentation set and the final report (`docs/FINAL_REPORT.md`)._
+_Last updated: 2026-12-24. Version **3.5.0** (codename CHAMELEON) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit, the documentation set and the final report (`docs/FINAL_REPORT.md`)._
 
 ## What works today (verified)
 

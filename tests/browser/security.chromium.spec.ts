@@ -85,6 +85,7 @@ test.describe('with site access and the webRequest permission', () => {
 
     // Popup card for the active tab.
     const popup = await openExtensionPage('popup.html');
+    await rpc(popup, 'config.update', { ui: { popupView: 'advanced' } });
     await page.bringToFront();
     await popup.reload();
     await popup.getByTestId('popup-tab-security').click();

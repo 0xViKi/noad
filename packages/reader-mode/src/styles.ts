@@ -101,9 +101,14 @@ button[aria-pressed="true"], button[aria-expanded="true"] { border-color: var(--
 /* Contents: over the text in narrow windows; a see-through bar beside the text in wide ones
    (solid on hover or keyboard focus). A line with a mark per heading fills as you read. */
 .toc { position: absolute; top: 49px; right: 12px; z-index: 3; width: min(280px, calc(100vw - 24px)); max-height: calc(100% - 64px); overflow-y: auto; box-sizing: border-box; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 10px 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.reader[data-toc="side"] .toc { top: 61px; right: 14px; width: 252px; max-height: calc(100% - 80px); background: color-mix(in srgb, var(--panel) 15%, transparent); border-color: color-mix(in srgb, var(--bar) 18%, transparent); box-shadow: none; }
-.reader[data-toc="side"] .toc:is(:hover, :focus-within) { background: var(--panel); border-color: color-mix(in srgb, var(--bar) 45%, transparent); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); }
-@media (hover: none) { .reader[data-toc="side"] .toc { background: var(--panel); } }
+.reader[data-toc="side"] .toc { top: 61px; right: 14px; width: 252px; max-height: calc(100% - 80px); background: color-mix(in srgb, var(--panel) 15%, transparent); border-color: color-mix(in srgb, var(--bar) 18%, transparent); box-shadow: none; opacity: 0.28; }
+.reader[data-toc="side"] .toc:is(:hover, :focus-within) { background: var(--panel); border-color: color-mix(in srgb, var(--bar) 45%, transparent); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); opacity: 1; }
+@media (hover: none) { .reader[data-toc="side"] .toc { background: var(--panel); opacity: 1; } }
+.toc { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--bar) 70%, transparent) transparent; }
+.toc::-webkit-scrollbar { width: 6px; }
+.toc::-webkit-scrollbar-track { background: transparent; }
+.toc::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--bar) 70%, transparent); border-radius: 3px; }
+.toc::-webkit-scrollbar-thumb:hover { background: var(--bar); }
 /* Room for the bar: only as much as the centred text column needs (--col is the column width). */
 .reader { --col: calc(var(--size) * 36 + 44px); }
 .reader[data-width="narrow"] { --col: calc(var(--size) * 30 + 44px); }
@@ -211,7 +216,7 @@ footer a { color: var(--link); }
 
 @media (prefers-reduced-motion: no-preference) {
   .progress { transition: transform 80ms linear; }
-  .toc, .tl-fill { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, height 200ms ease; }
+  .toc, .tl-fill { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, height 200ms ease; }
   .reader[data-focus] .content :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, figure, dt, dd, table) { transition: opacity 180ms ease; }
 }
 @media print { .toolbar, .panel, .toc, .speech, .ruler, .progress { display: none; } .scroller { overflow: visible; } .content * { opacity: 1 !important; } }

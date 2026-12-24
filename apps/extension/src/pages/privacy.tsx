@@ -222,7 +222,7 @@ function Guards({ view, onChange }: { view: PrivacyView; onChange: (v: PrivacyVi
           {view.passwordSites > 0 && (
             <button
               type="button"
-              className="text-cyan underline"
+              className="text-accent underline"
               data-testid="password-sites-clear"
               onClick={() =>
                 void rpc
@@ -332,7 +332,7 @@ function BrowserSettingRow({
         {!locked && !isPrivate && (
           <button
             type="button"
-            className="text-cyan underline"
+            className="text-accent underline"
             disabled={busy}
             onClick={() => onSet(s.privateValue)}
           >
@@ -340,7 +340,7 @@ function BrowserSettingRow({
           </button>
         )}
         {s.levelOfControl === 'controlled_by_this_extension' && (
-          <button type="button" className="text-cyan underline" disabled={busy} onClick={() => onSet(null)}>
+          <button type="button" className="text-accent underline" disabled={busy} onClick={() => onSet(null)}>
             Browser default
           </button>
         )}
@@ -475,7 +475,7 @@ function HttpsUpgradePanel({ view, onChange }: { view: PrivacyView; onChange: (v
             The browser applies the upgrade only on sites NoAd can access.{' '}
             <button
               type="button"
-              className="text-cyan underline"
+              className="text-accent underline"
               onClick={() => run(requestAllSitesAccess(api))}
             >
               Allow all sites

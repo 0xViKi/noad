@@ -6,6 +6,53 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-24 · CHAMELEON
+
+A new popup: one size, a side rail, and a Simple view with the three switches most people need.
+
+### Added
+
+- **Simple view**: the count for the page, the site and its status, the counts by kind in one line,
+  three switches (**Protect this site**, **Hide page clutter**, **Block pop-ups**), four tools
+  (**Zapper**, **Reader**, **Still an ad** for the picker, **Broken?**) and today's count for all
+  sites with the last 7 days.
+- **Side rail** with a **Simple / Advanced** slider at the top, the Advanced views (Site, Hide,
+  Page, Security; the Security item shows the grade letter) and links to the Logger, Settings and
+  the dashboard at the bottom.
+- **Keys** in the popup: `S` Simple or Advanced, `1`–`4` the views, `P` pause or resume, `Z`
+  zapper, `E` picker, `R` Reader, `L` Logger (not while typing).
+- Appearance → Popup: **Opens in** (Last view used, Always Simple, Always Advanced) and
+  **Advanced opens on** (Site, Hide, Page, Security, Last used). The setup Look step asks Simple or
+  All controls.
+- A 2 px state line at the top of the popup: accent when on, amber while paused, grey when off.
+- Advanced → Site: **Pause 1 h** in one click with **▾** for the other lengths, **Resume now**
+  while a timed pause runs, and an "off on this site" state with **Turn on for this site**.
+- Advanced → Security: Connection, one-line warnings, "Why this grade" and **Guards here** (scam
+  page, clipboard, fingerprint, HTTPS upgrade).
+
+### Changed
+
+- The popup has one size: **460 × 380 px** at medium text (Text size zooms all of it). The height
+  no longer follows the tab, and the 520 px cap is gone.
+- Each item is in one place: the counts by kind only in Simple and in Advanced → Page; the live
+  feed only on Page; the Advanced header has the bar by kind and no count text.
+- Advanced → Site: Site settings, Pop-ups and Site broken? are three tiles that open panels; Hide
+  shows Zapped and Saved side by side and the annoyance kinds as chips.
+- Links, hover borders and keyboard focus outlines use your accent colour in place of cyan; cyan
+  stays only as a data colour (Trackers).
+- ON switches and "on" chips use your accent colour in place of lime; "blocks" stays red.
+- Reader view: the Contents panel beside the text is faded (28 %) until you point at it or move
+  focus into it, and has a thin accent scroll bar.
+- Configuration version 18: `ui.popupView` and `ui.popupOpens` are new; `ui.popupStart` can be
+  `last`; `ui.popupWidth` and `ui.siteLayout` are removed. Existing installs open in Advanced on
+  their start tab.
+
+### Removed
+
+- The popup styles Cards, Tiles and Chips, and the popup width setting (380 or 460 px).
+- The popup footer: its links are on the rail. "Setup & capabilities" is in the dashboard menu
+  (Help).
+
 ## [3.4.0] - 2026-12-24 · CHAMELEON
 
 Stronger pop-up blocking with a notice that says why, a picker that works like the zapper, and a

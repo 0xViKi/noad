@@ -92,27 +92,39 @@ test.describe('Dashboard', () => {
     // The preview shows a dashboard panel until the Popup group opens.
     await expect(ui.getByTestId('dashboard-preview')).toBeVisible();
     await ui.getByTestId('appearance-toggle-popup').click();
-    await expect(ui.getByTestId('appearance-size')).toContainText('up to 520 px');
-    // Appearance: the mode picker style and the popup style, with a live preview.
+    await expect(ui.getByTestId('appearance-size')).toContainText('460 × 380 px');
+    // Appearance → Popup: where it opens, and the mode picker style, with a live preview.
     const look = ui.getByTestId('appearance-look');
+    await look
+      .getByRole('radiogroup', { name: 'Popup opens in' })
+      .getByRole('radio', { name: 'Always Advanced' })
+      .click();
     await look
       .getByRole('radiogroup', { name: 'Mode picker style' })
       .getByRole('radio', { name: 'Shield cards' })
       .click();
     await expect(ui.getByTestId('look-preview').locator('[data-look]')).toHaveAttribute('data-look', 'cards');
-    await look.getByRole('radiogroup', { name: 'Popup style' }).getByRole('radio', { name: 'Cards' }).focus();
-    await ui.keyboard.press('ArrowRight');
-    await ui.keyboard.press('ArrowRight');
+    await look
+      .getByRole('radiogroup', { name: 'Advanced popup opens on' })
+      .getByRole('radio', { name: 'Last used' })
+      .click();
     await expect
       .poll(async () => ((await rpc(ui, 'config.get')) as { config: { ui: unknown } }).config.ui)
-      .toMatchObject({ modePicker: 'cards', siteLayout: 'chips' });
+      .toMatchObject({ modePicker: 'cards', popupOpens: 'advanced', popupStart: 'last' });
+    // Always Simple: the preview shows the three switches, no mode picker.
+    await look
+      .getByRole('radiogroup', { name: 'Popup opens in' })
+      .getByRole('radio', { name: 'Always Simple' })
+      .click();
+    await expect(ui.getByTestId('look-preview')).toContainText('Protect this site');
+    await expect(ui.getByTestId('look-preview').locator('[data-look]')).toHaveCount(0);
     // Overview uses the chosen style.
     await ui.goto(ui.url().replace(/#.*$/, '#overview'));
     await expect(ui.getByRole('radiogroup', { name: 'Protection mode' })).toHaveAttribute(
       'data-look',
       'cards',
     );
-    await rpc(ui, 'config.update', { ui: { modePicker: 'chip', siteLayout: 'cards' } });
+    await rpc(ui, 'config.update', { ui: { modePicker: 'chip', popupOpens: 'last', popupStart: 'site' } });
 
     // Settings links to Appearance and keeps the rest.
     await ui.goto(ui.url().replace(/#.*$/, '#settings'));

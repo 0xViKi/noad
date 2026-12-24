@@ -11,6 +11,10 @@ test.describe('Chromium build: foundation smoke test', () => {
 
   test('popup controls protection', async ({ openExtensionPage }) => {
     const popup = await openExtensionPage('popup.html');
+    // New installs open in Simple; the mode is in Advanced → Site.
+    await expect(popup.getByTestId('popup-main')).toHaveAttribute('data-view', 'simple');
+    await popup.getByTestId('view-toggle').click();
+    await expect(popup.getByTestId('popup-main')).toHaveAttribute('data-view', 'advanced');
     await expect(popup.getByTestId('protection-status')).toHaveText('Protected');
     // Opened as a tab, the popup's "active tab" is itself: an extension page NoAd does not filter.
     await expect(popup.getByText('NoAd does not filter this page.')).toBeVisible();

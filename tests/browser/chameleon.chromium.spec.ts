@@ -145,20 +145,20 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
   expect(pageErrors(ui)).toEqual([]);
 });
 
-test('Popup: width, text size and the tab it opens on; dashboard opens on the last section', async ({
+test('Popup: opens in, Advanced opens on, text size; dashboard opens on the last section', async ({
   openExtensionPage,
 }) => {
   const ui = await openExtensionPage('dashboard.html#appearance');
-  await rpc(ui, 'config.update', { ui: { popupWidth: 460, popupStart: 'stats', popupText: 'large' } });
-  // The stored start tab `stats` is the Page tab since 3.1.1.
+  await rpc(ui, 'config.update', { ui: { popupOpens: 'advanced', popupStart: 'stats', popupText: 'large' } });
+  // The stored start view `stats` is the Page view since 3.1.1.
   const popup = await openExtensionPage('popup.html');
   await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
   const box = await popup.getByTestId('popup-main').boundingBox();
-  expect(Math.round(box!.width)).toBe(460);
-  await rpc(ui, 'config.update', { ui: { popupWidth: 380, popupStart: 'site', popupText: 'medium' } });
+  expect(Math.round(box!.width)).toBe(506);
+  await rpc(ui, 'config.update', { ui: { popupOpens: 'last', popupStart: 'site', popupText: 'medium' } });
   await popup.reload();
-  await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
-  expect(Math.round((await popup.getByTestId('popup-main').boundingBox())!.width)).toBe(380);
+  await expect(popup.getByTestId('popup-main')).toHaveAttribute('data-view', 'simple');
+  expect(Math.round((await popup.getByTestId('popup-main').boundingBox())!.width)).toBe(460);
 
   // Dashboard → opens on the last section.
   await rpc(ui, 'config.update', { ui: { dashboardStart: 'last' } });
@@ -171,27 +171,21 @@ test('Popup: width, text size and the tab it opens on; dashboard opens on the la
   await expect(again.locator('main#overview')).toBeVisible();
 });
 
-test('Popup: the window can shrink again and stays under the 520 px cap', async ({ openExtensionPage }) => {
+test("Popup: the window keeps its size and stays under the browsers' 600 px", async ({
+  openExtensionPage,
+}) => {
   // 3.1.1: the dark theme's `min-height: 100vh` held the popup window at its tallest
-  // (100vh is the popup window's own height), so it never shrank after a long tab.
+  // (100vh is the popup window's own height). Since 3.5.0 the popup has one size.
   const ui = await openExtensionPage('dashboard.html');
   await rpc(ui, 'config.update', { ui: { theme: 'dark', popupText: 'medium' } });
   const popup = await openExtensionPage('popup.html');
-  await popup.setViewportSize({ width: 380, height: 600 });
+  await popup.setViewportSize({ width: 600, height: 600 });
   await expect(popup.getByTestId('popup-main')).toBeVisible();
-  const sizes = () =>
-    popup.evaluate(() => ({
-      minHeight: getComputedStyle(document.body).minHeight,
-      body: document.body.getBoundingClientRect().height,
-      cap: getComputedStyle(document.querySelector('[data-testid="popup-main"]')!).maxHeight,
-    }));
-  const dark = await sizes();
-  expect(dark.minHeight).toBe('0px');
-  expect(dark.body).toBeLessThan(600);
-  expect(dark.cap).toBe('520px');
+  const minHeight = await popup.evaluate(() => getComputedStyle(document.body).minHeight);
+  expect(minHeight).toBe('0px');
   const main = (await popup.getByTestId('popup-main').boundingBox())!;
-  expect(main.height).toBeLessThanOrEqual(520);
-  // Large text scales the cap with the rest of the popup and stays under the browsers' 600 px.
+  expect([Math.round(main.width), Math.round(main.height)]).toEqual([460, 380]);
+  // Large text scales the popup and stays under the browsers' 600 px.
   await rpc(ui, 'config.update', { ui: { popupText: 'large' } });
   await popup.reload();
   await expect(popup.getByTestId('popup-main')).toBeVisible();

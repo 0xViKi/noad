@@ -222,11 +222,7 @@ function LookStep() {
           <span className="text-text text-sm">Heading font</span>
           <FontChoices value={ui.font} onChange={(font) => save({ font })} />
         </div>
-        <LookChoices
-          modePicker={ui.modePicker}
-          siteLayout={ui.siteLayout}
-          onChange={(patch) => save(patch)}
-        />
+        <LookChoices modePicker={ui.modePicker} popupView={ui.popupView} onChange={(patch) => save(patch)} />
       </div>
     </Panel>
   );
