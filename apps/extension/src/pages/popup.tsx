@@ -735,6 +735,19 @@ function Popup() {
     setTip(false);
     localStorage.setItem(TIP_KEY, '1');
   };
+  // The tip lets clicks through to the controls under it, and the first
+  // click anywhere closes it.
+  const tipShown = tip && view === 'advanced';
+  useEffect(() => {
+    if (!tipShown) return;
+    const close = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-testid="rail-tip"]')) return;
+      setTip(false);
+      localStorage.setItem(TIP_KEY, '1');
+    };
+    window.addEventListener('pointerdown', close, { capture: true });
+    return () => window.removeEventListener('pointerdown', close, { capture: true });
+  }, [tipShown]);
 
   // While filters load (startup, a list update), follow the backend until it is ready.
   const loading = state !== null && !state.backend.ready;
@@ -1150,17 +1163,17 @@ function Popup() {
           }
         />
       </div>
-      {tip && view === 'advanced' && (
+      {tipShown && (
         <div
           role="note"
           data-testid="rail-tip"
-          className="bg-surface2 border-volt absolute top-[96px] left-[52px] z-40 w-[220px] border px-2.5 py-2 text-[11.5px] shadow-lg"
+          className="bg-surface2 border-volt pointer-events-none absolute top-[96px] left-[52px] z-40 w-[220px] border px-2.5 py-2 text-[11.5px] shadow-lg"
         >
           <b className="text-text block">The views are now on the left.</b>
           <span className="text-muted">Press 1 to 4 to open them, S for the Simple view.</span>
           <button
             type="button"
-            className="text-accent mt-1 block text-[11px] font-semibold hover:underline"
+            className="text-accent pointer-events-auto mt-1 block text-[11px] font-semibold hover:underline"
             data-testid="rail-tip-close"
             onClick={closeTip}
           >
