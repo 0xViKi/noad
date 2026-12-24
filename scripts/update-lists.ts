@@ -6,13 +6,13 @@
  * Downloads every catalogue list (or the ones named), inlines `!#include`
  * files from the same directory (as uBO does, and as runtime updates do), and writes
  * apps/extension/lists/<id>.txt plus lists.lock.json (source, sha256, size,
- * date). Builds read only these snapshots, so a build is reproducible and
+ * date). NoAd's own lists are copied from filters/. Builds read only these snapshots, so a build is reproducible and
  * needs no network. Run scripts/check-regexes.ts afterwards.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CATALOG, checkListLicense } from '../packages/catalog/src/index.ts';
+import { CATALOG, checkListLicense, noAdListById } from '../packages/catalog/src/index.ts';
 import { resolveIncludes } from '../packages/filter-list-manager/src/includes.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -51,7 +51,9 @@ async function main(): Promise<void> {
   }
 
   for (const entry of entries) {
-    const raw = await fetchText(entry.url);
+    // NoAd's own lists come from filters/ in this repository, not from the network.
+    const own = noAdListById(entry.id);
+    const raw = own ? await readFile(`${root}filters/${own.file}`, 'utf8') : await fetchText(entry.url);
     const { text: inlined, urls: used } = await resolveIncludes(entry.url, raw, fetchText, MAX_BYTES);
     const text = `${inlined.replace(/\s+$/, '')}\n`;
     // A licence change must be reviewed before the list is redistributed again.

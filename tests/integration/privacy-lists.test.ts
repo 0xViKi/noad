@@ -10,6 +10,7 @@ import {
   URL_CLEANING_RULES,
   blockCategory,
   engineListIds,
+  isNoAdList,
   rulesetIdsForMode,
 } from '../../packages/catalog/src/index.ts';
 import { stripParams } from '../../packages/browser-adapters/src/enforcement.ts';
@@ -67,7 +68,10 @@ describe('URL cleaning', () => {
 });
 
 describe('threat feeds', () => {
-  const feeds = CATALOG.filter((e) => e.category === 'security' && e.id !== 'ubo-badware');
+  // NoAd's own lists may be empty (they start with their header only).
+  const feeds = CATALOG.filter(
+    (e) => e.category === 'security' && e.id !== 'ubo-badware' && !isNoAdList(e.id),
+  );
 
   it.each(feeds.map((e) => e.id))('%s compiles within one ruleset and counts as threats', (id) => {
     const out = compile(id, list(id));

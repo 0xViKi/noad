@@ -26,6 +26,8 @@ export interface ListSource {
   url: string | null;
   /** True when a snapshot ships with the extension (catalogue lists). */
   bundled: boolean;
+  /** A list that may have no rules (NoAd's own lists start empty): skips the "no rules" gate. */
+  mayBeEmpty?: boolean;
 }
 
 export type UpdateOutcome =
@@ -309,7 +311,7 @@ export class ListManager {
       analysis,
       previous === null ? null : { rules: previous },
       this.#o.gates ?? DEFAULT_GATES,
-    );
+    ).filter((f) => !(source.mayBeEmpty && f.code === 'no-rules'));
     const version: ListVersion = {
       seq: st.nextSeq,
       sha256: sha,

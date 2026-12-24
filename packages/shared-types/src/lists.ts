@@ -41,6 +41,21 @@ export interface ListRow {
   lastError: (ListProblem & { at: number }) | null;
 }
 
+/** NoAd's own lists (`filters/` in NoAd's repository) as the version in use has them. */
+export interface NoAdListsView {
+  /** Where the files are kept (GitHub). */
+  source: string;
+  lists: {
+    id: string;
+    title: string;
+    /** What an entry blocks, in words. */
+    blocks: string;
+    /** The list's `! Version:`; null when the text cannot be read. */
+    version: string | null;
+    entries: { domain: string; why: string; seen: string | null }[];
+  }[];
+}
+
 export interface ListsOverview {
   autoUpdate: boolean;
   lists: ListRow[];

@@ -322,6 +322,19 @@ Dashboard → **Filter lists** → add by address (https) or from a file. NoAd c
 keeps earlier versions; **Roll back** returns to the previous one. A list on a host NoAd has no
 access to asks for that access first.
 
+### NoAd lists (domains the big lists miss)
+
+Dashboard → **Filter lists** starts with the **NoAd lists** group: NoAd – ad domains, trackers,
+malware and scams, and crypto miners. NoAd keeps them on GitHub (`filters/` in its repository),
+checks them every 24 hours, and ships a copy, so they work at once. They are on in every mode; you
+can turn each one off. Open a list's line ("1 domain · blocks …") to see each domain, why it is
+listed and when it was seen. **Update NoAd lists** checks them now; **Source on GitHub** opens the
+files.
+
+An ad that NoAd does not block on your own computer: add its domain in Dashboard → **Blocked
+domains** (this browser only). To add it for every NoAd user, add it to the NoAd lists on GitHub
+(`filters/README.md` says how; the CLI has `noad extras add`).
+
 ### Move from uBlock Origin or AdGuard
 
 Dashboard → **Filter lists** → import the other extension's backup file. You see what carries over

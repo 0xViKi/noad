@@ -15,6 +15,15 @@ import {
 import type { BlockCategory } from '../../shared-types/src/stats.ts';
 import { DOMAIN_KINDS, type DomainKind } from '../../shared-types/src/my-domains.ts';
 import { SESSION_RECORDERS } from '../../shared-types/src/recorders.ts';
+import {
+  isNoAdList,
+  NOAD_FILTERS_PAGE,
+  NOAD_FILTERS_URL,
+  NOAD_LISTS,
+  NOAD_LIST_KINDS,
+  NOAD_LIST_LICENSE,
+  NOAD_REPO,
+} from './noad-lists.ts';
 
 export type ListCategory = 'ads' | 'privacy' | 'annoyances' | 'security' | 'hosts' | 'unbreak';
 
@@ -61,7 +70,24 @@ const MALWARE_FILTER = 'https://malware-filter.gitlab.io/malware-filter';
 const UASSETS = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters';
 const EASYLIST = 'https://raw.githubusercontent.com/easylist/easylist/gh-pages';
 
+/**
+ * NoAd's own lists (`filters/` in this repository): on in every mode, first
+ * in the list, downloaded every 24 hours (see noad-lists.ts).
+ */
+const NOAD_OWN_LISTS: CatalogEntry[] = NOAD_LIST_KINDS.map((k) => ({
+  id: NOAD_LISTS[k].id,
+  title: NOAD_LISTS[k].title,
+  category: NOAD_LISTS[k].category,
+  minMode: 'light',
+  url: `${NOAD_FILTERS_URL}/${NOAD_LISTS[k].file}`,
+  homepage: NOAD_FILTERS_PAGE,
+  license: NOAD_LIST_LICENSE,
+  licenseUrl: `${NOAD_REPO}/blob/main/LICENSE`,
+  licenseHeader: NOAD_LIST_LICENSE,
+}));
+
 export const CATALOG: readonly CatalogEntry[] = [
+  ...NOAD_OWN_LISTS,
   {
     id: 'ubo-unbreak',
     title: 'uBlock filters – Unbreak',
@@ -305,26 +331,6 @@ export const URL_CLEANING_RULES: GeneratedList = {
 };
 
 /**
- * Domains the bundled lists miss, found in use. Each entry says where it was
- * seen. A domain leaves this list once the upstream lists cover it.
- */
-export const NOAD_EXTRA_DOMAINS: readonly { domain: string; why: string }[] = [
-  {
-    domain: 'clickadu.tech',
-    why: 'Clickadu ad network (video banners, tracking pixels, pop-ups); seen 2026-12. The lists block clickadu.com, .io and .net only.',
-  },
-];
-
-/** NoAd's own additions: every request to the domain, opening it, and pop-ups to it. */
-export const NOAD_EXTRAS: GeneratedList = {
-  id: 'noad-extras',
-  title: 'NoAd – extra ad domains',
-  category: 'ads',
-  minMode: 'light',
-  text: NOAD_EXTRA_DOMAINS.map(({ domain, why }) => `! ${why}\n||${domain}^\n||${domain}^$popup\n`).join(''),
-};
-
-/**
  * Session recorders (P8): off unless the user picks "Block" in Dashboard →
  * Privacy (the list's id is in `lists.disabled` by default). Third-party
  * requests only, so the vendors' own sites work.
@@ -342,7 +348,6 @@ export const SESSION_RECORDER_RULES: GeneratedList = {
 /** Built-in lists, in load order. */
 export const GENERATED_LISTS: readonly GeneratedList[] = [
   URL_CLEANING_RULES,
-  NOAD_EXTRAS,
   SESSION_RECORDER_RULES,
   AGGRESSIVE_RULES,
 ];
@@ -378,6 +383,15 @@ export function rulesetIdsForMode(mode: ProtectionMode): string[] {
 export const REDIRECT_RULESET_SUFFIX = '-redirects';
 
 export const redirectRulesetId = (listId: string): string => `${listId}${REDIRECT_RULESET_SUFFIX}`;
+
+/**
+ * Lists that get a redirect ruleset: every catalogue and built-in list except
+ * NoAd's own lists (they hold only domain blocks; the lint refuses redirects).
+ * Chromium enables at most 50 static rulesets at once.
+ */
+export function hasRedirectRuleset(listId: string): boolean {
+  return (isCatalogList(listId) || generatedList(listId) !== undefined) && !isNoAdList(listId);
+}
 
 /** The list a DNR ruleset belongs to. */
 export function listOfRuleset(rulesetId: string): string {
@@ -501,4 +515,5 @@ export function checkListLicense(entry: CatalogEntry, text: string): string | nu
     : `${entry.id}: expected licence "${entry.licenseHeader}", found ${found === null ? 'none' : `"${found}"`}.`;
 }
 
+export * from './noad-lists.ts';
 export { COOKIE_LIST, REGIONAL_LISTS, type RecommendedList } from './recommended.ts';

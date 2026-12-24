@@ -149,6 +149,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'lists.removeCustom': notInTest,
     'lists.budget': notInTest,
     'lists.intelligence': notInTest,
+    'lists.noad': notInTest,
     'backup.preview': notInTest,
     'backup.apply': notInTest,
     'config.backups': notInTest,

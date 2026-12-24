@@ -6,6 +6,34 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-24 · CHAMELEON
+
+NoAd's own filter lists, kept in NoAd's repository and updated in every NoAd every 24 hours.
+
+### Added
+
+- **NoAd lists** in `filters/`: NoAd – ad domains, trackers, malware and scams, and crypto
+  miners. Each entry has a `! why` line (what the domain is, where and when it was seen), then its
+  rules. Ads block requests and pop-ups; trackers and miners block requests; malware also blocks
+  opening the site (NoAd's blocked page). Malware and miners count as Threats in the statistics.
+- The lists are catalogue lists: on in every mode, you can turn each one off, a copy ships with
+  each build (Chromium Standard too), and NoAd checks them every 24 hours (`! Expires: 1 day`).
+  A list with no entries is not held as "no usable rules".
+- Dashboard → Filter lists starts with the **NoAd lists** group: the four lists, **Update NoAd
+  lists**, **Source on GitHub**, and each list's domains in a table (domain, why, seen).
+- CLI: `noad extras add <domain> --kind ads|privacy|malware|miners --why <text>` adds an entry
+  at the top, raises the list's version and updates the extension's bundled copy;
+  `noad extras list` and `noad extras check`.
+- A unit test checks every NoAd list on each CI run: the header, a why line for each entry, rules
+  for that entry's domain only, no domain twice, no redirects, and that the bundled copy matches.
+
+### Changed
+
+- `clickadu.tech` moved from the built-in "NoAd – extra ad domains" list to `filters/noad-ads.txt`.
+  The built-in list is gone.
+- NoAd's own lists have no redirect ruleset on Chromium (they only block): the build has 48
+  static rulesets, under Chromium's limit of 50 enabled at once.
+
 ## [3.2.0] - 2026-12-24 · CHAMELEON
 
 Faster dashboard animations, five new effects for turning NoAd on or off, and a tidier Appearance

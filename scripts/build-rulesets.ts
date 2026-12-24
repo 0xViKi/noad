@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   GENERATED_LISTS,
   CATALOG,
+  hasRedirectRuleset,
   redirectRulesetId,
   trustsScriptlets,
   trustsUrlSkip,
@@ -75,7 +76,10 @@ export async function buildRulesets(outDir: string): Promise<RulesetReport[]> {
     await writeFile(`${outDir}/rulesets/${src.id}.json`, JSON.stringify(out.rules));
     blockingIds[src.id] = blockingIdRanges(out.rules);
     // Redirects apart, enabled only with all-sites access (see redirectRulesetId).
-    {
+    if (!hasRedirectRuleset(src.id)) {
+      if (out.redirects.length > 0)
+        throw new Error(`${src.id}: redirect rules, but the list has no redirect ruleset.`);
+    } else {
       const rid = redirectRulesetId(src.id);
       await writeFile(`${outDir}/rulesets/${rid}.json`, JSON.stringify(out.redirects));
       blockingIds[rid] = blockingIdRanges(out.redirects);

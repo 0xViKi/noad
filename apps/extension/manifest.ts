@@ -8,6 +8,7 @@ import {
   DEFAULT_SELECTION,
   CATALOG,
   GENERATED_LISTS,
+  hasRedirectRuleset,
   redirectRulesetId,
   rulesetIdsForMode,
 } from '../../packages/catalog/src/index.ts';
@@ -82,11 +83,13 @@ export function ruleResources(): { id: string; enabled: boolean; path: string }[
     path: `rulesets/${id}.json`,
   }));
   // Off until NoAd has all-sites access (the background turns them on).
-  const redirects = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)].map((id) => ({
-    id: redirectRulesetId(id),
-    enabled: false,
-    path: `rulesets/${redirectRulesetId(id)}.json`,
-  }));
+  const redirects = [...CATALOG.map((e) => e.id), ...GENERATED_LISTS.map((g) => g.id)]
+    .filter(hasRedirectRuleset)
+    .map((id) => ({
+      id: redirectRulesetId(id),
+      enabled: false,
+      path: `rulesets/${redirectRulesetId(id)}.json`,
+    }));
   return [...lists, ...redirects];
 }
 

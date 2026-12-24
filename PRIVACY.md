@@ -13,7 +13,7 @@ NoAd makes only these requests itself:
 
 | Request | To | When | What is sent |
 |---|---|---|---|
-| Filter-list updates | the address of each list: the bundled lists are on `raw.githubusercontent.com` and `malware-filter.gitlab.io`; custom lists are on the hosts you add | when a list is due (each list's `! Expires:` value, 12 hours to 14 days), or when you click Update. You can turn updates off. | an ordinary `GET` for the list file. No cookies (`credentials: 'omit'`), no identifiers, nothing about you or your browsing. |
+| Filter-list updates | the address of each list: the bundled lists are on `raw.githubusercontent.com` (NoAd's own lists too: `0xViKi/noad`, every 24 hours) and `malware-filter.gitlab.io`; custom lists are on the hosts you add | when a list is due (each list's `! Expires:` value, 12 hours to 14 days), or when you click Update. You can turn updates off. | an ordinary `GET` for the list file. No cookies (`credentials: 'omit'`), no identifiers, nothing about you or your browsing. |
 
 That is all. NoAd does **not**:
 

@@ -151,6 +151,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `lists.removeCustom` | E | id |
 | `lists.budget` | E | — |
 | `lists.intelligence` | E | — |
+| `lists.noad` | E | — |
 | `backup.preview` | E | text |
 | `backup.apply` | E | text, choose |
 | `backup.export` | E | — |

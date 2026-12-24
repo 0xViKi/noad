@@ -3,14 +3,21 @@
  * (parser, engine, DNR compiler, simulator, importers), so its decisions are
  * the extension's decisions for the same lists.
  */
+import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import {
   CATALOG,
   DEFAULT_SELECTION,
   GENERATED_LISTS,
+  NOAD_LISTS,
+  NOAD_LIST_KINDS,
+  type NoAdListKind,
+  addNoAdEntry,
   engineListIds,
   generatedList,
   isCatalogList,
+  lintNoAdList,
+  parseNoAdList,
   rulesetIdsForMode,
 } from '@noad/catalog';
 import { type FilterEngine } from '@noad/filter-engine';
@@ -58,7 +65,7 @@ import {
 import { migrateConfigData } from '@noad/storage';
 import { type Io, UsageError, readInput } from './io.ts';
 
-const CLI_VERSION = '3.2.0';
+const CLI_VERSION = '3.3.0';
 
 const HELP = `noad ${CLI_VERSION}: NoAd filter tools (same engine as the extension)
 
@@ -73,6 +80,9 @@ Commands:
   import <file>          Read a NoAd, uBlock Origin or AdGuard backup; report what carries over.
   export <backup>        Write one part of a NoAd backup (lists, rules, allowlist, ...).
   diagnose               Check the bundled lists, the DNR budgets and a build.
+  extras add <domain>    Add a domain to one of NoAd's own lists (filters/), with why.
+  extras list            Show the entries of NoAd's own lists.
+  extras check           Check NoAd's own lists and their bundled copies.
   help                   Show this help.
 
 Common options:
@@ -98,6 +108,7 @@ compile, validate: --out <dir> (compile)  --regex-verdicts <file>
 import options:   --out <file>  (write a NoAd backup)
 export options:   --part <p>  --format json|text  --out <file>
 diagnose options: --dist <dir>
+extras options:   --kind ads|privacy|malware|miners  --why <text>  --filters <dir> (default: filters/)
 
 Exit codes: 0 ok, 1 problems found, 2 usage error.`;
 
@@ -123,6 +134,9 @@ const OPTIONS = {
   format: { type: 'string' },
   dist: { type: 'string' },
   'no-site-access': { type: 'boolean' },
+  kind: { type: 'string' },
+  why: { type: 'string' },
+  filters: { type: 'string' },
 } as const;
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>['values'];
@@ -167,6 +181,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await exportFile(io, args, values);
       case 'diagnose':
         return await diagnose(io, values);
+      case 'extras':
+        return await extras(io, args, values);
       default:
         throw new UsageError(`Unknown command "${command}".`);
     }
@@ -967,4 +983,117 @@ async function diagnose(io: Io, values: Values): Promise<number> {
     io.out(problems ? `${problems} problem(s).\n` : 'No problems.\n');
   }
   return problems ? 1 : 0;
+}
+
+// ------------------------------------------------------------- extras ----
+
+/**
+ * NoAd's own lists (`filters/noad-*.txt`): add an entry, list the entries,
+ * or check the files. `add` also refreshes the extension's bundled copy and
+ * its lists.lock.json entry, so a build ships the change.
+ */
+async function extras(io: Io, args: string[], values: Values): Promise<number> {
+  const [sub, ...rest] = args;
+  const filtersDir =
+    values.filters ??
+    (io.listsDir === null ? 'filters' : `${io.listsDir.replace(/\/+$/, '')}/../../../filters`);
+  const kinds = values.kind === undefined ? NOAD_LIST_KINDS : [kindOf(values.kind)];
+  const read = (k: NoAdListKind) => readInput(io, `${filtersDir}/${NOAD_LISTS[k].file}`);
+
+  if (sub === 'add') {
+    const domain = rest[0];
+    if (domain === undefined || rest.length > 1)
+      throw new UsageError('Usage: noad extras add <domain> --kind <k> --why <text>');
+    if (values.kind === undefined)
+      throw new UsageError('--kind is required: ads, privacy, malware or miners.');
+    if (values.why === undefined)
+      throw new UsageError('--why is required: what the domain is and where you saw it.');
+    const kind = kindOf(values.kind);
+    let next: string;
+    try {
+      next = addNoAdEntry(kind, await read(kind), { domain, why: values.why }, new Date(io.now()));
+    } catch (e) {
+      throw new UsageError(e instanceof Error ? e.message : String(e));
+    }
+    const problems = lintNoAdList(kind, next);
+    if (problems.length > 0) {
+      io.err(problems.map((p) => `${NOAD_LISTS[kind].file}: ${p}\n`).join(''));
+      return 1;
+    }
+    await io.writeText(`${filtersDir}/${NOAD_LISTS[kind].file}`, next);
+    const copied = await updateBundledCopy(io, NOAD_LISTS[kind].id, next);
+    const entry = parseNoAdList(next).entries[0]!;
+    if (values.json) json(io, { file: NOAD_LISTS[kind].file, entry, bundledCopy: copied });
+    else
+      io.out(
+        `Added ${entry.domain} to ${NOAD_LISTS[kind].file}:\n${entry.rules.map((r) => `  ${r}`).join('\n')}\n` +
+          (copied
+            ? 'The bundled copy is updated too.\n'
+            : 'No bundled copy found (run node scripts/update-lists.ts).\n') +
+          'Merge the change to main: every NoAd downloads it within 24 hours.\n',
+      );
+    return 0;
+  }
+  if (sub === 'list') {
+    const out = [];
+    for (const k of kinds)
+      out.push({ kind: k, file: NOAD_LISTS[k].file, entries: parseNoAdList(await read(k)).entries });
+    if (values.json) json(io, out);
+    else
+      for (const l of out) {
+        io.out(`${l.file} · ${l.entries.length} ${l.entries.length === 1 ? 'domain' : 'domains'}\n`);
+        for (const e of l.entries) io.out(`  ${e.domain.padEnd(28)} ${e.why}\n`);
+      }
+    return 0;
+  }
+  if (sub === 'check') {
+    const problems: string[] = [];
+    for (const k of kinds) {
+      const text = await read(k);
+      problems.push(...lintNoAdList(k, text).map((p) => `${NOAD_LISTS[k].file}: ${p}`));
+      if (io.listsDir !== null) {
+        const copy = `${io.listsDir}/${NOAD_LISTS[k].id}.txt`;
+        if (!(await io.exists(copy)) || (await io.readText(copy)) !== normalize(text))
+          problems.push(
+            `${NOAD_LISTS[k].file}: the bundled copy differs (run node scripts/update-lists.ts ${NOAD_LISTS[k].id}).`,
+          );
+      }
+    }
+    if (values.json) json(io, { ok: problems.length === 0, problems });
+    else io.out(problems.length === 0 ? 'NoAd lists: no problems.\n' : `${problems.join('\n')}\n`);
+    return problems.length === 0 ? 0 : 1;
+  }
+  throw new UsageError('Usage: noad extras add|list|check');
+}
+
+function kindOf(value: string): NoAdListKind {
+  const k = NOAD_LIST_KINDS.find((x) => x === value);
+  if (!k) throw new UsageError(`--kind must be one of: ${NOAD_LIST_KINDS.join(', ')}.`);
+  return k;
+}
+
+const normalize = (text: string) => `${text.replace(/\s+$/, '')}\n`;
+
+/** Writes the bundled snapshot and its lists.lock.json entry; false when there is no lists directory. */
+async function updateBundledCopy(io: Io, id: string, text: string): Promise<boolean> {
+  if (io.listsDir === null || !(await io.exists(`${io.listsDir}/${id}.txt`))) return false;
+  const body = normalize(text);
+  await io.writeText(`${io.listsDir}/${id}.txt`, body);
+  const lockPath = `${io.listsDir}/lists.lock.json`;
+  if (await io.exists(lockPath)) {
+    const lock = JSON.parse(await io.readText(lockPath)) as Record<string, unknown>[];
+    const next = lock.map((l) =>
+      l['id'] === id
+        ? {
+            ...l,
+            sha256: createHash('sha256').update(body).digest('hex'),
+            bytes: Buffer.byteLength(body),
+            lines: body.split('\n').length - 1,
+            fetchedAt: new Date(io.now()).toISOString(),
+          }
+        : l,
+    );
+    await io.writeText(lockPath, `${JSON.stringify(next, null, 2)}\n`);
+  }
+  return true;
 }

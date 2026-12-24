@@ -139,3 +139,69 @@ test.describe('Chromium Standard: list updates', () => {
     expect(await loadScript(page, `${CUSTOM()}?3`)).toBe('loaded');
   });
 });
+
+test.describe("NoAd's own lists", () => {
+  test('ship with the build, update from filters/ on GitHub, and show their domains', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const repo = fileURLToPath(new URL('../../', import.meta.url));
+    const ads = readFileSync(`${repo}filters/noad-ads.txt`, 'utf8');
+    const served: Record<string, string> = {
+      'noad-ads.txt': ads
+        .replace(/^! Version: .*$/m, '! Version: 2026.12.25.1')
+        .replace(
+          '\n\n! clickadu.tech',
+          '\n\n! freshnoad.test · Test ad network. Seen 2026-12-25.\n||freshnoad.test^\n||freshnoad.test^$popup\n\n! clickadu.tech',
+        ),
+    };
+    for (const f of ['noad-privacy.txt', 'noad-malware.txt', 'noad-miners.txt'])
+      served[f] = readFileSync(`${repo}filters/${f}`, 'utf8');
+    const urls: string[] = [];
+    await context.route('https://raw.githubusercontent.com/0xViKi/noad/main/filters/*', (route) => {
+      urls.push(route.request().url());
+      const body = served[new URL(route.request().url()).pathname.split('/').pop()!];
+      return body === undefined
+        ? route.fulfill({ status: 404 })
+        : route.fulfill({ status: 200, contentType: 'text/plain', body });
+    });
+    const ui = await openExtensionPage('dashboard.html#lists');
+    await waitReady(ui);
+    const page = await context.newPage();
+    await page.goto(`http://news.test:${port}/`);
+    const fresh = () => `http://freshnoad.test:${port}/a.js?${Math.random()}`;
+    expect(await loadScript(page, fresh())).toBe('loaded');
+
+    // The group: four lists, the bundled domains, the source link.
+    await ui.bringToFront();
+    const group = ui.getByTestId('noad-lists');
+    await expect(group.locator('[data-testid^="list-noad-"]')).toHaveCount(4);
+    await expect(ui.getByTestId('noad-lists-source')).toHaveAttribute(
+      'href',
+      'https://github.com/0xViKi/noad/tree/main/filters',
+    );
+    const table = ui.getByTestId('noad-entries-noad-ads');
+    await table.locator('summary').click();
+    await expect(table).toContainText('clickadu.tech');
+    await expect(table).toContainText('1 domain');
+    await ui.getByTestId('noad-entries-noad-malware').locator('summary').click();
+    await expect(ui.getByTestId('noad-entries-noad-malware')).toContainText('No domains yet.');
+
+    // Update: the four files come from the repository; an empty list is not held.
+    await ui.getByTestId('noad-lists-update').click();
+    await expect(ui.getByTestId('update-report')).toContainText('NoAd – ad domains: updated');
+    await expect(ui.getByTestId('update-report')).not.toContainText('held');
+    expect(new Set(urls.map((u) => u.split('/').pop()))).toEqual(
+      new Set(['noad-ads.txt', 'noad-privacy.txt', 'noad-malware.txt', 'noad-miners.txt']),
+    );
+    await expect(table).toContainText('freshnoad.test');
+    await expect(table).toContainText('2 domains');
+    await expect(table).toContainText('version 2026.12.25.1');
+    expect(await loadScript(page, fresh())).toBe('blocked');
+
+    // Turned off, it stops blocking.
+    await rpc(ui, 'lists.setEnabled', { id: 'noad-ads', enabled: false });
+    await expect.poll(() => loadScript(page, fresh())).toBe('loaded');
+    await rpc(ui, 'lists.setEnabled', { id: 'noad-ads', enabled: true });
+  });
+});

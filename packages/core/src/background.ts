@@ -436,6 +436,7 @@ export function createRpcHandlers(
     'lists.removeCustom': ({ id }) => L().removeCustom(id),
     'lists.budget': () => deps.backend.budget?.() ?? null,
     'lists.intelligence': () => L().intelligence(),
+    'lists.noad': () => L().noadLists(),
     'backup.preview': ({ text }) => L().previewBackup(text),
     'backup.apply': async ({ text, choose }) => {
       const r = await L().applyBackup(text, choose);
