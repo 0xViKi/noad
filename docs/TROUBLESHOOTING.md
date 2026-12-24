@@ -134,6 +134,13 @@ and a heavy page can paint first. This is a known limit.
 : NoAd keeps the damaged copy as a restore point and starts from safe values. Restore it from
   Import/Export if you need something from it, and report the problem.
 
+**The dashboard has no animations (Appearance → Motion is Full)**
+: The browser follows the system's reduce-motion option, and NoAd then acts as Motion Reduced.
+  Turn animations on and restart the browser. Windows 11: Settings → Accessibility → Visual
+  effects → Animation effects. Windows 10: Settings → Ease of Access → Display → Show animations in
+  Windows. macOS: System Settings → Accessibility → Display → Reduce motion off. GNOME: Settings →
+  Accessibility → Reduce animation off.
+
 ## Statistics look wrong
 
 Statistics count what NoAd blocked, from the browser's reports. On Chromium Full, blocks made

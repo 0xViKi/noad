@@ -46,14 +46,18 @@ test('popup: live feed, stats strip, site sheets, Forget and the Pause menu', as
   expect(await loadScript(site, `http://adserver.test:${port}/ads.js`)).toBe('blocked');
 
   // The popup follows the active tab: open it in the background of the site's tab.
-  const popup = await context.newPage();
+  let popup = await context.newPage();
   await site.bringToFront();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(popup.getByTestId('site-hostname')).toHaveText('news.test');
   await expect(popup.getByTestId('page-blocked')).toHaveText('1', { timeout: 15_000 });
 
-  // Stats tab: the blocked domain, the live feed; Allow adds an exception, Undo removes it.
+  // Page tab (was Stats): its label shows the page's count; the summary, the blocked domain, the
+  // live feed; Allow adds an exception, Undo removes it.
+  await expect(popup.getByTestId('popup-tab-stats')).toHaveText(/^Page\s*1$/);
   await popup.getByTestId('popup-tab-stats').click();
+  await expect(popup.getByTestId('page-summary-blocked')).toHaveText('1');
+  await expect(popup.getByTestId('popup-stats')).not.toContainText('All time');
   await expect(popup.getByTestId('live-feed-row').first()).toContainText('adserver.test');
   await expect(popup.getByTestId('live-feed-row').first()).toContainText('EasyList');
   const row = popup.getByTestId('blocked-domain').filter({ hasText: 'adserver.test' });
@@ -71,12 +75,17 @@ test('popup: live feed, stats strip, site sheets, Forget and the Pause menu', as
   await popup.reload();
   await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
 
-  // The stats strip shows today's count and opens the Stats tab.
+  // The stats strip shows today's count; a click opens Dashboard → Statistics.
   await expect(popup.getByTestId('strip-today')).not.toHaveText('0');
+  const statsPage = context.waitForEvent('page');
   await popup.getByTestId('stats-strip').click();
-  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
-  await expect(popup.getByTestId('tile-page')).toContainText('from 1 domain');
-  await popup.getByTestId('popup-tab-site').click();
+  expect((await statsPage).url()).toMatch(/dashboard\.html#statistics$/);
+  if (popup.isClosed()) {
+    popup = await context.newPage();
+    await site.bringToFront();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  }
+  await expect(popup.getByTestId('site-hostname')).toHaveText('news.test');
 
   // Site broken? (Two cards, the default): the sheet lists the fixes; a lower mode for this site.
   await popup.getByTestId('report-broken').click();
@@ -154,8 +163,7 @@ test('popup: the Tiles and Chips layouts and the mode picker looks', async ({
   await expect(hiding).toHaveAttribute('aria-pressed', 'true');
   await expect(popup.getByTestId('hide-annoyances').getByRole('button')).toHaveCount(4);
   await popup.getByTestId('popup-tab-stats').click();
-  await expect(popup.getByTestId('stats-overview')).toHaveAttribute('data-layout', 'tiles');
-  await expect(popup.getByTestId('today-kinds').locator('li')).toHaveCount(4);
+  await expect(popup.getByTestId('page-summary')).toHaveAttribute('data-layout', 'tiles');
   await popup.getByTestId('popup-tab-security').click();
   await expect(popup.getByTestId('popup-security')).toHaveAttribute('data-layout', 'tiles');
   await expect(popup.getByTestId('grade-why').locator('li').first()).toBeVisible();
@@ -256,7 +264,7 @@ test('popup: Undo after a pause, the grade card, the icon footer', async ({
   await expect(popup.getByRole('button', { name: 'Setup & capabilities' })).toBeVisible();
 });
 
-test('popup: the height follows the open tab, up to 600 px', async ({
+test('popup: the height follows the open tab, up to the 520 px cap', async ({
   context,
   extensionId,
   openExtensionPage,
@@ -278,13 +286,13 @@ test('popup: the height follows the open tab, up to 600 px', async ({
     panel.evaluate((p) => {
       const inner = (p.firstElementChild as HTMLElement).offsetHeight;
       const main = p.closest('main')!.getBoundingClientRect().height;
-      return main >= 599.5 ? 'max' : Math.abs(p.getBoundingClientRect().height - inner) < 1 ? 'fits' : 'off';
+      return main >= 519.5 ? 'max' : Math.abs(p.getBoundingClientRect().height - inner) < 1 ? 'fits' : 'off';
     });
   for (const tab of ['hide', 'security', 'stats', 'site']) {
     await popup.getByTestId(`popup-tab-${tab}`).click();
     await expect.poll(fits).not.toBe('off');
     expect(await popup.locator('main').evaluate((m) => m.getBoundingClientRect().height)).toBeLessThanOrEqual(
-      600,
+      520,
     );
   }
   // The panel animates its height; the first height has no transition.

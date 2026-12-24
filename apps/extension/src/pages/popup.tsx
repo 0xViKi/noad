@@ -51,7 +51,7 @@ import { FindingList, gradeClass } from './security.tsx';
 import { HideTab } from './popup-hide.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
 import { ActionRow, SiteControls, pauseSuffix } from './popup-site.tsx';
-import { StatsOverviewPanel } from './popup-stats.tsx';
+import { PageSummary } from './popup-stats.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const BREAKAGE_TEXT: Record<BreakageReason, string> = {
@@ -567,7 +567,7 @@ function LoadedDomains({
   );
 }
 
-/** "Blocked" and "Loaded" domains of this page, one at a time (the popup is 600 px tall at most). */
+/** "Blocked" and "Loaded" domains of this page, one at a time (the popup is 520 px tall at most). */
 function DomainLists({
   stats,
   hostname,
@@ -740,11 +740,13 @@ type PopupTab = 'site' | 'hide' | 'stats' | 'security';
 const TAB_LABEL: Record<PopupTab, string> = {
   site: 'Site',
   hide: 'Hide',
-  stats: 'Stats',
+  stats: 'Page',
   security: 'Security',
 };
 const TAB_ORDER: PopupTab[] = ['site', 'hide', 'stats', 'security'];
 const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
+/** The popup's height cap at medium text (CSS px before zoom); long tabs scroll inside. */
+export const POPUP_MAX_HEIGHT = 520;
 
 /** Tab strip (arrow keys move between tabs, as the ARIA pattern asks). */
 function Tabs({
@@ -798,8 +800,8 @@ function Tabs({
 
 /**
  * The tab panel's height follows its content (ResizeObserver), so the popup
- * window grows and shrinks with the open tab. The popup's max height (600 px,
- * the browsers' limit) caps it through flex shrink; a taller tab scrolls. The
+ * window grows and shrinks with the open tab. The popup's max height (520 px at
+ * medium text) caps it through flex shrink; a taller tab scrolls. The
  * first height is set without a transition, so the popup opens at its size.
  * While the height animates, `moving` is true: the panel shows no scrollbar
  * then, so no scrollbar flashes and the text does not jump on a tab change.
@@ -995,10 +997,11 @@ function Popup() {
       className="relative flex flex-col"
       data-testid="popup-main"
       style={{
-        // Text size scales the whole popup (CSS zoom); width and the browsers' 600 px limit stay as chosen.
+        // Text size scales the whole popup (CSS zoom), the height cap too
+        // (520 px at medium text, under the browsers' 600 px limit); the width stays as chosen.
         zoom: POPUP_ZOOM[ui.popupText],
         width: ui.popupWidth / POPUP_ZOOM[ui.popupText],
-        maxHeight: 600 / POPUP_ZOOM[ui.popupText],
+        maxHeight: POPUP_MAX_HEIGHT,
       }}
     >
       <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
@@ -1055,9 +1058,12 @@ function Popup() {
               onChange={setSection}
               badge={{
                 stats:
-                  stats && stats.pageDomains.length > 0 ? (
-                    <span className="text-volt light:text-text -translate-y-1 font-mono text-[9px] tracking-normal">
-                      {stats.pageDomains.length}
+                  stats?.page && sumCounts(stats.page) > 0 ? (
+                    <span
+                      className="text-muted font-mono text-[10px] tracking-normal"
+                      data-testid="page-tab-count"
+                    >
+                      {formatCount(sumCounts(stats.page))}
                     </span>
                   ) : undefined,
                 security: security ? (
@@ -1147,7 +1153,9 @@ function Popup() {
                         busy={busy}
                         siteProfiles={profiles?.site ?? []}
                         stats={stats}
-                        onOpenStats={() => setSection('stats')}
+                        onOpenStats={() =>
+                          void openExtensionPage(api, 'dashboard.html#statistics').then(() => window.close())
+                        }
                         onSite={(h, patch) =>
                           void mutate(() => rpc.call('sites.set', { host: h, patch }), true)
                         }
@@ -1181,7 +1189,7 @@ function Popup() {
               {section === 'stats' &&
                 (stats ? (
                   <div className="flex flex-col gap-3" data-testid="popup-stats">
-                    <StatsOverviewPanel stats={stats} tabId={tabId} layout={look.siteLayout} />
+                    <PageSummary stats={stats} tabId={tabId} layout={look.siteLayout} />
                     {stats.page !== null && (
                       <DomainLists
                         stats={stats}
@@ -1193,6 +1201,16 @@ function Popup() {
                     {stats.page !== null && (
                       <LiveFeed recent={stats.recent} pageTotal={sumCounts(stats.page)} />
                     )}
+                    <button
+                      type="button"
+                      className="text-cyan self-start text-xs underline-offset-2 hover:underline"
+                      data-testid="popup-all-stats"
+                      onClick={() =>
+                        void openExtensionPage(api, 'dashboard.html#statistics').then(() => window.close())
+                      }
+                    >
+                      All statistics in the dashboard
+                    </button>
                   </div>
                 ) : (
                   <p className="text-muted text-sm">Loading…</p>
@@ -1429,18 +1447,18 @@ function SecurityTab({
     .sort((a, b) => b.points - a.points)
     .slice(0, 3);
   return (
-    <div className="flex flex-col gap-3" data-testid="popup-security" data-layout={layout}>
+    <div className="flex flex-col gap-2.5" data-testid="popup-security" data-layout={layout}>
       <div
         className={`flex items-center gap-3 ${
           layout === 'chips'
             ? ''
-            : `bg-surface border-line border p-3 ${layout === 'cards' ? 'chamfer border-l-volt border-l-2' : ''}`
+            : `bg-surface border-line border p-2.5 ${layout === 'cards' ? 'chamfer border-l-volt border-l-2' : ''}`
         }`}
         data-testid="privacy-score"
       >
         <span
           className={`chamfer-sm font-display grid shrink-0 place-items-center font-bold ${
-            layout === 'chips' ? 'size-9 text-xl' : 'size-14 text-3xl'
+            layout === 'chips' ? 'size-9 text-xl' : 'size-12 text-2xl'
           } ${GRADE_BG[score.grade]}`}
         >
           {score.grade}
@@ -1499,7 +1517,7 @@ function SecurityTab({
                   i.points > 0 ? 'border-amber text-amber' : 'border-lime/60 text-lime'
                 } ${focus === i.id ? 'bg-amber/15' : ''} ${
                   layout === 'tiles'
-                    ? 'chamfer-sm bg-surface2 grid min-h-10 place-items-center px-1 py-1.5 text-center'
+                    ? 'chamfer-sm bg-surface2 grid min-h-8 place-items-center px-1 py-1 text-center'
                     : 'px-2 py-1'
                 }`}
               >

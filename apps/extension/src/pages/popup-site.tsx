@@ -303,7 +303,7 @@ export function WeekBars({
   );
 }
 
-/** Today, 7 days, all time and the week's bars. A click opens the Stats tab. */
+/** Today, 7 days, all time and the week's bars. A click opens Dashboard → Statistics. */
 export function StatsStrip({ stats, onOpen }: { stats: StatsSummary; onOpen: () => void }) {
   const week = stats.last7.reduce((n, d) => n + d.blocked, 0);
   const cell = (label: string, value: number, testId: string) => (
@@ -318,7 +318,7 @@ export function StatsStrip({ stats, onOpen }: { stats: StatsSummary; onOpen: () 
     <button
       type="button"
       className="noad-tile bg-surface border-line grid grid-cols-[1fr_1fr_1fr_1.15fr] items-stretch border text-left"
-      aria-label={`Blocked today ${sumCounts(stats.today)}, last 7 days ${week}, all time ${sumCounts(stats.total)}. Open the Stats tab.`}
+      aria-label={`Blocked today ${sumCounts(stats.today)}, last 7 days ${week}, all time ${sumCounts(stats.total)}. Open Statistics in the dashboard.`}
       data-testid="stats-strip"
       onClick={onOpen}
     >

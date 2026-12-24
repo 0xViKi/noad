@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.1.0 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.1.1 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -77,6 +77,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 - Dark, Light, System or **High contrast**; six **accent colours**, also on the toolbar icon, badge, logo and Reader view
 - Five heading fonts, six panel shapes, five power buttons, six mode pickers
 - Twelve dashboard animations, each a choice; Motion Full, Reduced or Off
+  (no animations? turn on your system's animations, see [Install](#-install))
 - Popup width, text size and start tab; a live preview and Reset with Undo
 - A tracker graph you can move and zoom; a grouped dashboard menu (3.1)
 
@@ -140,6 +141,14 @@ Then load the build:
 - **Chrome, Edge, Brave, Opera, Vivaldi:** open `chrome://extensions` (Vivaldi: `vivaldi://extensions`), turn on **Developer mode**, click **Load unpacked** and select `dist/chromium`. To run scriptlets before page scripts, also turn on **Allow User Scripts** in NoAd's details.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select `dist/firefox/manifest.json`.
 - **Chromium Full:** follow [INSTALL_FULL.md](docs/INSTALL_FULL.md).
+
+**No animations on the dashboard?** NoAd follows your system's reduce-motion option. Turn
+animations on, then restart the browser:
+
+- **Windows 11:** Settings → Accessibility → Visual effects → **Animation effects** on.
+- **Windows 10:** Settings → Ease of Access → Display → **Show animations in Windows** on.
+- **macOS:** System Settings → Accessibility → Display → **Reduce motion** off.
+- **Linux (GNOME):** Settings → Accessibility → **Reduce animation** off.
 
 The setup page opens on first start. Step-by-step help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 

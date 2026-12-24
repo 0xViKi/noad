@@ -35,6 +35,8 @@ import { rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+/** Popup tab names: the stored value `stats` is the Page tab since 3.1.1. */
+const tabName = (t: string) => (t === 'stats' ? 'Page' : cap(t));
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = cap) =>
   values.map((value) => ({ value, label: label(value) }));
 
@@ -150,7 +152,7 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
                 t === ui.popupStart ? 'border-volt text-text font-semibold' : 'text-muted border-transparent',
               )}
             >
-              {cap(t)}
+              {tabName(t)}
             </span>
           ))}
         </div>
@@ -326,7 +328,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                 siteLayout={u.siteLayout}
                 onChange={(patch) => ui(patch)}
               />
-              <Row label="Width" hint="460 px gives the lists and the Stats tab more room.">
+              <Row label="Width" hint="460 px gives the lists and the Page tab more room.">
                 <Segmented
                   label="Popup width"
                   testId="appearance-popup-width"
@@ -352,14 +354,14 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                   testId="appearance-popup-start"
                   disabled={busy}
                   value={u.popupStart}
-                  options={opts(POPUP_STARTS)}
+                  options={opts(POPUP_STARTS, tabName)}
                   onChange={(popupStart) => ui({ popupStart })}
                 />
               </Row>
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
-                The height follows the open tab, up to 600 px (the browsers&apos; limit). A taller tab
-                scrolls. The popup keeps its short tab fade; the motion choices below are for the dashboard
-                only.
+                The height follows the open tab, up to 520 px (more with large text; the browsers&apos; limit
+                is 600 px). A taller tab scrolls. The popup keeps its short tab fade; the motion choices below
+                are for the dashboard only.
               </p>
             </div>
           </Panel>

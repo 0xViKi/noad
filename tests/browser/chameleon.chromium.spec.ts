@@ -146,6 +146,7 @@ test('Popup: width, text size and the tab it opens on; dashboard opens on the la
 }) => {
   const ui = await openExtensionPage('dashboard.html#appearance');
   await rpc(ui, 'config.update', { ui: { popupWidth: 460, popupStart: 'stats', popupText: 'large' } });
+  // The stored start tab `stats` is the Page tab since 3.1.1.
   const popup = await openExtensionPage('popup.html');
   await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
   const box = await popup.getByTestId('popup-main').boundingBox();
@@ -164,4 +165,33 @@ test('Popup: width, text size and the tab it opens on; dashboard opens on the la
   await rpc(ui, 'config.update', { ui: { dashboardStart: 'overview' } });
   const again = await openExtensionPage('dashboard.html');
   await expect(again.locator('main#overview')).toBeVisible();
+});
+
+test('Popup: the window can shrink again and stays under the 520 px cap', async ({ openExtensionPage }) => {
+  // 3.1.1: the dark theme's `min-height: 100vh` held the popup window at its tallest
+  // (100vh is the popup window's own height), so it never shrank after a long tab.
+  const ui = await openExtensionPage('dashboard.html');
+  await rpc(ui, 'config.update', { ui: { theme: 'dark', popupText: 'medium' } });
+  const popup = await openExtensionPage('popup.html');
+  await popup.setViewportSize({ width: 380, height: 600 });
+  await expect(popup.getByTestId('popup-main')).toBeVisible();
+  const sizes = () =>
+    popup.evaluate(() => ({
+      minHeight: getComputedStyle(document.body).minHeight,
+      body: document.body.getBoundingClientRect().height,
+      cap: getComputedStyle(document.querySelector('[data-testid="popup-main"]')!).maxHeight,
+    }));
+  const dark = await sizes();
+  expect(dark.minHeight).toBe('0px');
+  expect(dark.body).toBeLessThan(600);
+  expect(dark.cap).toBe('520px');
+  const main = (await popup.getByTestId('popup-main').boundingBox())!;
+  expect(main.height).toBeLessThanOrEqual(520);
+  // Large text scales the cap with the rest of the popup and stays under the browsers' 600 px.
+  await rpc(ui, 'config.update', { ui: { popupText: 'large' } });
+  await popup.reload();
+  await expect(popup.getByTestId('popup-main')).toBeVisible();
+  expect((await popup.getByTestId('popup-main').boundingBox())!.height).toBeLessThanOrEqual(600);
+  await rpc(ui, 'config.update', { ui: { popupText: 'medium' } });
+  expect(pageErrors(popup)).toEqual([]);
 });
