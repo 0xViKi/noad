@@ -96,6 +96,7 @@ function open(cfg: ReaderPageConfig): ReaderTabState {
     prefs: cfg.prefs,
     siteOnly: cfg.siteOnly,
     host: cfg.host,
+    accent: cfg.accent,
     onPrefs: (prefs, siteOnly) => {
       last = { ...last, prefs };
       save(prefs, siteOnly);

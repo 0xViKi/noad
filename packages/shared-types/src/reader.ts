@@ -10,6 +10,8 @@ export interface ReaderPageConfig {
   siteOnly: boolean;
   selector: string | null;
   host: string;
+  /** The NoAd accent colours (Dashboard → Appearance), used in every Reader theme but High contrast. */
+  accent?: { fill: string; dark: string; light: string };
 }
 
 /** The state the page script reports. */

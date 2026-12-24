@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultReaderPrefs } from '@noad/shared-types';
 import { extractArticle } from './extract.ts';
-import { openOverlay, showNotice } from './overlay.ts';
+import { openOverlay, sectionMinutes, showNotice, SIZE_PRESETS } from './overlay.ts';
 
 const page = (file = '01-news-bees.html') => {
   const html = readFileSync(
@@ -130,6 +130,71 @@ describe('reader overlay', () => {
     (items[1] as HTMLButtonElement).click();
     expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(true);
     o.close();
+  });
+
+  it('uses the NoAd accent in all themes but High contrast', () => {
+    const o = open(page() as never, { accent: { fill: '#3dff9a', dark: '#3dff9a', light: '#0d6e3c' } });
+    const frame = o.shadow!.querySelector<HTMLElement>('.reader')!;
+    expect(frame.hasAttribute('data-accent')).toBe(true);
+    expect(frame.style.getPropertyValue('--ac-light')).toBe('#0d6e3c');
+    expect(frame.style.getPropertyValue('--ac-fill')).toBe('#3dff9a');
+    o.close();
+    const plain = open(page() as never);
+    expect(plain.shadow!.querySelector('.reader')!.hasAttribute('data-accent')).toBe(false);
+    plain.close();
+  });
+
+  it('sets the text size from a preset or the stepper, and shows a sample line', () => {
+    const o = open(page() as never);
+    const root = o.shadow!;
+    const presets = [...root.querySelectorAll<HTMLButtonElement>('.preset')];
+    expect(presets.map((b) => Number(b.dataset['size']))).toEqual([...SIZE_PRESETS]);
+    presets[3]!.click();
+    expect(o.prefs().fontSize).toBe(SIZE_PRESETS[3]);
+    expect(presets[3]!.getAttribute('aria-pressed')).toBe('true');
+    root.querySelector<HTMLButtonElement>('button[aria-label="Text size: larger"]')!.click();
+    expect(o.prefs().fontSize).toBe(SIZE_PRESETS[3] + 1);
+    expect(presets.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
+    expect(root.querySelector('.sample')).not.toBeNull();
+    expect(root.querySelector('button.fontFamily-mono .aa')?.textContent).toBe('Aa');
+    o.close();
+  });
+
+  it('opens Contents with T, Settings with S and steps focus mode with F', () => {
+    const o = open(page('29-wiki-containers.html') as never);
+    const root = o.shadow!;
+    const scroller = root.querySelector('.scroller')!;
+    key(scroller, 't');
+    expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(false);
+    key(scroller, 's');
+    expect(root.querySelector('.panel')?.hasAttribute('hidden')).toBe(false);
+    key(scroller, 'f');
+    expect(o.prefs().focus).toBe('dim');
+    root.querySelector<HTMLButtonElement>('button.focus-toggle')!.click();
+    expect(o.prefs().focus).toBe('ruler');
+    expect(root.querySelector('button.focus-toggle')?.getAttribute('aria-pressed')).toBe('true');
+    o.close();
+  });
+
+  it('keeps Contents open beside the text in a wide window', () => {
+    const win = page('29-wiki-containers.html');
+    Object.defineProperty(win, 'innerWidth', { value: 1400 });
+    const o = open(win as never);
+    const root = o.shadow!;
+    expect(root.querySelector<HTMLElement>('.reader')!.dataset['toc']).toBe('side');
+    expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(false);
+    root.querySelectorAll<HTMLButtonElement>('.toc li button')[1]!.click();
+    expect(root.querySelector('.toc')?.hasAttribute('hidden')).toBe(false);
+    expect(root.querySelectorAll('.toc .min').length).toBeGreaterThanOrEqual(2);
+    o.close();
+  });
+
+  it('splits the reading time between sections by their words', () => {
+    const doc = new JSDOM(
+      `<div><h2>A</h2><p>${'w '.repeat(200)}</p><h2>B</h2><p>${'w '.repeat(1000)}</p></div>`,
+    ).window.document;
+    const root = doc.querySelector('div')!;
+    expect(sectionMinutes(doc, root, [...root.querySelectorAll('h2')], 1202, 6)).toEqual([1, 5]);
   });
 
   it('has no Contents button for a short article without headings', () => {

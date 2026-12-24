@@ -313,7 +313,7 @@ export function HideTab({
           Saved for this site{saved && saved.length > 0 ? ` (${saved.length})` : ''}
         </h3>
         {saved === null ? null : saved.length === 0 ? (
-          <p className="text-muted text-xs">No saved hiding filter names this site.</p>
+          <p className="text-muted text-xs">No saved hiding filters for this site.</p>
         ) : (
           <ul className="flex max-h-36 flex-col gap-1 overflow-auto">
             {saved.map((f) => (

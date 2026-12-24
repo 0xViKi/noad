@@ -113,7 +113,7 @@ export function Wordmark({ subtitle, size = 'md' }: { subtitle?: string | undefi
           size === 'xl' ? 'text-5xl' : 'text-xl',
         )}
       >
-        NO<span className="bg-brand text-on-brand chamfer-sm ml-0.5 px-1">AD</span>
+        NO<span className="noad-wordmark-ad bg-volt text-on-volt ml-0.5 px-1">AD</span>
       </span>
       {subtitle !== undefined && <span className="text-muted font-mono text-[11px]">{subtitle}</span>}
     </div>

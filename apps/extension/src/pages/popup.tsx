@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import type {
   BreakageReason,
   CapabilityReport,
@@ -776,7 +784,7 @@ function Tabs({
           tabIndex={current === t ? 0 : -1}
           data-testid={`popup-tab-${t}`}
           onClick={() => onChange(t)}
-          className={`noad-tab -mb-px flex items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-semibold tracking-[0.16em] uppercase ${
+          className={`noad-tab -mb-px flex min-w-0 items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase ${
             current === t ? 'border-volt text-text' : 'text-muted border-transparent'
           }`}
         >
@@ -793,15 +801,29 @@ function Tabs({
  * window grows and shrinks with the open tab. The popup's max height (600 px,
  * the browsers' limit) caps it through flex shrink; a taller tab scrolls. The
  * first height is set without a transition, so the popup opens at its size.
+ * While the height animates, `moving` is true: the panel shows no scrollbar
+ * then, so no scrollbar flashes and the text does not jump on a tab change.
  */
 function useFitHeight() {
   const [inner, setInner] = useState<HTMLDivElement | null>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [animate, setAnimate] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const animating = useRef(false);
+  const last = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    animating.current = animate;
+  }, [animate]);
   // The panel's content element changes with the tab (keyed), so observe each one.
   useLayoutEffect(() => {
     if (!inner) return;
-    const measure = () => setHeight(inner.offsetHeight);
+    const measure = () => {
+      const h = inner.offsetHeight;
+      // A new height while transitions are on starts a move.
+      if (animating.current && last.current !== null && h !== last.current) setMoving(true);
+      last.current = h;
+      setHeight(h);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(inner);
@@ -819,11 +841,26 @@ function useFitHeight() {
       cancelAnimationFrame(second);
     };
   }, [height, animate]);
-  return { ref: setInner, height, animate };
+  // A move ends at transitionend, or after the transition time if none ran.
+  useEffect(() => {
+    if (!moving) return;
+    const done = setTimeout(() => setMoving(false), 260);
+    return () => clearTimeout(done);
+  }, [moving, height]);
+  const onTransitionEnd = (e: { propertyName: string; target: EventTarget; currentTarget: EventTarget }) => {
+    if (e.propertyName === 'height' && e.target === e.currentTarget) setMoving(false);
+  };
+  return { ref: setInner, height, animate, moving, onTransitionEnd };
 }
 
 function Popup() {
-  const { ref: fitRef, height: fitHeight, animate: fitAnimate } = useFitHeight();
+  const {
+    ref: fitRef,
+    height: fitHeight,
+    animate: fitAnimate,
+    moving: fitMoving,
+    onTransitionEnd: fitEnd,
+  } = useFitHeight();
   const [tab, setTab] = useState<ActiveTab | null>(null);
   const [state, setState] = useState<ProtectionState | null>(null);
   // First meaningful render: the tab and protection state are on screen.
@@ -1025,7 +1062,7 @@ function Popup() {
                   ) : undefined,
                 security: security ? (
                   <span
-                    className={`font-display -translate-y-1 text-[10px] tracking-normal ${gradeClass(security.score.grade)}`}
+                    className={`noad-grade-tag font-mono text-[9px] leading-none font-bold tracking-normal ${gradeClass(security.score.grade)}`}
                   >
                     {security.score.grade}
                   </span>
@@ -1038,10 +1075,12 @@ function Popup() {
             role="tabpanel"
             aria-labelledby={`popup-tab-${section}`}
             data-testid="popup-panel"
-            className={`min-h-0 shrink overflow-y-auto ${
+            data-moving={fitMoving || undefined}
+            className={`noad-popup-panel min-h-0 shrink ${fitMoving ? 'overflow-y-hidden' : 'overflow-y-auto'} ${
               fitAnimate ? 'transition-[height] duration-200 ease-out' : ''
             } ${state.settings.enabled ? '' : 'opacity-45'}`}
             style={fitHeight === null ? undefined : { height: fitHeight }}
+            onTransitionEnd={fitEnd}
           >
             <div
               ref={fitRef}
@@ -1442,7 +1481,12 @@ function SecurityTab({
         <p className="text-muted text-[11px] tracking-wider uppercase">Why</p>
         {layout !== 'cards' ? (
           <ul
-            className={layout === 'tiles' ? 'grid grid-cols-3 gap-1.5' : 'flex flex-wrap gap-1.5'}
+            className={
+              layout === 'tiles'
+                ? // The last tile fills its row: no tile stands alone.
+                  'grid grid-cols-3 gap-1.5 [&>li:last-child:nth-child(3n+1)]:col-span-3 [&>li:last-child:nth-child(3n+2)]:col-span-2'
+                : 'flex flex-wrap gap-1.5'
+            }
             data-testid="grade-why"
           >
             {score.items.map((i) => (

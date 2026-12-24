@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeApi } from '@noad/browser-adapters/testing';
-import { defaultConfig } from '@noad/shared-types';
+import { existsSync, readFileSync } from 'node:fs';
+import { ACCENT_COLOURS, defaultConfig } from '@noad/shared-types';
 import { offForText } from './background.ts';
-import { badgeCount, PAUSED_BADGE, Toolbar } from './toolbar.ts';
+import { badgeCount, iconFor, PAUSED_BADGE, Toolbar } from './toolbar.ts';
 
 function setup() {
   const calls: { fn: string; details: Record<string, unknown> }[] = [];
@@ -34,6 +35,15 @@ describe('Toolbar', () => {
     return { ...c, ui: { ...c.ui, accent: accent as 'magenta' }, protection: { ...c.protection, ...patch } };
   };
 
+  it('skips pages without a tab (prerendered pages have tab id -1)', () => {
+    const { toolbar, calls } = setup();
+    toolbar.setConfig(config());
+    const before = calls.length;
+    toolbar.onCommitted(-1, 'https://news.example/a');
+    toolbar.setCount(-1, 4);
+    expect(calls.length).toBe(before);
+  });
+
   it('shows the count in the accent colour', () => {
     const { toolbar } = setup();
     toolbar.setConfig(config({}, 'cyan'));
@@ -59,7 +69,31 @@ describe('Toolbar', () => {
     const icons = calls
       .filter((c) => c.fn === 'icon')
       .map((c) => (c.details['path'] as Record<string, string>)['16']);
-    expect(icons).toEqual(['icons/16.png', 'icons/off-16.png']);
+    expect(icons).toEqual(['icons/magenta/16.png', 'icons/off-16.png']);
+  });
+
+  it('shows the icon in the accent colour and changes it with the accent', () => {
+    const { toolbar, calls } = setup();
+    toolbar.setConfig(config({}, 'lime'));
+    toolbar.setConfig(config({}, 'lime'));
+    toolbar.setConfig(config({}, 'cyan'));
+    const icons = calls
+      .filter((c) => c.fn === 'icon')
+      .map((c) => (c.details['path'] as Record<string, string>)['32']);
+    expect(icons).toEqual(['icons/lime/32.png', 'icons/cyan/32.png']);
+  });
+
+  it('has an icon set for every accent, rendered in its fill colour', () => {
+    const script = readFileSync(new URL('../../../scripts/render-icons.mjs', import.meta.url), 'utf8');
+    for (const [name, c] of Object.entries(ACCENT_COLOURS)) {
+      expect(script).toContain(`${name}: '${c.fill}'`);
+      for (const size of ['16', '32', '48', '128'])
+        expect(
+          existsSync(
+            new URL(`../../../apps/extension/public/${iconFor(name as 'lime')[size]}`, import.meta.url),
+          ),
+        ).toBe(true);
+    }
   });
 
   it('repaints known tabs when settings change', () => {

@@ -36,7 +36,7 @@ export interface ThemeOptions {
 export function applyTheme(
   pref: ThemePreference,
   doc: Document = document,
-  { accent = 'magenta', font = 'grotesk' }: ThemeOptions = {},
+  { accent = 'lime', font = 'grotesk' }: ThemeOptions = {},
 ): () => void {
   const media = doc.defaultView?.matchMedia('(prefers-color-scheme: dark)');
   const paint = () => {

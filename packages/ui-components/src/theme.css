@@ -95,12 +95,37 @@
 @utility chamfer-sm {
   clip-path: var(--noad-clip-sm);
 }
-/* Neon: an accent outline with a soft glow. */
+/* Neon: a lit tube: an accent outline, a faint inner light and a thin halo. */
 :root[data-shape='neon'] .noad-shape.bg-line {
-  background-color: color-mix(in srgb, var(--noad-accent) 60%, var(--noad-line));
+  background-color: color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line));
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--noad-accent) 12%, transparent),
-    0 0 14px color-mix(in srgb, var(--noad-accent) 22%, transparent);
+    0 0 2px var(--noad-accent),
+    0 0 6px color-mix(in srgb, var(--noad-accent) 22%, transparent);
+  transition:
+    background-color 220ms ease-out,
+    box-shadow 220ms ease-out;
+}
+:root[data-shape='neon'] .noad-shape.bg-line > .noad-shape-in {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 22%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--noad-accent) 8%, transparent);
+  transition: box-shadow 220ms ease-out;
+}
+/* Ignite (hover): the tube core goes white-hot, more light inside, the halo stays thin. */
+:root[data-shape='neon'] .noad-shape.bg-line:hover {
+  background-color: color-mix(in srgb, var(--noad-accent) 60%, #fff);
+  box-shadow:
+    0 0 2px #fff,
+    0 0 4px var(--noad-accent),
+    0 0 10px color-mix(in srgb, var(--noad-accent) 30%, transparent);
+}
+:root[data-shape='neon'] .noad-shape.bg-line:hover > .noad-shape-in {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 45%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--noad-accent) 16%, transparent);
+}
+:root[data-shape='neon'] .noad-shape.bg-line:hover > .noad-shape-in > h2 {
+  color: var(--noad-accent);
 }
 :root[data-shape='neon'] :is(.chamfer, .chamfer-sm).border-line {
   border-color: color-mix(in srgb, var(--noad-accent) 40%, var(--noad-line));
@@ -126,13 +151,29 @@
     linear-gradient(var(--b), var(--b)) bottom right / 2px 14px;
   background-repeat: no-repeat;
 }
-/* Circuit: the outline and faint scanlines. */
+/* Circuit: the outline and faint scanlines over the panel fill. The fill
+   colour is set again here: the dark theme's raised gradient (a background
+   shorthand) clears it, and without it the outline colour showed through. */
 :root[data-shape='circuit'] :is(.noad-shape-in, :is(.chamfer, .chamfer-sm):is(.bg-surface, .bg-surface2)) {
+  background-color: var(--noad-surface);
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0 3px,
     color-mix(in srgb, var(--noad-text) 3%, transparent) 3px 4px
   );
+}
+:root[data-shape='circuit'] :is(.chamfer, .chamfer-sm).bg-surface2 {
+  background-color: var(--noad-surface2);
+}
+/* Circuit hover: the edge brightens with a glow outside; nothing inside changes. */
+:root[data-shape='circuit'] .noad-shape.bg-line {
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+:root[data-shape='circuit'] .noad-shape.bg-line:hover {
+  background-color: var(--noad-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--noad-accent) 35%, transparent);
 }
 /* Subtle static grid for dashboard backdrops (no animation). */
 @utility grid-backdrop {
@@ -602,7 +643,11 @@
 [data-theme='dark'] body {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 60% 40% at 15% 0%, rgb(245 230 10 / 0.06), transparent 70%),
+    radial-gradient(
+      ellipse 60% 40% at 15% 0%,
+      color-mix(in srgb, var(--noad-volt) 6%, transparent),
+      transparent 70%
+    ),
     radial-gradient(ellipse 55% 45% at 100% 100%, rgb(0 229 255 / 0.06), transparent 70%),
     linear-gradient(rgb(39 48 68 / 0.25) 1px, transparent 1px) 0 0 / 28px 28px,
     linear-gradient(90deg, rgb(39 48 68 / 0.25) 1px, transparent 1px) 0 0 / 28px 28px,
@@ -627,14 +672,14 @@
   pointer-events: none;
 }
 [data-theme='dark'] .noad-tab[aria-selected='true'] {
-  background: linear-gradient(0deg, rgb(245 230 10 / 0.1), transparent);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--noad-volt) 16%, transparent), transparent);
 }
 [data-theme='dark'] .noad-tile {
   border-left: 2px solid var(--noad-volt);
   background: linear-gradient(180deg, #151b28, #10141e);
 }
 [data-theme='dark'] .noad-nav[aria-current='page'] {
-  background: linear-gradient(90deg, rgb(245 230 10 / 0.12), transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--noad-volt) 16%, transparent), transparent);
 }
 /* Shield segments: width and fade change smoothly on hover. */
 .noad-shield-seg {
@@ -718,7 +763,7 @@
   transition: background-color 120ms ease-out;
 }
 .noad-panel-hover:hover {
-  background-color: color-mix(in srgb, var(--noad-cyan) 55%, var(--noad-line));
+  background-color: color-mix(in srgb, var(--noad-accent) 55%, var(--noad-line));
 }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) .noad-btn-primary:is(:hover, :focus-visible):not(:disabled) {
@@ -748,7 +793,7 @@
     opacity: 1;
   }
 }
-/* Dashboard sidebar: a cyan edge and tint on hover; the open page keeps its volt edge. */
+/* Dashboard sidebar: an accent edge and tint on hover; the open page keeps its fill edge. */
 .noad-nav {
   transition:
     color 120ms ease-out,
@@ -769,12 +814,12 @@
 }
 .noad-nav:not([aria-current='page']):is(:hover, :focus-visible) {
   color: var(--noad-text);
-  border-left-color: color-mix(in srgb, var(--noad-cyan) 60%, transparent);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--noad-cyan) 10%, transparent), transparent);
+  border-left-color: color-mix(in srgb, var(--noad-accent) 60%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--noad-accent) 10%, transparent), transparent);
 }
 .noad-nav:not([aria-current='page']):is(:hover, :focus-visible) .noad-nav-icon {
   opacity: 1;
-  color: var(--noad-cyan);
+  color: var(--noad-accent);
 }
 /* Count tiles: a volt edge and glow; the number turns volt. */
 .noad-tile {
@@ -1500,4 +1545,63 @@
 /* Switches move at once */
 :root[data-fx-toggles='instant'] :is(.noad-switch, .noad-switch *, .noad-power, .noad-power *) {
   transition: none !important;
+}
+
+/* Scrollbars: a thin accent rail, no track. Chromium reads the ::-webkit
+   rules; Firefox (no ::-webkit-scrollbar) reads scrollbar-width and -color. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--noad-accent) 55%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--noad-accent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--noad-accent) 55%, transparent) transparent;
+  }
+}
+/* Popup tab panel: room for the scrollbar is always kept, so text does not move. */
+.noad-popup-panel {
+  scrollbar-gutter: stable;
+}
+/* The security grade in the popup tab: a small outlined tag. */
+.noad-grade-tag {
+  border: 1px solid currentColor;
+  padding: 1px 2px;
+}
+/* The wordmark's AD block: the accent fill with two cut corners, in every shape. */
+.noad-wordmark-ad {
+  clip-path: polygon(0 0, calc(100% - 0.32em) 0, 100% 0.32em, 100% 100%, 0.32em 100%, 0 calc(100% - 0.32em));
+}
+/* Dashboard menu group labels: small mono capitals with a thin line to the edge. */
+.noad-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 12px 2px;
+  font-family: var(--noad-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--noad-muted);
+}
+.noad-nav-group::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--noad-line);
+}
+.noad-graph:focus-visible {
+  outline: 2px solid var(--noad-accent);
+  outline-offset: 2px;
 }

@@ -130,13 +130,14 @@ browser lets NoAd do.
 ## 4. The dashboard
 
 Open it from the popup or with `Alt+Shift+D`. Simple view shows the main sections; turn on
-**Advanced** (bottom of the menu) for all 18. Press `Ctrl+K` (`⌘K`) to search lists, rules,
+**Advanced** (bottom of the menu) for all 18. The menu puts the most-used sections first, then
+groups them under **Protection**, **Customize**, **Tools** and **Help**. Press `Ctrl+K` (`⌘K`) to search lists, rules,
 sites and activity, or to run an action such as "Set protection mode: Strong".
 
 | Section | What you do there |
 |---|---|
 | Overview | **Power**: NoAd on all sites, how long it stays off, the shortcut. Status and mode; today's blocks as a shield split by category and the last 7 days; totals, capability status, recent activity; **Clear statistics** |
-| Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph |
+| Statistics | Blocks by day and category, top domains and trackers, each list's share; the opt-in tracker graph (drag to move, wheel or + / − to zoom, double-click a node, Fit, Reset, mini-map) |
 | Privacy | Page guards (notification prompts, fingerprinting), URL cleaning, the browser's own privacy settings |
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
 | Filter lists | Turn lists on and off, update, roll back, add a list by address or file, import a uBlock Origin or AdGuard backup |
@@ -317,11 +318,15 @@ removals, conflicts). NoAd keeps restore points before imports and profile chang
 
 Popup → **Reader view**, or `Alt+Shift+M`. In the view:
 
-- **Aa** (settings): theme (Light, Paper, Sepia, Dark, OLED black, High contrast, Cyberpunk, or
+- **Aa Text and theme** (top bar, or press **S**): theme (Light, Paper, Sepia, Dark, OLED black, High contrast, Cyberpunk, or
   follow the system), text size, font, line spacing, width, images and **Focus** (dim everything but
   the paragraph you are reading, optionally with a reading ruler). Changes are kept for all sites,
   or for this site with "Save these settings for … only".
-- **Contents** (left of the site name, on articles with 3 or more headings): jump to a heading.
+- **Contents** (on articles with 2 or more headings, or press **T**): the headings on a line that
+  fills as you read, with the minutes for each section and a bar under the one you are reading.
+  Click a heading to go to it. In a wide window (1100 px or more) it stays beside the text and is
+  see-through until you point at it; in a narrow window it opens over the text.
+- **Focus** (target button, or press **F**): off, dim others, dim + ruler.
 - **Read aloud** (speaker button): reads the article from the first paragraph on screen. Pause,
   stop, speed and voice are in the bar below the toolbar. It uses only the speech voices installed
   on your computer; if there are none, the button is off (on Linux, install a voice for

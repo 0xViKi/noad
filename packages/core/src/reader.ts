@@ -8,6 +8,7 @@
  */
 import type { ExtensionApi, NavigationCommit, RpcCallContext } from '@noad/browser-adapters';
 import {
+  ACCENT_COLOURS,
   type Config,
   READER_FONT_FILES,
   type ReaderFontFile,
@@ -133,7 +134,9 @@ export class ReaderService {
     ].map(readerFontPath);
     if (!found.reader) files.push('reader.js');
     if (files.length > 0) await scripting.executeScript({ target, files });
-    const cfg: ReaderPageConfig = { action, prefs, siteOnly, selector, host };
+    const colours = ACCENT_COLOURS[config.ui.accent];
+    const accent = { fill: colours.fill, dark: colours.ink.dark, light: colours.ink.light };
+    const cfg: ReaderPageConfig = { action, prefs, siteOnly, selector, host, accent };
     const [res] = await scripting.executeScript({ target, func: runInPage, args: [cfg] });
     return (res?.result as ReaderTabState | null | undefined) ?? emptyState();
   }

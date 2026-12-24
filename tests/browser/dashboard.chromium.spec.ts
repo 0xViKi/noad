@@ -44,6 +44,15 @@ test.describe('Dashboard', () => {
 
     await nav.getByRole('switch', { name: 'Show all sections (Advanced)' }).click();
     await expect(nav.getByRole('link')).toHaveCount(ALL.length);
+    // Most-used sections first, then groups with a label each.
+    await expect(nav.getByTestId('nav-group')).toHaveText(['Protection', 'Customize', 'Tools', 'Help']);
+    await expect(nav.getByRole('link').first()).toHaveText(/Overview/);
+    // The selected item's fade follows the accent colour, not a fixed yellow.
+    const fade = await nav
+      .locator('[aria-current="page"]')
+      .evaluate((el) => getComputedStyle(el).backgroundImage);
+    expect(fade).toContain('gradient');
+    expect(fade).not.toContain('245, 230, 10');
     await expect
       .poll(
         async () => ((await rpc(ui, 'config.get')) as { config: { ui: { mode: string } } }).config.ui.mode,

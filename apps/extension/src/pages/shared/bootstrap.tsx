@@ -8,7 +8,7 @@ import '../styles.css';
 let disposeTheme: () => void = () => {};
 let page: 'dashboard' | 'popup' | 'other' = 'other';
 
-let current: Pick<UiSettings, 'accent' | 'font'> = { accent: 'magenta', font: 'grotesk' };
+let current: Pick<UiSettings, 'accent' | 'font'> = { accent: 'lime', font: 'grotesk' };
 let stored: UiSettings | null = null;
 let applied: string | null = null;
 

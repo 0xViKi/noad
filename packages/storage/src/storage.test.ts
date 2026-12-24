@@ -466,7 +466,7 @@ describe('config v16: display settings for 3.0.0 and a timed "off on all sites"'
       siteLayout: 'tiles',
       ...defaultUiV16Additions(),
     });
-    expect(config.ui).toMatchObject({ accent: 'magenta', shape: 'neon', font: 'grotesk', popupWidth: 380 });
+    expect(config.ui).toMatchObject({ accent: 'lime', shape: 'neon', font: 'grotesk', popupWidth: 380 });
   });
 
   it('accepts the contrast theme and the new mode pickers; rejects unknown values', async () => {
