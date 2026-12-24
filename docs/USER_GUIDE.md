@@ -182,6 +182,12 @@ Dashboard → **Appearance** has four groups:
   Audiowide; body text stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets,
   Neon glow, Circuit), background grid, number style (1,284 or 1.3K) and motion (Full, Reduced,
   Off). If your system asks for reduced motion, Full acts as Reduced.
+  - **No animations?** The browser follows the system's reduce-motion option. Turn animations on:
+    - Windows 11: Settings → Accessibility → Visual effects → **Animation effects** on.
+    - Windows 10: Settings → Ease of Access → Display → **Show animations in Windows** on.
+    - macOS: System Settings → Accessibility → Display → **Reduce motion** off.
+    - Linux (GNOME): Settings → Accessibility → **Reduce animation** off.
+    Then restart the browser.
 - **Popup**: style (Cards, Tiles, Chips), mode picker, width, text size and the tab it opens on.
 - **Dashboard**: the section it opens on, density, the power button (Hex ring, Reactor core, Keycap,
   Slide bolt, Rotary dial) and one choice for each of twelve animations. The theme change animation
