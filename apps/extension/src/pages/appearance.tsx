@@ -1,7 +1,8 @@
 /**
- * Dashboard → Appearance: how NoAd looks, never what it blocks. Four groups
- * (Theme and colour, Popup, Dashboard, Toolbar icon) beside a live popup
- * preview; Reset to defaults has an Undo.
+ * Dashboard → Appearance: how NoAd looks, never what it blocks. Five groups
+ * that fold (Colour, Style, Popup, Dashboard, Motion); a closed group shows
+ * its current values. Beside them a live preview: the popup while Popup is
+ * open, else a dashboard panel. Reset to defaults has an Undo.
  */
 import { useEffect, useState } from 'react';
 import type { Config, ConfigPatch, MotionFxKey, UiSettings } from '@noad/shared-types';
@@ -20,14 +21,26 @@ import {
   THEMES,
   defaultUiSettings,
 } from '@noad/shared-types';
-import { ACCENT_COLOURS, Button, ModeSelector, Panel, Wordmark, cx, formatCount } from '@noad/ui-components';
+import {
+  ACCENT_COLOURS,
+  Button,
+  CountUp,
+  ModeSelector,
+  Panel,
+  Wordmark,
+  cx,
+  formatCount,
+} from '@noad/ui-components';
 import { setAppearance } from './shared/bootstrap.tsx';
 import {
   AccentPicker,
   ChoiceCards,
+  FONT_TEXT,
   FontChoices,
   LayoutSketch,
   LookChoices,
+  MODE_PICKER_TEXT,
+  SITE_LAYOUT_TEXT,
   Segmented,
   THEME_TEXT,
 } from './shared/look.tsx';
@@ -67,7 +80,10 @@ const FX_TEXT: Record<MotionFxKey, { label: string; hint: string }> = {
   numbers: { label: 'Numbers', hint: 'How counts change.' },
   charts: { label: 'Charts', hint: 'Bars grow in, or show at once.' },
   hover: { label: 'Panel hover', hint: 'What a panel does under the pointer.' },
-  power: { label: 'Turning on or off', hint: 'The Power panel when NoAd turns on or off.' },
+  power: {
+    label: 'Turning on or off',
+    hint: 'Plays over the whole dashboard, from the power button. While NoAd is off, the panels stay dimmed.',
+  },
   theme: {
     label: 'Theme change',
     hint: 'Fade or circle where the browser supports it (Chromium); else at once.',
@@ -78,6 +94,81 @@ const FX_TEXT: Record<MotionFxKey, { label: string; hint: string }> = {
   toggles: { label: 'Switches', hint: 'Switches slide, or change at once.' },
 };
 const FX_VALUE_TEXT: Record<string, string> = { crt: 'CRT', nothing: 'Plain' };
+const fxValue = (v: string) => FX_VALUE_TEXT[v] ?? cap(v);
+/** The Motion group's effects in four small groups. */
+const FX_GROUPS: readonly { title: string; keys: readonly MotionFxKey[] }[] = [
+  { title: 'Page', keys: ['section', 'panels', 'nav', 'ambient'] },
+  { title: 'Data', keys: ['numbers', 'charts', 'feed', 'loading'] },
+  { title: 'Pointer', keys: ['hover', 'toggles'] },
+  { title: 'Big changes', keys: ['power', 'theme'] },
+];
+
+const GROUPS = ['colour', 'style', 'popup', 'dashboard', 'motion'] as const;
+type GroupId = (typeof GROUPS)[number];
+/** Which groups are open; kept in this browser only. Colour is open the first time. */
+const OPEN_KEY = 'noad.appearance.open';
+function readOpen(): GroupId[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '["colour"]');
+    return Array.isArray(raw) ? GROUPS.filter((g) => raw.includes(g)) : ['colour'];
+  } catch {
+    return ['colour'];
+  }
+}
+
+/** A group that folds: its name and, while closed, a line with its current values. */
+function Group({
+  id,
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  id: GroupId;
+  title: string;
+  summary: string;
+  open: readonly GroupId[];
+  onToggle: (id: GroupId) => void;
+  children: React.ReactNode;
+}) {
+  const isOpen = open.includes(id);
+  return (
+    <Panel testId={`appearance-group-${id}`}>
+      <h2 className="-m-4 flex">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-4 p-4 text-left"
+          aria-expanded={isOpen}
+          aria-controls={`appearance-${id}`}
+          data-testid={`appearance-toggle-${id}`}
+          onClick={() => onToggle(id)}
+        >
+          <span className="font-display text-text text-xs font-semibold tracking-[0.18em] uppercase">
+            {title}
+          </span>
+          <span
+            className="text-muted min-w-0 flex-1 truncate text-xs"
+            data-testid={`appearance-summary-${id}`}
+          >
+            {summary}
+          </span>
+          <span
+            aria-hidden="true"
+            className={cx('text-muted transition-transform duration-150', isOpen && 'text-volt rotate-90')}
+          >
+            ›
+          </span>
+        </button>
+      </h2>
+      {isOpen && (
+        <div id={`appearance-${id}`} className="mt-4 flex flex-col gap-3">
+          {children}
+        </div>
+      )}
+    </Panel>
+  );
+}
 
 /** A row: a label and a hint on the left, the control on the right. */
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -172,6 +263,17 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<UiSettings | null>(null);
+  const [open, setOpen] = useState<GroupId[]>(readOpen);
+  const toggle = (id: GroupId) =>
+    setOpen((now) => {
+      const next = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
+      try {
+        localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+      } catch {
+        // storage unavailable: the groups open as now until the page reloads
+      }
+      return next;
+    });
 
   useEffect(() => {
     rpc.call('config.get').then(
@@ -212,6 +314,28 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
 
   const u = config.ui;
   const paused = ACCENT_COLOURS[PAUSED_ACCENT[u.accent]];
+  const summary: Record<GroupId, string> = {
+    colour: `${THEME_TEXT[u.theme]} · ${cap(u.accent)} · toolbar icon in ${cap(u.accent)}`,
+    style: [
+      FONT_TEXT[u.font],
+      SHAPE_TEXT[u.shape].label,
+      `grid ${u.grid ? 'on' : 'off'}`,
+      u.numbers === 'full' ? '1,284' : '1.3K',
+      cap(u.density),
+    ].join(' · '),
+    popup: [
+      SITE_LAYOUT_TEXT[u.siteLayout].label,
+      MODE_PICKER_TEXT[u.modePicker].label,
+      `${u.popupWidth} px`,
+      `${cap(u.popupText)} text`,
+      `opens on ${tabName(u.popupStart)}`,
+    ].join(' · '),
+    dashboard: `Opens on ${u.dashboardStart === 'last' ? 'last section' : 'Overview'} · ${POWER_TEXT[u.powerStyle].label}`,
+    motion:
+      u.motion === 'full'
+        ? `Full · power ${fxValue(u.motionFx.power)} · hover ${fxValue(u.motionFx.hover)} · section ${fxValue(u.motionFx.section)}`
+        : MOTION_TEXT[u.motion],
+  };
   return (
     <div className="flex flex-col gap-6">
       <Header />
@@ -250,77 +374,104 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
         )}
       </div>
       <div className="flex items-start gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <Panel title="Theme and colour">
-            <div className="flex flex-col gap-3">
-              <Row label="Theme" hint="High contrast: black and white with yellow, for low vision.">
-                <Segmented
-                  label="Theme"
-                  testId="appearance-theme"
-                  disabled={busy}
-                  value={u.theme}
-                  options={opts(THEMES, (t) => THEME_TEXT[t])}
-                  onChange={(theme) => ui({ theme })}
-                />
-              </Row>
-              <Row label="Accent colour" hint="Buttons, the open section and the toolbar badge.">
-                <AccentPicker value={u.accent} disabled={busy} onChange={(accent) => ui({ accent })} />
-              </Row>
-              <div className="border-line flex flex-col gap-2 border-t pt-3">
-                <span className="text-text text-sm">Heading font</span>
-                <FontChoices value={u.font} disabled={busy} onChange={(font) => ui({ font })} />
-              </div>
-              <div className="border-line flex flex-col gap-2 border-t pt-3">
-                <span className="text-text text-sm">Panel shape</span>
-                <ChoiceCards
-                  label="Panel shape"
-                  testId="appearance-shape"
-                  disabled={busy}
-                  value={u.shape}
-                  options={SHAPES.map((v) => ({ value: v, ...SHAPE_TEXT[v] }))}
-                  onChange={(shape) => ui({ shape })}
-                />
-              </div>
-              <Row label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
-                <Segmented
-                  label="Background grid"
-                  testId="appearance-grid"
-                  disabled={busy}
-                  value={u.grid ? 'on' : 'off'}
-                  options={[
-                    { value: 'on', label: 'On' },
-                    { value: 'off', label: 'Off' },
-                  ]}
-                  onChange={(v) => ui({ grid: v === 'on' })}
-                />
-              </Row>
-              <Row label="Numbers" hint="Large counts in full or short.">
-                <Segmented
-                  label="Number style"
-                  testId="appearance-numbers"
-                  disabled={busy}
-                  value={u.numbers}
-                  options={opts(NUMBER_STYLES, (n) => (n === 'full' ? '1,284' : '1.3K'))}
-                  onChange={(numbers) => ui({ numbers })}
-                />
-              </Row>
-              <Row
-                label="Motion"
-                hint="Reduced: no movement, short fades only. If your system asks for reduced motion, Full acts as Reduced."
-              >
-                <Segmented
-                  label="Motion"
-                  testId="appearance-motion"
-                  disabled={busy}
-                  value={u.motion}
-                  options={opts(MOTIONS, (m) => MOTION_TEXT[m])}
-                  onChange={(motion) => ui({ motion })}
-                />
-              </Row>
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <Group id="colour" title="Colour" summary={summary.colour} open={open} onToggle={toggle}>
+            <Row label="Theme" hint="High contrast: black and white with yellow, for low vision.">
+              <Segmented
+                label="Theme"
+                testId="appearance-theme"
+                disabled={busy}
+                value={u.theme}
+                options={opts(THEMES, (t) => THEME_TEXT[t])}
+                onChange={(theme) => ui({ theme })}
+              />
+            </Row>
+            <Row label="Accent colour" hint="Buttons, the open section and the toolbar badge.">
+              <AccentPicker value={u.accent} disabled={busy} onChange={(accent) => ui({ accent })} />
+            </Row>
+            <div className="border-line flex flex-col gap-2 border-t pt-3">
+              <span className="text-text text-sm">Toolbar icon</span>
+              <ul className="flex flex-col gap-3 text-sm" data-testid="appearance-toolbar">
+                <li className="flex items-center gap-4">
+                  <BadgeSample
+                    fill={ACCENT_COLOURS[u.accent].fill}
+                    ink={ACCENT_COLOURS[u.accent].onFill}
+                    text="14"
+                  />
+                  <span className="text-muted">
+                    <span className="text-text">Protecting:</span> the number blocked on the page, in the
+                    accent colour.
+                  </span>
+                </li>
+                <li className="flex items-center gap-4">
+                  <BadgeSample fill={paused.fill} ink={paused.onFill} text="II" />
+                  <span className="text-muted">
+                    <span className="text-text">Paused on the site:</span> a pause sign in{' '}
+                    {PAUSED_ACCENT[u.accent]}, the opposite of {u.accent}.
+                  </span>
+                </li>
+                <li className="flex items-center gap-4">
+                  <BadgeSample fill="" ink="" text="" grey />
+                  <span className="text-muted">
+                    <span className="text-text">Off on all sites:</span> a grey icon and no number.
+                  </span>
+                </li>
+              </ul>
             </div>
-          </Panel>
+          </Group>
 
-          <Panel title="Popup">
+          <Group id="style" title="Style" summary={summary.style} open={open} onToggle={toggle}>
+            <div className="flex flex-col gap-2">
+              <span className="text-text text-sm">Heading font</span>
+              <FontChoices value={u.font} disabled={busy} onChange={(font) => ui({ font })} />
+            </div>
+            <div className="border-line flex flex-col gap-2 border-t pt-3">
+              <span className="text-text text-sm">Panel shape</span>
+              <ChoiceCards
+                label="Panel shape"
+                testId="appearance-shape"
+                disabled={busy}
+                value={u.shape}
+                options={SHAPES.map((v) => ({ value: v, ...SHAPE_TEXT[v] }))}
+                onChange={(shape) => ui({ shape })}
+              />
+            </div>
+            <Row label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
+              <Segmented
+                label="Background grid"
+                testId="appearance-grid"
+                disabled={busy}
+                value={u.grid ? 'on' : 'off'}
+                options={[
+                  { value: 'on', label: 'On' },
+                  { value: 'off', label: 'Off' },
+                ]}
+                onChange={(v) => ui({ grid: v === 'on' })}
+              />
+            </Row>
+            <Row label="Numbers" hint="Large counts in full or short.">
+              <Segmented
+                label="Number style"
+                testId="appearance-numbers"
+                disabled={busy}
+                value={u.numbers}
+                options={opts(NUMBER_STYLES, (n) => (n === 'full' ? '1,284' : '1.3K'))}
+                onChange={(numbers) => ui({ numbers })}
+              />
+            </Row>
+            <Row label="Density" hint="Compact makes text and spacing about 10% smaller.">
+              <Segmented
+                label="Density"
+                testId="appearance-density"
+                disabled={busy}
+                value={u.density}
+                options={opts(DENSITIES)}
+                onChange={(density) => ui({ density })}
+              />
+            </Row>
+          </Group>
+
+          <Group id="popup" title="Popup" summary={summary.popup} open={open} onToggle={toggle}>
             <div className="flex flex-col gap-4" data-testid="appearance-look">
               <LookChoices
                 preview={false}
@@ -360,109 +511,101 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               </Row>
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
                 The height follows the open tab, up to 520 px (more with large text; the browsers&apos; limit
-                is 600 px). A taller tab scrolls. The popup keeps its short tab fade; the motion choices below
-                are for the dashboard only.
+                is 600 px). A taller tab scrolls. The popup keeps its short tab fade; the motion choices are
+                for the dashboard only (Motion group).
               </p>
             </div>
-          </Panel>
+          </Group>
 
-          <Panel title="Dashboard">
-            <div className="flex flex-col gap-3">
-              <Row label="Opens on">
-                <Segmented
-                  label="Dashboard opens on"
-                  testId="appearance-dashboard-start"
-                  disabled={busy}
-                  value={u.dashboardStart}
-                  options={opts(DASHBOARD_STARTS, (d) => (d === 'last' ? 'Last section' : 'Overview'))}
-                  onChange={(dashboardStart) => ui({ dashboardStart })}
-                />
-              </Row>
-              <Row label="Density" hint="Compact makes text and spacing about 10% smaller.">
-                <Segmented
-                  label="Density"
-                  testId="appearance-density"
-                  disabled={busy}
-                  value={u.density}
-                  options={opts(DENSITIES)}
-                  onChange={(density) => ui({ density })}
-                />
-              </Row>
-              <div className="border-line flex flex-col gap-2 border-t pt-3">
-                <span className="text-text text-sm">Power button</span>
-                <span className="text-muted text-xs">The NoAd on all sites switch in Overview → Power.</span>
-                <ChoiceCards
-                  label="Power button"
-                  testId="appearance-power"
-                  disabled={busy}
-                  value={u.powerStyle}
-                  options={POWER_STYLES.map((v) => ({ value: v, ...POWER_TEXT[v] }))}
-                  onChange={(powerStyle) => ui({ powerStyle })}
-                />
-              </div>
-              <div className="border-line flex flex-col gap-3 border-t pt-3" data-testid="appearance-fx">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-text text-sm">Motion</span>
-                  <span className="text-muted text-xs">
-                    {u.motion === 'full'
-                      ? 'One choice for each animation.'
-                      : `Motion is ${MOTION_TEXT[u.motion]} (Theme and colour): these choices wait until it is Full.`}
-                  </span>
-                </div>
-                {(Object.keys(MOTION_FX) as MotionFxKey[]).map((k) => (
-                  <Row key={k} label={FX_TEXT[k].label} hint={FX_TEXT[k].hint}>
-                    <Segmented
-                      label={FX_TEXT[k].label}
-                      testId={`fx-${k}`}
-                      disabled={busy}
-                      value={u.motionFx[k] as string}
-                      options={opts(MOTION_FX[k] as readonly string[], (v) => FX_VALUE_TEXT[v] ?? cap(v))}
-                      onChange={(v) => ui({ motionFx: { [k]: v } })}
-                    />
-                  </Row>
-                ))}
-              </div>
+          <Group id="dashboard" title="Dashboard" summary={summary.dashboard} open={open} onToggle={toggle}>
+            <Row label="Opens on">
+              <Segmented
+                label="Dashboard opens on"
+                testId="appearance-dashboard-start"
+                disabled={busy}
+                value={u.dashboardStart}
+                options={opts(DASHBOARD_STARTS, (d) => (d === 'last' ? 'Last section' : 'Overview'))}
+                onChange={(dashboardStart) => ui({ dashboardStart })}
+              />
+            </Row>
+            <div className="border-line flex flex-col gap-2 border-t pt-3">
+              <span className="text-text text-sm">Power button</span>
+              <span className="text-muted text-xs">The NoAd on all sites switch in Overview → Power.</span>
+              <ChoiceCards
+                label="Power button"
+                testId="appearance-power"
+                disabled={busy}
+                value={u.powerStyle}
+                options={POWER_STYLES.map((v) => ({ value: v, ...POWER_TEXT[v] }))}
+                onChange={(powerStyle) => ui({ powerStyle })}
+              />
             </div>
-          </Panel>
+          </Group>
 
-          <Panel title="Toolbar icon">
-            <ul className="flex flex-col gap-3 text-sm" data-testid="appearance-toolbar">
-              <li className="flex items-center gap-4">
-                <BadgeSample
-                  fill={ACCENT_COLOURS[u.accent].fill}
-                  ink={ACCENT_COLOURS[u.accent].onFill}
-                  text="14"
+          <Group id="motion" title="Motion" summary={summary.motion} open={open} onToggle={toggle}>
+            <div className="flex flex-col gap-3" data-testid="appearance-fx">
+              <Row
+                label="Motion"
+                hint="Reduced: no movement, short fades only. If your system asks for reduced motion, Full acts as Reduced."
+              >
+                <Segmented
+                  label="Motion"
+                  testId="appearance-motion"
+                  disabled={busy}
+                  value={u.motion}
+                  options={opts(MOTIONS, (m) => MOTION_TEXT[m])}
+                  onChange={(motion) => ui({ motion })}
                 />
-                <span className="text-muted">
-                  <span className="text-text">Protecting:</span> the number blocked on the page, in the accent
-                  colour.
-                </span>
-              </li>
-              <li className="flex items-center gap-4">
-                <BadgeSample fill={paused.fill} ink={paused.onFill} text="II" />
-                <span className="text-muted">
-                  <span className="text-text">Paused on the site:</span> a pause sign in{' '}
-                  {PAUSED_ACCENT[u.accent]}, the opposite of {u.accent}.
-                </span>
-              </li>
-              <li className="flex items-center gap-4">
-                <BadgeSample fill="" ink="" text="" grey />
-                <span className="text-muted">
-                  <span className="text-text">Off on all sites:</span> a grey icon and no number.
-                </span>
-              </li>
-            </ul>
-          </Panel>
+              </Row>
+              {FX_GROUPS.map((g) => (
+                <div key={g.title} className="border-line flex flex-col gap-3 border-t pt-3">
+                  <span className="text-muted text-[10px] tracking-[0.2em] uppercase">{g.title}</span>
+                  {u.motion !== 'full' && g.title === 'Page' && (
+                    <span className="text-muted text-xs">
+                      Motion is {MOTION_TEXT[u.motion]}: these choices wait until it is Full.
+                    </span>
+                  )}
+                  {g.keys.map((k) => (
+                    <Row key={k} label={FX_TEXT[k].label} hint={FX_TEXT[k].hint}>
+                      <Segmented
+                        label={FX_TEXT[k].label}
+                        testId={`fx-${k}`}
+                        disabled={busy}
+                        value={u.motionFx[k] as string}
+                        options={opts(MOTION_FX[k] as readonly string[], fxValue)}
+                        onChange={(v) => ui({ motionFx: { [k]: v } })}
+                      />
+                    </Row>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </Group>
         </div>
         <aside
           className="sticky top-8 hidden w-[280px] shrink-0 flex-col gap-2 xl:flex"
-          aria-label="Popup preview"
+          aria-label={open.includes('popup') ? 'Popup preview' : 'Dashboard preview'}
         >
-          <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Popup preview</span>
-          <PopupPreview ui={u} />
-          <span className="text-muted text-xs">
-            {u.popupWidth} px wide, {u.popupText} text, opens on {cap(u.popupStart)}.
-          </span>
+          {open.includes('popup') ? (
+            <>
+              <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Popup preview</span>
+              <PopupPreview ui={u} />
+              <span className="text-muted text-xs">
+                {u.popupWidth} px wide, {u.popupText} text, opens on {tabName(u.popupStart)}.
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Preview · dashboard</span>
+              <div aria-hidden="true" inert data-testid="dashboard-preview">
+                <Panel title="Today">
+                  <CountUp value={1284} className="font-display text-text text-3xl font-bold" />
+                  <p className="text-muted mt-1 text-xs">Ads 812 · Trackers 401 · Threats 71</p>
+                </Panel>
+              </div>
+              <span className="text-muted text-xs">Changes show here and on the page at once.</span>
+            </>
+          )}
         </aside>
       </div>
     </div>

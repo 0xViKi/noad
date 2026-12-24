@@ -6,6 +6,36 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-24 · CHAMELEON
+
+Faster dashboard animations, five new effects for turning NoAd on or off, and a tidier Appearance
+section. No configuration migration: the new effect names are new allowed values.
+
+### Fixed
+
+- Panel hover **Sweep** filled the panel with the accent colour and did not sweep. The sweep
+  replaced the panel's own fill, so the Neon outline showed through. Now the panel keeps its
+  fill, and a light band runs across it once when the pointer comes in.
+- A theme change could leave its view transition over the page in a slow or hidden tab, and the
+  page took no clicks until it ended. The transition now ends after 800 ms at the latest.
+
+### Added
+
+- Motion → **Turning on or off**: Surge, Glitch, Reactor, Scan and Blackout (Fade, CRT and Instant
+  stay). The effect plays over the whole dashboard, from the power button.
+- While NoAd is off on all sites, the dashboard's panels stay dimmed (not the Power panel).
+
+### Changed
+
+- Appearance has five groups that fold: Colour, Style, Popup, Dashboard and Motion. A closed group
+  shows its current values on one line. The preview shows the popup while the Popup group is open,
+  else a dashboard panel. The toolbar icon moved to Colour, density to Style.
+- Every dashboard animation moves only `transform` or `opacity`: the Drift grid is a moving layer
+  (before: the whole page was painted again on each frame), Glow fades in a glow layer (before: a
+  filter), the sidebar marker moves with `transform` (before: `top` and `height`), counting numbers
+  change their text directly (before: a React render on each frame), and Blur is shorter (220 ms).
+  Endless animations stop while the dashboard tab is hidden.
+
 ## [3.1.1] - 2026-12-24 · CHAMELEON
 
 Popup fixes.

@@ -83,6 +83,10 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
       ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--noad-volt').trim()),
     )
     .toBe('#b48cff');
+  // Groups fold: Colour is open the first time; a closed group shows its values in one line.
+  await expect(ui.getByTestId('appearance-toggle-colour')).toHaveAttribute('aria-expanded', 'true');
+  await expect(ui.getByTestId('appearance-summary-style')).toContainText('Neon glow');
+  for (const g of ['style', 'dashboard', 'motion']) await ui.getByTestId(`appearance-toggle-${g}`).click();
   await ui
     .getByRole('radiogroup', { name: 'Panel shape' })
     .getByRole('radio', { name: 'HUD brackets' })
@@ -194,4 +198,56 @@ test('Popup: the window can shrink again and stays under the 520 px cap', async 
   expect((await popup.getByTestId('popup-main').boundingBox())!.height).toBeLessThanOrEqual(600);
   await rpc(ui, 'config.update', { ui: { popupText: 'medium' } });
   expect(pageErrors(popup)).toEqual([]);
+});
+
+test('Motion: Sweep keeps the panel fill, Drift moves a layer, Power effects and the off look', async ({
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html#overview');
+  await ui.emulateMedia({ reducedMotion: 'no-preference' });
+  await rpc(ui, 'config.update', {
+    ui: { motion: 'full', shape: 'neon', motionFx: { hover: 'sweep', ambient: 'drift', power: 'surge' } },
+  });
+  await ui.reload();
+  const panel = ui.locator('main .noad-shape-in').first();
+  await expect(panel).toBeVisible();
+  // Sweep: the panel keeps its own fill (3.1.1 replaced it, so the Neon outline showed through);
+  // the band is a layer that moves with transform.
+  const fill = await panel.evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(fill).toContain('gradient');
+  expect(fill).not.toContain('100deg');
+  expect(await panel.evaluate((el) => getComputedStyle(el, '::after').transform)).not.toBe('none');
+  // Drift: the grid is a fixed layer that moves with transform; the page background does not animate.
+  const ambient = ui.locator('.noad-ambient');
+  expect(await ambient.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  expect(await ambient.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe('noad-drift');
+
+  // Power: the effect plays over the whole dashboard; while off, the other panels are dimmed.
+  const html = ui.locator('html');
+  await ui.getByTestId('power-button').click();
+  await expect(html).toHaveAttribute('data-power-run', 'off');
+  await expect(html).toHaveAttribute('data-noad-off', '');
+  expect(
+    await ui.locator('.noad-power-fx').evaluate((el) => getComputedStyle(el, '::before').animationName),
+  ).toBe('noad-surge');
+  const dimmed = ui.locator('main .noad-shape:not(.noad-power-panel)').first();
+  expect(await dimmed.evaluate((el) => getComputedStyle(el).filter)).toContain('brightness(0.6)');
+  expect(await ui.locator('.noad-power-panel').evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  await expect(html).not.toHaveAttribute('data-power-run', /./, { timeout: 3000 });
+  await ui.getByTestId('power-button').click();
+  await expect(html).toHaveAttribute('data-power-run', 'on');
+  await expect(html).not.toHaveAttribute('data-noad-off', /.*/);
+  expect(await dimmed.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+
+  // Appearance remembers which groups are open.
+  await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
+  await ui.getByTestId('appearance-toggle-motion').click();
+  await expect(ui.getByTestId('fx-power')).toBeVisible();
+  await ui.reload();
+  await expect(ui.getByTestId('appearance-toggle-motion')).toHaveAttribute('aria-expanded', 'true');
+  await expect(ui.getByTestId('appearance-summary-motion')).toContainText('power Surge');
+  await rpc(ui, 'config.update', {
+    ui: { shape: 'neon', motionFx: { hover: 'glow', ambient: 'still', power: 'fade' } },
+  });
+  expect(pageErrors(ui)).toEqual([]);
 });

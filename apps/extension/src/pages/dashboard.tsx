@@ -40,7 +40,7 @@ import {
   formatCount,
 } from '@noad/ui-components';
 import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
-import { PowerPanel } from './power.tsx';
+import { PowerPanel, setOffLook } from './power.tsx';
 import { offText, useNow } from './shared/off-time.ts';
 import { CommandPalette } from './shared/palette.tsx';
 import { api, rpc } from './shared/rpc.ts';
@@ -737,6 +737,10 @@ function Dashboard() {
     const timer = setInterval(() => void load(), 15_000);
     return () => clearInterval(timer);
   }, [current]);
+  // NoAd off on all sites: the panels are dimmed on every section.
+  useEffect(() => {
+    if (protection) setOffLook(!protection.settings.enabled);
+  }, [protection]);
   const changeMode = (next: UiMode) => {
     setUi((u) => ({ ...u, mode: next }));
     void rpc.call('config.update', { ui: { mode: next } }).catch(() => undefined);
@@ -751,6 +755,8 @@ function Dashboard() {
     }`;
   return (
     <div className="noad-ambient bg-bg grid-backdrop min-h-screen">
+      {/* Motion → Turning on or off: the effect's layer over the whole dashboard. */}
+      <div aria-hidden="true" className="noad-power-fx" />
       <div className="relative mx-auto flex max-w-6xl gap-8 px-6 py-8">
         <nav aria-label="Dashboard" className="sticky top-8 flex w-52 shrink-0 flex-col gap-6 self-start">
           <div className="flex flex-col gap-1">
@@ -772,7 +778,7 @@ function Dashboard() {
                 aria-hidden="true"
                 key={ui.motionFx.nav === 'jump' ? current : 'mark'}
                 className="noad-nav-mark"
-                style={{ top: box.top, height: box.height }}
+                style={{ transform: `translateY(${box.top}px)`, height: box.height }}
               />
             )}
             {shown

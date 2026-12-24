@@ -9,11 +9,13 @@ export function Panel({
   accent = 'line',
   children,
   className,
+  testId,
 }: {
   title?: ReactNode;
   accent?: 'line' | 'volt' | 'cyan' | 'magenta' | 'lime' | 'amber' | 'crimson';
   children: ReactNode;
   className?: string;
+  testId?: string;
 }) {
   const border: Record<string, string> = {
     line: 'bg-line',
@@ -26,6 +28,7 @@ export function Panel({
   };
   return (
     <section
+      data-testid={testId}
       className={cx(
         'noad-shape chamfer relative p-px',
         border[accent],

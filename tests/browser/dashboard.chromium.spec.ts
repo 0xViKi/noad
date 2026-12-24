@@ -89,6 +89,9 @@ test.describe('Dashboard', () => {
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
     await theme.getByRole('radio', { name: 'Dark' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'dark');
+    // The preview shows a dashboard panel until the Popup group opens.
+    await expect(ui.getByTestId('dashboard-preview')).toBeVisible();
+    await ui.getByTestId('appearance-toggle-popup').click();
     await expect(ui.getByTestId('appearance-size')).toContainText('up to 520 px');
     // Appearance: the mode picker style and the popup style, with a live preview.
     const look = ui.getByTestId('appearance-look');

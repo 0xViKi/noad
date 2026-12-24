@@ -522,7 +522,7 @@ export const MOTION_FX = {
   numbers: ['count', 'roll', 'decode', 'static'],
   charts: ['grow', 'static'],
   hover: ['glow', 'lift', 'sweep', 'brackets', 'none'],
-  power: ['fade', 'crt', 'instant'],
+  power: ['fade', 'crt', 'surge', 'glitch', 'reactor', 'scan', 'blackout', 'instant'],
   theme: ['fade', 'circle', 'instant'],
   feed: ['slide', 'type', 'none'],
   loading: ['nothing', 'shimmer', 'scan'],

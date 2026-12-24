@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-24, release 3.1.1)
+## Current results (2026-12-24, release 3.2.0)
+
+- Unit: 912 tests in 89 files, all passing (`pnpm check`). The known flaky `apps/cli/src/cli.test.ts` "test-url explains the decision…" failed once in the full run (5 s timeout) and passed alone.
+- Chromium (Playwright): 94 tests, all passing (14.8 min). New: "Motion: Sweep keeps the panel fill, Drift moves a layer, Power effects and the off look" (the panel keeps its gradient fill with Sweep and the band is a transformed layer; the Drift grid is an animated `::after` layer and the page itself does not animate; turning NoAd off sets the Surge effect over the dashboard and dims the other panels, not the Power panel; turning it on removes the dimming; Appearance remembers the open groups and shows the Motion summary). Changed: the Appearance tests open the folding groups; the dashboard test checks the dashboard preview before the Popup group opens.
+- Firefox: 25 tests, all passing. No Firefox-specific test for the 3.2.0 motion changes.
+- Checked in screenshots: Appearance with closed groups, the Overview with Sweep, the Overview while NoAd is off.
+- Not checked: frame times and how the effects look while they run (headless Chromium does not run CSS animations; a headed browser did not start in the test container).
+
+## Results for release 3.1.1 (2026-12-24)
 
 - Unit: 912 tests in 89 files, all passing (`pnpm check`).
 - Chromium (Playwright): 93 tests, all passing (13.9 min). New: the popup page has no minimum height in the dark theme and its main area stays under the 520 px cap (and under 600 px with large text). Changed: the height test checks the fit on each tab up to 520 px; the popup test checks the Page tab label count, the Page summary, and that the stats strip opens Dashboard → Statistics; the Appearance text says 520 px.

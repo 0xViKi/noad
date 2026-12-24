@@ -9,6 +9,32 @@ import { Panel, PowerButton, cx } from '@noad/ui-components';
 import { offText, useNow } from './shared/off-time.ts';
 import { api, rpc } from './shared/rpc.ts';
 
+/** While NoAd is off on all sites, the dashboard's panels are dimmed (theme.css, data-noad-off). */
+export function setOffLook(off: boolean): void {
+  const root = document.documentElement;
+  if (off) root.dataset['noadOff'] = '';
+  else delete root.dataset['noadOff'];
+}
+
+/**
+ * Starts the Motion → Turning on or off effect: `data-power-run` on the root
+ * for 1.2 s, with the power button's centre as the effect's origin. The CSS
+ * moves only transform and opacity; Reduced and Off motion skip it.
+ */
+export function playPowerEffect(on: boolean): () => void {
+  const root = document.documentElement;
+  const button = document.querySelector('[data-testid="power-button"]')?.getBoundingClientRect();
+  if (button) {
+    root.style.setProperty('--noad-px', `${Math.round(button.left + button.width / 2)}px`);
+    root.style.setProperty('--noad-py', `${Math.round(button.top + button.height / 2)}px`);
+  }
+  delete root.dataset['powerRun'];
+  void root.offsetWidth; // restart the CSS animations
+  root.dataset['powerRun'] = on ? 'on' : 'off';
+  const t = setTimeout(() => delete root.dataset['powerRun'], 1200);
+  return () => clearTimeout(t);
+}
+
 export const OFF_FOR = [
   { value: '15', label: '15 min' },
   { value: '60', label: '1 hour' },
@@ -58,18 +84,16 @@ export function PowerPanel({
       ),
     );
   const firefox = api.runtime.getURL('').startsWith('moz-extension:');
-  // Motion → Power change: the panel fades or flickers (CRT) when NoAd turns on or off.
-  const [running, setRunning] = useState(false);
+  // Motion → Turning on or off: the effect plays over the whole dashboard, from the button.
   const before = useRef(on);
   useEffect(() => {
+    setOffLook(!on);
     if (before.current === on) return;
     before.current = on;
-    setRunning(true);
-    const t = setTimeout(() => setRunning(false), 700);
-    return () => clearTimeout(t);
+    return playPowerEffect(on);
   }, [on]);
   return (
-    <Panel title="Power" accent={on ? 'line' : 'magenta'} className={running ? 'noad-power-run' : ''}>
+    <Panel title="Power" accent={on ? 'line' : 'magenta'} className="noad-power-panel">
       <div className="flex flex-wrap items-center gap-6" data-testid="noad-all-sites">
         <PowerButton
           on={on}
