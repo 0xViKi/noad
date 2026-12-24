@@ -104,7 +104,9 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Capability | Chromium | Firefox | Notes |
 |---|---|---|---|
 | Keyboard shortcuts | 🟡 at most 4 suggested, the rest user-assigned in `chrome://extensions/shortcuts` | ✅ `commands.update` | |
-| Toolbar badge with count | ✅ | ✅ | |
+| Toolbar badge with count | ✅ | ✅ | 3.0.0: badge colour per tab (accent, or its opposite on a paused site); grey icon while off |
+| Theme-change animation (Appearance → Motion) | ✅ view transitions | ❌ changes at once | Firefox 128 has no `document.startViewTransition` |
+| Popup text size (CSS `zoom`) | ✅ | ✅ (Firefox 126+) | |
 | Notifications | ✅ | ✅ | |
 | Side panel for the logger | 🟡 `sidePanel` | 🟡 `sidebar_action` | Optional; a tab view is the baseline |
 

@@ -77,7 +77,7 @@ and a heavy page can paint first. This is a known limit.
   list with many scriptlet sites adds to it.
 - **Aggressive mode: no page loads and the browser is slow** (user scripts allowed). If the browser
   refused one of NoAd's scriptlet registrations, NoAd used to register the scriptlets again one at
-  a time; each call holds page loads for 1–3 s, so this could last minutes. Fixed after 2.0.0: at most
+  a time; each call holds page loads for 1–3 s, so this could last minutes. Fixed in 3.0.0: at most
   3 register calls per change, and only the registrations that changed. Pages still wait about
   1.5 s once after a mode change. Steady state is not slower: in a Chromium test page with 20
   third-party hosts, Aggressive loaded in about 300 ms and Medium in about 400 ms.

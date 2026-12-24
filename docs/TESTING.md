@@ -74,6 +74,13 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
+## Current results (2026-12-23, release 3.0.0 CHAMELEON)
+
+- Unit, integration, security, regression and performance: 904 tests in 89 files, all passing (`pnpm check`). New for 3.0.0: the v15 → v16 config migration and display-setting validation, merging one motion choice into the rest, off for a time and turning on again when due (also after a browser restart), the toolbar badge states and icon, accent contrast (each accent's line colour ≥ 4.5:1 on the light and dark surfaces; text on each fill ≥ 4.5:1), and the off-time texts.
+- Chromium (Playwright): 92 tests, all passing. New: `chameleon.chromium.spec.ts` (the Power panel with 15 minutes off, the resume alarm set and cleared, the off banner and the popup note, Turn on from the banner; Appearance choices, Reset to defaults and Undo; popup width and start tab; dashboard opens on the last section). The axe test now also runs in the high-contrast theme and scans the Hiding and Appearance sections.
+- Firefox: 25 tests, all passing. No Firefox-specific test for the 3.0.0 display settings.
+- Not covered by an automated test: NoAd turning on after a real 15 minutes or a real browser restart (the due check is unit-tested), the theme-change animation, and how the badge looks in each browser's toolbar.
+
 ## Current results (2026-12-22, release 1.0.0, Phase 10)
 
 - Unit, integration, security, regression and performance: 736 tests, all passing (`pnpm check`). New in Phase 10:

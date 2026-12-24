@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 2.0.0 TITAN"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.0.0 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -20,9 +20,9 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 <br>
 
-<img src="docs/assets/popup.png" alt="The NoAd 2.0 popup: Site tab with the count shield, mode, action row and stats strip; Stats tab with tiles, today by kind and the last 7 days; the Site settings panel" width="100%">
+<img src="docs/assets/popup.png" alt="Three NoAd 3.0 popups on the same page, 14 requests blocked: magenta accent with Neon glow panels and the Sliding chip mode picker; cyan with HUD brackets, Orbitron headings and the Terminal mode picker; lime with Chamfer panels, Chakra Petch headings and the Hex cells mode picker" width="100%">
 
-<sub>The popup on a plain-HTTP test page: 20 requests blocked; the Stats tab lists the blocked domains with an <b>Allow</b> for each; the Security tab grades the page (F, because it has no HTTPS).</sub>
+<sub>The same popup in three of its looks (accent colour, panel shape, heading font, mode picker), on a local test page where 14 ad requests were blocked.</sub>
 
 ## ◆ Features
 
@@ -70,13 +70,35 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🎨 Your look (3.0 CHAMELEON)
+- Dark, Light, System or **High contrast**; six **accent colours**, also on the toolbar badge
+- Five heading fonts, six panel shapes, five power buttons, six mode pickers
+- Twelve dashboard animations, each a choice; Motion Full, Reduced or Off
+- Popup width, text size and start tab; a live preview and Reset with Undo
+
+</td>
+<td width="50%" valign="top">
+
+### ⏻ Power
+- **NoAd on all sites** in Overview → Power
+- Off for 15 minutes, 1 hour, until the browser restarts, or until you turn it on
+- Turns on again by itself, with an Activity entry and an optional notification
+- A banner on every dashboard section and a grey toolbar icon while it is off
+
+</td>
+</tr>
 </table>
 
 Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md) · [FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
 
 <br>
 
-<img src="docs/assets/dashboard.png" alt="The NoAd 2.0 dashboard Overview: today's blocks by category, the NoAd on all sites switch, protection mode and totals" width="100%">
+<img src="docs/assets/dashboard.png" alt="The NoAd 3.0 dashboard Overview: today's blocks by category, the Power panel with the Hex ring switch and the choice of how long NoAd stays off, protection mode and totals" width="100%">
+
+<img src="docs/assets/appearance.png" alt="Dashboard → Appearance: theme, accent colour swatches, heading fonts shown in their own face, panel shapes, and a live popup preview" width="100%">
 
 ## ◆ Modes
 
@@ -228,7 +250,7 @@ From **[uBlock Origin](https://github.com/gorhill/uBlock)** 1.77.4 by Raymond Hi
 
 ### Fonts
 
-Space Grotesk, Inter, JetBrains Mono, Literata and Atkinson Hyperlegible Next, from their project authors via [Fontsource](https://fontsource.org/), all under the SIL Open Font License 1.1.
+Space Grotesk, Inter, JetBrains Mono, Literata, Atkinson Hyperlegible Next, Orbitron, Chakra Petch, Oxanium and Audiowide, from their project authors via [Fontsource](https://fontsource.org/), all under the SIL Open Font License 1.1.
 
 ### Built and tested with
 

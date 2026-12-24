@@ -77,6 +77,11 @@ and formats pages) states a licence or terms of use.
 
 - The popup opens on the tab chosen in Appearance (Site by default), not on the last tab you used.
 - The dashboard shows the background grid in the dark theme too (turn it off in Appearance).
+- About page, README, third-party notices and licence audit credit the four new fonts. README: new
+  screenshots (three popup looks, the Overview with the Power panel, Appearance) and feature
+  sections for the looks and the Power panel.
+- Docs: user guide (Power panel, Appearance, toolbar badge), features, architecture (how the looks
+  are applied), browser compatibility (theme animation, popup text size), testing results.
 - 19 bundled lists (was 16). Chromium builds declare 46 rulesets (was 40); Chromium enables at most
   50 at once. The Chromium Standard rulesets with all lists hold 24,740 rules.
 - The extension package is about 5 MB larger: HaGeZi's Multi PRO ships as a snapshot and a ruleset,
