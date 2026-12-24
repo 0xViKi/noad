@@ -1361,6 +1361,14 @@
   animation-delay: 300ms;
 }
 
+/* The entry animations keep their last frame, so each panel is its own stacking
+   layer: lift the one with an open menu above the panels after it. */
+.noad-section-in > :has([role='menu']),
+.noad-section-in .noad-shape:has([role='menu']) {
+  position: relative;
+  z-index: 30;
+}
+
 /* Sidebar marker: slides, trails a glow, or jumps to the open section */
 .noad-nav-list {
   position: relative;
