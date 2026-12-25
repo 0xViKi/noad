@@ -65,7 +65,7 @@ export function siteState(state: ProtectionState, hostname: string | null): Site
   return entry !== undefined && state.settings.pauseUntil?.[entry] !== undefined ? 'paused' : 'off-here';
 }
 
-/** The vertical slider: knob up = Simple, knob down = Advanced (T1). */
+/** The vertical slider: S (Simple) on top, A (Advanced) below; the button carries the open one's letter. */
 function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupView) => void }) {
   const advanced = view === 'advanced';
   return (
@@ -78,18 +78,16 @@ function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupVi
         title={`${advanced ? 'Simple' : 'Advanced'} view (S)`}
         data-testid="view-toggle"
         onClick={() => onChange(advanced ? 'simple' : 'advanced')}
-        className="noad-view-toggle bg-surface2 border-line relative h-[42px] w-6 shrink-0 rounded-full border"
+        className="bg-surface2 border-line text-muted hover:border-accent font-display relative grid h-[46px] w-7 shrink-0 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold"
       >
+        <span aria-hidden="true">S</span>
+        <span aria-hidden="true">A</span>
         <span
           aria-hidden="true"
-          className={`bg-volt text-on-volt absolute left-[2px] grid size-[18px] place-items-center rounded-full transition-[top] duration-150 ease-out motion-reduce:transition-none ${advanced ? 'top-[20px]' : 'top-[2px]'}`}
+          data-testid="view-knob"
+          className={`noad-view-knob bg-volt text-on-volt absolute inset-x-[2px] top-[2px] grid h-5 place-items-center transition-transform duration-150 ease-out motion-reduce:transition-none ${advanced ? 'translate-y-5' : ''}`}
         >
-          <svg viewBox="0 0 24 24" className="size-2.5 fill-none stroke-current stroke-[3]">
-            <path
-              d={advanced ? 'M5 7h14M5 12h14M5 17h14' : 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z'}
-              strokeLinecap="round"
-            />
-          </svg>
+          {advanced ? 'A' : 'S'}
         </span>
       </button>
       <span

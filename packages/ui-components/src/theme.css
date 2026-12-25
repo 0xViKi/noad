@@ -119,6 +119,27 @@
 :root[data-shape='neon'] .noad-shape.bg-line:hover > .noad-shape-in > h2 {
   color: var(--noad-accent);
 }
+/* Popup rail: the button of the Simple/Advanced slider has the cut corners of the logo. */
+.noad-view-knob {
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+}
+/* The open view's icon and text: Ignite, dimmed. Weaker on light surfaces, none in High contrast. */
+.noad-rail-on {
+  --glow: 1;
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--noad-accent) calc(45% * var(--glow)), transparent),
+    0 0 6px color-mix(in srgb, var(--noad-accent) calc(30% * var(--glow)), transparent);
+}
+.noad-rail-on > svg {
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--noad-accent) calc(70% * var(--glow)), transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) calc(40% * var(--glow)), transparent));
+}
+:root[data-theme='light'] .noad-rail-on {
+  --glow: 0.5;
+}
+:root[data-theme='contrast'] .noad-rail-on {
+  --glow: 0;
+}
 :root[data-shape='neon'] :is(.chamfer, .chamfer-sm).border-line {
   border-color: color-mix(in srgb, var(--noad-accent) 40%, var(--noad-line));
 }

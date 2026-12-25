@@ -469,7 +469,20 @@ test('popup: one size, 460 x 480 px at medium text, in every view', async ({
       return v;
     }, lime.trim()),
   );
+  const knob = popup.getByTestId('view-knob');
+  await expect(knob).toHaveText('S');
   await popup.getByTestId('view-toggle').click();
+  await expect(knob).toHaveText('A');
+  // The open view's icon and text glow; the others do not. No action button cuts its text.
+  const glow = (id: string) =>
+    popup.getByTestId(id).evaluate((e) => {
+      const svg = getComputedStyle(e.querySelector('svg')!).filter;
+      return `${getComputedStyle(e).textShadow !== 'none'} ${svg !== 'none'}`;
+    });
+  expect(await glow('popup-tab-site')).toBe('true true');
+  expect(await glow('popup-tab-hide')).toBe('false false');
+  for (const b of await popup.getByTestId('action-row').getByRole('button').all())
+    expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth), await b.innerText()).toBe(true);
   // Advanced has the same header, with this site's switch next to the host.
   await expect(popup.getByTestId('popup-hero').getByRole('switch')).toBeVisible();
   await expect(popup.getByTestId('page-kinds')).toBeVisible();

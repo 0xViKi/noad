@@ -48,7 +48,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 
 - **Side rail** (left, 48 px):
   - Top: the NoAd logo in your accent colour (grey while NoAd is off on all sites), then the
-    **Simple / Advanced** switch (a slider: knob up is Simple, knob down is Advanced;
+    **Simple / Advanced** switch (a slider: **S** is Simple, **A** is Advanced;
     key `S`).
   - In Advanced only: the views **Site**, **Hide**, **Page** and **Sec.** (Security; the rail shows
     the site's grade letter on it). Keys `1` to `4`; ↑/↓ move along the rail.

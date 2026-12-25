@@ -125,13 +125,13 @@ export function ActionRow({
     <div className="flex flex-col gap-1.5">
       <nav
         aria-label="Actions for this site"
-        className="relative grid grid-cols-4 gap-1.5"
+        className="relative flex gap-1.5 [&_button]:tracking-[0.05em]"
         data-testid="action-row"
       >
-        <div className="flex min-w-0">
+        <div className="flex flex-auto">
           <button
             type="button"
-            className={`${actionBtn} min-w-0 flex-1 ${paused ? 'noad-paused-btn' : ''}`}
+            className={`${actionBtn} flex-auto ${paused ? 'noad-paused-btn' : ''}`}
             disabled={disabled}
             data-testid={paused ? 'action-resume' : 'action-pause-1h'}
             title={paused ? `Resume NoAd on ${hostname}` : `Pause NoAd on ${hostname} for 1 hour`}
@@ -163,7 +163,7 @@ export function ActionRow({
         </div>
         <button
           type="button"
-          className={actionBtn}
+          className={`${actionBtn} flex-auto`}
           disabled={busy}
           data-testid="reader-toggle"
           title="Show this article without clutter (Alt+Shift+M)"
@@ -179,7 +179,7 @@ export function ActionRow({
         </button>
         <button
           type="button"
-          className={actionBtn}
+          className={`${actionBtn} flex-auto`}
           disabled={url === null}
           data-testid="action-clean-link"
           title="Copy this page's address without tracking parameters"
@@ -190,7 +190,7 @@ export function ActionRow({
         </button>
         <button
           type="button"
-          className={actionBtn}
+          className={`${actionBtn} flex-auto`}
           disabled={busy}
           data-testid="action-forget"
           title={`Delete ${hostname}'s cookies and stored data`}

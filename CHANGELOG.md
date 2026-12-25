@@ -6,6 +6,15 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Changed
+
+- Popup: the Simple/Advanced slider shows **S** and **A** and has the cut corners of the logo.
+- Popup, Advanced: the icon and text of the open view have a soft neon glow in your accent colour.
+
+### Fixed
+
+- Popup, Advanced: the text of **Pause 1 h** was cut off.
+
 ## [3.8.0] - 2026-12-25 · CHAMELEON
 
 A pop-up guard that catches more ad tricks, and two quick fixes for a broken site in the Simple
