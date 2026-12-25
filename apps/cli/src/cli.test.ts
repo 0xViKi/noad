@@ -249,7 +249,10 @@ describe('noad CLI', () => {
     const listed = memIo();
     expect(await run(['extras', 'list', '--kind', 'ads', '--json'], listed)).toBe(0);
     const out = JSON.parse(listed.stdout) as { entries: { domain: string }[] }[];
-    expect(out[0]!.entries.map((e) => e.domain)).toEqual(['clickadu.tech']);
+    // The real list on disk: it has its own entries, not the one added in memory above.
+    const domains = out[0]!.entries.map((e) => e.domain);
+    expect(domains).toContain('clickadu.tech');
+    expect(domains).not.toContain('pop.example');
 
     // Usage errors: a listed domain, no kind, no reason, a bad kind.
     expect(await run(['extras', 'add', 'pop.example', '--kind', 'ads', '--why', 'x'], io)).toBe(2);
