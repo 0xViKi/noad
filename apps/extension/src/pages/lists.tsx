@@ -145,7 +145,7 @@ function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-volt' : 'bg-line'}`}
+      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-lime' : 'bg-line'}`}
     >
       <span
         className={`bg-bg absolute top-0.5 size-4 rounded-full transition-[left] ${on ? 'left-[18px]' : 'left-0.5'}`}

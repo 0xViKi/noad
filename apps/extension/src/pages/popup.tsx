@@ -901,7 +901,7 @@ function Popup() {
       data-testid="popup-main"
       data-view={view}
       style={{
-        // Text size scales the whole popup (CSS zoom): 460 × 380 px at medium text.
+        // Text size scales the whole popup (CSS zoom): 460 × 480 px at medium text.
         zoom: POPUP_ZOOM[ui.popupText],
         width: POPUP_SIZE.width,
         height: POPUP_SIZE.height,
@@ -913,6 +913,7 @@ function Popup() {
         grade={security?.score.grade ?? null}
         dimSite={host === null}
         tabId={tabId}
+        logo={state !== null && !state.settings.enabled ? '/icons/off-48.png' : `/icons/${ui.accent}/48.png`}
         onView={(v) => {
           changeView(v);
           if (v === 'simple') closeTip();

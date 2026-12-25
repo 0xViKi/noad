@@ -178,7 +178,7 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await expect(broken.getByRole('heading')).toContainText('Site broken?');
   await broken.getByTestId('report-lower').click();
   await expect(broken).toHaveCount(0);
-  await expect(popup.getByTestId('hero-mode')).toHaveText('Light · this site');
+  await expect(popup.getByTestId('hero-mode')).toHaveText('· Light (this site)');
   await rpc(ui, 'sites.set', { host: 'news.test', patch: { mode: null } });
 
   // Site settings sheet: block scripts on the site, the tile's summary follows; Escape closes.
@@ -345,7 +345,7 @@ test('popup: Undo after a pause, the grade card, the rail links', async ({
   await rpc(ui, 'config.update', { ui: { popupView: 'simple' } });
 });
 
-test('popup: one size, 460 x 380 px at medium text, in every view', async ({
+test('popup: one size, 460 x 480 px at medium text, in every view', async ({
   context,
   extensionId,
   openExtensionPage,
@@ -354,6 +354,8 @@ test('popup: one size, 460 x 380 px at medium text, in every view', async ({
   await expect
     .poll(async () => ((await rpc(ui, 'protection.get')) as { backend: { ready: boolean } }).backend.ready)
     .toBe(true);
+  // An accent that is not lime, so the switch colour shows it does not follow the accent.
+  await rpc(ui, 'config.update', { ui: { accent: 'violet' } });
   const site = await context.newPage();
   await site.goto(`http://news.test:${port}/`);
   const popup = await openPopup(context, site, extensionId);
@@ -361,16 +363,35 @@ test('popup: one size, 460 x 380 px at medium text, in every view', async ({
     const box = (await popup.getByTestId('popup-main').boundingBox())!;
     return `${Math.round(box.width)}x${Math.round(box.height)}`;
   };
-  expect(await size()).toBe('460x380');
+  expect(await size()).toBe('460x480');
+  // The NoAd mark in the accent at the top of the rail; switches: ON lime, OFF magenta.
+  await expect(popup.getByTestId('rail-logo')).toHaveAttribute('src', /\/icons\/violet\/48\.png$/);
+  const chip = popup.locator('.noad-switch[aria-checked="true"] .noad-switch-chip').first();
+  const lime = await popup.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--noad-lime'),
+  );
+  expect(await chip.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
+    await popup.evaluate((c) => {
+      const d = document.createElement('div');
+      d.style.color = c;
+      document.body.append(d);
+      const v = getComputedStyle(d).color;
+      d.remove();
+      return v;
+    }, lime.trim()),
+  );
   await popup.getByTestId('view-toggle').click();
+  // Advanced has the same header, with this site's switch next to the host.
+  await expect(popup.getByTestId('popup-hero').getByRole('switch')).toBeVisible();
+  await expect(popup.getByTestId('page-kinds')).toBeVisible();
   for (const tab of ['hide', 'security', 'stats', 'site']) {
     await popup.getByTestId(`popup-tab-${tab}`).click();
-    expect(await size()).toBe('460x380');
+    expect(await size()).toBe('460x480');
   }
   // Text size zooms the whole popup.
   await rpc(ui, 'config.update', { ui: { popupText: 'large' } });
   await popup.reload();
   await expect(popup.getByTestId('popup-panel')).toBeVisible();
-  expect(await size()).toBe('506x418');
-  await rpc(ui, 'config.update', { ui: { popupText: 'medium', popupView: 'simple' } });
+  expect(await size()).toBe('506x528');
+  await rpc(ui, 'config.update', { ui: { popupText: 'medium', popupView: 'simple', accent: 'lime' } });
 });

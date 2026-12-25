@@ -3,10 +3,10 @@
     "id": "noad-ads",
     "url": "https://raw.githubusercontent.com/0xViKi/noad/main/filters/noad-ads.txt",
     "includes": [],
-    "sha256": "e6b6b8447fdaca82c8674f9b343b2d6362043efc44ec023284e0a85873f107c1",
-    "bytes": 486,
-    "lines": 12,
-    "fetchedAt": "2026-12-24T14:55:23.024Z"
+    "sha256": "c39bd3a835b5e1a0dd8ef2d518096a66cab3e767a597d3fb46f61faab2ecba18",
+    "bytes": 844,
+    "lines": 20,
+    "fetchedAt": "2026-12-25T09:36:17.690Z"
   },
   {
     "id": "noad-privacy",

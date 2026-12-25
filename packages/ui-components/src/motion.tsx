@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   BRAND,
   RELEASE_CODENAME,
@@ -126,6 +126,12 @@ const HEX_POINTS: readonly [number, number][] = [
   [7, 27],
 ];
 
+/** The hexagon scaled about its centre (50, 52): the inner core and the thin outer edge. */
+const hexScaled = (f: number) =>
+  `M${HEX_POINTS.map(([x, y]) => `${+(50 + (x - 50) * f).toFixed(2)} ${+(52 + (y - 52) * f).toFixed(2)}`).join(' L')} Z`;
+const HEX_CORE = hexScaled(0.8);
+const HEX_EDGE = hexScaled(1.11);
+
 /**
  * Where a point lies along the hexagon outline: 0–100 from the top, clockwise
  * (the segments' own measure), with its distance from the outline.
@@ -154,7 +160,7 @@ export function shieldSegments(counts: Counts): { k: BlockCategory; dash: number
   const total = sumCounts(counts);
   if (total <= 0) return [];
   const shown = BLOCK_CATEGORIES.filter((k) => counts[k] > 0);
-  const gap = shown.length > 1 ? 1.2 : 0;
+  const gap = shown.length > 1 ? 2 : 0;
   let offset = 0;
   return shown.map((k) => {
     const share = (counts[k] / total) * 100;
@@ -194,7 +200,10 @@ export function CategoryShield({
   onHover,
   testId,
   tooltip = 'right',
+  caption,
 }: {
+  /** A small word under the centre content (e.g. "Blocked"), shown from 50 px up. */
+  caption?: string;
   /** Where the hover tooltip goes (beside or under the shield). */
   tooltip?: 'right' | 'bottom';
   counts: Counts;
@@ -228,6 +237,9 @@ export function CategoryShield({
       distance <= 9 ? segments.find((s) => at >= s.offset && at <= s.offset + s.dash + 1.2) : undefined;
     enter(seg?.k ?? null);
   };
+  const id = useId();
+  const glow = `${id}-glow`;
+  const core = `${id}-core`;
   const toneVar = `var(--noad-${tone})`;
   const height = Math.round(size * 1.04);
   return (
@@ -247,16 +259,34 @@ export function CategoryShield({
         onMouseMove={move}
       >
         <defs>
-          <filter id="noad-shield-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id={glow} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="2.2" result="b" />
             <feMerge>
               <feMergeNode in="b" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <radialGradient id={core} cx="50%" cy="50%" r="55%">
+            <stop offset="0" stopColor={toneVar} stopOpacity={0.26} />
+            <stop offset="1" stopColor={toneVar} stopOpacity={0.04} />
+          </radialGradient>
         </defs>
-        <path d={HEX_PATH} fill={toneVar} fillOpacity={0.13} className="transition-[fill] duration-300" />
-        <path d={HEX_PATH} pathLength={100} fill="none" stroke="var(--noad-surface2)" strokeWidth={6} />
+        {/* The core glows in the site's tone; it pulses once when a block arrives (key = total). */}
+        <path key={total} d={HEX_CORE} fill={`url(#${core})`} className="noad-shield-core" />
+        <path d={HEX_EDGE} fill="none" stroke="var(--noad-line)" strokeWidth={1} />
+        {tone !== 'muted' && (
+          <path
+            d={HEX_EDGE}
+            pathLength={100}
+            fill="none"
+            stroke="var(--noad-accent)"
+            strokeWidth={1.6}
+            strokeDasharray="8 92"
+            filter={`url(#${glow})`}
+            className="noad-shield-scan"
+          />
+        )}
+        <path d={HEX_PATH} pathLength={100} fill="none" stroke="var(--noad-surface2)" strokeWidth={7} />
         {segments.map((s) => {
           const lit = hover === null ? newest === s.k : hover === s.k;
           return (
@@ -267,11 +297,11 @@ export function CategoryShield({
               pathLength={100}
               fill="none"
               stroke={seriesVar(s.k)}
-              strokeWidth={hover === s.k ? 9 : 6}
+              strokeWidth={hover === s.k ? 10 : lit ? 8 : 7}
               strokeOpacity={hover !== null && hover !== s.k ? 0.35 : 1}
               strokeDasharray={`${s.dash} ${100 - s.dash}`}
               strokeDashoffset={-s.offset}
-              filter={lit ? 'url(#noad-shield-glow)' : undefined}
+              filter={`url(#${glow})`}
             />
           );
         })}
@@ -290,7 +320,17 @@ export function CategoryShield({
             </span>
           </>
         ) : (
-          children
+          <>
+            {children}
+            {caption !== undefined && size >= 50 && (
+              <span
+                className="font-display text-muted mt-0.5 font-bold tracking-[0.2em] uppercase"
+                style={{ fontSize: Math.max(7, Math.round(size * 0.09)) }}
+              >
+                {caption}
+              </span>
+            )}
+          </>
         )}
       </div>
       {hover && (
