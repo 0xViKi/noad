@@ -6,6 +6,7 @@
  * and the site again.
  */
 import { startPicker } from '@noad/cosmetic-engine/picker-page';
+import type { ToolShape } from '@noad/cosmetic-engine/zapper-page';
 
 interface RuntimeLike {
   sendMessage(message: unknown): Promise<unknown>;
@@ -13,7 +14,7 @@ interface RuntimeLike {
 const g = globalThis as {
   browser?: { runtime?: RuntimeLike };
   chrome?: { runtime?: RuntimeLike };
-  __noadPicker?: (token: string, host: string, domain: string) => void;
+  __noadPicker?: (token: string, host: string, domain: string, shape?: string) => void;
   __noadPickerStop?: (() => void) | undefined;
 };
 const runtime = g.browser?.runtime ?? g.chrome?.runtime;
@@ -25,7 +26,7 @@ async function call<T>(method: string, params: unknown): Promise<T> {
   throw new Error(res?.error?.message ?? 'NoAd did not answer. Start the picker again.');
 }
 
-g.__noadPicker = (token, host, domain) => {
+g.__noadPicker = (token, host, domain, shape) => {
   // A second start replaces the running session.
   g.__noadPickerStop?.();
   const stop = startPicker(
@@ -44,6 +45,8 @@ g.__noadPicker = (token, host, domain) => {
         await call('picker.undo', { token, filter });
       },
     },
+    // The page tool checks the value against the known shapes.
+    (shape ?? 'neon') as ToolShape,
   );
   g.__noadPickerStop = () => {
     stop();

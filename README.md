@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.6.0 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.7.0 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -20,7 +20,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 <br>
 
-<img src="docs/assets/popup.png" alt="Three NoAd 3.0 popups on the same page, 14 requests blocked: magenta accent with Neon glow panels and the Sliding chip mode picker; cyan with HUD brackets, Orbitron headings and the Terminal mode picker; lime with Chamfer panels, Chakra Petch headings and the Hex cells mode picker" width="100%">
+<img src="docs/assets/popup.png" alt="Three NoAd popups on the same page, 14 requests blocked, each with a different accent colour, panel shape and mode picker" width="100%">
 
 <sub>The same popup in three of its looks (accent colour, panel shape, heading font, mode picker), on a local test page where 14 ad requests were blocked.</sub>
 
@@ -75,9 +75,9 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 <td width="50%" valign="top">
 
 ### 🎨 Your look (3.0 CHAMELEON)
-- Dark, Light, System or **High contrast**; six **accent colours**, also on the toolbar icon, badge, logo and Reader view
-- Five heading fonts, six panel shapes, five power buttons, six mode pickers
-- Twelve dashboard animations, each a choice; Motion Full, Reduced or Off
+- Dark, Light, System or **High contrast**; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
+- Three heading fonts, four panel shapes (also on the popup and the Zapper and Picker bars), three switch styles, five power buttons, four mode pickers
+- Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a power surge
   (no animations? turn on your system's animations, see [Install](#-install))
 - Popup: Simple or Advanced, the view it opens on, text size; a live preview and Reset with Undo
 - A tracker graph you can move and zoom; a grouped dashboard menu (3.1)
@@ -261,7 +261,7 @@ From **[uBlock Origin](https://github.com/gorhill/uBlock)** 1.77.4 by Raymond Hi
 
 ### Fonts
 
-Space Grotesk, Inter, JetBrains Mono, Literata, Atkinson Hyperlegible Next, Orbitron, Chakra Petch, Oxanium and Audiowide, from their project authors via [Fontsource](https://fontsource.org/), all under the SIL Open Font License 1.1.
+Space Grotesk, Inter, JetBrains Mono, Literata, Atkinson Hyperlegible Next, Rajdhani and Exo 2, from their project authors via [Fontsource](https://fontsource.org/), all under the SIL Open Font License 1.1.
 
 ### Built and tested with
 

@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 18;
+export const CONFIG_SCHEMA_VERSION = 19;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
@@ -20,7 +20,10 @@ export const UiMode = v.picklist(['simple', 'advanced']);
 export const MODE_PICKER_STYLES_V14 = ['chip', 'pips', 'cards'] as const;
 const ModePickerStyleV14 = v.picklist(MODE_PICKER_STYLES_V14);
 /** Version 16 adds three styles (Hex cells, Terminal, Threat ladder). */
-export const MODE_PICKER_STYLES = [...MODE_PICKER_STYLES_V14, 'hexcells', 'terminal', 'ladder'] as const;
+export const MODE_PICKER_STYLES_V16 = [...MODE_PICKER_STYLES_V14, 'hexcells', 'terminal', 'ladder'] as const;
+const ModePickerStyleV16 = v.picklist(MODE_PICKER_STYLES_V16);
+/** Version 19: Hex chain replaces Hex cells; Terminal and Threat ladder are gone. */
+export const MODE_PICKER_STYLES = [...MODE_PICKER_STYLES_V14, 'hexchain'] as const;
 export const ModePickerStyle = v.picklist(MODE_PICKER_STYLES);
 /** How the popup shows Site settings and Site broken? (display only). */
 export const SITE_LAYOUTS = ['cards', 'tiles', 'chips'] as const;
@@ -495,9 +498,15 @@ export const ConfigV15Schema = v.strictObject({
 });
 
 /** Display choices added in version 16 (Dashboard → Appearance). */
-export const ACCENTS = ['volt', 'cyan', 'magenta', 'lime', 'amber', 'violet'] as const;
-export const FONT_CHOICES = ['grotesk', 'orbitron', 'chakra', 'oxanium', 'audiowide'] as const;
-export const SHAPES = ['rectangle', 'chamfer', 'chamfer2', 'hud', 'neon', 'circuit'] as const;
+export const ACCENTS_V16 = ['volt', 'cyan', 'magenta', 'lime', 'amber', 'violet'] as const;
+export const FONT_CHOICES_V16 = ['grotesk', 'orbitron', 'chakra', 'oxanium', 'audiowide'] as const;
+export const SHAPES_V16 = ['rectangle', 'chamfer', 'chamfer2', 'hud', 'neon', 'circuit'] as const;
+/** Version 19 choices (3.7.0): seven accents, three fonts, four shapes, three switch styles. */
+export const ACCENTS = ['lime', 'cyan', 'magenta', 'violet', 'solar', 'plasma', 'ember'] as const;
+export const FONT_CHOICES = ['grotesk', 'rajdhani', 'exo'] as const;
+export const SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
+export const SWITCH_STYLES = ['segmented', 'pill', 'rocker'] as const;
+export type SwitchStyle = (typeof SWITCH_STYLES)[number];
 export const POWER_STYLES = ['hex', 'reactor', 'keycap', 'slide', 'dial'] as const;
 export const DENSITIES = ['comfortable', 'compact'] as const;
 /** Full: all motion, unless the system asks for reduced motion. Reduced: no movement, short fades only. Off: none. */
@@ -552,13 +561,13 @@ export type MotionFx = v.InferOutput<typeof MotionFxSchema>;
 export const UiSettingsV16Schema = v.strictObject({
   ...UiSettingsV14Schema.entries,
   theme: ThemePreference,
-  modePicker: ModePickerStyle,
+  modePicker: ModePickerStyleV16,
   /** Colour of active tabs, main buttons, the selected mode, the toolbar badge and other highlights. */
-  accent: v.picklist(ACCENTS),
+  accent: v.picklist(ACCENTS_V16),
   /** Font of headings, numbers, tabs and buttons (body text stays Inter). */
-  font: v.picklist(FONT_CHOICES),
+  font: v.picklist(FONT_CHOICES_V16),
   /** Outline of panels, cards, tiles and buttons (dashboard and popup). */
-  shape: v.picklist(SHAPES),
+  shape: v.picklist(SHAPES_V16),
   /** The "NoAd on all sites" switch in Overview. */
   powerStyle: v.picklist(POWER_STYLES),
   /** Dashboard spacing. */
@@ -585,7 +594,7 @@ export type UiSettingsV16 = v.InferOutput<typeof UiSettingsV16Schema>;
  * layout, with a Simple and an Advanced view. `siteLayout` and `popupWidth`
  * are gone; `popupView` is the view used last.
  */
-export const UiSettingsSchema = v.strictObject({
+export const UiSettingsV18Schema = v.strictObject({
   ...v.omit(UiSettingsV16Schema, ['siteLayout', 'popupWidth']).entries,
   /** The first Advanced view. */
   popupStart: v.picklist(POPUP_STARTS),
@@ -593,6 +602,22 @@ export const UiSettingsSchema = v.strictObject({
   popupView: v.picklist(POPUP_VIEWS),
   /** The view the popup opens in. */
   popupOpens: v.picklist(POPUP_OPENS),
+});
+
+/**
+ * Version 19 (3.7.0): fewer, newer display choices. One motion level replaces
+ * the per-animation choices (`motionFx` is gone); `switchStyle` picks the look
+ * of every on/off switch.
+ */
+export const UiSettingsSchema = v.strictObject({
+  ...v.omit(UiSettingsV18Schema, ['motionFx']).entries,
+  modePicker: ModePickerStyle,
+  accent: v.picklist(ACCENTS),
+  font: v.picklist(FONT_CHOICES),
+  /** Outline of panels, cards, tiles and buttons (dashboard, popup, Zapper and Picker bars). */
+  shape: v.picklist(SHAPES),
+  /** The look of every on/off switch. */
+  switchStyle: v.picklist(SWITCH_STYLES),
 });
 export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
 
@@ -649,10 +674,27 @@ export const ConfigV17Schema = v.strictObject({
 export const ConfigV18Schema = v.strictObject({
   ...ConfigV17Schema.entries,
   schemaVersion: v.literal(18),
-  ui: UiSettingsSchema,
+  ui: UiSettingsV18Schema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV18Schema>;
+/** Version 19: the 3.7.0 display choices (see `UiSettingsSchema`). */
+export const ConfigV19Schema = v.strictObject({
+  ...ConfigV18Schema.entries,
+  schemaVersion: v.literal(19),
+  ui: UiSettingsSchema,
+});
+/** The current configuration schema. */
+export const ConfigSchema = ConfigV19Schema;
+
+export type Config = v.InferOutput<typeof ConfigV19Schema>;
+
+/** Version 18 → 19: each removed display choice becomes the nearest kept one. */
+export const UI_V19_REPLACEMENTS = {
+  accent: { volt: 'solar', amber: 'ember' },
+  font: { orbitron: 'grotesk', chakra: 'grotesk', oxanium: 'grotesk', audiowide: 'grotesk' },
+  shape: { rectangle: 'neon', circuit: 'neon', chamfer: 'notch', chamfer2: 'notch', hud: 'frame' },
+  modePicker: { hexcells: 'hexchain', terminal: 'chip', ladder: 'chip' },
+} as const satisfies Record<string, Record<string, string>>;
 
 /** The pop-up policy of `hostname` (the most specific listed site), or null. */
 export function popupPolicyFor(sites: readonly PopupSite[], hostname: string): PopupPolicy | null {
@@ -750,6 +792,7 @@ export function defaultMotionFx(): MotionFx {
 
 /** Display settings version 16 adds, at their defaults (also the 15 → 16 migration). */
 export function defaultUiV16Additions(): Omit<UiSettingsV16, 'theme' | 'mode' | 'modePicker' | 'siteLayout'> {
+  // Version 16 values; the 18 → 19 migration maps them to the current choices.
   return {
     accent: 'lime',
     font: 'grotesk',
@@ -768,20 +811,24 @@ export function defaultUiV16Additions(): Omit<UiSettingsV16, 'theme' | 'mode' | 
 }
 
 export function defaultUiSettings(): UiSettings {
-  const { popupWidth: _width, ...v16 } = defaultUiV16Additions();
+  const { popupWidth: _width, motionFx: _fx, ...v16 } = defaultUiV16Additions();
   return {
     theme: 'dark',
     mode: 'simple',
     modePicker: 'chip',
     ...v16,
+    accent: 'lime',
+    font: 'grotesk',
+    shape: 'neon',
     popupView: 'simple',
     popupOpens: 'last',
+    switchStyle: 'segmented',
   };
 }
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 18,
+    schemaVersion: 19,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -807,9 +854,7 @@ export function defaultConfig(): Config {
 
 /** The subset of configuration the UI may change through `config.update`. */
 export const ConfigPatchSchema = v.strictObject({
-  ui: v.optional(
-    v.partial(v.strictObject({ ...UiSettingsSchema.entries, motionFx: v.partial(MotionFxSchema) })),
-  ),
+  ui: v.optional(v.partial(UiSettingsSchema)),
   stats: v.optional(
     v.partial(
       v.strictObject({

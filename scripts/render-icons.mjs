@@ -1,5 +1,7 @@
 // Renders apps/extension/assets/icon.svg to the PNG sizes the manifest uses, one
-// set per accent colour (icons/<accent>/), and grey `off-` copies.
+// set per accent colour (icons/<accent>/), grey `off-` copies, and per accent a
+// `paused-` set: the same logo with a pause dot in the paused colour (the
+// accent's opposite, PAUSED_ACCENT) at the bottom right, 68 % of the width.
 // The default set (icons/<size>.png) is the volt brand mark, for the manifest.
 // Run once after changing the SVG or the accent colours: node scripts/render-icons.mjs
 import { readFile, mkdir } from 'node:fs/promises';
@@ -7,26 +9,49 @@ import { chromium } from '@playwright/test';
 
 // Keep in step with ACCENT_COLOURS in packages/shared-types/src/accents.ts (a unit test checks).
 const ACCENTS = {
-  volt: '#f5e60a',
+  lime: '#3dff9a',
   cyan: '#00e5ff',
   magenta: '#ff2a6d',
-  lime: '#3dff9a',
-  amber: '#ffb020',
   violet: '#b48cff',
+  solar: '#ffd60a',
+  plasma: '#ff4fd8',
+  ember: '#ff6b1a',
 };
+// Keep in step with PAUSED_ACCENT (a unit test checks).
+const PAUSED = {
+  lime: 'magenta',
+  magenta: 'lime',
+  cyan: 'ember',
+  ember: 'cyan',
+  violet: 'solar',
+  solar: 'violet',
+  plasma: 'lime',
+};
+/** The pause dot: a circle in the paused colour with a dark edge and two dark bars. */
+function pauseDot(fill) {
+  const r = 128 * 0.34;
+  const c = 128 - r;
+  const bw = r * 0.32;
+  const bh = r;
+  return (
+    `<circle cx="${c}" cy="${c}" r="${r - 3}" fill="${fill}" stroke="#0a0d14" stroke-width="6"/>` +
+    `<rect x="${c - r * 0.42}" y="${c - bh / 2}" width="${bw}" height="${bh}" fill="#07080d"/>` +
+    `<rect x="${c + r * 0.1}" y="${c - bh / 2}" width="${bw}" height="${bh}" fill="#07080d"/>`
+  );
+}
 const BRAND = '#f5e60a';
 const source = await readFile(new URL('../apps/extension/assets/icon.svg', import.meta.url), 'utf8');
 const outDir = new URL('../apps/extension/public/icons/', import.meta.url);
 const browser = await chromium.launch();
 
-async function render(svg, dir, withOff) {
+async function render(svg, dir, withOff, prefix = '') {
   await mkdir(dir, { recursive: true });
   for (const size of [16, 32, 48, 128]) {
     const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     await page.setContent(
       `<style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
     );
-    await page.screenshot({ path: new URL(`${size}.png`, dir).pathname, omitBackground: true });
+    await page.screenshot({ path: new URL(`${prefix}${size}.png`, dir).pathname, omitBackground: true });
     if (withOff) {
       // The grey icon: NoAd is off on all sites.
       await page.addStyleTag({ content: 'svg{filter:grayscale(1) brightness(1.15) opacity(.75)}' });
@@ -38,7 +63,10 @@ async function render(svg, dir, withOff) {
 
 await render(source, outDir, true);
 for (const [name, fill] of Object.entries(ACCENTS)) {
-  await render(source.replaceAll(BRAND, fill), new URL(`${name}/`, outDir), false);
+  const svg = source.replaceAll(BRAND, fill);
+  const dir = new URL(`${name}/`, outDir);
+  await render(svg, dir, false);
+  await render(svg.replace('</svg>', `${pauseDot(ACCENTS[PAUSED[name]])}</svg>`), dir, false, 'paused-');
 }
 await browser.close();
 console.log('icons written');

@@ -41,7 +41,7 @@ async function openPopup(context: BrowserContext, site: Page, extensionId: strin
   return popup;
 }
 
-test('popup Simple view: three switches, four tools, the all-sites card; S remembers Advanced', async ({
+test('popup Simple view: three switches, six tools, the all-sites card; S remembers Advanced', async ({
   context,
   extensionId,
   openExtensionPage,
@@ -88,6 +88,25 @@ test('popup Simple view: three switches, four tools, the all-sites card; S remem
   await expect(pops).toContainText('Allowed on this site');
   await pops.getByRole('switch').click();
   await expect(pops).toContainText('None blocked on this page');
+
+  // Six tools in two rows of three, each with the lit panel edge.
+  const tools = ['zapper', 'reader', 'picker', 'unlock', 'clean-link', 'broken'];
+  const boxes = await Promise.all(tools.map((t) => popup.getByTestId(`simple-${t}`).boundingBox()));
+  expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(2);
+  for (const b of boxes) expect(Math.round(b!.height)).toBe(46);
+  expect(await popup.getByTestId('simple-zapper').evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(
+    'none',
+  );
+  // Unlock page and Clean link answer in the view.
+  await popup.getByTestId('simple-unlock').click();
+  await expect(popup.getByTestId('simple-note')).toHaveText(
+    'The page did not lock scrolling or blur its content.',
+  );
+  await popup.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await popup.getByTestId('simple-clean-link').click();
+  await expect(popup.getByTestId('simple-note')).toHaveText(
+    'Copied. The address had no tracking parameters.',
+  );
 
   // Broken? opens the fixes; Escape closes.
   await popup.getByTestId('simple-broken').click();
@@ -207,7 +226,7 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await popup.getByTestId('forget-confirm').getByRole('button', { name: 'Cancel' }).click();
   await expect(popup.getByTestId('forget-confirm')).toHaveCount(0);
 
-  // Pause ▾ → 1 hour: the remaining time shows and Pause is off while paused; Resume now ends it.
+  // Pause ▾ → 1 hour: the remaining time shows and Pause becomes Resume in the paused colour; Resume now ends it.
   await popup.getByTestId('action-pause').click();
   await expect(popup.getByRole('menu')).toBeVisible();
   await popup.getByTestId('pause-60').click();
@@ -215,11 +234,18 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await expect(popup.getByTestId('state-line')).toHaveAttribute('data-state', 'paused');
   await expect(popup.getByTestId('undo-bar')).toContainText('Paused on news.test for 1 hour');
   await expect(popup.getByTestId('action-pause')).toBeDisabled();
+  const resume = popup.getByTestId('action-resume');
+  await expect(resume).toHaveText('Resume');
+  // Lime's paused colour is magenta.
+  expect(await resume.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 42, 109)');
   await popup.getByTestId('resume-now').click();
   await expect(popup.getByTestId('pause-until')).toHaveCount(0);
-  // The Pause half of the split button pauses for 1 hour in one click.
+  // The Pause half of the split button pauses for 1 hour in one click; Resume ends it.
   await popup.getByTestId('action-pause-1h').click();
   await expect(popup.getByTestId('pause-until')).toBeVisible();
+  await popup.getByTestId('action-resume').click();
+  await expect(popup.getByTestId('pause-until')).toHaveCount(0);
+  await expect(popup.getByTestId('action-pause-1h')).toHaveText('Pause 1 h');
   await rpc(ui, 'protection.pauseSite', { hostname: 'news.test', paused: false });
   await rpc(ui, 'config.update', { ui: { popupView: 'simple' } });
 });
@@ -235,12 +261,15 @@ test('popup Advanced: the rail, keys 1 to 4, the mode picker looks, the rail tip
     .toBe(true);
   const site = await context.newPage();
   await site.goto(`http://news.test:${port}/`);
-  await rpc(ui, 'config.update', { ui: { popupView: 'advanced', modePicker: 'pips', popupStart: 'last' } });
+  await rpc(ui, 'config.update', {
+    ui: { popupView: 'advanced', modePicker: 'hexchain', popupStart: 'last' },
+  });
   const popup = await openPopup(context, site, extensionId);
-  await expect(popup.getByRole('radiogroup', { name: 'Protection mode' })).toHaveAttribute(
-    'data-look',
-    'pips',
-  );
+  const modes = popup.getByRole('radiogroup', { name: 'Protection mode' });
+  await expect(modes).toHaveAttribute('data-look', 'hexchain');
+  // Hex chain: numbered hexes; the line fills up to the chosen mode (Medium, the 2nd).
+  await expect(modes.locator('.noad-chain-hex')).toHaveText(['1', '2', '3', '4']);
+  await expect(modes.locator('.noad-chain-hex[data-on]')).toHaveCount(2);
 
   // The one-time tip; Got it hides it for good.
   await expect(popup.getByTestId('rail-tip')).toBeVisible();

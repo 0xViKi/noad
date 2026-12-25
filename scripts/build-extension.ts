@@ -61,10 +61,8 @@ const SHIPPED_LICENSES: [name: string, file: string, via?: string][] = [
   ['@fontsource-variable/space-grotesk', 'LICENSE'],
   ['@fontsource-variable/literata', 'LICENSE'],
   ['@fontsource-variable/atkinson-hyperlegible-next', 'LICENSE'],
-  ['@fontsource-variable/orbitron', 'LICENSE'],
-  ['@fontsource-variable/oxanium', 'LICENSE'],
-  ['@fontsource/chakra-petch', 'LICENSE'],
-  ['@fontsource/audiowide', 'LICENSE'],
+  ['@fontsource/rajdhani', 'LICENSE'],
+  ['@fontsource-variable/exo-2', 'LICENSE'],
   ['tailwindcss', 'LICENSE'],
   ['@mozilla/readability', 'LICENSE.md', '@noad/reader-mode'],
   // CodeMirror 6 (Dashboard → Rules editor) and its dependencies.

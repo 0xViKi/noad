@@ -1,7 +1,7 @@
 import { expect, pageErrors, test } from './fixtures.ts';
 import { rpc, waitReady } from './helpers.ts';
 
-type Ui = Record<string, unknown> & { motionFx: Record<string, string> };
+type Ui = Record<string, unknown>;
 const uiOf = async (page: Parameters<typeof rpc>[0]) =>
   ((await rpc(page, 'config.get')) as { config: { ui: Ui } }).config.ui;
 
@@ -63,18 +63,20 @@ test('Power: off for 15 minutes, the banner on every section, the popup note and
   expect(pageErrors(dash)).toEqual([]);
 });
 
-test('Appearance: accent, shape, power button, motion choice, Reset to defaults and Undo', async ({
+test('Appearance: accent, shape, switch style, font, power button, Reset to defaults and Undo', async ({
   openExtensionPage,
 }) => {
   const ui = await openExtensionPage('dashboard.html#appearance');
   const html = ui.locator('html');
-  // Defaults for 3.1.0: Lime accent with Neon panels.
+  // Defaults: Lime accent with Neon panels and Segmented switches.
   await expect(html).toHaveAttribute('data-shape', 'neon');
+  await expect(html).toHaveAttribute('data-switch', 'segmented');
   expect(await uiOf(ui)).toMatchObject({
     accent: 'lime',
     font: 'grotesk',
     powerStyle: 'hex',
     motion: 'full',
+    switchStyle: 'segmented',
   });
 
   await ui.getByRole('radiogroup', { name: 'Accent colour' }).getByRole('radio', { name: 'Violet' }).click();
@@ -85,22 +87,33 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
     .toBe('#b48cff');
   // Groups fold: Colour is open the first time; a closed group shows its values in one line.
   await expect(ui.getByTestId('appearance-toggle-colour')).toHaveAttribute('aria-expanded', 'true');
-  await expect(ui.getByTestId('appearance-summary-style')).toContainText('Neon glow');
+  await expect(ui.getByTestId('appearance-summary-style')).toContainText('Neon');
   for (const g of ['style', 'dashboard', 'motion']) await ui.getByTestId(`appearance-toggle-${g}`).click();
+  await ui.getByRole('radiogroup', { name: 'Panel shape' }).getByRole('radio', { name: 'Frame' }).click();
+  await expect(html).toHaveAttribute('data-shape', 'frame');
+  // Frame: glowing corner brackets on the panels.
+  expect(
+    await ui
+      .locator('main .noad-shape')
+      .first()
+      .evaluate((el) => getComputedStyle(el, '::after').content),
+  ).not.toBe('none');
   await ui
-    .getByRole('radiogroup', { name: 'Panel shape' })
-    .getByRole('radio', { name: 'HUD brackets' })
+    .getByRole('radiogroup', { name: 'Switch style' })
+    .getByRole('radio', { name: 'Rocker I/O' })
     .click();
-  await expect(html).toHaveAttribute('data-shape', 'hud');
-  await ui.getByRole('radiogroup', { name: 'Heading font' }).getByRole('radio', { name: 'Orbitron' }).click();
+  await expect(html).toHaveAttribute('data-switch', 'rocker');
+  await ui.getByRole('radiogroup', { name: 'Heading font' }).getByRole('radio', { name: 'Rajdhani' }).click();
   await expect
     .poll(() =>
       ui.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--noad-font-display')),
     )
-    .toContain('Orbitron');
+    .toContain('Rajdhani');
+  // The bundled font file loads (no remote fonts).
+  await expect.poll(() => ui.evaluate(() => document.fonts.check('700 16px Rajdhani'))).toBe(true);
   await ui.getByRole('radiogroup', { name: 'Power button' }).getByRole('radio', { name: 'Keycap' }).click();
-  await ui.getByRole('radiogroup', { name: 'Numbers' }).getByRole('radio', { name: 'Roll' }).click();
-  await expect(html).toHaveAttribute('data-fx-numbers', 'roll');
+  // Motion is one choice now.
+  await expect(ui.getByTestId('appearance-fx').getByRole('radiogroup')).toHaveCount(1);
   await ui
     .getByRole('radiogroup', { name: 'Theme', exact: true })
     .getByRole('radio', { name: 'High contrast' })
@@ -108,17 +121,21 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
   await expect(html).toHaveAttribute('data-theme', 'contrast');
   expect(await uiOf(ui)).toMatchObject({
     accent: 'violet',
-    shape: 'hud',
-    font: 'orbitron',
+    shape: 'frame',
+    font: 'rajdhani',
+    switchStyle: 'rocker',
     powerStyle: 'keycap',
     theme: 'contrast',
   });
-  expect((await uiOf(ui)).motionFx).toMatchObject({ numbers: 'roll', section: 'rise' });
+  expect(await uiOf(ui)).not.toHaveProperty('motionFx');
 
-  // The toolbar group shows the paused colour: the opposite of violet is volt.
+  // The toolbar group shows the paused icon: the opposite of violet is solar.
   await expect(ui.getByTestId('appearance-toolbar')).toContainText(
-    'a pause sign in volt, the opposite of violet',
+    'a pause dot in solar, the opposite of violet',
   );
+  await expect(
+    ui.getByTestId('appearance-toolbar').locator('img[src="/icons/violet/paused-32.png"]'),
+  ).toHaveCount(1);
 
   // Overview uses the chosen power button.
   await ui.goto(ui.url().replace(/#.*$/, '#overview'));
@@ -128,10 +145,20 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
   await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
   await ui.getByRole('button', { name: 'Reset to defaults' }).click();
   await expect.poll(async () => (await uiOf(ui)).accent).toBe('lime');
-  expect(await uiOf(ui)).toMatchObject({ shape: 'neon', theme: 'dark', powerStyle: 'hex' });
+  expect(await uiOf(ui)).toMatchObject({
+    shape: 'neon',
+    theme: 'dark',
+    powerStyle: 'hex',
+    switchStyle: 'segmented',
+  });
   await ui.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await uiOf(ui)).accent).toBe('violet');
-  expect(await uiOf(ui)).toMatchObject({ shape: 'hud', theme: 'contrast', powerStyle: 'keycap' });
+  expect(await uiOf(ui)).toMatchObject({
+    shape: 'frame',
+    theme: 'contrast',
+    powerStyle: 'keycap',
+    switchStyle: 'rocker',
+  });
   await rpc(ui, 'config.update', {
     ui: {
       accent: 'lime',
@@ -139,7 +166,7 @@ test('Appearance: accent, shape, power button, motion choice, Reset to defaults 
       theme: 'dark',
       font: 'grotesk',
       powerStyle: 'hex',
-      motionFx: { numbers: 'count' },
+      switchStyle: 'segmented',
     },
   });
   expect(pageErrors(ui)).toEqual([]);
@@ -194,29 +221,23 @@ test("Popup: the window keeps its size and stays under the browsers' 600 px", as
   expect(pageErrors(popup)).toEqual([]);
 });
 
-test('Motion: Sweep keeps the panel fill, Drift moves a layer, Power effects and the off look', async ({
+test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the off look', async ({
   openExtensionPage,
 }) => {
   const ui = await openExtensionPage('dashboard.html#overview');
   await ui.emulateMedia({ reducedMotion: 'no-preference' });
-  await rpc(ui, 'config.update', {
-    ui: { motion: 'full', shape: 'neon', motionFx: { hover: 'sweep', ambient: 'drift', power: 'surge' } },
-  });
+  await rpc(ui, 'config.update', { ui: { motion: 'full', shape: 'neon' } });
   await ui.reload();
-  const panel = ui.locator('main .noad-shape-in').first();
-  await expect(panel).toBeVisible();
-  // Sweep: the panel keeps its own fill (3.1.1 replaced it, so the Neon outline showed through);
-  // the band is a layer that moves with transform.
-  const fill = await panel.evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(fill).toContain('gradient');
-  expect(fill).not.toContain('100deg');
-  expect(await panel.evaluate((el) => getComputedStyle(el, '::after').transform)).not.toBe('none');
-  // Drift: the grid is a fixed layer that moves with transform; the page background does not animate.
+  await expect(ui.locator('main .noad-shape-in').first()).toBeVisible();
+  // The background sweep: a beam and lit grid lines that move with transform; the page background does not animate.
   const ambient = ui.locator('.noad-ambient');
   expect(await ambient.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  expect(await ambient.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe('noad-drift');
+  expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe('noad-sweep');
+  expect(await ambient.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe(
+    'noad-sweep-grid',
+  );
 
-  // Power: the effect plays over the whole dashboard; while off, the other panels are dimmed.
+  // Power: the surge plays over the whole dashboard; while off, the other panels are dimmed.
   const html = ui.locator('html');
   await ui.getByTestId('power-button').click();
   await expect(html).toHaveAttribute('data-power-run', 'off');
@@ -233,15 +254,21 @@ test('Motion: Sweep keeps the panel fill, Drift moves a layer, Power effects and
   await expect(html).not.toHaveAttribute('data-noad-off', /.*/);
   expect(await dimmed.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
 
-  // Appearance remembers which groups are open.
+  // Reduced and Off: no sweep.
+  for (const motion of ['reduced', 'off'] as const) {
+    await rpc(ui, 'config.update', { ui: { motion } });
+    await ui.reload();
+    await expect(html).toHaveAttribute('data-motion', motion);
+    expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
+  }
+
+  // Appearance remembers which groups are open; Motion is one choice.
   await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
   await ui.getByTestId('appearance-toggle-motion').click();
-  await expect(ui.getByTestId('fx-power')).toBeVisible();
+  await expect(ui.getByTestId('appearance-motion')).toBeVisible();
   await ui.reload();
   await expect(ui.getByTestId('appearance-toggle-motion')).toHaveAttribute('aria-expanded', 'true');
-  await expect(ui.getByTestId('appearance-summary-motion')).toContainText('power Surge');
-  await rpc(ui, 'config.update', {
-    ui: { shape: 'neon', motionFx: { hover: 'glow', ambient: 'still', power: 'fade' } },
-  });
+  await expect(ui.getByTestId('appearance-summary-motion')).toContainText('Off');
+  await rpc(ui, 'config.update', { ui: { motion: 'full' } });
   expect(pageErrors(ui)).toEqual([]);
 });

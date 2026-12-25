@@ -43,6 +43,8 @@ interface Scripting {
 export interface TempCosmeticsDeps {
   api: ExtensionApi;
   myFilters: { addMyFilter(filter: string): Promise<string[]> };
+  /** The panel shape for the zapper bar (Appearance → Shape). */
+  shape?: () => Promise<string>;
   now?: () => number;
 }
 
@@ -67,8 +69,8 @@ function newToken(): string {
   return [...bytes].map((b) => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
 }
 
-function startInPage(token: string): void {
-  (globalThis as { __noadZapper?: (t: string) => void }).__noadZapper?.(token);
+function startInPage(token: string, shape: string): void {
+  (globalThis as { __noadZapper?: (t: string, s: string) => void }).__noadZapper?.(token, shape);
 }
 
 /** The filter that keeps `selector` for good, at the chosen scope. */
@@ -150,7 +152,8 @@ export class TempCosmetics {
     this.#sessions.set(tabId, { token, host, expires: this.#now() + ZAPPER_SESSION_MS });
     const target = { tabId, frameIds: [0] };
     await this.#scripting.executeScript({ target, files: ['zapper.js'] });
-    await this.#scripting.executeScript({ target, func: startInPage, args: [token] });
+    const shape = (await this.#d.shape?.().catch(() => undefined)) ?? 'neon';
+    await this.#scripting.executeScript({ target, func: startInPage, args: [token, shape] });
     return { started: true };
   }
 

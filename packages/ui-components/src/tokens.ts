@@ -110,13 +110,11 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
 export { ACCENT_COLOURS, PAUSED_ACCENT, type Accent } from '@noad/shared-types';
 
 /** Display fonts (Dashboard → Appearance → Font); body text stays Inter. */
-export type DisplayFont = 'grotesk' | 'orbitron' | 'chakra' | 'oxanium' | 'audiowide';
+export type DisplayFont = 'grotesk' | 'rajdhani' | 'exo';
 export const DISPLAY_FONTS: Record<DisplayFont, string> = {
   grotesk: "'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif",
-  orbitron: "'Orbitron Variable', 'Space Grotesk Variable', system-ui, sans-serif",
-  chakra: "'Chakra Petch', 'Space Grotesk Variable', system-ui, sans-serif",
-  oxanium: "'Oxanium Variable', 'Space Grotesk Variable', system-ui, sans-serif",
-  audiowide: "'Audiowide', 'Space Grotesk Variable', system-ui, sans-serif",
+  rajdhani: "'Rajdhani', 'Space Grotesk Variable', system-ui, sans-serif",
+  exo: "'Exo 2 Variable', 'Space Grotesk Variable', system-ui, sans-serif",
 };
 
 export const FONTS = {

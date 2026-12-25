@@ -84,7 +84,10 @@ export function PopupsSection({
   return (
     <section className="flex flex-col gap-1.5" aria-labelledby="popups-title" data-testid="site-popups">
       <div className="flex items-center justify-between gap-2">
-        <h3 id="popups-title" className="text-muted text-[11px] tracking-wider uppercase">
+        <h3
+          id="popups-title"
+          className="font-display text-muted text-[10px] font-semibold tracking-[0.18em] uppercase"
+        >
           Policy on this site
         </h3>
         <div className="flex" role="group" aria-label={`Pop-ups on ${hostname}`}>

@@ -2,7 +2,8 @@ import { ANNOYANCE_KINDS, type AnnoyanceKind } from '@noad/shared-types';
 import * as v from 'valibot';
 import {
   CONFIG_SCHEMA_VERSION,
-  ConfigV18Schema,
+  ConfigSchema,
+  UI_V19_REPLACEMENTS,
   type PopupPolicy,
   defaultPrivacySettings,
   defaultPrivacyV12Additions,
@@ -221,6 +222,25 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return { ...input, schemaVersion: 18, ui: { ...rest, popupView: 'advanced', popupOpens: 'last' } };
     },
   },
+  {
+    from: 18,
+    describe:
+      'The 3.7.0 display choices: removed accents, fonts, shapes and mode pickers become the nearest kept one; one motion level replaces the per-animation choices; switches start in the Segmented style.',
+    migrate: (input) => {
+      const ui =
+        typeof input['ui'] === 'object' && input['ui'] !== null
+          ? (input['ui'] as Record<string, unknown>)
+          : {};
+      const { motionFx: _fx, ...rest } = ui;
+      const out: Record<string, unknown> = { ...rest, switchStyle: 'segmented' };
+      for (const [key, map] of Object.entries(UI_V19_REPLACEMENTS)) {
+        const value = out[key];
+        if (typeof value === 'string' && Object.hasOwn(map, value))
+          out[key] = (map as Record<string, string>)[value];
+      }
+      return { ...input, schemaVersion: 19, ui: out };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -232,7 +252,7 @@ export function migrateConfigData(data: unknown): { config: Config; migratedFrom
   const outcome = migrate(data, {
     migrations: CONFIG_MIGRATIONS,
     targetVersion: CONFIG_SCHEMA_VERSION,
-    schema: ConfigV18Schema,
+    schema: ConfigSchema,
   });
   if (outcome.status === 'ok') {
     const from = (data as { schemaVersion: number }).schemaVersion;
@@ -278,7 +298,7 @@ export class ConfigRepository {
     this.#opts = {
       migrations: opts.migrations ?? CONFIG_MIGRATIONS,
       targetVersion: opts.targetVersion ?? CONFIG_SCHEMA_VERSION,
-      schema: opts.schema ?? ConfigV18Schema,
+      schema: opts.schema ?? ConfigSchema,
       defaults: opts.defaults ?? defaultConfig,
     };
   }
@@ -338,11 +358,7 @@ export class ConfigRepository {
   update(patch: ConfigPatch): Promise<Config> {
     return this.#mutate((current) => ({
       ...current,
-      ui: {
-        ...current.ui,
-        ...stripUndefined(patch.ui),
-        motionFx: { ...current.ui.motionFx, ...stripUndefined(patch.ui?.motionFx) },
-      },
+      ui: { ...current.ui, ...stripUndefined(patch.ui) },
       stats: { ...current.stats, ...stripUndefined(patch.stats) },
       storage: { ...current.storage, ...stripUndefined(patch.storage) },
       notifications: { ...current.notifications, ...stripUndefined(patch.notifications) },

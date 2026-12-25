@@ -5,12 +5,11 @@
  * open, else a dashboard panel. Reset to defaults has an Undo.
  */
 import { useEffect, useState } from 'react';
-import type { Config, ConfigPatch, MotionFxKey, UiSettings } from '@noad/shared-types';
+import type { Config, ConfigPatch, UiSettings } from '@noad/shared-types';
 import {
   DASHBOARD_STARTS,
   DENSITIES,
   MOTIONS,
-  MOTION_FX,
   NUMBER_STYLES,
   PAUSED_ACCENT,
   POPUP_OPENS,
@@ -19,10 +18,20 @@ import {
   POPUP_TEXT_SIZES,
   POWER_STYLES,
   SHAPES,
+  SWITCH_STYLES,
   THEMES,
   defaultUiSettings,
 } from '@noad/shared-types';
-import { ACCENT_COLOURS, Button, CountUp, ModeSelector, Panel, cx, formatCount } from '@noad/ui-components';
+import {
+  ACCENT_COLOURS,
+  Button,
+  CountUp,
+  ModeSelector,
+  Panel,
+  SwitchSample,
+  cx,
+  formatCount,
+} from '@noad/ui-components';
 import { setAppearance } from './shared/bootstrap.tsx';
 import {
   AccentPicker,
@@ -50,12 +59,15 @@ const opts = <T extends string>(values: readonly T[], label: (v: T) => string = 
   values.map((value) => ({ value, label: label(value) }));
 
 const SHAPE_TEXT: Record<UiSettings['shape'], { label: string; hint: string }> = {
-  rectangle: { label: 'Rectangle', hint: 'Plain square corners.' },
-  chamfer: { label: 'Chamfer', hint: 'One cut corner.' },
-  chamfer2: { label: 'Double chamfer', hint: 'Two cut corners (the 2.x look).' },
-  hud: { label: 'HUD brackets', hint: 'Corner brackets around panels.' },
-  neon: { label: 'Neon glow', hint: 'A glowing outline in the accent colour.' },
-  circuit: { label: 'Circuit', hint: 'An outline with faint scanlines.' },
+  neon: { label: 'Neon', hint: 'A glowing outline in the accent colour.' },
+  notch: { label: 'Notch', hint: 'Two cut corners; the edge fades from the accent at the top left.' },
+  frame: { label: 'Frame', hint: 'Glowing corner brackets that grow under the pointer.' },
+  rail: { label: 'Rail', hint: 'An accent bar on the left side that lights up under the pointer.' },
+};
+const SWITCH_TEXT: Record<UiSettings['switchStyle'], { label: string; hint: string }> = {
+  segmented: { label: 'Segmented', hint: 'A chip slides between ON and OFF.' },
+  pill: { label: 'Glow pill', hint: 'A round knob slides right when on, with a glow.' },
+  rocker: { label: 'Rocker I/O', hint: 'Two keys; the pressed key shows I (on) or O (off).' },
 };
 const POWER_TEXT: Record<UiSettings['powerStyle'], { label: string; hint: string }> = {
   hex: { label: 'Hex ring', hint: 'A hexagon ring; dashed when off.' },
@@ -69,35 +81,13 @@ const MOTION_TEXT: Record<UiSettings['motion'], string> = {
   reduced: 'Reduced',
   off: 'Off',
 };
-const FX_TEXT: Record<MotionFxKey, { label: string; hint: string }> = {
-  section: { label: 'Section change', hint: 'How a section comes in.' },
-  panels: { label: 'Panels', hint: 'How the panels of a section arrive.' },
-  nav: { label: 'Sidebar marker', hint: 'How the marker moves to the open section.' },
-  numbers: { label: 'Numbers', hint: 'How counts change.' },
-  charts: { label: 'Charts', hint: 'Bars grow in, or show at once.' },
-  hover: { label: 'Panel hover', hint: 'What a panel does under the pointer.' },
-  power: {
-    label: 'Turning on or off',
-    hint: 'Plays over the whole dashboard, from the power button. While NoAd is off, the panels stay dimmed.',
-  },
-  theme: {
-    label: 'Theme change',
-    hint: 'Fade or circle where the browser supports it (Chromium); else at once.',
-  },
-  feed: { label: 'New list rows', hint: 'Activity and Logger rows.' },
-  loading: { label: 'Loading', hint: 'The "Loading…" text.' },
-  ambient: { label: 'Background', hint: 'The grid stays still, drifts, or a light band sweeps.' },
-  toggles: { label: 'Switches', hint: 'Switches slide, or change at once.' },
+/** What each Motion level plays. */
+const MOTION_HINT: Record<UiSettings['motion'], string> = {
+  full: 'The sidebar marker trail, the background sweep, charts that grow, counting numbers, the panel hover glow and the surge when NoAd turns on or off.',
+  reduced:
+    'No movement: things change at once. If your system asks for reduced motion, Full acts as Reduced.',
+  off: 'No animation at all.',
 };
-const FX_VALUE_TEXT: Record<string, string> = { crt: 'CRT', nothing: 'Plain' };
-const fxValue = (v: string) => FX_VALUE_TEXT[v] ?? cap(v);
-/** The Motion group's effects in four small groups. */
-const FX_GROUPS: readonly { title: string; keys: readonly MotionFxKey[] }[] = [
-  { title: 'Page', keys: ['section', 'panels', 'nav', 'ambient'] },
-  { title: 'Data', keys: ['numbers', 'charts', 'feed', 'loading'] },
-  { title: 'Pointer', keys: ['hover', 'toggles'] },
-  { title: 'Big changes', keys: ['power', 'theme'] },
-];
 
 const GROUPS = ['colour', 'style', 'popup', 'dashboard', 'motion'] as const;
 type GroupId = (typeof GROUPS)[number];
@@ -185,15 +175,17 @@ function BadgeSample({
   ink,
   text,
   grey = false,
+  src = '/icons/32.png',
 }: {
   fill: string;
   ink: string;
   text: string;
   grey?: boolean;
+  src?: string;
 }) {
   return (
     <span aria-hidden="true" className="relative inline-block size-8">
-      <img src="/icons/32.png" alt="" className={cx('size-8', grey && 'grayscale')} />
+      <img src={src} alt="" className={cx('size-8', grey && 'grayscale')} />
       {text && (
         <span
           className="absolute -right-2 -bottom-1 rounded-[3px] px-1 font-mono text-[10px] leading-4 font-bold"
@@ -353,12 +345,12 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
     );
 
   const u = config.ui;
-  const paused = ACCENT_COLOURS[PAUSED_ACCENT[u.accent]];
   const summary: Record<GroupId, string> = {
     colour: `${THEME_TEXT[u.theme]} · ${cap(u.accent)} · toolbar icon in ${cap(u.accent)}`,
     style: [
       FONT_TEXT[u.font],
       SHAPE_TEXT[u.shape].label,
+      `${SWITCH_TEXT[u.switchStyle].label} switches`,
       `grid ${u.grid ? 'on' : 'off'}`,
       u.numbers === 'full' ? '1,284' : '1.3K',
       cap(u.density),
@@ -370,10 +362,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       `${cap(u.popupText)} text`,
     ].join(' · '),
     dashboard: `Opens on ${u.dashboardStart === 'last' ? 'last section' : 'Overview'} · ${POWER_TEXT[u.powerStyle].label}`,
-    motion:
-      u.motion === 'full'
-        ? `Full · power ${fxValue(u.motionFx.power)} · hover ${fxValue(u.motionFx.hover)} · section ${fxValue(u.motionFx.section)}`
-        : MOTION_TEXT[u.motion],
+    motion: MOTION_TEXT[u.motion],
   };
   return (
     <div className="flex flex-col gap-6">
@@ -443,10 +432,10 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                   </span>
                 </li>
                 <li className="flex items-center gap-4">
-                  <BadgeSample fill={paused.fill} ink={paused.onFill} text="II" />
+                  <BadgeSample fill="" ink="" text="" src={`/icons/${u.accent}/paused-32.png`} />
                   <span className="text-muted">
-                    <span className="text-text">Paused on the site:</span> a pause sign in{' '}
-                    {PAUSED_ACCENT[u.accent]}, the opposite of {u.accent}.
+                    <span className="text-text">Paused on the site:</span> the same logo with a pause dot in{' '}
+                    {PAUSED_ACCENT[u.accent]}, the opposite of {u.accent}, and no number.
                   </span>
                 </li>
                 <li className="flex items-center gap-4">
@@ -473,6 +462,21 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                 value={u.shape}
                 options={SHAPES.map((v) => ({ value: v, ...SHAPE_TEXT[v] }))}
                 onChange={(shape) => ui({ shape })}
+              />
+            </div>
+            <div className="border-line flex flex-col gap-2 border-t pt-3">
+              <span className="text-text text-sm">Switch style</span>
+              <span className="text-muted text-xs">
+                Every on/off switch. On is always lime and off magenta.
+              </span>
+              <ChoiceCards
+                label="Switch style"
+                testId="appearance-switch"
+                disabled={busy}
+                value={u.switchStyle}
+                options={SWITCH_STYLES.map((v) => ({ value: v, ...SWITCH_TEXT[v] }))}
+                sketch={(v) => <SwitchSample look={v} />}
+                onChange={(switchStyle) => ui({ switchStyle })}
               />
             </div>
             <Row label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
@@ -514,7 +518,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
             <div className="flex flex-col gap-4" data-testid="appearance-look">
               <Row
                 label="Opens in"
-                hint="Simple: three switches and four tools. Advanced: the Site, Hide, Page and Security views."
+                hint="Simple: three switches and six tools. Advanced: the Site, Hide, Page and Security views."
               >
                 <Segmented
                   label="Popup opens in"
@@ -552,9 +556,8 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
                 The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. Keys in the
                 popup: S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z zapper, E picker,
-                R Reader, L Logger. The popup uses the Motion choices too (hover, numbers, switches, turning
-                on or off, view change, blocks, feed, theme change, loading), not the side-menu marker, the
-                background or charts.
+                R Reader, L Logger. The popup follows Motion too: hover glow and counting numbers with Full,
+                none with Reduced or Off.
               </p>
             </div>
           </Group>
@@ -586,10 +589,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
 
           <Group id="motion" title="Motion" summary={summary.motion} open={open} onToggle={toggle}>
             <div className="flex flex-col gap-3" data-testid="appearance-fx">
-              <Row
-                label="Motion"
-                hint="Reduced: no movement, short fades only. If your system asks for reduced motion, Full acts as Reduced."
-              >
+              <Row label="Motion" hint={MOTION_HINT[u.motion]}>
                 <Segmented
                   label="Motion"
                   testId="appearance-motion"
@@ -599,28 +599,6 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                   onChange={(motion) => ui({ motion })}
                 />
               </Row>
-              {FX_GROUPS.map((g) => (
-                <div key={g.title} className="border-line flex flex-col gap-3 border-t pt-3">
-                  <span className="text-muted text-[10px] tracking-[0.2em] uppercase">{g.title}</span>
-                  {u.motion !== 'full' && g.title === 'Page' && (
-                    <span className="text-muted text-xs">
-                      Motion is {MOTION_TEXT[u.motion]}: these choices wait until it is Full.
-                    </span>
-                  )}
-                  {g.keys.map((k) => (
-                    <Row key={k} label={FX_TEXT[k].label} hint={FX_TEXT[k].hint}>
-                      <Segmented
-                        label={FX_TEXT[k].label}
-                        testId={`fx-${k}`}
-                        disabled={busy}
-                        value={u.motionFx[k] as string}
-                        options={opts(MOTION_FX[k] as readonly string[], fxValue)}
-                        onChange={(v) => ui({ motionFx: { [k]: v } })}
-                      />
-                    </Row>
-                  ))}
-                </div>
-              ))}
             </div>
           </Group>
         </div>

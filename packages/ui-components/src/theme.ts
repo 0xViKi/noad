@@ -4,6 +4,7 @@ import {
   DISPLAY_FONTS,
   FONTS,
   PALETTES,
+  PAUSED_ACCENT,
   cssVar,
   type Accent,
   type DisplayFont,
@@ -47,6 +48,12 @@ export function applyTheme(
     const palette = paletteFor(resolved, accent);
     for (const key of Object.keys(palette) as Array<keyof Palette>)
       root.style.setProperty(cssVar(key), palette[key]);
+    // The paused colour (the accent's opposite): the Resume button and pause signs.
+    const paused = ACCENT_COLOURS[PAUSED_ACCENT[accent]];
+    root.style.setProperty(
+      '--noad-paused',
+      resolved === 'contrast' ? palette.volt : resolved === 'light' ? paused.ink.light : paused.fill,
+    );
     root.style.setProperty('--noad-font-display', DISPLAY_FONTS[font]);
     root.style.setProperty('--noad-font-body', FONTS.body);
     root.style.setProperty('--noad-font-mono', FONTS.mono);

@@ -11,23 +11,25 @@ export const ACCENT_COLOURS: Record<
   Accent,
   { fill: string; onFill: string; ink: { dark: string; light: string } }
 > = {
-  volt: { fill: '#f5e60a', onFill: '#07080d', ink: { dark: '#f5e60a', light: '#6b5f00' } },
+  lime: { fill: '#3dff9a', onFill: '#07080d', ink: { dark: '#3dff9a', light: '#0d6e3c' } },
   cyan: { fill: '#00e5ff', onFill: '#07080d', ink: { dark: '#00e5ff', light: '#006f7d' } },
   magenta: { fill: '#ff2a6d', onFill: '#07080d', ink: { dark: '#ff2a6d', light: '#b80f47' } },
-  lime: { fill: '#3dff9a', onFill: '#07080d', ink: { dark: '#3dff9a', light: '#0d6e3c' } },
-  amber: { fill: '#ffb020', onFill: '#07080d', ink: { dark: '#ffb020', light: '#8a5200' } },
   violet: { fill: '#b48cff', onFill: '#07080d', ink: { dark: '#b48cff', light: '#5b33b0' } },
+  solar: { fill: '#ffd60a', onFill: '#07080d', ink: { dark: '#ffd60a', light: '#7a6600' } },
+  plasma: { fill: '#ff4fd8', onFill: '#07080d', ink: { dark: '#ff4fd8', light: '#c20097' } },
+  ember: { fill: '#ff6b1a', onFill: '#07080d', ink: { dark: '#ff6b1a', light: '#b64000' } },
 };
 
 /**
- * The toolbar badge colour while NoAd is paused on a site: the accent's
- * opposite, so "paused" never looks like "protecting".
+ * The paused colour (toolbar pause dot, popup Resume) while NoAd is paused on
+ * a site: the accent's opposite on the colour wheel, so "paused" never looks like "protecting".
  */
 export const PAUSED_ACCENT: Record<Accent, Accent> = {
-  volt: 'violet',
-  violet: 'volt',
-  cyan: 'amber',
-  amber: 'cyan',
-  magenta: 'lime',
   lime: 'magenta',
+  magenta: 'lime',
+  cyan: 'ember',
+  ember: 'cyan',
+  violet: 'solar',
+  solar: 'violet',
+  plasma: 'lime',
 };

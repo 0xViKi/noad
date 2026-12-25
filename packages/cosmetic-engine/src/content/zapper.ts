@@ -21,6 +21,7 @@ import {
   DepthWalker,
   describeElement,
   el,
+  type ToolShape,
 } from './page-tool.ts';
 import { unlockScroll } from './unlock.ts';
 
@@ -32,7 +33,7 @@ export interface ZapperHooks {
 const CSS = `
 .box.zap { border: 2px solid #ff4d5e; background: rgba(255,77,94,.18); }
 .box.zap .box-label { background: #ff4d5e; color: #fff; }
-.bar { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 7px 9px;
+.bar { --tool: #ff4d5e; position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 7px 9px;
   font: 12.5px/1.3 system-ui, sans-serif; color: #e6e9ef; background: #12151c; border: 1px solid #3b4357;
   border-left: 3px solid #ff4d5e; box-shadow: 0 8px 28px rgba(0,0,0,.5); pointer-events: auto; max-width: calc(100vw - 24px);
   flex-wrap: wrap; }
@@ -112,7 +113,7 @@ class RemoveGuard {
 
 const guards = new WeakMap<Document, RemoveGuard>();
 
-export function startZapper(doc: Document, hooks: ZapperHooks): () => void {
+export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape = 'neon'): () => void {
   const win = doc.defaultView!;
   const guard = guards.get(doc) ?? new RemoveGuard(doc);
   guards.set(doc, guard);
@@ -141,7 +142,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks): () => void {
   const done = el(doc, 'button', { text: 'Done', title: 'Stop the zapper (Esc)' });
   const status = el(doc, 'span', { className: 'status', attrs: { role: 'status' } });
   bar.append(title, seg, unlockBtn, undoBtn, done, status);
-  const tool = createPageTool(doc, 'noad-zapper', CSS, [bar]);
+  const tool = createPageTool(doc, 'noad-zapper', CSS, [bar], shape);
 
   let mode: ZapMode = 'hide';
   const zapped: Zapped[] = [];
@@ -296,3 +297,4 @@ export function startZapper(doc: Document, hooks: ZapperHooks): () => void {
   }
   return stop;
 }
+export type { ToolShape } from './page-tool.ts';

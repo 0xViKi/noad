@@ -3,7 +3,7 @@
  * (isolated world) when the user starts the zapper, then calls the entry
  * point below with the session token.
  */
-import { startZapper } from '@noad/cosmetic-engine/zapper-page';
+import { startZapper, type ToolShape } from '@noad/cosmetic-engine/zapper-page';
 
 interface RuntimeLike {
   sendMessage(message: unknown): Promise<unknown>;
@@ -11,7 +11,7 @@ interface RuntimeLike {
 const g = globalThis as {
   browser?: { runtime?: RuntimeLike };
   chrome?: { runtime?: RuntimeLike };
-  __noadZapper?: (token: string) => void;
+  __noadZapper?: (token: string, shape?: string) => void;
   __noadZapperStop?: (() => void) | undefined;
 };
 const runtime = g.browser?.runtime ?? g.chrome?.runtime;
@@ -25,14 +25,19 @@ async function call(method: string, params: unknown): Promise<boolean> {
   }
 }
 
-g.__noadZapper = (token) => {
+g.__noadZapper = (token, shape) => {
   g.__noadZapperStop?.();
-  const stop = startZapper(document, {
-    zap: (selector) => call('zapper.zap', { token, selector }),
-    undo: async (selector) => {
-      await call('zapper.undo', { token, selector });
+  const stop = startZapper(
+    document,
+    {
+      zap: (selector) => call('zapper.zap', { token, selector }),
+      undo: async (selector) => {
+        await call('zapper.undo', { token, selector });
+      },
     },
-  });
+    // The page tool checks the value against the known shapes.
+    (shape ?? 'neon') as ToolShape,
+  );
   g.__noadZapperStop = () => {
     stop();
     g.__noadZapperStop = undefined;

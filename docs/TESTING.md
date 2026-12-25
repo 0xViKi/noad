@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-25, release 3.6.0)
+## Current results (2026-12-25, release 3.7.0)
+
+- Unit (Vitest): 942 tests, all pass. New: config v18→v19 migration (accents, fonts, shapes, mode pickers, `motionFx` removed, switch style), the paused colour table, the paused toolbar icon per tab with no badge text, and the paused icon files.
+- Chromium (Playwright): 100 tests. Full run: 96 passed, 4 failed. The 3 axe runs found low contrast in the popup: with no site on the tab, the popup faded its content to 45 % opacity (now grayscale, full contrast). The brand test failed once on Escape in the Site settings sheet and then passed. After the fix, the a11y, popup and brand files passed (7 of 7, and 6 of 6 with a11y). New checks: six Simple tools in two rows with the lit edge, Unlock page and Clean link notes, the Resume button in the paused colour, the Hex chain picker, Appearance (Frame, Rocker I/O, Rajdhani, one Motion choice, the paused toolbar sample), and Motion Full/Reduced/Off (sweep and grid layers, surge).
+- Firefox: 25 tests, all pass.
+- Checked by eye in Chromium screenshots: the popup (Simple, Advanced, Hide) and the dashboard in Neon, Notch, Frame and Rail; Glow pill and Rocker I/O; the light theme; the paused popup; the Zapper bar with Frame.
+- Not checked: the popup and the paused toolbar icon in Vivaldi and Firefox by eye; the sweep while it moves (headless Chromium).
+
+## Results (2026-12-25, release 3.6.0)
 
 - Unit (Vitest): 938 tests, all pass.
 - Chromium (Playwright): 100 tests. Full run: 98 passed, 2 failed. Neither came from this change: `lists.chromium.spec.ts` still expected "1 domain" after `filters/noad-ads.txt` grew to 3 domains (the test now counts the domains in the file), and `popups.chromium.spec.ts` hit the known cleanup race (`ENOTEMPTY` while it removed its temporary profile). Both files then passed, 7 of 7. New checks: popup 460 × 480 px (506 × 528 px at large text), the logo in the rail in the accent, the ON switch in lime with a violet accent, the Advanced header with the site switch, and Browser privacy Block | Allow (lime when private, magenta when not; Browser default).

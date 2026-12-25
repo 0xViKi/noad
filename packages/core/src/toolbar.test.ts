@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeApi } from '@noad/browser-adapters/testing';
 import { existsSync, readFileSync } from 'node:fs';
-import { ACCENT_COLOURS, defaultConfig } from '@noad/shared-types';
+import { ACCENT_COLOURS, PAUSED_ACCENT, defaultConfig } from '@noad/shared-types';
 import { offForText } from './background.ts';
-import { badgeCount, iconFor, PAUSED_BADGE, Toolbar } from './toolbar.ts';
+import { badgeCount, iconFor, pausedIconFor, Toolbar } from './toolbar.ts';
 
 function setup() {
   const calls: { fn: string; details: Record<string, unknown> }[] = [];
@@ -52,12 +52,30 @@ describe('Toolbar', () => {
     expect(toolbar.badgeFor(1)).toEqual({ text: '14', color: '#00e5ff', textColor: '#07080d' });
   });
 
-  it("shows a pause sign in the accent's opposite colour where NoAd is paused", () => {
-    const { toolbar } = setup();
+  it('shows the paused icon and no number where NoAd is paused, and the plain icon again after', () => {
+    const { toolbar, calls } = setup();
     toolbar.setConfig(config({ pausedSites: ['news.example'] }));
     toolbar.onCommitted(1, 'https://www.news.example/a');
     toolbar.setCount(1, 3);
-    expect(toolbar.badgeFor(1)).toMatchObject({ text: PAUSED_BADGE, color: '#3dff9a' });
+    expect(toolbar.badgeFor(1)).toMatchObject({ text: '', color: '#3dff9a' });
+    const tabIcons = () =>
+      calls
+        .filter((c) => c.fn === 'icon' && c.details['tabId'] === 1)
+        .map((c) => (c.details['path'] as Record<string, string>)['16']);
+    // One call, not one per count change.
+    expect(tabIcons()).toEqual([pausedIconFor('magenta')['16']]);
+    expect(pausedIconFor('magenta')['16']).toBe('icons/magenta/paused-16.png');
+    toolbar.onCommitted(1, 'https://other.example/');
+    expect(tabIcons()).toEqual(['icons/magenta/paused-16.png', 'icons/magenta/16.png']);
+    // A new page on a paused site sets the paused icon again (Firefox clears it).
+    toolbar.onCommitted(1, 'https://news.example/b');
+    toolbar.onCommitted(1, 'https://news.example/c');
+    expect(tabIcons()).toEqual([
+      'icons/magenta/paused-16.png',
+      'icons/magenta/16.png',
+      'icons/magenta/paused-16.png',
+      'icons/magenta/paused-16.png',
+    ]);
   });
 
   it('shows no number and a grey icon while NoAd is off on all sites', () => {
@@ -87,12 +105,14 @@ describe('Toolbar', () => {
     const script = readFileSync(new URL('../../../scripts/render-icons.mjs', import.meta.url), 'utf8');
     for (const [name, c] of Object.entries(ACCENT_COLOURS)) {
       expect(script).toContain(`${name}: '${c.fill}'`);
+      expect(script).toContain(`${name}: '${PAUSED_ACCENT[name as 'lime']}'`);
       for (const size of ['16', '32', '48', '128'])
-        expect(
-          existsSync(
-            new URL(`../../../apps/extension/public/${iconFor(name as 'lime')[size]}`, import.meta.url),
-          ),
-        ).toBe(true);
+        for (const set of [iconFor, pausedIconFor])
+          expect(
+            existsSync(
+              new URL(`../../../apps/extension/public/${set(name as 'lime')[size]}`, import.meta.url),
+            ),
+          ).toBe(true);
     }
   });
 
@@ -102,7 +122,7 @@ describe('Toolbar', () => {
     toolbar.onCommitted(5, 'https://a.example/');
     calls.length = 0;
     toolbar.setConfig(config({ pausedSites: ['a.example'] }));
-    expect(calls).toContainEqual({ fn: 'text', details: { tabId: 5, text: PAUSED_BADGE } });
+    expect(calls).toContainEqual({ fn: 'text', details: { tabId: 5, text: '' } });
   });
 });
 

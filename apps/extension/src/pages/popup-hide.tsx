@@ -20,9 +20,9 @@ import { effectivePolicy } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
 
 const actionClass =
-  'lift chamfer-sm bg-surface2 noad-raised border-line hover:border-accent text-text flex flex-col items-center gap-0.5 border py-1.5 text-[11px] font-semibold tracking-[0.1em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
+  'noad-tool text-text flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] uppercase';
 const ACTION_SUB = 'text-muted text-[10px] font-normal tracking-normal normal-case';
-const BOX = 'bg-surface border-line border p-2.5';
+const BOX = 'noad-box p-2.5';
 const small =
   'neon border-line hover:border-accent hover:text-accent text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -183,7 +183,10 @@ export function HideTab({
           data-testid="hide-temp"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 id="hide-temp" className="text-muted text-[11px] tracking-wider uppercase">
+            <h3
+              id="hide-temp"
+              className="font-display text-muted text-[10px] font-semibold tracking-[0.18em] uppercase"
+            >
               Zapped in tab{temp && temp.selectors.length > 0 ? ` (${temp.selectors.length})` : ''}
             </h3>
             {temp && temp.selectors.length > 0 && (
@@ -278,7 +281,10 @@ export function HideTab({
           aria-labelledby="hide-saved"
           data-testid="hide-saved"
         >
-          <h3 id="hide-saved" className="text-muted text-[11px] tracking-wider uppercase">
+          <h3
+            id="hide-saved"
+            className="font-display text-muted text-[10px] font-semibold tracking-[0.18em] uppercase"
+          >
             Saved for site{saved && saved.length > 0 ? ` (${saved.length})` : ''}
           </h3>
           {saved === null ? null : saved.length === 0 ? (
@@ -312,7 +318,10 @@ export function HideTab({
         aria-labelledby="hide-kinds"
         data-testid="hide-annoyances"
       >
-        <h3 id="hide-kinds" className="text-muted flex justify-between text-[11px] tracking-wider uppercase">
+        <h3
+          id="hide-kinds"
+          className="font-display text-muted flex justify-between text-[10px] font-semibold tracking-[0.18em] uppercase"
+        >
           <span>Annoyances on this site</span>
           {kinds && (
             <span className="text-accent font-mono">

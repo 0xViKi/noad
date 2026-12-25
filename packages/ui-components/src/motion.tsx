@@ -23,34 +23,6 @@ export function reducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
-/** A motion choice (`data-fx-<key>` on the root); undefined where the page does not use it. */
-export function motionChoice(key: string): string | undefined {
-  return globalThis.document?.documentElement.dataset[`fx${key[0]!.toUpperCase()}${key.slice(1)}`];
-}
-
-const DIGITS = '0123456789';
-
-/** Roll effect: each digit is a column of 0–9 that turns to its new value. */
-function Roll({ text }: { text: string }) {
-  return (
-    <>
-      {[...text].map((ch, i) =>
-        DIGITS.includes(ch) ? (
-          <span key={`${text.length}-${i}`} className="noad-roll">
-            <span className="noad-roll-col" style={{ transform: `translateY(-${Number(ch) * 10}%)` }}>
-              {DIGITS.split('').map((d) => (
-                <span key={d}>{d}</span>
-              ))}
-            </span>
-          </span>
-        ) : (
-          <span key={`${text.length}-${i}`}>{ch}</span>
-        ),
-      )}
-    </>
-  );
-}
-
 /**
  * A count that animates to new values. Assistive technology and tests read
  * the final value: the animated digits are hidden from them.
@@ -66,28 +38,19 @@ export function CountUp({
   testId?: string;
   title?: string;
 }) {
-  // Dashboard: Appearance → Motion → Numbers (count, roll, decode, static). Elsewhere: count.
-  const effect = motionChoice('numbers') ?? 'count';
   const text = formatCount(value);
   const shown = useRef<HTMLSpanElement>(null);
   const from = useRef(value);
-  // Count and Decode change the text node directly on each frame: React draws the number once.
+  // The count changes the text node directly on each frame: React draws the number once.
   useLayoutEffect(() => {
     const start = from.current;
     from.current = value;
     const node = shown.current?.firstChild;
-    if (!(node instanceof Text) || (effect !== 'count' && effect !== 'decode')) return;
+    if (!(node instanceof Text)) return;
     if (start === value || reducedMotion() || typeof requestAnimationFrame !== 'function') return;
-    const duration = effect === 'decode' ? 520 : 600;
-    const frameText = (k: number): string => {
-      if (effect === 'decode') {
-        const fixed = Math.floor(k * text.length);
-        return [...text]
-          .map((ch, i) => (i < fixed || !DIGITS.includes(ch) ? ch : DIGITS[Math.floor(Math.random() * 10)]))
-          .join('');
-      }
-      return formatCount(Math.round(start + (value - start) * (1 - (1 - k) ** 3)));
-    };
+    const duration = 600;
+    const frameText = (k: number): string =>
+      formatCount(Math.round(start + (value - start) * (1 - (1 - k) ** 3)));
     node.nodeValue = frameText(0);
     let frame = 0;
     const t0 = performance.now();
@@ -101,11 +64,11 @@ export function CountUp({
       cancelAnimationFrame(frame);
       node.nodeValue = text;
     };
-  }, [value, effect, text]);
+  }, [value, text]);
   return (
     <span className={cx('relative inline-block tabular-nums', className)} title={title}>
       <span aria-hidden="true" ref={shown}>
-        {effect === 'roll' ? <Roll text={text} /> : text}
+        {text}
       </span>
       <span className="sr-only" data-testid={testId}>
         {text}

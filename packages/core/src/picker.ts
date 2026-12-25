@@ -38,6 +38,8 @@ export interface PickerServiceDeps {
     addMyFilter(filter: string): Promise<string[]>;
     removeMyFilter(filter: string): Promise<string[]>;
   };
+  /** The panel shape for the picker panel (Appearance → Shape). */
+  shape?: () => Promise<string>;
   now?: () => number;
 }
 
@@ -66,10 +68,11 @@ export function newToken(): string {
 }
 
 /** Runs in the page's isolated world, after picker.js defined its entry point. */
-function startInPage(token: string, host: string, domain: string): void {
-  const start = (globalThis as { __noadPicker?: (token: string, host: string, domain: string) => void })
-    .__noadPicker;
-  start?.(token, host, domain);
+function startInPage(token: string, host: string, domain: string, shape: string): void {
+  const start = (
+    globalThis as { __noadPicker?: (token: string, host: string, domain: string, shape: string) => void }
+  ).__noadPicker;
+  start?.(token, host, domain, shape);
 }
 
 const hideCss = (selector: string) => `${selector}{display:none!important}\n`;
@@ -105,10 +108,11 @@ export class PickerService {
     const target = { tabId, frameIds: [0] };
     const scripting = this.#scripting();
     await scripting.executeScript({ target, files: ['picker.js'] });
+    const shape = (await this.#d.shape?.().catch(() => undefined)) ?? 'neon';
     await scripting.executeScript({
       target,
       func: startInPage,
-      args: [token, host, analyzeHostname(host).registrable || host],
+      args: [token, host, analyzeHostname(host).registrable || host, shape],
     });
     return { started: true };
   }

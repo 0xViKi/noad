@@ -776,7 +776,7 @@ function Dashboard() {
             {box && (
               <li
                 aria-hidden="true"
-                key={ui.motionFx.nav === 'jump' ? current : 'mark'}
+                key="mark"
                 className="noad-nav-mark"
                 style={{ transform: `translateY(${box.top}px)`, height: box.height }}
               />

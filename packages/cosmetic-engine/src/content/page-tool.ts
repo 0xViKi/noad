@@ -75,6 +75,35 @@ const BASE_CSS = `
 .box-label.in { bottom: auto; top: 0; }
 `;
 
+/**
+ * The panel shape (Appearance → Shape) for the tool's bar and buttons. Each
+ * tool sets its colour in `--tool` on its bar.
+ */
+export const TOOL_SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
+export type ToolShape = (typeof TOOL_SHAPES)[number];
+const SHAPE_CSS = `
+[data-shape='neon'] { border: 1px solid var(--tool);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tool) 35%, transparent), 0 8px 28px rgba(0,0,0,.5); }
+[data-shape='notch'] { border: 1px solid transparent;
+  background: linear-gradient(#12151c, #12151c) padding-box, linear-gradient(135deg, var(--tool), #3b4357 55%) border-box;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+[data-shape='notch'] button:not(.x) { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+[data-shape='frame'] { border: 1px solid #2a3142; }
+[data-shape='frame']::after { content: ''; position: absolute; inset: -1px; pointer-events: none; --l: 12px;
+  background:
+    linear-gradient(var(--tool), var(--tool)) top left / var(--l) 2px no-repeat,
+    linear-gradient(var(--tool), var(--tool)) top left / 2px var(--l) no-repeat,
+    linear-gradient(var(--tool), var(--tool)) top right / var(--l) 2px no-repeat,
+    linear-gradient(var(--tool), var(--tool)) top right / 2px var(--l) no-repeat,
+    linear-gradient(var(--tool), var(--tool)) bottom left / var(--l) 2px no-repeat,
+    linear-gradient(var(--tool), var(--tool)) bottom left / 2px var(--l) no-repeat,
+    linear-gradient(var(--tool), var(--tool)) bottom right / var(--l) 2px no-repeat,
+    linear-gradient(var(--tool), var(--tool)) bottom right / 2px var(--l) no-repeat;
+  filter: drop-shadow(0 0 3px var(--tool)); }
+[data-shape='rail'] { border: 1px solid #3b4357; border-left: 3px solid var(--tool);
+  box-shadow: inset 12px 0 14px -12px var(--tool), 0 8px 28px rgba(0,0,0,.5); }
+`;
+
 export interface PageTool {
   host: HTMLElement;
   shadow: ShadowRoot;
@@ -106,11 +135,20 @@ export interface PageTool {
  * Creates the tool's host. `ui` are the tool's controls (bar, sheet): clicks
  * on them go to them; everywhere else the glass takes the pointer.
  */
-export function createPageTool(doc: Document, tag: string, css: string, ui: HTMLElement[]): PageTool {
+export function createPageTool(
+  doc: Document,
+  tag: string,
+  css: string,
+  ui: HTMLElement[],
+  shape: ToolShape = 'neon',
+): PageTool {
   const host = doc.createElement(tag);
   host.setAttribute('style', HOST_STYLE);
   const shadow = host.attachShadow({ mode: 'closed' });
-  const style = el(doc, 'style', { text: BASE_CSS + css });
+  const style = el(doc, 'style', { text: BASE_CSS + css + SHAPE_CSS });
+  // Only a known shape: the value comes from the background, but check it all the same.
+  const safe: ToolShape = (TOOL_SHAPES as readonly string[]).includes(shape) ? shape : 'neon';
+  for (const u of ui) u.dataset['shape'] = safe;
   const glass = el(doc, 'div', { className: 'glass', attrs: { 'aria-hidden': 'true' } });
   const boxes = el(doc, 'div', { attrs: { 'aria-hidden': 'true' } });
   shadow.append(style, glass, boxes, ...ui);
