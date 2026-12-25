@@ -34,10 +34,12 @@ const TAB_NAME: Record<PopupTab, string> = {
 };
 
 const ICON = {
-  site: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 8v8M8.5 10l3.5 2 3.5-2',
-  hide: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 1 0 0 5M4 4l16 16',
-  stats: 'M4 5h16M4 10h16M4 15h10M4 20h7',
-  security: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+  // The four views: a globe, a page element with an X, bars, a shield with a keyhole.
+  site: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
+  hide: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9l6 6M15 9l-6 6',
+  stats: 'M5 20v-7M12 20V4M19 20v-11M3 20h18',
+  security:
+    'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 9a1.7 1.7 0 1 0 0 3.4A1.7 1.7 0 0 0 12 9zM12 12.4V16',
   logger: 'M5 6h14M5 12h14M5 18h9',
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
@@ -65,7 +67,7 @@ export function siteState(state: ProtectionState, hostname: string | null): Site
   return entry !== undefined && state.settings.pauseUntil?.[entry] !== undefined ? 'paused' : 'off-here';
 }
 
-/** The vertical slider: knob up = Simple, knob down = Advanced (T1). */
+/** The vertical slider: S (Simple) on top, A (Advanced) below; the button carries the open one's letter. */
 function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupView) => void }) {
   const advanced = view === 'advanced';
   return (
@@ -78,18 +80,16 @@ function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupVi
         title={`${advanced ? 'Simple' : 'Advanced'} view (S)`}
         data-testid="view-toggle"
         onClick={() => onChange(advanced ? 'simple' : 'advanced')}
-        className="noad-view-toggle bg-surface2 border-line relative h-[42px] w-6 shrink-0 rounded-full border"
+        className="bg-surface2 border-line text-muted hover:border-accent font-display relative grid h-[46px] w-7 shrink-0 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold"
       >
+        <span aria-hidden="true">S</span>
+        <span aria-hidden="true">A</span>
         <span
           aria-hidden="true"
-          className={`bg-volt text-on-volt absolute left-[2px] grid size-[18px] place-items-center rounded-full transition-[top] duration-150 ease-out motion-reduce:transition-none ${advanced ? 'top-[20px]' : 'top-[2px]'}`}
+          data-testid="view-knob"
+          className={`noad-view-knob bg-volt text-on-volt absolute inset-x-[2px] top-[2px] grid h-5 place-items-center transition-transform duration-150 ease-out motion-reduce:transition-none ${advanced ? 'translate-y-5' : ''}`}
         >
-          <svg viewBox="0 0 24 24" className="size-2.5 fill-none stroke-current stroke-[3]">
-            <path
-              d={advanced ? 'M5 7h14M5 12h14M5 17h14' : 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z'}
-              strokeLinecap="round"
-            />
-          </svg>
+          {advanced ? 'A' : 'S'}
         </span>
       </button>
       <span

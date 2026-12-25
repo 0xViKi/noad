@@ -184,7 +184,7 @@ function BadgeSample({
   src?: string;
 }) {
   return (
-    <span aria-hidden="true" className="relative inline-block size-8">
+    <span aria-hidden="true" className="relative inline-block size-8 shrink-0">
       <img src={src} alt="" className={cx('size-8', grey && 'grayscale')} />
       {text && (
         <span
@@ -219,10 +219,14 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
       >
         <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
           <img src={`/icons/${ui.accent}/48.png`} alt="" className="size-7" />
-          <span className="bg-surface2 border-line relative h-[42px] w-6 rounded-full border">
+          <span className="bg-surface2 border-line text-muted font-display relative grid h-[46px] w-7 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold">
+            <span>S</span>
+            <span>A</span>
             <span
-              className={`bg-volt absolute left-[2px] size-[18px] rounded-full ${advanced ? 'top-[20px]' : 'top-[2px]'}`}
-            />
+              className={`noad-view-knob bg-volt text-on-volt absolute inset-x-[2px] top-[2px] grid h-5 place-items-center ${advanced ? 'translate-y-5' : ''}`}
+            >
+              {advanced ? 'A' : 'S'}
+            </span>
           </span>
           <span className="text-accent text-[8px] font-bold uppercase">{advanced ? 'Adv.' : 'Simple'}</span>
           {advanced &&
@@ -231,9 +235,7 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
                 key={t}
                 className={cx(
                   'grid h-9 w-11 place-items-center text-[8px] font-semibold uppercase',
-                  t === start
-                    ? 'text-accent bg-volt/12 shadow-[inset_2px_0_0_var(--color-volt)]'
-                    : 'text-muted',
+                  t === start ? 'noad-rail-on text-accent' : 'text-muted',
                 )}
               >
                 {tabName(t).slice(0, 4)}
@@ -425,6 +427,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                     fill={ACCENT_COLOURS[u.accent].fill}
                     ink={ACCENT_COLOURS[u.accent].onFill}
                     text="14"
+                    src={`/icons/${u.accent}/32.png`}
                   />
                   <span className="text-muted">
                     <span className="text-text">Protecting:</span> the number blocked on the page, in the

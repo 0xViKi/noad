@@ -130,6 +130,14 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
   expect(await uiOf(ui)).not.toHaveProperty('motionFx');
 
   // The toolbar group shows the paused icon: the opposite of violet is solar.
+  // The samples use the accent's icon and are not squeezed.
+  for (const name of ['32', 'paused-32']) {
+    const box = await ui
+      .getByTestId('appearance-toolbar')
+      .locator(`img[src="/icons/violet/${name}.png"]`)
+      .boundingBox();
+    expect([box?.width, box?.height]).toEqual([32, 32]);
+  }
   await expect(ui.getByTestId('appearance-toolbar')).toContainText(
     'a pause dot in solar, the opposite of violet',
   );
