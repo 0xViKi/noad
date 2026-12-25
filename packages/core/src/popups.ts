@@ -17,10 +17,16 @@
  *    through.
  *
  * Pop-ups often open blank and then navigate, or hop through redirects: the
- * tab's next navigations are checked against the filters too, for a few
- * seconds after it opened. The guard checks only the first web address.
+ * tab's next navigations are checked too, for a few seconds after it opened.
+ * A tab that starts on the opener's own site and then goes to another one is
+ * closed by the guard, unless the user clicked the link that opened it (sites
+ * use their own redirect links) or clicked in the new tab.
+ *
+ * Tab-under: a page opens a new tab and sends its own tab to an ad. For a few
+ * seconds after a pop-up the guard watches the opener too: it stops such a
+ * navigation, or loads the page again when the ad already replaced it.
  */
-import type { ExtensionApi } from '@noad/browser-adapters';
+import type { ExtensionApi, NavigationCommit } from '@noad/browser-adapters';
 import { registrableDomain } from '@noad/filter-engine';
 import type { NetworkRule, PopupPolicy } from '@noad/shared-types';
 
@@ -28,6 +34,8 @@ import type { NetworkRule, PopupPolicy } from '@noad/shared-types';
 export const POPUP_WATCH_MS = 5000;
 /** A click older than this does not explain a pop-up (the guard then does nothing). */
 export const POPUP_CLICK_MS = 5000;
+/** How long after a pop-up its opener's own navigations are checked (tab-under). */
+export const POPUP_UNDER_MS = 3000;
 /** Blocked pop-ups kept per tab (popup Site tab, notice). */
 export const POPUP_RECENT_MAX = 20;
 
@@ -69,7 +77,10 @@ export const POPUP_GUARD_SAFE_SITES: readonly string[] = [
 
 /** Why a pop-up was closed. */
 export type PopupReason =
-  { kind: 'filter'; rule: NetworkRule } | { kind: 'site' } | { kind: 'guard'; link: string | null };
+  | { kind: 'filter'; rule: NetworkRule }
+  | { kind: 'site' }
+  /** `under`: the page sent its own tab there after it opened a pop-up. */
+  | { kind: 'guard'; link: string | null; under?: true };
 
 export interface PopupBlock {
   /** The tab of the page that opened the pop-up. */
@@ -109,8 +120,10 @@ export interface PopupGuardDeps {
   tabUrl(tabId: number): Promise<string | null>;
   /** The opener site's policy and whether the guard is on there. */
   settings?(opener: string): Promise<PopupSettings>;
-  /** The last trusted click in a frame (from its content script), or null. */
+  /** The last trusted click in a tab, the frame that opened the pop-up first, or null. */
   lastClick?(tabId: number, frameId: number): Promise<ClickInfo | null>;
+  /** Asks the page in a tab to stop a navigation that has not replaced it yet. */
+  stopNavigation?(tabId: number): Promise<unknown>;
   onBlocked?(block: RecentPopup): void;
   now?: () => number;
 }
@@ -142,22 +155,59 @@ export function guardVerdict(url: string, opener: string, click: ClickInfo | nul
   return { kind: 'guard', link: click.href !== null && isWeb(click.href) ? click.href : null };
 }
 
+/** The click was on a link (or form) to this address; the query and hash may differ. */
+function clickedLinkTo(click: ClickInfo | null, url: string): boolean {
+  if (click === null || click.href === null) return false;
+  try {
+    const a = new URL(click.href);
+    const b = new URL(url);
+    return a.origin === b.origin && a.pathname === b.pathname;
+  } catch {
+    return false;
+  }
+}
+
+/** The user made this navigation in the browser's own controls (address bar, bookmark, back). */
+export function byBrowserControls(d: NavigationCommit): boolean {
+  const q = d.transitionQualifiers ?? [];
+  return (
+    q.includes('from_address_bar') ||
+    q.includes('forward_back') ||
+    ['typed', 'auto_bookmark', 'generated', 'keyword', 'reload'].includes(d.transitionType ?? '')
+  );
+}
+
 interface Watch {
   openerTabId: number;
   opener: string;
+  since: number;
   until: number;
-  /** The frame that opened the tab (its last click). */
-  frameId: number;
-  /** The guard still has to check the first web address. */
+  /** The guard still checks the tab's addresses. */
   guard: boolean;
+  /** The click that opened the tab. */
+  click: Promise<ClickInfo | null>;
+  /** The first web address, or null while the tab is blank. */
+  first: string | null;
   /** `allow` policy: nothing is checked. */
   allowed: boolean;
+}
+
+/** The tab of a page that opened a pop-up (tab-under check). */
+interface Under {
+  until: number;
+  frameId: number;
+  /** The page and the click that opened the pop-up; null: the guard is off there. */
+  page: Promise<{ opener: string; click: ClickInfo | null } | null>;
+  /** The ad address the page is on its way to, once the guard decided. */
+  ad: string | null;
 }
 
 export class PopupGuard {
   readonly #deps: PopupGuardDeps;
   /** New tabs still watched. */
   readonly #watched = new Map<number, Watch>();
+  /** Tabs whose page just opened a pop-up. */
+  readonly #under = new Map<number, Under>();
   /** Blocked pop-ups per opener tab, newest last. */
   readonly #recent = new Map<number, RecentPopup[]>();
   #blocked = 0;
@@ -173,10 +223,19 @@ export class PopupGuard {
     if (!nav?.onCreatedNavigationTarget || !this.#deps.api.tabs.remove) return false;
     nav.onCreatedNavigationTarget.addListener((d) => void this.opened(d).catch(() => undefined));
     nav.onBeforeNavigate?.addListener((d) => {
-      if (d.frameId === 0) void this.navigated(d.tabId, d.url).catch(() => undefined);
+      if (d.frameId !== 0) return;
+      void this.navigated(d.tabId, d.url).catch(() => undefined);
+      void this.openerLeaving(d.tabId, d.url).catch(() => undefined);
     });
     nav.onCommitted.addListener((d) => {
-      if (d.frameId === 0) void this.navigated(d.tabId, d.url).catch(() => undefined);
+      if (d.frameId !== 0) return;
+      if (byBrowserControls(d)) {
+        this.#watched.delete(d.tabId);
+        this.#under.delete(d.tabId);
+        return;
+      }
+      void this.navigated(d.tabId, d.url, true).catch(() => undefined);
+      void this.openerLeft(d.tabId, d.url).catch(() => undefined);
     });
     this.#deps.api.tabs.onRemoved?.addListener((tabId) => this.forgetTab(tabId));
     return true;
@@ -184,6 +243,7 @@ export class PopupGuard {
 
   forgetTab(tabId: number): void {
     this.#watched.delete(tabId);
+    this.#under.delete(tabId);
     this.#recent.delete(tabId);
   }
 
@@ -213,15 +273,40 @@ export class PopupGuard {
     tabId: number;
     url: string;
   }): Promise<boolean> {
+    const since = this.#now();
+    const frameId = d.sourceFrameId ?? 0;
+    // The opener can leave at once: watch it before anything is awaited.
+    let settle: (page: Awaited<Under['page']>) => void = () => undefined;
+    const under: Under = {
+      until: since + POPUP_UNDER_MS,
+      frameId,
+      page: new Promise((resolve) => (settle = resolve)),
+      ad: null,
+    };
+    this.#under.set(d.sourceTabId, under);
+    const off = () => {
+      settle(null);
+      if (this.#under.get(d.sourceTabId) === under) this.#under.delete(d.sourceTabId);
+    };
     const opener = await this.#deps.tabUrl(d.sourceTabId);
-    if (opener === null || !isWeb(opener)) return false;
+    if (opener === null || !isWeb(opener)) {
+      off();
+      return false;
+    }
     const s = (await this.#deps.settings?.(opener).catch(() => null)) ?? { site: null, guard: false };
+    // Ask now: the opener's page may be gone a moment later.
+    const watchOpener = s.guard && s.site !== 'allow';
+    const click = watchOpener ? this.#click(d.sourceTabId, frameId) : Promise.resolve(null);
+    if (watchOpener) void click.then((c) => settle({ opener, click: c }));
+    else off();
     const w: Watch = {
       openerTabId: d.sourceTabId,
       opener,
-      until: this.#now() + POPUP_WATCH_MS,
-      frameId: d.sourceFrameId ?? 0,
+      since,
+      until: since + POPUP_WATCH_MS,
       guard: s.guard && s.site === null,
+      click,
+      first: null,
       allowed: s.site === 'allow',
     };
     if (w.allowed) return false;
@@ -230,8 +315,15 @@ export class PopupGuard {
     return this.navigated(d.tabId, d.url);
   }
 
-  /** A watched tab navigates (or commits). Returns true when it was closed. */
-  async navigated(tabId: number, url: string): Promise<boolean> {
+  async #click(tabId: number, frameId: number): Promise<ClickInfo | null> {
+    return (await this.#deps.lastClick?.(tabId, frameId).catch(() => null)) ?? null;
+  }
+
+  /**
+   * A watched tab navigates (`committed`: the new page is there, after any
+   * redirects). Returns true when it was closed.
+   */
+  async navigated(tabId: number, url: string, committed = false): Promise<boolean> {
     const w = this.#watched.get(tabId);
     if (w === undefined) return false;
     if (this.#now() > w.until) {
@@ -239,34 +331,103 @@ export class PopupGuard {
       return false;
     }
     if (!isWeb(url)) return false; // about:blank first, then the real address
+    const isFirst = w.first === null;
+    w.first ??= url;
+    const first = w.first;
+    // The user clicked in the new tab: what it opens next is their choice.
+    if (!isFirst && !committed && w.guard) {
+      const own = await this.#click(tabId, 0);
+      if (own !== null && own.age < this.#now() - w.since) w.guard = false;
+    }
     const rule = await this.#deps.popupRule(url, w.opener);
     if (!this.#watched.has(tabId)) return false; // closed or decided meanwhile
     if (rule !== null) return this.#close(tabId, w, url, { kind: 'filter', rule });
-    if (!w.guard) return false;
-    w.guard = false; // the first web address only
-    const click = (await this.#deps.lastClick?.(w.openerTabId, w.frameId).catch(() => null)) ?? null;
+    // Later addresses are judged once they commit: a redirect hop is not the end.
+    if (!w.guard || (!isFirst && (!committed || url === first))) return false;
+    const click = await w.click;
     const verdict = guardVerdict(url, w.opener, click);
-    if (verdict === null || !this.#watched.has(tabId)) return false;
-    return this.#close(tabId, w, url, verdict);
+    if (!this.#watched.has(tabId)) return false;
+    if (verdict !== null && w.guard) return this.#close(tabId, w, url, verdict);
+    // Done when the tab went somewhere the user chose; a tab that starts on the
+    // opener's own site is watched on, unless the user clicked its link.
+    if (siteOf(url) !== siteOf(w.opener) || clickedLinkTo(click, first)) w.guard = false;
+    return false;
+  }
+
+  #underOf(tabId: number): Under | undefined {
+    const u = this.#under.get(tabId);
+    if (u !== undefined && this.#now() > u.until) {
+      this.#under.delete(tabId);
+      return undefined;
+    }
+    return u;
+  }
+
+  /**
+   * The page that opened a pop-up starts to leave for `url`. Returns true when
+   * the guard asked it to stay (tab-under).
+   */
+  async openerLeaving(tabId: number, url: string): Promise<boolean> {
+    const u = this.#underOf(tabId);
+    if (u === undefined || !isWeb(url)) return false;
+    const page = await u.page;
+    if (page === null || this.#under.get(tabId) !== u) return false;
+    // A newer click (the user went on in the old tab) counts before the first one.
+    const click = (await this.#click(tabId, u.frameId)) ?? page.click;
+    if (this.#under.get(tabId) !== u) return false;
+    const verdict = guardVerdict(url, page.opener, click);
+    if (verdict === null) {
+      if (siteOf(url) !== siteOf(page.opener) || clickedLinkTo(click, url)) this.#under.delete(tabId);
+      return false;
+    }
+    const again = u.ad !== null;
+    u.ad = url;
+    u.until = this.#now() + POPUP_WATCH_MS; // a slow ad server
+    await this.#deps.stopNavigation?.(tabId).catch(() => undefined);
+    if (!again) this.#underBlocked(tabId, page.opener, url, verdict);
+    return true;
+  }
+
+  /** The page that opened a pop-up is gone; `url` took its place. True when it was sent back. */
+  async openerLeft(tabId: number, url: string): Promise<boolean> {
+    const u = this.#underOf(tabId);
+    if (u === undefined || !isWeb(url)) return false;
+    const page = await u.page;
+    if (page === null || this.#under.get(tabId) !== u) return false;
+    const verdict = guardVerdict(url, page.opener, page.click);
+    if (verdict === null) return false;
+    this.#under.delete(tabId);
+    await this.#deps.api.tabs.update?.(tabId, { url: page.opener });
+    if (u.ad === null) this.#underBlocked(tabId, page.opener, url, verdict);
+    return true;
+  }
+
+  #underBlocked(tabId: number, opener: string, url: string, reason: PopupReason): void {
+    if (reason.kind !== 'guard') return;
+    this.#record(tabId, opener, url, { ...reason, under: true });
   }
 
   async #close(tabId: number, w: Watch, url: string, reason: PopupReason): Promise<boolean> {
     this.#watched.delete(tabId);
     await this.#deps.api.tabs.remove?.(tabId).catch(() => undefined); // already closed
+    this.#record(w.openerTabId, w.opener, url, reason);
+    return true;
+  }
+
+  #record(openerTabId: number, openerUrl: string, url: string, reason: PopupReason): void {
     this.#blocked++;
     const block: RecentPopup = {
       id: ++this.#ids,
       at: this.#now(),
-      openerTabId: w.openerTabId,
-      openerUrl: w.opener,
+      openerTabId,
+      openerUrl,
       url: isWeb(url) ? url : '',
       reason,
     };
-    const list = this.#recent.get(w.openerTabId) ?? [];
+    const list = this.#recent.get(openerTabId) ?? [];
     list.push(block);
     if (list.length > POPUP_RECENT_MAX) list.shift();
-    this.#recent.set(w.openerTabId, list);
+    this.#recent.set(openerTabId, list);
     this.#deps.onBlocked?.(block);
-    return true;
   }
 }

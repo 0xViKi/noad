@@ -84,6 +84,22 @@ const server = createServer((req, res) => {
       .end(req.url.startsWith('/wall') ? WALL_PAGE : BROKEN_PAGE);
     return;
   }
+  if (req.url?.startsWith('/under')) {
+    // Tab-under: a click opens a copy and sends this tab to a (slow) ad.
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>under</title>
+<div id="p" style="height:300px"></div><script>document.getElementById('p').addEventListener('click', () => {
+  window.open('/under?copy'); location.href = 'http://cdn.thirdparty.test:${port}/slow-ad'; });</script>`);
+    return;
+  }
+  if (req.url === '/srcdoc') {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>srcdoc</title>
+<iframe width="400" height="300" srcdoc="<body style='margin:0;height:300px'><script>addEventListener('click', () => window.open('http://cdn.thirdparty.test:${port}/landing'))</script>"></iframe>`);
+    return;
+  }
+  if (req.url === '/slow-ad') {
+    setTimeout(() => res.writeHead(200, { 'content-type': 'text/html' }).end('<title>ad</title>ad'), 1000);
+    return;
+  }
   if (req.url === '/scriptlet') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(SCRIPTLET_PAGE);
     return;
@@ -1275,4 +1291,42 @@ void test('Pop-ups: $popup filters close the new tab; other pop-ups stay open', 
   await ff.switchTo(webTab);
   assert.equal(await opened(`http://friends.test:${port}/article`, false), false);
   await ff.switchTo(webTab);
+});
+
+void test('Pop-up guard: a player in a srcdoc frame, and a tab-under', async () => {
+  const until = async <T>(get: () => Promise<T>, want: T, what: string) => {
+    let got = await get();
+    for (let n = 0; got !== want && n < 50; n++) {
+      await new Promise((r) => setTimeout(r, 100));
+      got = await get();
+    }
+    assert.equal(got, want, what);
+  };
+  const recent = async (path: string) => {
+    await ff.switchTo(extTab);
+    return ff.run<{ kind: string; why: string }[]>(
+      `const t = (await browser.tabs.query({})).find((x) => x.url === args[0]);
+       const r = await browser.runtime.sendMessage({ noad: 1, method: 'popups.recent', params: { tabId: t.id } });
+       return r.result.items;`,
+      `http://news.test:${port}${path}`,
+    );
+  };
+  await site('/srcdoc');
+  await new Promise((r) => setTimeout(r, 300));
+  await ff.mouse(100, 100, true);
+  await until(async () => (await recent('/srcdoc'))[0]?.kind, 'guard', 'srcdoc pop-up');
+
+  await ff.switchTo(webTab);
+  await site('/under');
+  await ff.run('window.kept = true;');
+  await ff.mouse(100, 100, true);
+  await until(
+    async () => (await recent('/under'))[0]?.why.includes('NoAd kept this page'),
+    true,
+    'tab-under',
+  );
+  await new Promise((r) => setTimeout(r, 1500));
+  await ff.switchTo(webTab);
+  assert.equal(await ff.url(), `http://news.test:${port}/under`);
+  assert.equal(await ff.run<boolean>('return window.kept === true;'), true, 'no reload');
 });

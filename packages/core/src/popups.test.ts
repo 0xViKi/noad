@@ -1,7 +1,15 @@
 import type { ExtensionApi } from '@noad/browser-adapters';
 import { CosmeticIndex, compileListCosmetics } from '@noad/cosmetic-engine';
 import { describe, expect, it, vi } from 'vitest';
-import { type ClickInfo, POPUP_CLICK_MS, POPUP_WATCH_MS, PopupGuard, guardVerdict } from './popups.ts';
+import {
+  type ClickInfo,
+  POPUP_CLICK_MS,
+  POPUP_UNDER_MS,
+  POPUP_WATCH_MS,
+  PopupGuard,
+  byBrowserControls,
+  guardVerdict,
+} from './popups.ts';
 
 const LIST = [
   '||popads.example^$popup',
@@ -125,11 +133,6 @@ describe('pop-up guard', () => {
       }),
     ]);
     expect(guard.find(1, 1)?.url).toBe('https://ads.example/landing');
-    // The guard checks the first web address only; later hops follow the filters.
-    expect(await guard.opened({ sourceTabId: 1, tabId: 10, url: 'about:blank' })).toBe(false);
-    expect(await guard.navigated(10, 'https://video.example/next')).toBe(false);
-    expect(await guard.navigated(10, 'https://ads.example/hop')).toBe(false);
-    expect(await guard.navigated(10, 'https://popads.example/x')).toBe(true);
     guard.forgetTab(1);
     expect(guard.recent(1)).toEqual([]);
   });
@@ -153,5 +156,102 @@ describe('pop-up guard', () => {
       true,
     );
     expect(light.guard.recent(1)[0]?.reason.kind).toBe('filter');
+  });
+});
+
+describe('pop-up guard: later addresses and tab-under', () => {
+  const OPENER = 'https://video.example/watch';
+  function setup(clicks: Record<number, ClickInfo | null>, guardOn = true, site: 'block' | null = null) {
+    const now = { t: 1000 };
+    const remove = vi.fn(() => Promise.resolve());
+    const update = vi.fn(() => Promise.resolve());
+    const stop = vi.fn(() => Promise.resolve());
+    const guard = new PopupGuard({
+      api: { tabs: { create: vi.fn(), remove, update } } as unknown as ExtensionApi,
+      popupRule: () => Promise.resolve(null),
+      tabUrl: () => Promise.resolve(OPENER),
+      settings: () => Promise.resolve({ site, guard: guardOn }),
+      lastClick: (tabId) => Promise.resolve(clicks[tabId] ?? null),
+      stopNavigation: stop,
+      now: () => now.t,
+    });
+    return { guard, remove, update, stop, now, clicks };
+  }
+  const noLink = { href: null, age: 50 };
+
+  it('closes a tab that starts on the same site and then goes to an ad', async () => {
+    const { guard, remove } = setup({ 1: noLink });
+    expect(await guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://video.example/go' })).toBe(false);
+    // Not at the start of the hop (it may lead on), but when the ad is there.
+    expect(await guard.navigated(9, 'https://ads.example/x')).toBe(false);
+    expect(await guard.navigated(9, 'https://ads.example/x', true)).toBe(true);
+    expect(remove).toHaveBeenCalledWith(9);
+  });
+
+  it('keeps a tab the user opened with a link on the site, or clicked in', async () => {
+    const link = setup({ 1: { href: 'https://video.example/out?to=shop', age: 50 } });
+    await link.guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://video.example/out?to=shop' });
+    expect(await link.guard.navigated(9, 'https://shop.example/', true)).toBe(false);
+
+    const own = setup({ 1: noLink });
+    await own.guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://video.example/list' });
+    own.now.t += 2000;
+    own.clicks[9] = { href: 'https://shop.example/', age: 10 };
+    expect(await own.guard.navigated(9, 'https://shop.example/')).toBe(false);
+    expect(await own.guard.navigated(9, 'https://shop.example/', true)).toBe(false);
+    expect(own.remove).not.toHaveBeenCalled();
+  });
+
+  it('stops the opener on its way to an ad, and brings the page back when it was too late', async () => {
+    const { guard, stop, update } = setup({ 1: noLink });
+    await guard.opened({ sourceTabId: 1, tabId: 9, url: OPENER });
+    expect(await guard.openerLeaving(1, 'https://ads.example/x')).toBe(true);
+    expect(stop).toHaveBeenCalledWith(1);
+    expect(guard.recent(1)[0]?.reason).toEqual({ kind: 'guard', link: null, under: true });
+    expect(await guard.openerLeft(1, 'https://ads.example/x')).toBe(true);
+    expect(update).toHaveBeenCalledWith(1, { url: OPENER });
+    expect(guard.recent(1)).toHaveLength(1);
+    // The page is back: nothing more is watched.
+    expect(await guard.openerLeft(1, 'https://ads.example/x')).toBe(false);
+  });
+
+  it('brings the page back when an own address redirects to an ad', async () => {
+    const { guard, update } = setup({ 1: noLink });
+    await guard.opened({ sourceTabId: 1, tabId: 9, url: OPENER });
+    expect(await guard.openerLeaving(1, 'https://video.example/go')).toBe(false);
+    expect(await guard.openerLeft(1, 'https://ads.example/x')).toBe(true);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(guard.recent(1)).toHaveLength(1);
+  });
+
+  it('lets the opener go where the user clicked, after the time is over, and with the guard off', async () => {
+    const link = setup({ 1: noLink });
+    await link.guard.opened({ sourceTabId: 1, tabId: 9, url: OPENER });
+    link.clicks[1] = { href: 'https://friends.example/a', age: 5 };
+    expect(await link.guard.openerLeaving(1, 'https://friends.example/a')).toBe(false);
+    expect(await link.guard.openerLeft(1, 'https://friends.example/a')).toBe(false);
+
+    const late = setup({ 1: noLink });
+    await late.guard.opened({ sourceTabId: 1, tabId: 9, url: OPENER });
+    late.now.t += POPUP_UNDER_MS + 1;
+    expect(await late.guard.openerLeaving(1, 'https://ads.example/x')).toBe(false);
+
+    const light = setup({ 1: noLink }, false);
+    await light.guard.opened({ sourceTabId: 1, tabId: 9, url: OPENER });
+    expect(await light.guard.openerLeaving(1, 'https://ads.example/x')).toBe(false);
+    // No pop-up: a page may go where it wants.
+    expect(await setup({ 1: noLink }).guard.openerLeaving(1, 'https://ads.example/x')).toBe(false);
+  });
+
+  it('knows a navigation from the browser itself', () => {
+    const d = { tabId: 1, frameId: 0, url: OPENER };
+    expect(byBrowserControls({ ...d, transitionType: 'typed' })).toBe(true);
+    expect(
+      byBrowserControls({ ...d, transitionType: 'link', transitionQualifiers: ['from_address_bar'] }),
+    ).toBe(true);
+    expect(
+      byBrowserControls({ ...d, transitionType: 'link', transitionQualifiers: ['client_redirect'] }),
+    ).toBe(false);
+    expect(byBrowserControls(d)).toBe(false);
   });
 });

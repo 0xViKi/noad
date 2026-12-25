@@ -193,6 +193,26 @@ for (const target of targets) {
     },
   });
 
+  // 2b'. Last click in blank and srcdoc frames (pop-up guard).
+  await build({
+    ...shared,
+    root: extDir,
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      target: esTarget,
+      minify: !dev,
+      sourcemap: dev ? 'inline' : false,
+      lib: {
+        entry: `${extDir}/src/content/blank-frame.ts`,
+        formats: ['iife'],
+        name: 'noadBlankFrame',
+        fileName: () => 'blank-frame.js',
+      },
+    },
+  });
+
   // 2c. Element picker page script (injected on demand, isolated world).
   await build({
     ...shared,

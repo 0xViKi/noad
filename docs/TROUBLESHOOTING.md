@@ -40,7 +40,8 @@ and a heavy page can paint first. This is a known limit.
 
 ## A site is broken
 
-1. Popup → **Pause NoAd on this site** (or **Pause for 1 hour**). If the site works, NoAd caused it.
+1. Popup → Simple → **Use Strong / Medium / Light**: one mode lower on this site only. Repeat until
+   the site works. If Light does not help, use **Pause 1 h**: if the site works then, NoAd caused it.
 2. Dashboard → **Logger**, reload the page, and look for blocked requests to the site's own
    domain. Make an allow rule from the entry, or try it **Until the browser closes** first.
 3. Lower the mode for this site only: popup → Mode → **This site** (Aggressive blocks all

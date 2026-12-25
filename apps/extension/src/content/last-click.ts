@@ -13,6 +13,11 @@ export function watchClicks(win: Window): () => { href: string | null; age: numb
   let last: LastClick | null = null;
   const record = (e: Event) => {
     if (!e.isTrusted) return;
+    // The context menu ("Open image in new tab") opens what the user chose there.
+    if (e.type === 'contextmenu' || (e instanceof MouseEvent && e.button === 2)) {
+      last = null;
+      return;
+    }
     let href: string | null = null;
     if (e.type === 'submit') {
       const f = e.target;
@@ -27,8 +32,29 @@ export function watchClicks(win: Window): () => { href: string | null; age: numb
     }
     last = { href, at: performance.now() };
   };
-  for (const t of ['click', 'auxclick', 'submit']) {
-    win.addEventListener(t, record, { capture: true, passive: true });
-  }
+  // Ads also open on the press, before the click is complete.
+  const listen = () => {
+    for (const t of ['pointerdown', 'mousedown', 'click', 'auxclick', 'submit', 'contextmenu']) {
+      win.addEventListener(t, record, { capture: true, passive: true });
+    }
+  };
+  listen();
+  // `document.open()` removes every listener (blank frames that a script
+  // writes); adding the same listener twice does nothing.
+  new MutationObserver(listen).observe(win.document, { childList: true });
   return () => (last === null ? null : { href: last.href, age: performance.now() - last.at });
+}
+
+interface MessagesLike {
+  onMessage?: {
+    addListener(f: (message: unknown, sender: unknown, respond: (r: unknown) => void) => void): void;
+  };
+}
+
+/** Watches the clicks of this frame and answers the background's `last-click`. */
+export function answerClicks(win: Window, runtime: MessagesLike): void {
+  const lastClick = watchClicks(win);
+  runtime.onMessage?.addListener((message, _sender, respond) => {
+    if ((message as { noad?: unknown } | null)?.noad === 'last-click') respond(lastClick());
+  });
 }

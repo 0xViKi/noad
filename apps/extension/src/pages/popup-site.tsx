@@ -16,7 +16,7 @@ import { PAUSE_CHOICES, cleanLink, settingsSummary } from './popup-logic.ts';
 
 export { PAUSE_CHOICES, cleanLink, pauseSuffix, settingsSummary } from './popup-logic.ts';
 
-const MODE_ORDER: readonly ProtectionMode[] = ['light', 'medium', 'strong', 'aggressive'];
+export const MODE_ORDER: readonly ProtectionMode[] = ['light', 'medium', 'strong', 'aggressive'];
 
 const ICON = {
   // The pause sign of the paused toolbar icon: two bars in a circle.

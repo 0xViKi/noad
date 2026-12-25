@@ -76,7 +76,12 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   kind; a thin light runs along the outer edge, and the centre glows once for each new block; with
   Motion "Reduced" or "Off", or your system's reduced-motion setting, the light does not move), the site, the status and mode, a bar by kind and one line
   with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
+- **Use Strong / Use Medium / Use Light** (on the status line): for a site that does not work.
+  Each click lowers the mode one step, on this site only. **↩** goes back to your mode for all
+  sites. In Light there is no lower step and no pop-up guard.
 - **Protect this site**: off pauses NoAd on the site until you turn it on again (Undo for 5 s).
+  **Pause 1 h** pauses it for an hour, then NoAd starts again by itself; **Resume** ends the
+  pause sooner.
 - **Hide page clutter**: element hiding on the site (cookie notices, chat boxes, sticky bars).
 - **Block pop-ups**: on uses the filter lists and the pop-up guard; off allows pop-ups on the site.
   **Block all** is in Advanced → Site → Pop-ups.
@@ -283,7 +288,12 @@ NoAd closes a new tab when:
   a tab on another site. A link to the site that opens is let through, and so are sign-in and
   payment sites (Google, Microsoft, Apple, GitHub, PayPal, Stripe and others).
 
-A notice at the bottom right of the page tells you what was closed and why:
+The guard also stops two tricks. A new tab that starts on the same site and goes to another site
+within 5 seconds is closed, unless you opened it with a link or clicked in it. A page that opens a
+new tab and sends its own tab to an ad is kept where it was.
+
+A notice at the bottom right of the page, in your accent colour and panel shape, tells you what
+was closed and why:
 
 - **Open it once** opens the address in a new tab.
 - **Allow on this site** lets every pop-up from this site through.

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="134" height="26" viewBox="0 0 134 26" role="img" aria-label="version: 3.7.0">
-  <title>version: 3.7.0</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="134" height="26" viewBox="0 0 134 26" role="img" aria-label="version: 3.8.0">
+  <title>version: 3.8.0</title>
   <path d="M0 0H127L134 7V26H7L0 19Z" fill="#07080d"/>
   <path d="M74 0H127L134 7V26H74Z" fill="#f5e60a"/>
   <path d="M0.75 0.75H126.7L133.25 7.3V25.25H7.3L0.75 18.7Z" fill="none" stroke="#f5e60a" stroke-opacity="0.55" stroke-width="1.5"/>
   <g font-family="'JetBrains Mono','SFMono-Regular',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" font-weight="700" text-anchor="middle" dominant-baseline="central">
     <text x="37.0" y="13.0" fill="#8b93a7" letter-spacing="0.6">VERSION</text>
-    <text x="104.0" y="13.0" fill="#07080d">3.7.0</text>
+    <text x="104.0" y="13.0" fill="#07080d">3.8.0</text>
   </g>
 </svg>

@@ -81,7 +81,8 @@ const BASE_CSS = `
  */
 export const TOOL_SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
 export type ToolShape = (typeof TOOL_SHAPES)[number];
-const SHAPE_CSS = `
+/** Styles of the panel shapes; `--tool` is the panel's colour. */
+export const SHAPE_CSS = `
 [data-shape='neon'] { border: 1px solid var(--tool);
   box-shadow: 0 0 8px color-mix(in srgb, var(--tool) 35%, transparent), 0 8px 28px rgba(0,0,0,.5); }
 [data-shape='notch'] { border: 1px solid transparent;

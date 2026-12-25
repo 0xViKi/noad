@@ -41,7 +41,7 @@ function setup(click: { href: string | null; age: number } | null = { href: null
     tabUrl: OPENER,
     ...over,
   });
-  return { service, config, sent, created, ctx };
+  return { service, api, config, sent, created, ctx };
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -104,6 +104,34 @@ describe('PopupService', () => {
     await service.guard.opened({ sourceTabId: 1, tabId: 10, url: 'https://popads.example/b' });
     await flush();
     expect(sent.filter((s) => s.message['noad'] === 'popup-notice')).toHaveLength(1);
+  });
+
+  it('the notice carries the accent and the panel shape', async () => {
+    const { service, config, sent } = setup();
+    await config.update({ ui: { accent: 'plasma', shape: 'frame' } });
+    await service.guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://popads.example/a' });
+    await flush();
+    expect(sent.find((s) => s.message['noad'] === 'popup-notice')!.message).toMatchObject({
+      accent: '#ff4fd8',
+      onAccent: '#07080d',
+      shape: 'frame',
+    });
+  });
+
+  it('asks the other frames when the opening frame saw no click, and takes the newest', async () => {
+    const { service, api } = setup(null);
+    const ages: Record<number, number> = { 3: 900, 4: 40 };
+    api.webNavigation = {
+      getAllFrames: () => Promise.resolve([{ frameId: 0 }, { frameId: 3 }, { frameId: 4 }, { frameId: 5 }]),
+    } as unknown as NonNullable<ExtensionApi['webNavigation']>;
+    api.tabs.sendMessage = (_tab, _m, o) => {
+      const age = ages[o?.frameId ?? 0];
+      return o?.frameId === 5
+        ? Promise.reject(new Error('no receiver'))
+        : Promise.resolve(age === undefined ? null : { href: o?.frameId === 4 ? null : OPENER, age });
+    };
+    expect(await service.guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://ads.example/a' })).toBe(true);
+    expect((await service.recent(1)).items[0]!.why).toContain('not a link');
   });
 
   it('sets and clears a site policy', async () => {

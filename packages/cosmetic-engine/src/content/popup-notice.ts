@@ -5,11 +5,13 @@
  * stays while the pointer is on it. A second pop-up while it shows updates
  * the same card ("NoAd blocked 2 pop-ups").
  *
+ * It has the user's accent colour and panel shape.
+ *
  * The card is in a closed shadow root in the browser's top layer. Its clicks
  * go through NoAd's event hub (first in the capture phase), so a page that
  * stops every click cannot break its buttons, and the page never sees them.
  */
-import { el } from './page-tool.ts';
+import { SHAPE_CSS, TOOL_SHAPES, type ToolShape, el } from './page-tool.ts';
 import { toolHub } from './tool-hub.ts';
 
 export const NOTICE_MS = 6000;
@@ -21,29 +23,45 @@ export interface NoticeData {
   count: number;
   url: string;
   why: string;
+  look: NoticeLook;
+}
+
+export interface NoticeLook {
+  accent: string;
+  onAccent: string;
+  shape: ToolShape;
+}
+
+/** The look from the background's message; the defaults (lime, Neon) for anything unknown. */
+export function noticeLook(m: { accent?: unknown; onAccent?: unknown; shape?: unknown }): NoticeLook {
+  const colour = (v: unknown, or: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : or);
+  return {
+    accent: colour(m.accent, '#3dff9a'),
+    onAccent: colour(m.onAccent, '#07080d'),
+    shape: TOOL_SHAPES.find((s) => s === m.shape) ?? 'neon',
+  };
 }
 
 const HOST_STYLE =
   'all:initial;position:fixed;right:16px;bottom:16px;left:auto;top:auto;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;z-index:2147483647;inset:auto 16px 16px auto';
 
-const CSS = `
-.card { box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); font: 12.5px/1.4 system-ui, sans-serif;
-  color: #e6e9ef; background: #12151c; border: 1px solid #3b4357; border-left: 3px solid #c6ff00;
-  box-shadow: 0 10px 30px rgba(0,0,0,.5); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+const CSS =
+  `
+.card { position: relative; box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); font: 12.5px/1.4 system-ui, sans-serif;
+  color: #e6e9ef; background: #12151c; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .head { display: flex; align-items: center; gap: 8px; }
-.head b { color: #c6ff00; font-size: 13px; flex: 1; }
+.head b { color: var(--tool); font-size: 13px; flex: 1; }
 .url { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1e0; word-break: break-all;
   max-height: 3em; overflow: hidden; }
 .why { color: #9aa3b5; font-size: 12px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 button { font: inherit; font-size: 12px; color: #e6e9ef; background: #2a3040; border: 1px solid #3b4357;
   padding: 3px 9px; cursor: pointer; }
-button:hover { border-color: #c6ff00; }
-button.primary { background: #c6ff00; border-color: #c6ff00; color: #10140a; font-weight: 700; }
+button:hover { border-color: var(--tool); }
+button.primary { background: var(--tool); border-color: var(--tool); color: var(--on); font-weight: 700; }
 button.x { background: transparent; border: 0; color: #8a93a6; padding: 0 4px; }
 .done { color: #3cff9e; font-size: 12px; }
-.bar { height: 2px; background: #c6ff00; transform-origin: left; }
-`;
+` + SHAPE_CSS;
 
 /**
  * Shows (or updates) the notice. `act` runs a button's action in the
@@ -105,6 +123,9 @@ export function showPopupNotice(
   }
 
   const render = () => {
+    card.dataset['shape'] = current.look.shape;
+    card.style.setProperty('--tool', current.look.accent);
+    card.style.setProperty('--on', current.look.onAccent);
     title.textContent = current.count > 1 ? `NoAd blocked ${current.count} pop-ups` : 'NoAd blocked a pop-up';
     url.textContent = current.url === '' ? '(no address yet)' : current.url;
     why.textContent = current.why;

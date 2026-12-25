@@ -29,6 +29,7 @@ import {
   AdvancedHeader,
   AllSitesCard,
   OffHere,
+  ModeSteps,
   Rail,
   SecurityView,
   SimpleHeader,
@@ -849,7 +850,7 @@ function Popup() {
   const turnOn = () => void mutate(() => rpc.call('protection.update', { enabled: true }), true);
   const onSite = (h: string, patch: SitePolicyPatch) =>
     void mutate(() => rpc.call('sites.set', { host: h, patch }), true);
-  const onSiteMode = (h: string, mode: ProtectionMode) =>
+  const onSiteMode = (h: string, mode: ProtectionMode | null) =>
     void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true);
   const site = state ? siteState(state, host) : 'none';
 
@@ -931,7 +932,19 @@ function Popup() {
           tab &&
           status &&
           (view === 'simple' ? (
-            <SimpleHeader state={state} hostname={host} page={pageCounts} status={status} site={site} />
+            <SimpleHeader
+              state={state}
+              hostname={host}
+              page={pageCounts}
+              status={status}
+              site={site}
+              modeAction={
+                host !== null &&
+                site === 'on' && (
+                  <ModeSteps state={state} hostname={host} busy={busy} onSiteMode={onSiteMode} />
+                )
+              }
+            />
           ) : (
             <AdvancedHeader
               state={state}
