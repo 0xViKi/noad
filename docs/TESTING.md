@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-25, release 3.7.0)
+## Current results (2026-12-25, release 3.8.0)
+
+- Unit (Vitest): 951 tests, all pass. New: the pop-up guard (tab-under, later hops, browser navigations, clicks in other frames), the notice look, and the time left with the clock rounded down.
+- Chromium (Playwright): 102 tests, all pass, run as three shards at the same time (7.5 min). The run before it had 2 failures, both real bugs that are now fixed: Escape did not close a popup sheet after a switch in it lost the focus while it saved, and "off for 15 minutes" could show "in 16 min". New: the pop-up tricks (see the pop-ups entry below) and the Simple view's mode steps, Pause 1 h and Resume, with nothing cut off at 460 px.
+- Firefox: 26 tests, all pass. New: the guard closes an ad from a `srcdoc` player and keeps the page in a tab-under, without a reload.
+- Checked by eye in Chromium screenshots: the Simple view and the notice in Neon, Notch and Frame, and the Simple view in Rail with the light theme.
+- Not checked: Vivaldi and Firefox by eye; real ad sites (the tests use local pages); the notice in Rail.
+
+## Results (2026-12-25, release 3.7.0)
 
 - Unit (Vitest): 942 tests, all pass. New: config v18→v19 migration (accents, fonts, shapes, mode pickers, `motionFx` removed, switch style), the paused colour table, the paused toolbar icon per tab with no badge text, and the paused icon files.
 - Chromium (Playwright): 100 tests. Full run: 96 passed, 4 failed. The 3 axe runs found low contrast in the popup: with no site on the tab, the popup faded its content to 45 % opacity (now grayscale, full contrast). The brand test failed once on Escape in the Site settings sheet and then passed. After the fix, the a11y, popup and brand files passed (7 of 7, and 6 of 6 with a11y). New checks: six Simple tools in two rows with the lit edge, Unlock page and Clean link notes, the Resume button in the paused colour, the Hex chain picker, Appearance (Frame, Rocker I/O, Rajdhani, one Motion choice, the paused toolbar sample), and Motion Full/Reduced/Off (sweep and grid layers, surge).
