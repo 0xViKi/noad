@@ -449,6 +449,16 @@ export function Sheet({
   useEffect(() => {
     ref.current?.focus();
   }, []);
+  // On the window: a switch that is disabled while it saves drops the focus out of the sheet.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
   return (
     <div className="absolute inset-0 z-30 flex flex-col justify-end" data-testid={`${testId}-layer`}>
       <button
@@ -465,12 +475,6 @@ export function Sheet({
         aria-labelledby={`${testId}-title`}
         tabIndex={-1}
         data-testid={testId}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            onClose();
-          }
-        }}
         className={`noad-sheet bg-surface noad-raised relative flex max-h-[90%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'accent' ? 'border-accent' : 'border-amber'}`}
       >
         <span aria-hidden="true" className="bg-line mx-auto h-1 w-9 rounded-full" />

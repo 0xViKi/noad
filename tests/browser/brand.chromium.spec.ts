@@ -265,6 +265,8 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await expect(scripts).toHaveAttribute('aria-checked', 'false');
   await scripts.click();
   await expect(scripts).toHaveAttribute('aria-checked', 'true');
+  // A switch is disabled while it saves and loses the focus: Escape must work from there too.
+  await popup.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await popup.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(popup.getByTestId('site-settings-sub')).toHaveText('1 blocking · no profile');

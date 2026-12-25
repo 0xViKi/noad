@@ -29,6 +29,8 @@ view.
 
 ### Fixed
 
+- "Off for 15 minutes" could show "in 16 min" at first.
+- Escape did not always close a sheet in the popup after you changed a switch in it.
 - The pop-up guard could close a tab you opened from the right-click menu (for example "Open image
   in new tab").
 

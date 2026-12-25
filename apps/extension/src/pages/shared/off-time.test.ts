@@ -9,6 +9,8 @@ describe('Power panel texts', () => {
   it('says how long is left, in minutes and hours', () => {
     expect(timeLeft(60_000 * 15, 0)).toBe('in 15 min');
     expect(timeLeft(60_000 * 15 - 1, 0)).toBe('in 15 min');
+    // The clock is rounded down to the second: up to 999 ms more than the real time left.
+    expect(timeLeft(60_000 * 15 + 999, 0)).toBe('in 15 min');
     expect(timeLeft(60_000 * 60, 0)).toBe('in 1 h');
     expect(timeLeft(60_000 * 65, 0)).toBe('in 1 h 5 min');
     expect(timeLeft(0, 5)).toBe('in 1 min');
