@@ -199,10 +199,13 @@ test.describe('Pop-up blocking', () => {
         .toBe('NoAd blocked a pop-up');
       expect((await toolPart(page, 'noad-notice', 'why'))?.text).toBe(view.items[0]!.why);
 
-      // The popup's Site tab lists it, with the reason.
+      // The popup's Site view lists it, with the reason (Pop-ups panel).
+      await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
       const popup = await context.newPage();
       await page.bringToFront();
       await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      await expect(popup.getByTestId('site-popups-tile-sub')).toContainText('1 blocked');
+      await popup.getByTestId('site-popups-tile').click();
       const section = popup.getByTestId('site-popups');
       await expect(section).toBeVisible();
       await expect(popup.getByTestId('popups-filters')).toHaveAttribute('aria-pressed', 'true');

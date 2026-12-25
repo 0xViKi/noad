@@ -125,7 +125,7 @@ test.describe('Notifications', () => {
           async () =>
             ((await rpc(ui, 'config.get')) as { config: { notifications: unknown } }).config.notifications,
         )
-        .toEqual({ security: true, listFailures: false });
+        .toEqual({ security: true, listFailures: false, popups: true });
       expect(pageErrors(ui)).toEqual([]);
     });
   });

@@ -341,7 +341,7 @@ export function BrandFooter({ version, className }: { version?: string | undefin
           href={AUTHOR.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-cyan font-semibold underline-offset-2 hover:underline"
+          className="text-accent font-semibold underline-offset-2 hover:underline"
           data-testid="author-link"
         >
           {AUTHOR.handle}

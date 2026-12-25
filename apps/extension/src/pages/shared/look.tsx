@@ -1,12 +1,12 @@
 /**
- * The two display choices (mode picker style, popup style) with a preview:
- * Dashboard → Appearance and the setup "Look" step. They change only how the
- * popup and Overview look, never what NoAd blocks. The popup style is stored
- * as `ui.siteLayout` (its name from when it applied to the Site tab only).
+ * Display choices with a preview: Dashboard → Appearance and the setup
+ * "Look" step. The popup view (Simple or all controls, setup only) and the
+ * mode picker style change only how the popup and Overview look, never what
+ * NoAd blocks.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Accent, ModePickerStyle, SiteLayout, UiSettings } from '@noad/shared-types';
-import { ACCENTS, FONT_CHOICES, MODE_PICKER_STYLES, SITE_LAYOUTS } from '@noad/shared-types';
+import type { Accent, ModePickerStyle, PopupView, UiSettings } from '@noad/shared-types';
+import { ACCENTS, FONT_CHOICES, MODE_PICKER_STYLES, POPUP_VIEWS } from '@noad/shared-types';
 import { ACCENT_COLOURS, DISPLAY_FONTS, ModeSelector, ScopeChip, cx } from '@noad/ui-components';
 
 export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: string }> = {
@@ -18,10 +18,9 @@ export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: st
   ladder: { label: 'Threat ladder', hint: 'Steps from Light to Aggressive beside a meter.' },
 };
 
-export const SITE_LAYOUT_TEXT: Record<SiteLayout, { label: string; hint: string }> = {
-  cards: { label: 'Cards', hint: 'Tidy: one card per topic; details open in a panel.' },
-  tiles: { label: 'Tiles', hint: 'Everything visible at a glance, as tiles.' },
-  chips: { label: 'Chips', hint: 'Compact: rows of chips, the shortest popup.' },
+export const POPUP_VIEW_TEXT: Record<PopupView, { label: string; hint: string }> = {
+  simple: { label: 'Simple', hint: 'Three switches and four tools for the site you are on.' },
+  advanced: { label: 'All controls', hint: 'Site, Hide, Page and Security views in a side rail.' },
 };
 
 /** Arrow keys move the choice in a radio group (the ARIA pattern). */
@@ -34,24 +33,37 @@ function arrowStep(e: KeyboardEvent<HTMLElement>): number {
 }
 
 /** A small picture of a popup style (not interactive). */
-function StyleSketch({ value }: { value: SiteLayout }) {
+/** A small picture of a popup view: the rail and the body. */
+function ViewSketch({ value }: { value: PopupView }) {
   const cell = 'bg-surface2 border-line block border';
   return (
-    <span
-      aria-hidden="true"
-      className={`bg-bg border-line grid h-12 gap-1 border p-1.5 ${
-        value === 'cards'
-          ? 'grid-rows-2'
-          : value === 'tiles'
-            ? 'grid-cols-4 grid-rows-2'
-            : 'content-center gap-1.5'
-      }`}
-    >
-      {value === 'cards' &&
-        [0, 1].map((i) => <span key={i} className={`${cell} border-l-volt border-l-2`} />)}
-      {value === 'tiles' && [0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} className={cell} />)}
-      {value === 'chips' &&
-        ['w-3/4', 'w-11/12', 'w-1/2'].map((w) => <span key={w} className={`${cell} h-2 ${w}`} />)}
+    <span aria-hidden="true" className="bg-bg border-line flex h-12 gap-1 border p-1">
+      <span className="bg-surface border-line flex w-3 flex-col items-center gap-0.5 border py-0.5">
+        <span className="bg-volt block size-1.5 rounded-full" />
+        {value === 'advanced' &&
+          [0, 1, 2, 3].map((i) => <span key={i} className="bg-line block h-1 w-1.5" />)}
+      </span>
+      {value === 'simple' ? (
+        <span className="flex flex-1 flex-col gap-0.5">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`${cell} flex h-2 items-center justify-end px-0.5`}>
+              <span className="bg-volt block h-1 w-2" />
+            </span>
+          ))}
+          <span className="grid flex-1 grid-cols-4 gap-0.5">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className={cell} />
+            ))}
+          </span>
+        </span>
+      ) : (
+        <span className="grid flex-1 grid-cols-4 grid-rows-3 gap-0.5">
+          <span className={`${cell} col-span-4`} />
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <span key={i} className={cell} />
+          ))}
+        </span>
+      )}
     </span>
   );
 }
@@ -107,7 +119,7 @@ export function ChoiceCards<T extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={`bg-surface2 flex min-w-0 flex-col gap-1.5 border p-2.5 text-left transition-colors duration-150 disabled:opacity-50 ${
-              on ? 'border-volt shadow-[inset_0_2px_0_var(--color-volt)]' : 'border-line hover:border-cyan'
+              on ? 'border-volt shadow-[inset_0_2px_0_var(--color-volt)]' : 'border-line hover:border-accent'
             }`}
           >
             {sketch?.(o.value)}
@@ -170,7 +182,7 @@ export function Segmented<T extends string>({
             className={`border px-3 py-1.5 text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors duration-150 disabled:opacity-50 ${
               on
                 ? 'bg-volt text-on-volt border-volt'
-                : 'border-line text-muted hover:text-text hover:border-cyan'
+                : 'border-line text-muted hover:text-text hover:border-accent'
             }`}
           >
             {o.label}
@@ -182,94 +194,48 @@ export function Segmented<T extends string>({
 }
 
 /** A small picture of a site controls layout (not interactive). */
-export function LayoutSketch({ layout }: { layout: SiteLayout }) {
-  const cell = 'bg-surface2 border-line border';
-  if (layout === 'cards')
-    return (
-      <div aria-hidden="true" className="grid grid-cols-2 gap-1.5">
-        <div className={`${cell} flex flex-col gap-0.5 px-2 py-1.5`}>
-          <span className="text-cyan text-[10px] font-semibold tracking-[0.12em] uppercase">
-            Site settings
-          </span>
-          <span className="text-muted text-[10px]">defaults · no profile</span>
-        </div>
-        <div className={`${cell} flex flex-col gap-0.5 px-2 py-1.5`}>
-          <span className="text-amber text-[10px] font-semibold tracking-[0.12em] uppercase">
-            Site broken?
-          </span>
-          <span className="text-muted text-[10px]">3 fixes to try</span>
-        </div>
-      </div>
-    );
-  const names = ['Scripts', '3rd-party', 'Frames', 'Images', 'Cosmetic'];
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-1.5">
-      <div className="grid grid-cols-5 gap-1">
-        {names.map((n) => (
-          <span
-            key={n}
-            className={`noad-toggle ${layout === 'tiles' ? 'noad-toggle-tile' : 'noad-toggle-chip'}`}
-            data-tone={n === 'Cosmetic' ? 'lime' : 'off'}
-          >
-            {n}
-          </span>
-        ))}
-      </div>
-      <div className="grid grid-cols-3 gap-1">
-        {['Use Light', 'Pause here', 'Logger'].map((f, i) => (
-          <span key={f} className={`${cell} text-text flex items-center gap-1.5 px-2 py-1 text-[11px]`}>
-            {layout === 'tiles' && (
-              <span className="bg-volt text-on-volt grid size-4 place-items-center text-[10px] font-bold">
-                {i + 1}
-              </span>
-            )}
-            {f}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** The two choices and a preview that follows them. */
+/** The popup view (setup only) and the mode picker style, with a preview. */
 export function LookChoices({
   modePicker,
-  siteLayout,
+  popupView,
   onChange,
   disabled = false,
   preview = true,
 }: {
   modePicker: ModePickerStyle;
-  siteLayout: SiteLayout;
-  onChange: (patch: { modePicker?: ModePickerStyle; siteLayout?: SiteLayout }) => void;
+  /** The setup step asks Simple or All controls; Appearance has its own rows. */
+  popupView?: PopupView;
+  onChange: (patch: { modePicker?: ModePickerStyle; popupView?: PopupView }) => void;
   disabled?: boolean;
   /** The inline preview (setup). Appearance has its own live popup preview. */
   preview?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-text text-sm">Popup style</span>
-          <span className="text-muted text-xs">
-            One style for every popup tab: Site, Hide, Page and Security.
-          </span>
+      {popupView !== undefined && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-text text-sm">Popup</span>
+            <span className="text-muted text-xs">
+              The switch at the top of the popup's side rail changes it at any time (key S).
+            </span>
+          </div>
+          <ChoiceCards
+            label="Popup view"
+            testId="look-popup-view"
+            disabled={disabled}
+            value={popupView}
+            options={POPUP_VIEWS.map((v) => ({ value: v, ...POPUP_VIEW_TEXT[v] }))}
+            onChange={(v) => onChange({ popupView: v })}
+            sketch={(v) => <ViewSketch value={v} />}
+          />
         </div>
-        <ChoiceCards
-          label="Popup style"
-          testId="look-site-layout"
-          disabled={disabled}
-          value={siteLayout}
-          options={SITE_LAYOUTS.map((v) => ({ value: v, ...SITE_LAYOUT_TEXT[v] }))}
-          onChange={(v) => onChange({ siteLayout: v })}
-          sketch={(v) => <StyleSketch value={v} />}
-        />
-      </div>
+      )}
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="text-text text-sm">Mode picker style</span>
           <span className="text-muted text-xs">
-            How the four protection modes look in the popup's Site tab and in Overview.
+            How the four protection modes look in the popup's Site view and in Overview.
           </span>
         </div>
         <ChoiceCards
@@ -303,9 +269,6 @@ export function LookChoices({
           </div>
           <div className="max-w-[380px]">
             <ModeSelector compact look={modePicker} value="medium" onChange={() => undefined} />
-          </div>
-          <div className="max-w-[380px]">
-            <LayoutSketch layout={siteLayout} />
           </div>
         </div>
       )}

@@ -40,66 +40,82 @@ browser lets NoAd do.
 
 ## 3. The toolbar popup
 
+The popup has one size: **460 × 380 px** at medium text (Dashboard → Appearance → Popup → Text
+size zooms it: about 423 × 350 px small, 506 × 418 px large). A long view scrolls inside.
+
+- **Side rail** (left, 48 px):
+  - Top: the **Simple / Advanced** switch (a slider: knob up is Simple, knob down is Advanced;
+    key `S`).
+  - In Advanced only: the views **Site**, **Hide**, **Page** and **Sec.** (Security; the rail shows
+    the site's grade letter on it). Keys `1` to `4`; ↑/↓ move along the rail.
+  - Bottom: **Log** (the Logger, filtered to this tab), **Set** (Settings) and **Dash** (the
+    dashboard).
+- **Where it opens** (Dashboard → Appearance → Popup): **Opens in** Last view used (default),
+  Always Simple or Always Advanced; **Advanced opens on** Site (default), Hide, Page, Security or
+  Last used. New installs open in Simple; after an update from 3.4 or earlier the popup opens in
+  Advanced on your old start tab, with a one-time tip about the rail.
+- **Keys** (not while you type in a field): `S` Simple or Advanced, `1`–`4` the Advanced views,
+  `P` pause the site for 1 hour (or resume it), `Z` zapper, `E` picker, `R` Reader, `L` Logger.
+- **State line**: the 2 px line at the top is your accent colour while NoAd protects the site,
+  amber while a timed pause runs, and grey when NoAd is off on the site or everywhere.
 - **NoAd on all sites** is in Dashboard → Overview → Power, not in the popup (pause a site
-  instead). While NoAd is off everywhere, the popup shows a grey shield, "Off everywhere", a note
-  with the time it turns on again, and a **Turn on** button in the header; the tabs are dimmed.
+  instead). While NoAd is off everywhere, the popup shows "Off everywhere", a note with the time it
+  turns on again and a **Turn on** button; the view under it is dimmed.
 - **Toolbar badge**: the number blocked on the page, in your accent colour. On a paused site: a
   pause sign (II) in the opposite colour. While NoAd is off on all sites: a grey icon, no number.
-- The popup opens on the tab chosen in Dashboard → Appearance → Popup (Site by default). There you
-  also set its width (380 or 460 px) and text size.
-- **Mode**: Light, Medium (default), Strong or Aggressive.
-  - Light: ads, plus the fixes that keep sites working.
-  - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
-  - Strong: Medium, plus annoyances and cookie notices.
-  - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some sites
-    to break.
-  - The mode picker has six looks (Dashboard → Appearance, or the setup Look step):
-    **Sliding chip** (default), **Level pips**, **Shield cards**, **Hex cells**, **Terminal** or
-    **Threat ladder**. Arrow keys move between modes.
-  - **All sites / This site** (a sliding chip): choose **This site** to give the site its own mode (it covers the
-    site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites lists
-    sites with their own mode.
-  - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it changes
-    element hiding, scriptlets and the Aggressive third-party block; network filter lists follow
-    the mode for all sites, because the browser cannot turn a list on for one site only.
-- **Top band**: the number blocked on this page inside a hexagon shield. The shield's edge is
-  split by kind (ads, trackers, threats, other) and its inside takes the status colour (green
-  protected, amber paused or loading, grey off). Point at a part of the edge to see that kind's
-  count and share. Beside it: the status, the site, the mode in use on the site, the site's pause
-  switch and the counts by kind.
-- **Site** tab:
-  - **Mode** (above).
-  - **Actions** (one row of four):
-    - **Pause ▾**: 15 minutes, 1 hour, 24 hours or until you resume. Arrow keys move in the menu.
-    - **Reader**: Reader view on this page.
-    - **Clean link**: copies the page address without tracking parameters (`utm_*`, `fbclid` and
-      others) and names the ones it removed.
-    - **Forget**: deletes the site's cookies, storage and cache, after a confirmation. The first
-      time, the browser asks for the "browsing data" permission.
-  - **Stats strip** (Cards and Chips styles): today, 7 days, all time and the week's bars.
-    Click it to open Dashboard → Statistics.
-  - **Site settings** and **Site broken?** (use the next lower mode on this site, pause NoAd on it
-    for 1 hour, or find the request in the Logger). How they show depends on the **popup style**
-    (below):
-    - **Cards** (default): each card opens a panel from the bottom; Esc or Close closes it. The
-      Site settings card sums up the settings that are on and the site profile.
-    - **Tiles**: every setting as a tile (press to change), and the fixes as numbered steps.
-    - **Chips**: one row of setting chips, and the fixes as buttons.
-  - Block scripts is in Site settings; to hide an element, use the **Hide** tab.
-  - **Pop-ups on this site**: **Filters** (default), **Block all** or **Allow**, and the site's
-    last blocked pop-ups with **Why?** and **Open** (see "Stop ad pop-ups" below).
-- **Popup style** (Dashboard → Appearance, or the setup Look step): one style for all four tabs.
-  It changes only how the popup looks.
-  - **Cards** (default): one card per topic.
-  - **Tiles**: everything visible at a glance. On the Hide tab the **Hiding** tile is the on/off
-    switch for the site, and the annoyance kinds are tiles;
-    Security shows each check as a tile (point at it for the detail).
-  - **Chips**: the most compact. Annoyance kinds and security checks are chips.
-- **Popup size**: the width stays 380 px (or 460 px); the height follows the open tab, up to
-  520 px (478 px with small text, 572 px with large text; the browsers' limit is 600 px). A taller
-  tab scrolls between the tabs and the footer. The change is animated (200 ms), or instant if your system
-  asks for reduced motion. The popup opens at its size without an animation.
-- **Hide** tab:
+
+### Simple
+
+- **Top**: the number blocked on this page inside a hexagon shield (its edge is split by kind;
+  point at a part to see that kind), the site, the status and mode, a bar by kind and one line
+  with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
+- **Protect this site**: off pauses NoAd on the site until you turn it on again (Undo for 5 s).
+- **Hide page clutter**: element hiding on the site (cookie notices, chat boxes, sticky bars).
+- **Block pop-ups**: on uses the filter lists and the pop-up guard; off allows pop-ups on the site.
+  **Block all** is in Advanced → Site → Pop-ups.
+- **Zapper**, **Reader**, **Still an ad** (the element picker) and **Broken?** (the fixes, below).
+- **All sites today**: today's count, the last 7 days and their bars. Click it to open Dashboard →
+  Statistics.
+
+### Advanced
+
+- **Top** (every view): a small shield with the count, the site, the mode, the site's **ON | OFF**
+  switch (pause or resume) and the bar by kind.
+- **Site** view:
+  - **Mode**: Light, Medium (default), Strong or Aggressive, with a line on what it adds.
+    - Light: ads, plus the fixes that keep sites working.
+    - Medium: Light, plus trackers, analytics and badware (scam and malware) sites.
+    - Strong: Medium, plus annoyances and cookie notices.
+    - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some
+      sites to break.
+    - The mode picker has six looks (Dashboard → Appearance, or the setup Look step):
+      **Sliding chip** (default), **Level pips**, **Shield cards**, **Hex cells**, **Terminal** or
+      **Threat ladder**. Arrow keys move between modes.
+    - **All sites / This site**: choose **This site** to give the site its own mode (it covers
+      the site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites
+      lists sites with their own mode.
+    - On Firefox and Chromium Full a site mode changes every list. On Chromium Standard it
+      changes element hiding, scriptlets and the Aggressive third-party block; network filter
+      lists follow the mode for all sites, because the browser cannot turn a list on for one site
+      only.
+  - **Actions**: **Pause 1 h** with **▾** for 15 minutes, 1 hour, 24 hours or until you resume
+    (arrow keys move in the menu); **Reader**; **Clean link** (copies the page address without
+    tracking parameters such as `utm_*` and `fbclid`, and names the ones it removed); **Forget**
+    (deletes the site's cookies, storage and cache after a confirmation; the first time, the
+    browser asks for the "browsing data" permission). While a timed pause runs: the time left and
+    **Resume now**.
+  - Three tiles, each opens a panel from the bottom (Esc or Close closes it):
+    - **Site settings**: block scripts, images, frames and third-party requests, element hiding,
+      the site profile and Reset. The tile sums up what is on.
+    - **Pop-ups**: **Filters** (default), **Block all** or **Allow**, and the site's last blocked
+      pop-ups with **Why?** and **Open** (see "Stop ad pop-ups" below).
+    - **Site broken?**: use the next lower mode on this site, pause NoAd on it for 1 hour, or find
+      the request in the Logger.
+  - **All sites**: today, 7 days, all time and the week's bars. Click it to open Dashboard →
+    Statistics.
+  - **Off on this site** (paused until you resume): **Turn on for this site**, **Reader** and
+    **Clean link** only.
+- **Hide** view:
   - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
     reloads). ↑/↓ choose a larger or smaller element, Enter zaps. **Hide** or **Remove** sets how
     it goes. **Unlock page** gives scrolling back and removes blur and empty backdrops. `Ctrl+Z`
@@ -107,33 +123,33 @@ browser lets NoAd do.
   - **Picker**: the element picker, as a bar and a sheet on the page; the filter it saves stays.
   - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
-  - **Annoyances on this site** (in Cards, open it to see the switches): sticky headers and footers, floating
-    video players, newsletter pop-ups, chat widgets. Reload the page to apply.
-  - **Zapped in this tab**: **Keep** saves one to My filters (choose this site, the whole domain or
-    all sites); **Show** brings it back; **Undo last**, **Show all**.
-  - **Saved for this site**: hiding filters in My filters that name the site, with **Delete**.
-- **Page** tab (until 3.1.1 "Stats"; the page's count shows on the tab):
-  - **Blocked here** and **Other sites on this page**: how many of the other sites the page loaded
-    from NoAd blocked.
-  - **Blocked** domains on this page, most blocked first. **Allow** lets a domain load on this site
-    (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
+  - **Zapped in tab** and **Saved for site**, side by side. Zapped: **Keep** saves one to My
+    filters (this site, the whole domain or all sites); **Show** brings it back; **Undo last**,
+    **Show all**. Saved: hiding filters in My filters that name the site, with **Delete**.
+  - **Annoyances on this site**: chips for sticky headers and footers, floating video players,
+    newsletter pop-ups and chat widgets (press to change). Reload the page to apply.
+- **Page** view (the only place with the counts by kind):
+  - Counts by kind and how many of the other sites the page loaded from NoAd blocked.
+  - **Blocked** domains on this page, most blocked first. **Allow** lets a domain load on this
+    site (an exception in Dashboard → My filters); **Undo** removes it. Reload the page to apply.
   - **Loaded from others**: the other sites this page loaded from. **Block** blocks one on this
-    site only (a rule in My filters); **Undo** removes it. Reload the page to apply.
+    site only (a rule in My filters); **Undo** removes it.
   - **Live**: the latest 5 blocks, newest first, with the list that blocked each and its age. Kept
     in memory only. Chromium reports the blocked address only to an extension loaded unpacked;
     a packed install shows the kind (Ads, Trackers…) in place of the domain.
-  - **All statistics in the dashboard** opens Dashboard → Statistics (today, 7 days, all time, the
-    top domains and lists).
-- **Security** tab (its grade shows on the tab): a card with the site's letter grade, its score
-  and up to three items that took points off; **Why** lists every score item (✓ or !) and what was
-  not measured; then any warnings.
-- **Undo bar** (above the footer): after you pause the site or turn NoAd off, **Undo** for 5
-  seconds (the line under the bar shows the time left; pointing at the bar stops it), and
-  **Reload** while the page needs a reload to apply a change.
-- **Footer**: **Dashboard**, and icons for **Logger** (filtered to this tab), **Settings** and
-  **Setup & capabilities** (their names show on hover and keyboard focus).
-- **This site may be broken**: shown when NoAd sees signs (an anti-adblock message, many blocked
-  first-party requests, quick reloads). Its button pauses NoAd on the site.
+- **Security** view: the letter grade with "Looks good" (or another word) and the privacy score;
+  **Connection** (HTTPS or HTTP; on Firefox also the TLS version); **Warnings** (medium and high,
+  one line each); **Why this grade** (every score item: ✓ or the points taken off, and what was not
+  measured; **Details** opens Dashboard → Security); **Guards here** (Scam page, Clipboard,
+  Fingerprint, HTTPS upgrade: on or off, from Dashboard → Privacy).
+
+### In both views
+
+- **Undo bar** (at the bottom): after you pause the site, **Undo** for 5 seconds (the line under
+  the bar shows the time left; pointing at the bar stops it), and **Reload** while the page needs
+  a reload to apply a change.
+- **This site may be broken** (Advanced → Site): shown when NoAd sees signs (an anti-adblock
+  message, many blocked first-party requests, quick reloads). Its button pauses NoAd on the site.
 
 ## 4. The dashboard
 
@@ -188,7 +204,8 @@ in this browser; Colour is open the first time.
 - **Style**: heading font (Space Grotesk, Orbitron, Chakra Petch, Oxanium, Audiowide; body text
   stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets, Neon glow,
   Circuit), background grid, number style (1,284 or 1.3K) and density.
-- **Popup**: style (Cards, Tiles, Chips), mode picker, width, text size and the tab it opens on.
+- **Popup**: opens in (Last view used, Always Simple, Always Advanced), the view Advanced opens
+  on, mode picker and text size.
 - **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Keycap,
   Slide bolt, Rotary dial).
 - **Motion**: the level (Full, Reduced, Off) and one choice for each of twelve animations, in four
@@ -219,7 +236,7 @@ Aggressive on a site that shows too much. Dashboard → Sites → **Edit** shows
 
 ### Stop NoAd on one site
 
-Popup → **Pause NoAd on this site** (or the **Pause 1 h** chip). `Alt+Shift+O` does the same. Paused
+Popup → Simple → **Protect this site** off, or Advanced → Site → **Pause 1 h** (key `P`). `Alt+Shift+O` does the same. Paused
 sites are listed in Sites.
 
 ### Hide something NoAd missed
@@ -257,7 +274,7 @@ A notice at the bottom right of the page tells you what was closed and why:
 - **Don't show again** turns the notice off (turn it on again in Dashboard → Settings →
   Notifications → **Blocked pop-ups**).
 
-In Popup → Site → **Pop-ups on this site** choose **Filters** (default), **Block all** (every new
+In Popup → Advanced → Site → **Pop-ups** choose **Filters** (default), **Block all** (every new
 tab from this site, links too) or **Allow**. The list below shows the last 20 blocked pop-ups;
 **Why?** shows the reason, **Open** opens one.
 

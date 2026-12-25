@@ -13,34 +13,24 @@ import {
   MOTION_FX,
   NUMBER_STYLES,
   PAUSED_ACCENT,
+  POPUP_OPENS,
+  POPUP_SIZE,
   POPUP_STARTS,
   POPUP_TEXT_SIZES,
-  POPUP_WIDTHS,
   POWER_STYLES,
   SHAPES,
   THEMES,
   defaultUiSettings,
 } from '@noad/shared-types';
-import {
-  ACCENT_COLOURS,
-  Button,
-  CountUp,
-  ModeSelector,
-  Panel,
-  Wordmark,
-  cx,
-  formatCount,
-} from '@noad/ui-components';
+import { ACCENT_COLOURS, Button, CountUp, ModeSelector, Panel, cx, formatCount } from '@noad/ui-components';
 import { setAppearance } from './shared/bootstrap.tsx';
 import {
   AccentPicker,
   ChoiceCards,
   FONT_TEXT,
   FontChoices,
-  LayoutSketch,
   LookChoices,
   MODE_PICKER_TEXT,
-  SITE_LAYOUT_TEXT,
   Segmented,
   THEME_TEXT,
 } from './shared/look.tsx';
@@ -48,8 +38,14 @@ import { rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-/** Popup tab names: the stored value `stats` is the Page tab since 3.1.1. */
-const tabName = (t: string) => (t === 'stats' ? 'Page' : cap(t));
+/** Popup view names: the stored value `stats` is the Page view since 3.1.1. */
+const tabName = (t: string) => (t === 'stats' ? 'Page' : t === 'last' ? 'Last used' : cap(t));
+const OPENS_TEXT: Record<UiSettings['popupOpens'], string> = {
+  last: 'Last view used',
+  simple: 'Always Simple',
+  advanced: 'Always Advanced',
+};
+const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = cap) =>
   values.map((value) => ({ value, label: label(value) }));
 
@@ -210,49 +206,92 @@ function BadgeSample({
   );
 }
 
-/** A picture of the popup with the chosen settings (not a control). */
+/** A picture of the popup with the chosen settings (not a control): the rail and the view it opens in. */
 function PopupPreview({ ui }: { ui: UiSettings }) {
-  const scale = 280 / ui.popupWidth;
-  const text = { small: 12, medium: 13, large: 14.5 }[ui.popupText];
+  const zoom = POPUP_ZOOM[ui.popupText];
+  const scale = 280 / (POPUP_SIZE.width * zoom);
+  const advanced = ui.popupOpens === 'advanced' || (ui.popupOpens === 'last' && ui.popupView === 'advanced');
+  const start = ui.popupStart === 'last' ? 'site' : ui.popupStart;
+  const cell = 'bg-surface2 border-line border';
   return (
     <div
       aria-hidden="true"
       inert
       data-testid="look-preview"
       className="border-line bg-bg overflow-hidden border"
-      style={{ width: 280 }}
+      style={{ width: 280, height: Math.round(POPUP_SIZE.height * zoom * scale) }}
     >
       <div
-        style={{
-          width: ui.popupWidth,
-          zoom: scale,
-          fontSize: text,
-        }}
-        className="flex flex-col gap-3 p-3"
+        style={{ width: POPUP_SIZE.width, height: POPUP_SIZE.height, zoom: zoom * scale }}
+        className="flex text-[13px]"
       >
-        <div className="flex items-center justify-between">
-          <Wordmark />
-          <span className="text-lime text-[1em] font-semibold">Protected</span>
-        </div>
-        <div className="grid grid-cols-4 gap-1 text-[0.85em]">
-          {POPUP_STARTS.map((t) => (
+        <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
+          <span className="bg-surface2 border-line relative h-[42px] w-6 rounded-full border">
             <span
-              key={t}
-              className={cx(
-                'border-b-2 py-1 text-center',
-                t === ui.popupStart ? 'border-volt text-text font-semibold' : 'text-muted border-transparent',
-              )}
-            >
-              {tabName(t)}
+              className={`bg-volt absolute left-[2px] size-[18px] rounded-full ${advanced ? 'top-[20px]' : 'top-[2px]'}`}
+            />
+          </span>
+          <span className="text-accent text-[8px] font-bold uppercase">{advanced ? 'Adv.' : 'Simple'}</span>
+          {advanced &&
+            POPUP_STARTS.filter((t) => t !== 'last').map((t) => (
+              <span
+                key={t}
+                className={cx(
+                  'grid h-9 w-11 place-items-center text-[8px] font-semibold uppercase',
+                  t === start
+                    ? 'text-accent bg-volt/12 shadow-[inset_2px_0_0_var(--color-volt)]'
+                    : 'text-muted',
+                )}
+              >
+                {tabName(t).slice(0, 4)}
+              </span>
+            ))}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="bg-volt block h-0.5" />
+          <div className="flex items-center gap-3 px-3.5 py-3">
+            <span className="font-display text-text text-2xl font-bold">{formatCount(47)}</span>
+            <span className="flex flex-col">
+              <span className="text-text font-semibold">news.example</span>
+              <span className="text-muted text-[11px]">Protected · Medium</span>
             </span>
-          ))}
+          </div>
+          <div className="flex flex-1 flex-col gap-2 px-3.5 pb-3">
+            {advanced ? (
+              <>
+                <ModeSelector compact look={ui.modePicker} value="medium" onChange={() => undefined} />
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span key={i} className={`${cell} h-10`} />
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className={`${cell} h-9`} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                {['Protect this site', 'Hide page clutter', 'Block pop-ups'].map((t) => (
+                  <span
+                    key={t}
+                    className={`${cell} text-text flex items-center justify-between px-3 py-2 text-xs`}
+                  >
+                    {t}
+                    <span className="bg-volt h-3 w-6" />
+                  </span>
+                ))}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span key={i} className={`${cell} h-10`} />
+                  ))}
+                </div>
+              </>
+            )}
+            <span className={`${cell} flex-1`} />
+          </div>
         </div>
-        <div className="flex items-baseline justify-between">
-          <span className="text-muted text-[0.85em] tracking-wider uppercase">Blocked on this page</span>
-          <span className="font-display text-text text-[1.6em] font-bold">{formatCount(1284)}</span>
-        </div>
-        <ModeSelector compact look={ui.modePicker} value="medium" onChange={() => undefined} />
-        <LayoutSketch layout={ui.siteLayout} />
       </div>
     </div>
   );
@@ -324,11 +363,10 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       cap(u.density),
     ].join(' · '),
     popup: [
-      SITE_LAYOUT_TEXT[u.siteLayout].label,
+      OPENS_TEXT[u.popupOpens],
+      `Advanced on ${tabName(u.popupStart)}`,
       MODE_PICKER_TEXT[u.modePicker].label,
-      `${u.popupWidth} px`,
       `${cap(u.popupText)} text`,
-      `opens on ${tabName(u.popupStart)}`,
     ].join(' · '),
     dashboard: `Opens on ${u.dashboardStart === 'last' ? 'last section' : 'Overview'} · ${POWER_TEXT[u.powerStyle].label}`,
     motion:
@@ -473,23 +511,34 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
 
           <Group id="popup" title="Popup" summary={summary.popup} open={open} onToggle={toggle}>
             <div className="flex flex-col gap-4" data-testid="appearance-look">
-              <LookChoices
-                preview={false}
-                modePicker={u.modePicker}
-                siteLayout={u.siteLayout}
-                onChange={(patch) => ui(patch)}
-              />
-              <Row label="Width" hint="460 px gives the lists and the Page tab more room.">
+              <Row
+                label="Opens in"
+                hint="Simple: three switches and four tools. Advanced: the Site, Hide, Page and Security views."
+              >
                 <Segmented
-                  label="Popup width"
-                  testId="appearance-popup-width"
+                  label="Popup opens in"
+                  testId="appearance-popup-opens"
                   disabled={busy}
-                  value={String(u.popupWidth) as '380' | '460'}
-                  options={POPUP_WIDTHS.map((w) => ({ value: String(w) as '380' | '460', label: `${w} px` }))}
-                  onChange={(w) => ui({ popupWidth: Number(w) as 380 | 460 })}
+                  value={u.popupOpens}
+                  options={POPUP_OPENS.map((value) => ({ value, label: OPENS_TEXT[value] }))}
+                  onChange={(popupOpens) => ui({ popupOpens })}
                 />
               </Row>
-              <Row label="Text size">
+              <Row label="Advanced opens on" hint="The view the Advanced popup shows first.">
+                <Segmented
+                  label="Advanced popup opens on"
+                  testId="appearance-popup-start"
+                  disabled={busy}
+                  value={u.popupStart}
+                  options={opts(POPUP_STARTS, tabName)}
+                  onChange={(popupStart) => ui({ popupStart })}
+                />
+              </Row>
+              <LookChoices preview={false} modePicker={u.modePicker} onChange={(patch) => ui(patch)} />
+              <Row
+                label="Text size"
+                hint="Scales the whole popup: about 423 × 350 px small, 460 × 380 medium, 506 × 418 large."
+              >
                 <Segmented
                   label="Popup text size"
                   testId="appearance-popup-text"
@@ -499,21 +548,12 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                   onChange={(popupText) => ui({ popupText })}
                 />
               </Row>
-              <Row label="Opens on" hint="The tab the popup shows first.">
-                <Segmented
-                  label="Popup opens on"
-                  testId="appearance-popup-start"
-                  disabled={busy}
-                  value={u.popupStart}
-                  options={opts(POPUP_STARTS, tabName)}
-                  onChange={(popupStart) => ui({ popupStart })}
-                />
-              </Row>
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
-                The height follows the open tab, up to 520 px (more with large text; the browsers&apos; limit
-                is 600 px). A taller tab scrolls. The popup uses the Motion choices too (hover, numbers,
-                switches, turning on or off, tab change, blocks, feed, theme change, loading), not the
-                side-menu marker, the background or charts.
+                The popup has one size: 460 × 380 px at medium text; a long view scrolls inside. Keys in the
+                popup: S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z zapper, E picker,
+                R Reader, L Logger. The popup uses the Motion choices too (hover, numbers, switches, turning
+                on or off, view change, blocks, feed, theme change, loading), not the side-menu marker, the
+                background or charts.
               </p>
             </div>
           </Group>
@@ -592,7 +632,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Popup preview</span>
               <PopupPreview ui={u} />
               <span className="text-muted text-xs">
-                {u.popupWidth} px wide, {u.popupText} text, opens on {tabName(u.popupStart)}.
+                {OPENS_TEXT[u.popupOpens]}, Advanced on {tabName(u.popupStart)}, {u.popupText} text.
               </span>
             </>
           ) : (

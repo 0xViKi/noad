@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 17;
+export const CONFIG_SCHEMA_VERSION = 18;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
@@ -511,7 +511,16 @@ export const MOTIONS = ['full', 'reduced', 'off'] as const;
 export const NUMBER_STYLES = ['full', 'short'] as const;
 export const POPUP_TEXT_SIZES = ['small', 'medium', 'large'] as const;
 export const POPUP_WIDTHS = [380, 460] as const;
-export const POPUP_STARTS = ['site', 'hide', 'stats', 'security'] as const;
+export const POPUP_STARTS_V16 = ['site', 'hide', 'stats', 'security'] as const;
+/** The first Advanced view; `last` is the one used last (version 18). The stored value `stats` is the Page view. */
+export const POPUP_STARTS = [...POPUP_STARTS_V16, 'last'] as const;
+/** The two popup views (version 18): Simple (three switches and quick tools) and Advanced (Site, Hide, Page, Security). */
+export const POPUP_VIEWS = ['simple', 'advanced'] as const;
+export type PopupView = (typeof POPUP_VIEWS)[number];
+/** Which view the popup opens in: the one used last, or always one of them. */
+export const POPUP_OPENS = ['last', 'simple', 'advanced'] as const;
+/** The popup's fixed size in CSS px at Medium text (version 18); Small and Large text scale it. */
+export const POPUP_SIZE = { width: 460, height: 380 } as const;
 export const DASHBOARD_STARTS = ['overview', 'last'] as const;
 
 /** Dashboard animations, one choice each (Appearance → Dashboard → Motion). The first is the default. */
@@ -546,7 +555,7 @@ export const MotionFxSchema = v.strictObject({
 });
 export type MotionFx = v.InferOutput<typeof MotionFxSchema>;
 
-export const UiSettingsSchema = v.strictObject({
+export const UiSettingsV16Schema = v.strictObject({
   ...UiSettingsV14Schema.entries,
   theme: ThemePreference,
   modePicker: ModePickerStyle,
@@ -569,11 +578,27 @@ export const UiSettingsSchema = v.strictObject({
   popupText: v.picklist(POPUP_TEXT_SIZES),
   popupWidth: v.picklist(POPUP_WIDTHS),
   /** The popup tab shown first. */
-  popupStart: v.picklist(POPUP_STARTS),
+  popupStart: v.picklist(POPUP_STARTS_V16),
   /** The dashboard section shown first: Overview, or the one open last. */
   dashboardStart: v.picklist(DASHBOARD_STARTS),
   /** The faint background grid. */
   grid: v.boolean(),
+});
+export type UiSettingsV16 = v.InferOutput<typeof UiSettingsV16Schema>;
+
+/**
+ * Version 18: the popup has one size (460 × 380 at Medium text) and one
+ * layout, with a Simple and an Advanced view. `siteLayout` and `popupWidth`
+ * are gone; `popupView` is the view used last.
+ */
+export const UiSettingsSchema = v.strictObject({
+  ...v.omit(UiSettingsV16Schema, ['siteLayout', 'popupWidth']).entries,
+  /** The first Advanced view. */
+  popupStart: v.picklist(POPUP_STARTS),
+  /** The popup view used last (the Simple / Advanced switch). */
+  popupView: v.picklist(POPUP_VIEWS),
+  /** The view the popup opens in. */
+  popupOpens: v.picklist(POPUP_OPENS),
 });
 export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
 
@@ -594,7 +619,7 @@ const ProtectionSchemaV16 = v.strictObject({
 export const ConfigV16Schema = v.strictObject({
   ...ConfigV15Schema.entries,
   schemaVersion: v.literal(16),
-  ui: UiSettingsSchema,
+  ui: UiSettingsV16Schema,
   protection: ProtectionSchemaV16,
 });
 
@@ -627,7 +652,14 @@ export const ConfigV17Schema = v.strictObject({
   notifications: NotificationPrefsV17Schema,
 });
 
-export type Config = v.InferOutput<typeof ConfigV17Schema>;
+/** Version 18: the popup's Simple and Advanced views; one popup size and layout. */
+export const ConfigV18Schema = v.strictObject({
+  ...ConfigV17Schema.entries,
+  schemaVersion: v.literal(18),
+  ui: UiSettingsSchema,
+});
+
+export type Config = v.InferOutput<typeof ConfigV18Schema>;
 
 /** The pop-up policy of `hostname` (the most specific listed site), or null. */
 export function popupPolicyFor(sites: readonly PopupSite[], hostname: string): PopupPolicy | null {
@@ -724,7 +756,7 @@ export function defaultMotionFx(): MotionFx {
 }
 
 /** Display settings version 16 adds, at their defaults (also the 15 → 16 migration). */
-export function defaultUiV16Additions(): Omit<UiSettings, 'theme' | 'mode' | 'modePicker' | 'siteLayout'> {
+export function defaultUiV16Additions(): Omit<UiSettingsV16, 'theme' | 'mode' | 'modePicker' | 'siteLayout'> {
   return {
     accent: 'lime',
     font: 'grotesk',
@@ -743,18 +775,20 @@ export function defaultUiV16Additions(): Omit<UiSettings, 'theme' | 'mode' | 'mo
 }
 
 export function defaultUiSettings(): UiSettings {
+  const { popupWidth: _width, ...v16 } = defaultUiV16Additions();
   return {
     theme: 'dark',
     mode: 'simple',
     modePicker: 'chip',
-    siteLayout: 'cards',
-    ...defaultUiV16Additions(),
+    ...v16,
+    popupView: 'simple',
+    popupOpens: 'last',
   };
 }
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 17,
+    schemaVersion: 18,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },

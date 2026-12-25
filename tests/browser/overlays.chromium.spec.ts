@@ -118,7 +118,8 @@ test('paywall note and the content-script budget', async ({ context, openExtensi
   const articleUrl = `http://news.test:${port}/article`;
   await article.goto(articleUrl);
   await expect.poll(async () => (await info(`${articleUrl}*`)).paywall, { timeout: 10_000 }).toBe(true);
-  // The popup says so for the active tab.
+  // The popup says so for the active tab (Advanced → Site).
+  await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
   const popup = await openExtensionPage('popup.html');
   await article.bringToFront();
   await popup.reload();

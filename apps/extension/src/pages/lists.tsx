@@ -209,7 +209,7 @@ function ListRowView({
                 Licence:{' '}
                 {row.homepage ? (
                   <a
-                    className="text-cyan underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    className="text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
                     href={row.homepage}
                     target="_blank"
                     rel="noreferrer"
@@ -367,7 +367,7 @@ function NoAdListsPanel({
           </Button>
           {view && (
             <a
-              className="border-line text-cyan hover:text-text border px-3 py-1 text-xs"
+              className="border-line text-accent hover:text-text border px-3 py-1 text-xs"
               href={view.source}
               target="_blank"
               rel="noreferrer"

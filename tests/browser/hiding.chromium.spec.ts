@@ -363,6 +363,7 @@ test.describe('with all-sites access', () => {
     await page.keyboard.press('Escape');
 
     // The popup follows the active tab: open it in the background of the site's tab.
+    await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
     const popup = await context.newPage();
     await page.bringToFront();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -376,8 +377,8 @@ test.describe('with all-sites access', () => {
     await hide.getByTestId('hide-remove').click();
     await expect(hide.getByTestId('hide-temp')).toContainText('Nothing zapped');
     await expect(page.locator('#side')).toBeVisible();
-    await hide.getByTestId('hide-annoyances').locator('summary').click();
-    await hide.getByRole('switch', { name: 'Chat widgets' }).click();
+    await hide.getByRole('button', { name: 'Chat widgets' }).click();
+    await expect(hide.getByRole('button', { name: 'Chat widgets' })).toHaveAttribute('aria-pressed', 'true');
     await expect(hide.getByTestId('hide-note')).toHaveText('Reload the page to apply.');
 
     const dash = await openExtensionPage('dashboard.html#hiding');
@@ -407,6 +408,7 @@ test.describe('with all-sites access', () => {
       .poll(() => page.evaluate(() => (window as { libLoaded?: boolean }).libLoaded === true))
       .toBe(true);
 
+    await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
     const popup = await context.newPage();
     await page.bringToFront();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);

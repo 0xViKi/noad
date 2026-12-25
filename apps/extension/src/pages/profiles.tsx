@@ -90,7 +90,7 @@ function RowActions({
   extra?: ReactNode;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
-  const link = 'text-cyan text-xs underline-offset-2 hover:underline disabled:opacity-50';
+  const link = 'text-accent text-xs underline-offset-2 hover:underline disabled:opacity-50';
   if (renaming !== null) {
     return (
       <form
@@ -253,7 +253,7 @@ function SiteProfiles({
                     extra={
                       <button
                         type="button"
-                        className="text-cyan text-xs underline-offset-2 hover:underline"
+                        className="text-accent text-xs underline-offset-2 hover:underline"
                         onClick={() => setEditing(editing === p.id ? null : p.id)}
                       >
                         {editing === p.id ? 'Done' : 'Edit'}
@@ -423,7 +423,7 @@ export function ProfilesPage() {
                         {p.id === view.active && view.modified && (
                           <button
                             type="button"
-                            className="text-cyan text-xs underline-offset-2 hover:underline"
+                            className="text-accent text-xs underline-offset-2 hover:underline"
                             disabled={busy}
                             onClick={() =>
                               run(() => rpc.call('profiles.saveProtection', { id: p.id, name: p.name }))
@@ -481,7 +481,7 @@ export function ProfilesPage() {
           >
             Export profiles (JSON)
           </Button>
-          <label className="text-cyan cursor-pointer text-sm underline-offset-2 hover:underline">
+          <label className="text-accent cursor-pointer text-sm underline-offset-2 hover:underline">
             Import profiles…
             <input
               type="file"

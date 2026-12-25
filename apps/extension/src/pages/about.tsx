@@ -136,7 +136,7 @@ function ExtLink({ href, children, testId }: { href: string; children: React.Rea
       target="_blank"
       rel="noopener noreferrer"
       data-testid={testId}
-      className="chamfer-sm bg-surface2 border-line text-text hover:border-cyan inline-flex items-center gap-2 border px-3 py-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+      className="chamfer-sm bg-surface2 border-line text-text hover:border-accent inline-flex items-center gap-2 border px-3 py-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
     >
       {children}
     </a>
@@ -242,7 +242,7 @@ export function AboutPage() {
                   href={PROJECT.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-cyan font-semibold underline-offset-2 hover:underline"
+                  className="text-accent font-semibold underline-offset-2 hover:underline"
                 >
                   github.com/0xViKi/noad
                 </a>
@@ -286,7 +286,7 @@ export function AboutPage() {
                       href={i.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-text hover:text-cyan underline-offset-2 hover:underline"
+                      className="text-text hover:text-accent underline-offset-2 hover:underline"
                     >
                       {i.name}
                     </a>

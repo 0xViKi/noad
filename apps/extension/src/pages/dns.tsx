@@ -182,7 +182,7 @@ function HostsLists({ lists }: { lists: ListsOverview }) {
             ))}
           </ul>
         )}
-        <a href="#lists" className="text-cyan text-xs underline-offset-2 hover:underline">
+        <a href="#lists" className="text-accent text-xs underline-offset-2 hover:underline">
           Open Filter lists
         </a>
       </div>

@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.4.0 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.5.0 CHAMELEON"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -79,7 +79,7 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 - Five heading fonts, six panel shapes, five power buttons, six mode pickers
 - Twelve dashboard animations, each a choice; Motion Full, Reduced or Off
   (no animations? turn on your system's animations, see [Install](#-install))
-- Popup width, text size and start tab; a live preview and Reset with Undo
+- Popup: Simple or Advanced, the view it opens on, text size; a live preview and Reset with Undo
 - A tracker graph you can move and zoom; a grouped dashboard menu (3.1)
 
 </td>

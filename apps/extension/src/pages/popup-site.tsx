@@ -2,22 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   ProtectionMode,
   ProtectionState,
-  SiteLayout,
   SitePolicyPatch,
   SiteProfile,
+  PopupsView,
   StatsSummary,
 } from '@noad/shared-types';
 import { sumCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { MODE_INFO, formatCount } from '@noad/ui-components';
-import {
-  ProfilePicker,
-  SITE_SETTINGS,
-  SiteSwitches,
-  effectivePolicy,
-  scopeNote,
-} from './shared/site-settings.tsx';
+import { ProfilePicker, SiteSwitches, effectivePolicy, scopeNote } from './shared/site-settings.tsx';
 import { api, rpc } from './shared/rpc.ts';
+import { PopupsSection } from './popup-popups.tsx';
 import { PAUSE_CHOICES, cleanLink, settingsSummary } from './popup-logic.ts';
 
 export { PAUSE_CHOICES, cleanLink, pauseSuffix, settingsSummary } from './popup-logic.ts';
@@ -131,22 +126,38 @@ export function ActionRow({
         className="relative grid grid-cols-4 gap-1.5"
         data-testid="action-row"
       >
-        <button
-          type="button"
-          className={actionBtn}
-          disabled={disabled || paused}
-          aria-haspopup="menu"
-          aria-expanded={menu}
-          data-testid="action-pause"
-          title={paused ? 'NoAd is paused here' : `Pause NoAd on ${hostname}`}
-          onClick={() => {
-            setConfirm(false);
-            setMenu((m) => !m);
-          }}
-        >
-          <Glyph d={ICON.pause} />
-          Pause ▾
-        </button>
+        <div className="flex min-w-0">
+          <button
+            type="button"
+            className={`${actionBtn} min-w-0 flex-1`}
+            disabled={disabled || paused}
+            data-testid="action-pause-1h"
+            title={paused ? 'NoAd is paused here' : `Pause NoAd on ${hostname} for 1 hour`}
+            onClick={() => {
+              setConfirm(false);
+              setMenu(false);
+              onPause(60);
+            }}
+          >
+            <Glyph d={ICON.pause} />
+            Pause 1 h
+          </button>
+          <button
+            type="button"
+            className={`${actionBtn} -ml-px w-6 shrink-0 px-0`}
+            disabled={disabled || paused}
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            aria-label={`More pause lengths for ${hostname}`}
+            data-testid="action-pause"
+            onClick={() => {
+              setConfirm(false);
+              setMenu((m) => !m);
+            }}
+          >
+            ▾
+          </button>
+        </div>
         <button
           type="button"
           className={actionBtn}
@@ -335,15 +346,7 @@ export function StatsStrip({ stats, onOpen }: { stats: StatsSummary; onOpen: () 
   );
 }
 
-const SHORT_LABEL: Record<string, string> = {
-  scripts: 'Scripts',
-  thirdParty: '3rd-party',
-  frames: 'Frames',
-  images: 'Images',
-  cosmetic: 'Cosmetic',
-};
-
-interface Fix {
+export interface Fix {
   id: 'lower' | 'pause' | 'logger';
   title: string;
   sub: string;
@@ -352,7 +355,14 @@ interface Fix {
 }
 
 /** "Site broken?" fixes, in the order to try them. */
-function useFixes(props: SiteControlsProps): Fix[] {
+export function useFixes(props: {
+  state: ProtectionState;
+  hostname: string;
+  tabId: number;
+  busy: boolean;
+  onPause: (minutes: number | undefined) => void;
+  onSiteMode: (host: string, mode: ProtectionMode) => void;
+}): Fix[] {
   const { state, hostname, tabId, busy } = props;
   const { policy, own } = effectivePolicy(state, hostname);
   const current = (own ? policy.mode : undefined) ?? state.settings.mode;
@@ -387,23 +397,21 @@ function useFixes(props: SiteControlsProps): Fix[] {
 }
 
 export interface SiteControlsProps {
-  layout: SiteLayout;
   state: ProtectionState;
   hostname: string;
   tabId: number;
   busy: boolean;
   siteProfiles: SiteProfile[];
-  stats: StatsSummary | null;
-  onOpenStats: () => void;
   onSite: (host: string, patch: SitePolicyPatch) => void;
   onAssign: (host: string, id: string | null) => void;
   onReset: (host: string) => void;
   onPause: (minutes: number | undefined) => void;
   onSiteMode: (host: string, mode: ProtectionMode) => void;
+  onError: (e: unknown) => void;
 }
 
-/** Profile picker, Reset and the scope note: the head of every layout. */
-function SettingsHead({ props, compact }: { props: SiteControlsProps; compact: boolean }) {
+/** Profile picker, Reset and the scope note: the head of the Site settings sheet. */
+function SettingsHead({ props }: { props: SiteControlsProps }) {
   const { state, hostname, busy } = props;
   const { policy, own } = effectivePolicy(state, hostname);
   const paused = isSitePaused(state.settings.pausedSites, hostname);
@@ -414,7 +422,6 @@ function SettingsHead({ props, compact }: { props: SiteControlsProps; compact: b
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        {compact && <span className="text-muted text-[11px] tracking-wider uppercase">Site settings</span>}
         <ProfilePicker
           policy={policy}
           profiles={props.siteProfiles}
@@ -425,13 +432,13 @@ function SettingsHead({ props, compact }: { props: SiteControlsProps; compact: b
         {(own || paused) && (
           <button
             type="button"
-            className="text-cyan text-xs underline-offset-2 hover:underline disabled:opacity-50"
+            className="text-accent text-xs underline-offset-2 hover:underline disabled:opacity-50"
             disabled={busy}
             data-testid="site-reset"
             title={`Reset ${resetHost} to defaults`}
             onClick={() => props.onReset(resetHost)}
           >
-            {compact ? 'Reset' : `Reset ${resetHost} to defaults`}
+            Reset {resetHost} to defaults
           </button>
         )}
       </div>
@@ -451,46 +458,8 @@ function SettingsHead({ props, compact }: { props: SiteControlsProps; compact: b
   );
 }
 
-/** The five site settings as toggle tiles (layout A) or chips (layout B). */
-function ToggleGrid({ props, look }: { props: SiteControlsProps; look: 'tiles' | 'chips' }) {
-  const { state, hostname, busy } = props;
-  const { policy, own } = effectivePolicy(state, hostname);
-  const profile = props.siteProfiles.find((p) => p.id === policy.profile);
-  const eff = profile ? { ...policy, ...profile.settings } : policy;
-  const disabled = busy || !state.settings.enabled || profile !== undefined;
-  return (
-    <ul className="grid grid-cols-5 gap-1" data-testid="site-toggles">
-      {SITE_SETTINGS.map((s) => {
-        const on = eff[s.key] === true;
-        // Blocking switches turn crimson when they block; cosmetic filtering is green when on.
-        const tone = on ? (s.blocks ? 'crimson' : 'lime') : 'off';
-        const word = s.blocks ? (on ? 'blocked' : 'allowed') : on ? 'on' : 'off';
-        return (
-          <li key={s.key}>
-            <button
-              type="button"
-              aria-pressed={on}
-              aria-label={`${s.label} on ${policy.host}`}
-              title={s.hint}
-              disabled={disabled}
-              data-testid={`site-${s.key}`}
-              data-tone={tone}
-              className={`noad-toggle ${look === 'tiles' ? 'noad-toggle-tile' : 'noad-toggle-chip'}`}
-              onClick={() => props.onSite(own ? policy.host : hostname, { [s.key]: !on })}
-            >
-              {look === 'tiles' && <Glyph d={ICON[s.key as keyof typeof ICON]} className="size-3.5" />}
-              <span>{SHORT_LABEL[s.key]}</span>
-              {look === 'tiles' && <span className="noad-toggle-word">{word}</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /** A bottom sheet over the popup: Escape or Close shuts it; focus moves into it. */
-function Sheet({
+export function Sheet({
   title,
   aside,
   onClose,
@@ -502,7 +471,7 @@ function Sheet({
   aside?: ReactNode;
   onClose: () => void;
   testId: string;
-  accent: 'cyan' | 'amber';
+  accent: 'accent' | 'amber';
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -531,7 +500,7 @@ function Sheet({
             onClose();
           }
         }}
-        className={`noad-sheet bg-surface noad-raised relative flex max-h-[85%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'cyan' ? 'border-accent' : 'border-amber'}`}
+        className={`noad-sheet bg-surface noad-raised relative flex max-h-[90%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'accent' ? 'border-accent' : 'border-amber'}`}
       >
         <span aria-hidden="true" className="bg-line mx-auto h-1 w-9 rounded-full" />
         <div className="flex items-center justify-between gap-2">
@@ -557,19 +526,17 @@ function Sheet({
   );
 }
 
-/** A big card that opens a sheet (layout C). */
-function OpenCard({
-  icon,
+/** A tile that opens a sheet. */
+function OpenTile({
   title,
   sub,
   tone,
   testId,
   onOpen,
 }: {
-  icon: string;
   title: string;
   sub: string;
-  tone: 'cyan' | 'amber';
+  tone: 'accent' | 'amber';
   testId: string;
   onOpen: () => void;
 }) {
@@ -579,80 +546,40 @@ function OpenCard({
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={onOpen}
-      className={`lift chamfer-sm noad-raised bg-surface2 border-line flex items-center gap-2 border px-2.5 py-2.5 text-left ${tone === 'cyan' ? 'hover:border-accent' : 'hover:border-amber'}`}
+      className={`lift chamfer-sm noad-raised bg-surface border-line flex min-w-0 items-center gap-1 border px-2.5 py-1.5 text-left ${tone === 'accent' ? 'hover:border-accent' : 'hover:border-amber'}`}
     >
-      <span className={tone === 'cyan' ? 'text-accent' : 'text-amber'}>
-        <Glyph d={icon} />
-      </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-display text-text text-[11px] font-semibold tracking-[0.12em] uppercase">
-          {title}
-        </span>
-        <span
-          className="text-muted text-[11px] leading-snug [overflow-wrap:anywhere]"
-          data-testid={`${testId}-sub`}
-        >
+        <span className="text-text truncate text-xs">{title}</span>
+        <span className="text-muted truncate text-[10.5px]" data-testid={`${testId}-sub`}>
           {sub}
         </span>
       </span>
-      <Glyph d={ICON.chevron} className="text-muted size-3.5" />
+      <Glyph d={ICON.chevron} className="text-muted size-3 shrink-0" />
     </button>
   );
 }
 
-/** Numbered fix steps (layout A), fix buttons (B) or fix rows (the C sheet). */
-function FixList({ fixes, look }: { fixes: Fix[]; look: 'steps' | 'buttons' | 'rows' }) {
-  if (look === 'rows')
-    return (
-      <ol className="flex flex-col">
-        {fixes.map((f, i) => (
-          <li key={f.id} className="border-line border-b last:border-b-0">
-            <button
-              type="button"
-              disabled={f.disabled}
-              data-testid={`report-${f.id}`}
-              onClick={f.run}
-              className="hover:bg-volt/10 flex w-full items-center gap-2.5 px-1 py-2 text-left disabled:opacity-50"
-            >
-              <span className="bg-volt text-on-volt grid size-5 shrink-0 place-items-center text-[11px] font-bold">
-                {i + 1}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-text text-sm">{f.title}</span>
-                <span className="text-muted text-xs">{f.sub}</span>
-              </span>
-              <Glyph d={ICON.chevron} className="text-muted size-3.5" />
-            </button>
-          </li>
-        ))}
-      </ol>
-    );
-  const short: Record<Fix['id'], [string, string]> = {
-    lower: [fixes.find((f) => f.id === 'lower')?.title.replace(/ on this site$/, '') ?? '', 'on this site'],
-    pause: ['Pause here', '1 hour'],
-    logger: ['Logger', 'find it'],
-  };
+/** Numbered fix rows: the "Site broken?" sheet. */
+export function FixList({ fixes }: { fixes: Fix[] }) {
   return (
-    <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${fixes.length}, minmax(0, 1fr))` }}>
+    <ol className="flex flex-col">
       {fixes.map((f, i) => (
-        <li key={f.id} className="min-w-0">
+        <li key={f.id} className="border-line border-b last:border-b-0">
           <button
             type="button"
             disabled={f.disabled}
             data-testid={`report-${f.id}`}
-            title={`${f.title}. ${f.sub}`}
             onClick={f.run}
-            className="lift chamfer-sm bg-surface2 border-line hover:border-volt hover:bg-volt/10 flex h-full w-full items-center gap-1.5 border px-2 py-1.5 text-left disabled:opacity-50"
+            className="hover:bg-volt/10 flex w-full items-center gap-2.5 px-1 py-2 text-left disabled:opacity-50"
           >
-            {look === 'steps' && (
-              <span className="bg-volt text-on-volt grid size-4 shrink-0 place-items-center text-[10px] font-bold">
-                {i + 1}
-              </span>
-            )}
-            <span className="flex min-w-0 flex-col">
-              <span className="text-text truncate text-xs">{short[f.id][0]}</span>
-              <span className="text-muted truncate text-[10px]">{short[f.id][1]}</span>
+            <span className="bg-volt text-on-volt grid size-5 shrink-0 place-items-center text-[11px] font-bold">
+              {i + 1}
             </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-text text-sm">{f.title}</span>
+              <span className="text-muted text-xs">{f.sub}</span>
+            </span>
+            <Glyph d={ICON.chevron} className="text-muted size-3.5" />
           </button>
         </li>
       ))}
@@ -660,60 +587,82 @@ function FixList({ fixes, look }: { fixes: Fix[]; look: 'steps' | 'buttons' | 'r
   );
 }
 
+/** The "Site broken?" sheet: fixes in the order to try them. */
+export function BrokenSheet({
+  hostname,
+  fixes,
+  onClose,
+}: {
+  hostname: string;
+  fixes: Fix[];
+  onClose: () => void;
+}) {
+  return (
+    <Sheet
+      title={
+        <>
+          Site broken? · <span className="normal-case tracking-normal">{hostname}</span>
+        </>
+      }
+      aside={<span className="text-muted text-xs">Try in order</span>}
+      accent="amber"
+      testId="broken-sheet"
+      onClose={onClose}
+    >
+      <FixList
+        fixes={fixes.map((f) => ({
+          ...f,
+          run: () => {
+            f.run();
+            if (f.id !== 'logger') onClose();
+          },
+        }))}
+      />
+    </Sheet>
+  );
+}
+
+/** "Filters · 2 blocked": the Pop-ups tile's summary. */
+function popupsSub(view: PopupsView | null): string {
+  if (view === null) return 'Pop-up policy';
+  const policy = view.policy === 'block' ? 'Block all' : view.policy === 'allow' ? 'Allowed' : 'Filters';
+  return view.items.length === 0 ? policy : `${policy} · ${view.items.length} blocked`;
+}
+
 /**
- * Site settings and "Site broken?" in the chosen layout: tiles and numbered
- * fix steps (A), chips and fix buttons (B), or two cards that open sheets (C).
+ * Site settings, Pop-ups and "Site broken?": three tiles in a row, each opens
+ * a sheet over the popup.
  */
 export function SiteControls(props: SiteControlsProps) {
-  const { layout, state, hostname, stats } = props;
+  const { state, hostname, tabId } = props;
   const fixes = useFixes(props);
-  const [sheet, setSheet] = useState<'settings' | 'broken' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'popups' | 'broken' | null>(null);
+  const [popups, setPopups] = useState<PopupsView | null>(null);
   const { policy, own } = effectivePolicy(state, hostname);
   const profile = props.siteProfiles.find((p) => p.id === policy.profile);
-  const strip = stats && <StatsStrip stats={stats} onOpen={props.onOpenStats} />;
-  const label = (text: string) => <p className="text-muted text-[11px] tracking-wider uppercase">{text}</p>;
-
-  if (layout === 'tiles')
-    return (
-      <div className="flex flex-col gap-2" data-testid="site-settings" data-layout="tiles">
-        <SettingsHead props={props} compact />
-        <ToggleGrid props={props} look="tiles" />
-        <div className="flex flex-col gap-1.5" data-testid="report-broken">
-          {label('Site broken? Try in order')}
-          <FixList fixes={fixes} look="steps" />
-        </div>
-      </div>
-    );
-
-  if (layout === 'chips')
-    return (
-      <div className="flex flex-col gap-2">
-        {strip}
-        <div className="flex flex-col gap-2" data-testid="site-settings" data-layout="chips">
-          <SettingsHead props={props} compact />
-          <ToggleGrid props={props} look="chips" />
-        </div>
-        <div className="flex flex-col gap-1.5" data-testid="report-broken">
-          {label('Site broken?')}
-          <FixList fixes={fixes} look="buttons" />
-        </div>
-      </div>
-    );
+  useEffect(() => {
+    if (sheet !== null) return;
+    rpc.call('popups.recent', { tabId }).then(setPopups, () => setPopups(null));
+  }, [tabId, sheet]);
 
   return (
-    <div className="flex flex-col gap-2">
-      {strip}
-      <div className="grid grid-cols-2 gap-1.5" data-layout="cards">
-        <OpenCard
-          icon={ICON.gear}
+    <>
+      <div className="grid grid-cols-3 gap-1.5" data-testid="site-tiles">
+        <OpenTile
           title="Site settings"
           sub={settingsSummary(policy, profile)}
-          tone="cyan"
+          tone="accent"
           testId="site-settings"
           onOpen={() => setSheet('settings')}
         />
-        <OpenCard
-          icon={ICON.wrench}
+        <OpenTile
+          title="Pop-ups"
+          sub={popupsSub(popups)}
+          tone="accent"
+          testId="site-popups-tile"
+          onOpen={() => setSheet('popups')}
+        />
+        <OpenTile
           title="Site broken?"
           sub={`${fixes.length} ${fixes.length === 1 ? 'fix' : 'fixes'} to try`}
           tone="amber"
@@ -729,11 +678,11 @@ export function SiteControls(props: SiteControlsProps) {
               <span className="normal-case tracking-normal">{own ? policy.host : hostname}</span>
             </>
           }
-          accent="cyan"
+          accent="accent"
           testId="settings-sheet"
           onClose={() => setSheet(null)}
         >
-          <SettingsHead props={props} compact={false} />
+          <SettingsHead props={props} />
           <SiteSwitches
             policy={profile ? { ...policy, ...profile.settings } : policy}
             disabled={props.busy || !state.settings.enabled || profile !== undefined}
@@ -742,30 +691,26 @@ export function SiteControls(props: SiteControlsProps) {
           />
         </Sheet>
       )}
-      {sheet === 'broken' && (
+      {sheet === 'popups' && (
         <Sheet
           title={
             <>
-              Site broken? · <span className="normal-case tracking-normal">{hostname}</span>
+              Pop-ups · <span className="normal-case tracking-normal">{hostname}</span>
             </>
           }
-          aside={<span className="text-muted text-xs">Try in order</span>}
-          accent="amber"
-          testId="broken-sheet"
+          accent="accent"
+          testId="popups-sheet"
           onClose={() => setSheet(null)}
         >
-          <FixList
-            fixes={fixes.map((f) => ({
-              ...f,
-              run: () => {
-                f.run();
-                if (f.id !== 'logger') setSheet(null);
-              },
-            }))}
-            look="rows"
+          <PopupsSection
+            tabId={tabId}
+            hostname={hostname}
+            disabled={props.busy || !state.settings.enabled}
+            onError={props.onError}
           />
         </Sheet>
       )}
-    </div>
+      {sheet === 'broken' && <BrokenSheet hostname={hostname} fixes={fixes} onClose={() => setSheet(null)} />}
+    </>
   );
 }

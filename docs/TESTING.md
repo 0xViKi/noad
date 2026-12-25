@@ -74,7 +74,14 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-24, release 3.2.0)
+## Current results (2026-12-24, release 3.5.0)
+
+- Unit: 938 tests in 91 files, all passing (`pnpm check`). New: config v17→v18 migration (width and popup style dropped, existing installs open in Advanced) and v18 defaults (Simple, opens in the last view; `popupWidth` refused).
+- Chromium (Playwright): 100 tests. Full run: 87 passed, 13 failed; the failed tests were 9 files whose popup checks needed the Advanced view or the new rail names, and one cleanup race in `popups.chromium.spec.ts` (`ENOTEMPTY` while it removed its temporary profile). After the fixes the 9 files ran again: 39 of 39 passed (6.1 min). New: the Simple view (switches, tools, all-sites card), Advanced Page view, site panels, Forget and the Pause split button, the rail with keys 1 to 4 and the one-time tip, Undo, the grade card and rail links, and the popup size (460 × 380 px at medium text, 506 × 418 px at large text) in every view. The axe scan found that the rail links' names did not include their visible text (fixed).
+- Firefox 162: 25 of 25 passed. No Firefox-specific test for the new popup.
+- Not checked: the popup in Vivaldi and Firefox by eye; the Reader Contents fade on a touch screen.
+
+## Results (2026-12-24, release 3.2.0)
 
 - Unit: 912 tests in 89 files, all passing (`pnpm check`). The known flaky `apps/cli/src/cli.test.ts` "test-url explains the decision…" failed once in the full run (5 s timeout) and passed alone.
 - Chromium (Playwright): 94 tests, all passing (14.8 min). New: "Motion: Sweep keeps the panel fill, Drift moves a layer, Power effects and the off look" (the panel keeps its gradient fill with Sweep and the band is a transformed layer; the Drift grid is an animated `::after` layer and the page itself does not animate; turning NoAd off sets the Surge effect over the dashboard and dims the other panels, not the Power panel; turning it on removes the dimming; Appearance remembers the open groups and shows the Motion summary). Changed: the Appearance tests open the folding groups; the dashboard test checks the dashboard preview before the Popup group opens.

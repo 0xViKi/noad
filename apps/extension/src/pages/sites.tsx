@@ -179,7 +179,7 @@ function SiteEditor({
         />
       </div>
       <div className="flex gap-3 text-xs">
-        <button type="button" className="text-cyan underline-offset-2 hover:underline" onClick={onClose}>
+        <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={onClose}>
           Done
         </button>
         <button
@@ -300,7 +300,7 @@ export function SitesPage() {
                   {editing !== p.host && (
                     <button
                       type="button"
-                      className="text-cyan text-xs underline-offset-2 hover:underline"
+                      className="text-accent text-xs underline-offset-2 hover:underline"
                       onClick={() => setEditing(p.host)}
                     >
                       Edit
@@ -348,7 +348,7 @@ export function SitesPage() {
                     <button
                       type="button"
                       disabled={busy}
-                      className="text-cyan text-xs underline-offset-2 hover:underline disabled:opacity-50"
+                      className="text-accent text-xs underline-offset-2 hover:underline disabled:opacity-50"
                       onClick={() =>
                         change(() => rpc.call('protection.pauseSite', { hostname, paused: false }))
                       }
@@ -375,7 +375,7 @@ export function SitesPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    className="text-cyan text-xs underline-offset-2 hover:underline disabled:opacity-50"
+                    className="text-accent text-xs underline-offset-2 hover:underline disabled:opacity-50"
                     onClick={() =>
                       change(() => rpc.call('sites.set', { host: p.host, patch: { deny: false } }))
                     }

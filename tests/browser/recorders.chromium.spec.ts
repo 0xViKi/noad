@@ -44,6 +44,7 @@ test('warns about a session recorder, blocks them on request', async ({ context,
     })
     .toEqual(['hotjar']);
 
+  await rpc(ui, 'config.update', { ui: { popupView: 'advanced' } });
   const popup = await openExtensionPage('popup.html');
   await page.bringToFront();
   await popup.reload();

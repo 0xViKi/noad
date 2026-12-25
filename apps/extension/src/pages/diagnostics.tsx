@@ -300,7 +300,7 @@ function DeveloperPanels({ config }: { config: ConfigState | null }) {
       </Panel>
       <Panel title="Settings inspector">
         <details>
-          <summary className="text-cyan cursor-pointer text-sm">
+          <summary className="text-accent cursor-pointer text-sm">
             Show the stored settings (read only). They name your sites: do not share them.
           </summary>
           <pre

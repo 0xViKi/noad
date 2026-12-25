@@ -1,17 +1,12 @@
 /**
- * Popup → Site → Pop-ups: the site's pop-up policy (Filters, Block all,
+ * Popup → Site → Pop-ups (a sheet): the site's pop-up policy (Filters, Block all,
  * Allow) and the pop-ups NoAd closed on this tab, each with its reason
  * ("Why?") and "Open it once".
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { PopupPolicy, PopupsView, SiteLayout } from '@noad/shared-types';
+import type { PopupPolicy, PopupsView } from '@noad/shared-types';
 import { rpc } from './shared/rpc.ts';
 
-const BOX_CLASS: Record<SiteLayout, string> = {
-  cards: 'bg-surface border-line border-l-volt border border-l-2 p-2.5',
-  tiles: 'bg-surface border-line border p-2.5',
-  chips: '',
-};
 const small =
   'neon border-line hover:border-accent hover:text-accent text-text border px-1.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -39,13 +34,11 @@ function ago(at: number, now: number): string {
 export function PopupsSection({
   tabId,
   hostname,
-  layout = 'cards',
   disabled,
   onError,
 }: {
   tabId: number;
   hostname: string;
-  layout?: SiteLayout;
   disabled: boolean;
   onError: (e: unknown) => void;
 }) {
@@ -89,14 +82,10 @@ export function PopupsSection({
           ? 'Filter lists, and the pop-up guard: a new tab to another site is closed when your click was not on a link to it.'
           : 'Filter lists only (the pop-up guard works in Medium mode and up).';
   return (
-    <section
-      className={`flex flex-col gap-1.5 ${BOX_CLASS[layout]}`}
-      aria-labelledby="popups-title"
-      data-testid="site-popups"
-    >
+    <section className="flex flex-col gap-1.5" aria-labelledby="popups-title" data-testid="site-popups">
       <div className="flex items-center justify-between gap-2">
         <h3 id="popups-title" className="text-muted text-[11px] tracking-wider uppercase">
-          Pop-ups
+          Policy on this site
         </h3>
         <div className="flex" role="group" aria-label={`Pop-ups on ${hostname}`}>
           {CHOICES.map((c) => {
