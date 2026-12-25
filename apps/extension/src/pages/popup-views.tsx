@@ -34,10 +34,12 @@ const TAB_NAME: Record<PopupTab, string> = {
 };
 
 const ICON = {
-  site: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 8v8M8.5 10l3.5 2 3.5-2',
-  hide: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 1 0 0 5M4 4l16 16',
-  stats: 'M4 5h16M4 10h16M4 15h10M4 20h7',
-  security: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+  // The four views: a globe, a page element with an X, bars, a shield with a keyhole.
+  site: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
+  hide: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9l6 6M15 9l-6 6',
+  stats: 'M5 20v-7M12 20V4M19 20v-11M3 20h18',
+  security:
+    'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 9a1.7 1.7 0 1 0 0 3.4A1.7 1.7 0 0 0 12 9zM12 12.4V16',
   logger: 'M5 6h14M5 12h14M5 18h9',
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',

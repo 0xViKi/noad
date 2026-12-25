@@ -6,14 +6,23 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-25 · CHAMELEON
+
+A clearer left bar in the popup.
+
 ### Changed
 
 - Popup: the Simple/Advanced slider shows **S** and **A** and has the cut corners of the logo.
 - Popup, Advanced: the icon and text of the open view have a soft neon glow in your accent colour.
+- Popup, Advanced: new icons for the views: a globe (Site), a page element with an X (Hide), bars
+  (Page) and a shield with a keyhole (Security). The old Page icon looked like the Logger icon.
+- Appearance: the popup preview shows the new slider and the glow.
 
 ### Fixed
 
 - Popup, Advanced: the text of **Pause 1 h** was cut off.
+- Appearance → Toolbar icon: the "Protecting" sample was always yellow (now your accent colour),
+  and the paused sample was squeezed.
 
 ## [3.8.0] - 2026-12-25 · CHAMELEON
 
