@@ -620,7 +620,6 @@ export const RpcRequestSchema = v.strictObject({
   method: v.pipe(v.string(), v.maxLength(64)),
   params: v.optional(v.unknown()),
 });
-export type RpcRequest = v.InferOutput<typeof RpcRequestSchema>;
 
 export type RpcResponse =
   { ok: true; result: unknown } | { ok: false; error: { code: DiagnosticCode; message: string } };

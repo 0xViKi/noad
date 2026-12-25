@@ -59,8 +59,6 @@ export const ConfigV1Schema = v.strictObject({
   }),
 });
 
-export type ConfigV1 = v.InferOutput<typeof ConfigV1Schema>;
-
 const ProtectionSchemaV2 = v.strictObject({
   /** Global switch (tier 0). */
   enabled: v.boolean(),
@@ -394,7 +392,6 @@ export const ConfigV9Schema = v.strictObject({
  * that fit. Off by default; turning it off deletes the counts.
  */
 export const RecommendationPrefsSchema = v.strictObject({ enabled: v.boolean() });
-export type RecommendationPrefs = v.InferOutput<typeof RecommendationPrefsSchema>;
 
 export const ConfigV10Schema = v.strictObject({
   ...ConfigV9Schema.entries,
@@ -419,7 +416,6 @@ export const DEFAULT_OFF_LISTS: readonly string[] = [SESSION_RECORDER_LIST_ID, H
 
 /** What NoAd does about session-recording scripts (P8). */
 export const SESSION_RECORDER_MODES = ['off', 'warn', 'block'] as const;
-export type SessionRecorderMode = (typeof SESSION_RECORDER_MODES)[number];
 
 /** A host name kept by "Forget a site" (registrable domain, lower case). */
 const KeepHost = v.pipe(v.string(), v.regex(/^[a-z0-9.-]{1,253}$/));
@@ -431,7 +427,6 @@ export const ForgetSettingsSchema = v.strictObject({
   /** Sites never forgotten automatically. */
   keep: v.pipe(v.array(KeepHost), v.maxLength(1000)),
 });
-export type ForgetSettings = v.InferOutput<typeof ForgetSettingsSchema>;
 
 /** Version 12: the privacy and security additions (page guards, warnings, HTTPS, forgetting). */
 export const PrivacySettingsV12Schema = v.strictObject({
@@ -471,7 +466,6 @@ export type AnnoyanceSite = v.InferOutput<typeof AnnoyanceSiteSchema>;
 export const HidingSettingsSchema = v.strictObject({
   annoyances: v.pipe(v.array(AnnoyanceSiteSchema), v.maxLength(5000)),
 });
-export type HidingSettings = v.InferOutput<typeof HidingSettingsSchema>;
 
 /** Version 13: per-site annoyance kinds (sticky bars, floating video, sign-up pop-ups, chat widgets). */
 export const ConfigV13Schema = v.strictObject({
@@ -604,7 +598,6 @@ export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
 
 /** When NoAd turns itself back on after "off on all sites" (version 16). */
 export const OffUntilSchema = v.union([v.pipe(v.number(), v.integer(), v.minValue(0)), v.literal('restart')]);
-export type OffUntil = v.InferOutput<typeof OffUntilSchema>;
 
 const ProtectionSchemaV16 = v.strictObject({
   ...ProtectionSchema.entries,

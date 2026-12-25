@@ -7,9 +7,8 @@ import type {
   PopupsView,
   StatsSummary,
 } from '@noad/shared-types';
-import { sumCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
-import { MODE_INFO, formatCount } from '@noad/ui-components';
+import { MODE_INFO } from '@noad/ui-components';
 import { ProfilePicker, SiteSwitches, effectivePolicy, scopeNote } from './shared/site-settings.tsx';
 import { api, rpc } from './shared/rpc.ts';
 import { PopupsSection } from './popup-popups.tsx';
@@ -311,38 +310,6 @@ export function WeekBars({
         </div>
       ))}
     </div>
-  );
-}
-
-/** Today, 7 days, all time and the week's bars. A click opens Dashboard → Statistics. */
-export function StatsStrip({ stats, onOpen }: { stats: StatsSummary; onOpen: () => void }) {
-  const week = stats.last7.reduce((n, d) => n + d.blocked, 0);
-  const cell = (label: string, value: number, testId: string) => (
-    <span className="flex flex-col gap-0.5 px-2 py-1.5 text-left">
-      <span className="text-muted text-[9.5px] tracking-[0.14em] uppercase">{label}</span>
-      <span className="text-text font-mono text-sm tabular-nums" data-testid={testId}>
-        {formatCount(value)}
-      </span>
-    </span>
-  );
-  return (
-    <button
-      type="button"
-      className="noad-tile bg-surface border-line grid grid-cols-[1fr_1fr_1fr_1.15fr] items-stretch border text-left"
-      aria-label={`Blocked today ${sumCounts(stats.today)}, last 7 days ${week}, all time ${sumCounts(stats.total)}. Open Statistics in the dashboard.`}
-      data-testid="stats-strip"
-      onClick={onOpen}
-    >
-      {cell('Today', sumCounts(stats.today), 'strip-today')}
-      {cell('7 days', week, 'strip-week')}
-      {cell('All time', sumCounts(stats.total), 'strip-total')}
-      <span className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
-        <span className="text-muted text-[9.5px] tracking-[0.14em] whitespace-nowrap uppercase">Trend</span>
-        <span className="flex h-5 items-end">
-          <WeekBars days={stats.last7} height={16} />
-        </span>
-      </span>
-    </button>
   );
 }
 

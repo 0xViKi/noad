@@ -79,16 +79,6 @@ export const TIERS = [
 ] as const;
 export type Tier = (typeof TIERS)[number];
 
-/** Architecture tier numbers, for display. */
-export const TIER_NUMBER: Readonly<Record<Tier, number>> = {
-  'user-exception': 3,
-  'user-block': 4,
-  'important-exception': 5,
-  'important-block': 6,
-  exception: 7,
-  block: 8,
-};
-
 export function tierOf(rule: NetworkRule): Tier {
   if (rule.origin.layer === 'user') return rule.exception ? 'user-exception' : 'user-block';
   if (rule.important) return rule.exception ? 'important-exception' : 'important-block';

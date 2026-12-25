@@ -16,7 +16,6 @@ export interface ContentCost {
  * - `anti-adblock`: the page shows a message that asks to turn off the ad blocker.
  */
 export type BreakageReason = 'first-party' | 'reloads' | 'anti-adblock';
-export const BREAKAGE_REASONS: readonly BreakageReason[] = ['first-party', 'reloads', 'anti-adblock'];
 
 /** First-party blocks on one page before NoAd says the page may be broken. */
 export const BREAKAGE_FIRST_PARTY_MIN = 3;
