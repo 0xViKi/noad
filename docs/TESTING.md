@@ -74,7 +74,14 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-25, release 3.8.0)
+## Current results (2026-12-25, release 3.8.1)
+
+- Unit (Vitest): 951 tests, all pass.
+- Chromium (Playwright): only the files this change touches (brand, chameleon, smoke, a11y, dashboard): 28 tests, all pass. New checks: the slider shows S or A, the open view's icon and text glow and the others do not, no action button cuts its text, the toolbar samples use the accent and keep 32 × 32 px.
+- Not run for 3.8.1: the complete Chromium suite and the Firefox suite (last complete runs: 3.8.0, below).
+- Checked by eye in Chromium screenshots: the left bar in the dark and light themes (Neon, Notch, Rail) and the Appearance preview.
+
+## Results (2026-12-25, release 3.8.0)
 
 - Unit (Vitest): 951 tests, all pass. New: the pop-up guard (tab-under, later hops, browser navigations, clicks in other frames), the notice look, and the time left with the clock rounded down.
 - Chromium (Playwright): 102 tests, all pass, run as three shards at the same time (7.5 min). The run before it had 2 failures, both real bugs that are now fixed: Escape did not close a popup sheet after a switch in it lost the focus while it saved, and "off for 15 minutes" could show "in 16 min". New: the pop-up tricks (see the pop-ups entry below) and the Simple view's mode steps, Pause 1 h and Resume, with nothing cut off at 460 px.
