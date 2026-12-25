@@ -65,7 +65,7 @@ import {
 import { migrateConfigData } from '@noad/storage';
 import { type Io, UsageError, readInput } from './io.ts';
 
-const CLI_VERSION = '3.7.0';
+const CLI_VERSION = '3.8.0';
 
 const HELP = `noad ${CLI_VERSION}: NoAd filter tools (same engine as the extension)
 

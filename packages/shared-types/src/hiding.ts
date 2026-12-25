@@ -57,4 +57,8 @@ export interface PopupNoticeMessage {
   count: number;
   url: string;
   why: string;
+  /** The user's accent: the fill colour and the text on it (#rrggbb), and the panel shape. */
+  accent: string;
+  onAccent: string;
+  shape: string;
 }

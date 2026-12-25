@@ -226,7 +226,9 @@ export class RequestLogger {
         ? 'Pop-up closed'
         : reason.kind === 'site'
           ? 'Pop-up closed: Block all pop-ups is on for this site'
-          : 'Pop-up closed by the pop-up guard';
+          : reason.under
+            ? 'Pop-up guard: kept the page that opened a new tab and tried to go to this address'
+            : 'Pop-up closed by the pop-up guard';
     this.#touch(e);
   }
 

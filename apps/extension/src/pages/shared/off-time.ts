@@ -4,7 +4,8 @@ import type { ProtectionState } from '@noad/shared-types';
 
 /** "in 12 min", "in 1 h 5 min", at minute precision. */
 export function timeLeft(until: number, now: number): string {
-  const min = Math.max(1, Math.ceil((until - now) / 60_000));
+  // `now` is rounded down to the second (below), so "15 minutes" can be 15 min and 999 ms away.
+  const min = Math.max(1, Math.ceil((until - now - 999) / 60_000));
   if (min < 60) return `in ${min} min`;
   const h = Math.floor(min / 60);
   const m = min % 60;

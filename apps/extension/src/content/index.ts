@@ -9,8 +9,8 @@ import { collectSecurityFacts } from './security.ts';
 import { recordersIn } from '@noad/shared-types/recorders';
 import { watchPasswordFields } from './password-warning.ts';
 import { installToolHub } from '@noad/cosmetic-engine/tool-hub';
-import { showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
-import { watchClicks } from './last-click.ts';
+import { noticeLook, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
+import { answerClicks } from './last-click.ts';
 
 const begin = performance.now();
 
@@ -43,18 +43,22 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
   if (top) installToolHub(window);
   void startCosmetics(document, send, meter);
   // Pop-ups: the background asks where the user last clicked (pop-up guard),
-  // and tells the top frame when it closed a pop-up (the notice).
-  const lastClick = watchClicks(window);
-  runtime.onMessage?.addListener((message, _sender, respond) => {
+  // tells the top frame to stop a navigation to an ad (tab-under) and when it
+  // closed a pop-up (the notice).
+  answerClicks(window, runtime);
+  runtime.onMessage?.addListener((message) => {
     const m = message as {
       noad?: unknown;
       token?: unknown;
       count?: unknown;
       url?: unknown;
       why?: unknown;
+      accent?: unknown;
+      onAccent?: unknown;
+      shape?: unknown;
     } | null;
-    if (m?.noad === 'last-click') {
-      respond(lastClick());
+    if (m?.noad === 'stop-navigation' && top) {
+      window.stop();
     } else if (
       m?.noad === 'popup-notice' &&
       top &&
@@ -63,7 +67,7 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
       typeof m.url === 'string' &&
       typeof m.why === 'string'
     ) {
-      const data = { token: m.token, count: m.count, url: m.url, why: m.why };
+      const data = { token: m.token, count: m.count, url: m.url, why: m.why, look: noticeLook(m) };
       showPopupNotice(document, data, async (token, action) => {
         const r = await send<{ done: boolean }>('popups.notice', { token, action });
         return r?.done === true;

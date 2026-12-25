@@ -6,6 +6,34 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-25 · CHAMELEON
+
+A pop-up guard that catches more ad tricks, and two quick fixes for a broken site in the Simple
+view.
+
+### Added
+
+- Pop-up guard, tab-under: when a page opens a new tab and sends its own tab to an ad, NoAd stops
+  that and keeps the page. If the ad already replaced the page, NoAd loads the page again.
+- Pop-up guard, delayed ads: a new tab that starts on the same site and then goes to an ad within
+  5 seconds is closed. A tab you opened with a link, or clicked in, is let through.
+- Pop-up guard: ads that open on the press of the mouse button, before the click is complete, and
+  ads from players in blank or embedded (`srcdoc`) frames.
+- Simple view: **Use Strong / Use Medium / Use Light** lowers the mode one step on this site only,
+  and a back button returns to your mode for all sites.
+- Simple view: **Pause 1 h** next to "Protect this site"; **Resume** while the pause runs.
+
+### Changed
+
+- The blocked pop-up notice uses your accent colour and panel shape.
+
+### Fixed
+
+- "Off for 15 minutes" could show "in 16 min" at first.
+- Escape did not always close a sheet in the popup after you changed a switch in it.
+- The pop-up guard could close a tab you opened from the right-click menu (for example "Open image
+  in new tab").
+
 ## [3.7.0] - 2026-12-25 · CHAMELEON
 
 One panel style across the whole extension, six tools in the Simple view, new colours and a

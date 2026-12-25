@@ -18,7 +18,7 @@ import { BLOCK_CATEGORIES, sumCounts } from '@noad/shared-types';
 import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { CategoryShield, CountUp, MODE_INFO, PowerSwitch, SERIES, formatCount } from '@noad/ui-components';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
-import { BrokenSheet, Glyph, WeekBars, useFixes } from './popup-site.tsx';
+import { BrokenSheet, Glyph, MODE_ORDER, WeekBars, useFixes } from './popup-site.tsx';
 import { cleanLink } from './popup-logic.ts';
 import { useNow } from './shared/off-time.ts';
 import { api, rpc } from './shared/rpc.ts';
@@ -47,6 +47,10 @@ const ICON = {
   picker: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   broken: 'M12 4l9 16H3zM12 10v4M12 17v.5',
   unlock: 'M7 11V7a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2',
+  pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
+  resume: 'M8 5l11 7-11 7z',
+  lower: 'M12 5v14M6 13l6 6 6-6',
+  back: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 } as const;
 
@@ -317,8 +321,11 @@ export function SimpleHeader({
   status,
   site,
   action,
+  modeAction,
   advanced = false,
 }: HeaderProps & {
+  /** Simple: the mode buttons of this site, on the status line. */
+  modeAction?: ReactNode;
   /** Advanced: this site's switch next to the host. */
   action?: ReactNode;
   /** Advanced: a line under the header; its panels say when NoAd does not filter a page. */
@@ -365,7 +372,7 @@ export function SimpleHeader({
           )}
           {action}
         </div>
-        <p className="text-muted mt-1 flex items-center gap-1.5 text-[12.5px]">
+        <div className="text-muted mt-1 flex min-h-[22px] items-center gap-1.5 text-[12.5px]">
           <span aria-hidden="true" className={`inline-block size-[7px] rotate-45 ${DOT[status.tone]}`} />
           <span
             className={status.tone === 'crimson' ? 'text-crimson' : ''}
@@ -380,7 +387,8 @@ export function SimpleHeader({
               {own && ' (this site)'}
             </span>
           )}
-        </p>
+          {modeAction}
+        </div>
         {hostname === null ? (
           !advanced && <p className="text-muted mt-1 text-xs">NoAd does not filter this page.</p>
         ) : (
@@ -403,6 +411,67 @@ export function SimpleHeader({
         )}
       </div>
     </section>
+  );
+}
+
+const smallBtn =
+  'noad-tool text-text inline-flex shrink-0 items-center justify-center gap-1 px-1.5 text-[10px] font-semibold tracking-[0.05em] whitespace-nowrap uppercase';
+
+/**
+ * Simple, for a site that does not work: one mode lower on this site only
+ * (Aggressive → Strong → Medium → Light), and back to the mode for all sites.
+ */
+export function ModeSteps({
+  state,
+  hostname,
+  busy,
+  onSiteMode,
+}: {
+  state: ProtectionState;
+  hostname: string;
+  busy: boolean;
+  onSiteMode: (host: string, mode: ProtectionMode | null) => void;
+}) {
+  const { mode, own } = modeOf(state, hostname);
+  const all = state.settings.mode;
+  const site = effectivePolicy(state, hostname);
+  const host = site.own ? site.policy.host : hostname;
+  const lower = MODE_ORDER[MODE_ORDER.indexOf(mode) - 1];
+  const changed = own && mode !== all;
+  // One step down can be the mode for all sites: then "back" does it.
+  const step = lower !== undefined && !(changed && lower === all) ? lower : undefined;
+  const backTitle = `Back to ${MODE_INFO[all].label}, your mode for all sites`;
+  if (step === undefined && !changed) return null;
+  return (
+    <span className="ml-auto flex gap-1">
+      {step !== undefined && (
+        <button
+          type="button"
+          className={`${smallBtn} h-[22px]`}
+          disabled={busy}
+          title={`Site not working? Use ${MODE_INFO[step].label} on this site only`}
+          data-testid="simple-mode-lower"
+          onClick={() => onSiteMode(host, step)}
+        >
+          <Glyph d={ICON.lower} className="size-3 shrink-0" />
+          Use {MODE_INFO[step].label}
+        </button>
+      )}
+      {changed && (
+        <button
+          type="button"
+          className={`${smallBtn} h-[22px]`}
+          disabled={busy}
+          title={backTitle}
+          aria-label={backTitle}
+          data-testid="simple-mode-back"
+          onClick={() => onSiteMode(host, null)}
+        >
+          <Glyph d={ICON.back} className="size-3 shrink-0" />
+          {step === undefined && MODE_INFO[all].label}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -536,10 +605,13 @@ function SwitchRow({
   on,
   disabled,
   testId,
+  action,
   onChange,
 }: {
   title: string;
   sub: ReactNode;
+  /** A button next to the switch. */
+  action?: ReactNode;
   on: boolean;
   disabled: boolean;
   testId: string;
@@ -554,7 +626,10 @@ function SwitchRow({
         <span className="text-text text-xs">{title}</span>
         <span className="text-muted truncate text-[10.5px]">{sub}</span>
       </span>
-      <PowerSwitch size="sm" on={on} disabled={disabled} label={title} onChange={onChange} />
+      <span className="flex shrink-0 items-center gap-2">
+        {action}
+        <PowerSwitch size="sm" on={on} disabled={disabled} label={title} onChange={onChange} />
+      </span>
     </div>
   );
 }
@@ -642,6 +717,25 @@ export function SimpleView({
           on={site === 'on'}
           disabled={off}
           testId="simple-protect"
+          action={
+            site === 'on' || site === 'paused' ? (
+              <button
+                type="button"
+                className={`${smallBtn} h-6 ${site === 'paused' ? 'noad-paused-btn' : ''}`}
+                disabled={off}
+                title={
+                  site === 'paused'
+                    ? `Resume NoAd on ${hostname}`
+                    : `Pause NoAd on ${hostname} for 1 hour; it starts again by itself`
+                }
+                data-testid={site === 'paused' ? 'simple-resume' : 'simple-pause'}
+                onClick={() => (site === 'paused' ? onPause(false) : onPause(true, 60))}
+              >
+                <Glyph d={site === 'paused' ? ICON.resume : ICON.pause} className="size-3.5 shrink-0" />
+                {site === 'paused' ? 'Resume' : 'Pause 1 h'}
+              </button>
+            ) : undefined
+          }
           onChange={(on) => onPause(!on)}
         />
         <SwitchRow

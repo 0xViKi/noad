@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { loadScript, rpc } from './helpers.ts';
+import { loadScript, rpc, waitReady } from './helpers.ts';
 
 /** The brand footer, the dark default, the popup's live feed and quick chips. */
 let server: Server;
@@ -144,6 +144,64 @@ test('popup Simple view: three switches, six tools, the all-sites card; S rememb
   await rpc(ui, 'config.update', { ui: { popupOpens: 'last', popupView: 'simple' } });
 });
 
+test('popup Simple view: one mode lower on this site, back, and a 1-hour pause', async ({
+  context,
+  extensionId,
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html');
+  await waitReady(ui);
+  await rpc(ui, 'protection.update', { mode: 'aggressive' });
+  const page = await context.newPage();
+  await page.goto(`http://news.test:${port}/`);
+  const popup = await context.newPage();
+  await popup.setViewportSize({ width: 460, height: 480 });
+  await page.bringToFront();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  const mode = popup.getByTestId('hero-mode');
+  const lower = popup.getByTestId('simple-mode-lower');
+  const back = popup.getByTestId('simple-mode-back');
+  /** Nothing is cut off or pushed out of the 460 px popup. */
+  const fits = () =>
+    popup.getByTestId('popup-hero').evaluate((el) => {
+      const right = Math.max(
+        ...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right),
+      );
+      return (
+        el.scrollWidth <= el.clientWidth && right <= innerWidth && document.body.scrollWidth <= innerWidth
+      );
+    });
+  await expect(mode).toHaveText('· Aggressive');
+  await expect(back).toHaveCount(0);
+  for (const [button, now] of [
+    ['Use Strong', 'Strong'],
+    ['Use Medium', 'Medium'],
+    ['Use Light', 'Light'],
+  ] as const) {
+    await expect(lower).toHaveText(button);
+    expect(await fits()).toBe(true);
+    await lower.click();
+    await expect(mode).toHaveText(`· ${now} (this site)`);
+    await expect(back).toHaveAttribute('aria-label', 'Back to Aggressive, your mode for all sites');
+  }
+  await expect(lower).toHaveCount(0);
+  await expect(back).toHaveText('Aggressive');
+  expect(await fits()).toBe(true);
+  await back.click();
+  await expect(mode).toHaveText('· Aggressive');
+
+  await popup.getByTestId('simple-pause').click();
+  await expect(popup.getByTestId('simple-protect')).toContainText('Paused for');
+  await expect(lower).toHaveCount(0);
+  await expect(popup.getByTestId('simple-resume')).toHaveCSS('color', 'rgb(255, 42, 109)');
+  await popup.getByTestId('simple-resume').click();
+  await expect(popup.getByTestId('simple-pause')).toHaveText('Pause 1 h');
+  await expect(popup.getByTestId('simple-protect').getByRole('switch')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
+
 test('popup Advanced: Page view, site sheets, Forget and the Pause split button', async ({
   context,
   extensionId,
@@ -207,6 +265,8 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await expect(scripts).toHaveAttribute('aria-checked', 'false');
   await scripts.click();
   await expect(scripts).toHaveAttribute('aria-checked', 'true');
+  // A switch is disabled while it saves and loses the focus: Escape must work from there too.
+  await popup.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await popup.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(popup.getByTestId('site-settings-sub')).toHaveText('1 blocking · no profile');

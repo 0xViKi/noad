@@ -17,6 +17,10 @@ export interface NavigationCommit {
   url: string;
   /** Chromium only. */
   documentId?: string;
+  /** How the navigation started ("link", "typed", "auto_bookmark"...). */
+  transitionType?: string;
+  /** For example "from_address_bar" or "forward_back". */
+  transitionQualifiers?: string[];
 }
 
 export interface EventLike<F extends (...args: never[]) => unknown> {
@@ -104,6 +108,7 @@ export interface ExtensionApi {
     >;
     /** A frame's address; needs no site access (unlike `tabs.get`). */
     getFrame?(details: { tabId: number; frameId: number }): Promise<{ url: string } | null>;
+    getAllFrames?(details: { tabId: number }): Promise<{ frameId: number }[] | null>;
   };
   /** Keyboard shortcuts declared in the manifest (`commands`). */
   commands?: {

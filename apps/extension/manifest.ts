@@ -113,6 +113,15 @@ export function buildManifest(target: Target, version: string): Record<string, u
         run_at: 'document_start',
         all_frames: true,
       },
+      // Blank and srcdoc frames (some video players): only the last click, for the pop-up guard.
+      {
+        matches: ['http://*/*', 'https://*/*'],
+        js: ['blank-frame.js'],
+        run_at: 'document_start',
+        all_frames: true,
+        match_about_blank: true,
+        match_origin_as_fallback: true,
+      },
     ],
     // Redirect resources (uBlock Origin's stand-ins for blocked scripts, images, media).
     web_accessible_resources: [

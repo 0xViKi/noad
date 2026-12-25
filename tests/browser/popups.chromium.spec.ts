@@ -60,6 +60,38 @@ document.getElementById('player').addEventListener('click', () => {
 });
 </script>`;
 
+/** Pages for the ways an ad gets around a plain click-and-open check. */
+const TRICKS: Record<string, () => string> = {
+  // Tab-under: the page opens itself again and sends its own tab to the ad.
+  '/under': () => `<!doctype html><title>under</title><div id="p" style="height:300px"></div><script>
+document.getElementById('p').addEventListener('click', () => {
+  window.open(location.href + '?copy');
+  location.href = 'http://cheap-deals.test:${port}/slow';
+});</script>`,
+  // The new tab starts on this site and goes to the ad a moment later.
+  '/hop': () => `<!doctype html><title>hop</title><div id="p" style="height:300px"></div>
+<a id="out" href="/out?to=shop" target="_blank">Shop</a><script>
+document.getElementById('p').addEventListener('click', () => window.open('/later'));</script>`,
+  '/later': () => `<!doctype html><title>later</title><script>
+setTimeout(() => (location.href = 'http://cheap-deals.test:${port}/landing'), 700);</script>`,
+  '/out': () => `<!doctype html><title>out</title><script>
+setTimeout(() => (location.href = 'http://friends.test:${port}/shop'), 300);</script>`,
+  // The ad opens on the press, before the click.
+  '/press': () => `<!doctype html><title>press</title><div id="p" style="height:300px"></div><script>
+document.getElementById('p').addEventListener('mousedown', () => {
+  window.open('http://cheap-deals.test:${port}/landing');
+});</script>`,
+  // Players in a srcdoc frame and in a blank frame that a script writes.
+  '/srcdoc': () =>
+    `<!doctype html><title>srcdoc</title><iframe width="400" height="300" srcdoc="${PLAYER().replaceAll('"', '&quot;')}"></iframe>`,
+  '/blank':
+    () => `<!doctype html><title>blank</title><iframe id="f" width="400" height="300"></iframe><script>
+const d = document.getElementById('f').contentDocument;
+setTimeout(() => { d.open(); d.write(${JSON.stringify(PLAYER()).replaceAll('</', '<\\/')}); d.close(); }, 200);</script>`,
+};
+const PLAYER = () =>
+  `<body style="margin:0;height:300px"><script>addEventListener('click', () => window.open('http://cheap-deals.test:${port}/landing'))</script>`;
+
 test.beforeAll(async () => {
   server = createServer((req, res) => {
     const u = new URL(req.url ?? '/', 'http://x');
@@ -68,12 +100,18 @@ test.beforeAll(async () => {
       res.end('ok');
       return;
     }
+    if (u.pathname === '/slow') {
+      setTimeout(() => res.end('<!doctype html><title>ad</title><p>ad'), 1000);
+      return;
+    }
     const html =
       u.pathname === '/video'
         ? VIDEO_PAGE()
         : u.pathname === '/opener'
           ? openerPage(Number(u.searchParams.get('n')), 4, u.searchParams.get('n') === '4')
-          : '<!doctype html><title>page</title><p>page';
+          : u.pathname in TRICKS
+            ? TRICKS[u.pathname]!()
+            : '<!doctype html><title>page</title><p>page';
     res.writeHead(200, { 'content-type': 'text/html' }).end(html);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -239,6 +277,55 @@ test.describe('Pop-up blocking', () => {
         .toBe('site');
       expect(context.pages().filter((p) => p.url().includes('friends.test')).length).toBe(links);
       await rpc(ui, 'popups.setPolicy', { host: 'video.test', policy: null });
+    });
+
+    test('closes ads that open on the press, from blank frames or after a hop; undoes a tab-under', async ({
+      context,
+      openExtensionPage,
+    }) => {
+      const ui = await openExtensionPage('popup.html');
+      await waitReady(ui);
+      const page = await context.newPage();
+      const ads = () => context.pages().filter((p) => p.url().includes('cheap-deals.test')).length;
+      const recent = async () => {
+        const tabId = await ui.evaluate(
+          async () => (await chrome.tabs.query({})).find((t) => t.url?.startsWith('http://video.test'))!.id!,
+        );
+        return ((await rpc(ui, 'popups.recent', { tabId })) as { items: { kind: string; why: string }[] })
+          .items;
+      };
+      let seen = 0;
+      for (const path of ['press', 'srcdoc', 'blank', 'hop']) {
+        await page.goto(`http://video.test:${port}/${path}`);
+        await page.waitForTimeout(500);
+        await page.mouse.click(100, 100);
+        await expect.poll(async () => (await recent()).length, { message: path }).toBe(++seen);
+        await expect.poll(ads, { message: path }).toBe(0);
+        expect((await recent())[0]!.kind).toBe('guard');
+      }
+
+      // A link of the site that leads on to another site stays open.
+      await page.goto(`http://video.test:${port}/hop`);
+      await page.click('#out');
+      await expect
+        .poll(() =>
+          context.pages().some((p) => p.url().includes('friends.test') && p.url().includes('/shop')),
+        )
+        .toBe(true);
+      await page.waitForTimeout(500);
+      expect(context.pages().some((p) => p.url().includes('/shop'))).toBe(true);
+      expect((await recent()).length).toBe(seen);
+
+      // Tab-under: the page stays, its state too (no reload), and its copy opens.
+      await page.goto(`http://video.test:${port}/under`);
+      await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+      await page.mouse.click(100, 100);
+      await expect.poll(async () => (await recent())[0]?.why).toContain('NoAd kept this page');
+      await page.waitForTimeout(2500);
+      expect(page.url()).toBe(`http://video.test:${port}/under`);
+      expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+      expect(context.pages().some((p) => p.url().endsWith('/under?copy'))).toBe(true);
+      expect(ads()).toBe(0);
     });
 
     test('Light mode has no guard; "Don\'t show again" turns the notice off', async ({

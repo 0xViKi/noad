@@ -14,6 +14,7 @@ import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { catalogEntry } from '@noad/catalog';
 import type { ConfigRepository } from '@noad/storage';
 import {
+  ACCENT_COLOURS,
   popupPolicyFor,
   type BlockedPopupView,
   type PopupNoticeMessage,
@@ -27,6 +28,11 @@ import { type ClickInfo, PopupGuard, type RecentPopup } from './popups.ts';
 /** Pop-ups closed within this time of the last one share one notice (its count goes up). */
 export const NOTICE_GROUP_MS = 8000;
 const MAX_TOKENS = 100;
+/** Frames asked for the last click, and how long each one has to answer. */
+const CLICK_FRAMES_MAX = 40;
+const CLICK_ANSWER_MS = 300;
+/** A click this new in the opening frame is the one that opened the pop-up. */
+const CLICK_FRESH_MS = 1000;
 
 export interface PopupServiceDeps {
   api: ExtensionApi;
@@ -66,6 +72,11 @@ export function popupView(p: RecentPopup): BlockedPopupView {
       return { ...base, why: 'Block all pop-ups is on for this site.' };
     case 'guard': {
       const link = hostOf(p.reason.link ?? undefined);
+      if (p.reason.under)
+        return {
+          ...base,
+          why: `Pop-up guard: the page opened a new tab and sent this tab to ${to}. NoAd kept this page.`,
+        };
       return {
         ...base,
         why: link
@@ -92,6 +103,8 @@ export class PopupService {
       tabUrl: (tabId) => d.tabUrl(tabId),
       settings: (opener) => this.#settings(opener),
       lastClick: (tabId, frameId) => this.#lastClick(tabId, frameId),
+      stopNavigation: async (tabId) =>
+        d.api.tabs.sendMessage?.(tabId, { noad: 'stop-navigation' }, { frameId: 0 }),
       onBlocked: (b) => {
         d.onBlocked?.(b);
         void this.#notify(b).catch(() => undefined);
@@ -117,8 +130,29 @@ export class PopupService {
     return { site: popupPolicyFor(config.hiding.popups, host), guard: state.guard };
   }
 
-  /** Asks the opener frame's content script where the user last clicked. */
+  /**
+   * Where the user last clicked in a tab. The frame that opened the pop-up
+   * answers first; without a fresh click there (a player in a frame can ask
+   * the page around it to open the tab) every frame is asked and the newest
+   * click counts.
+   */
   async #lastClick(tabId: number, frameId: number): Promise<ClickInfo | null> {
+    const own = await this.#frameClick(tabId, frameId).catch(() => null);
+    if (own !== null && own.age < CLICK_FRESH_MS) return own;
+    const frames = (await this.#d.api.webNavigation?.getAllFrames?.({ tabId }).catch(() => null)) ?? [];
+    const others = frames
+      .map((f) => f.frameId)
+      .filter((id) => id !== frameId)
+      .slice(0, CLICK_FRAMES_MAX);
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), CLICK_ANSWER_MS));
+    const clicks = await Promise.all(
+      others.map((id) => Promise.race([this.#frameClick(tabId, id).catch(() => null), late])),
+    );
+    return clicks.reduce((a, b) => (b !== null && (a === null || b.age < a.age) ? b : a), own);
+  }
+
+  /** Asks one frame's content script where the user last clicked. */
+  async #frameClick(tabId: number, frameId: number): Promise<ClickInfo | null> {
     const res = (await this.#d.api.tabs.sendMessage?.(tabId, { noad: 'last-click' }, { frameId })) as
       { href?: unknown; age?: unknown } | null | undefined;
     if (res === null || res === undefined || typeof res.age !== 'number' || !Number.isFinite(res.age))
@@ -145,6 +179,9 @@ export class PopupService {
       count,
       url: b.url,
       why: popupView(b).why,
+      accent: ACCENT_COLOURS[config.ui.accent].fill,
+      onAccent: ACCENT_COLOURS[config.ui.accent].onFill,
+      shape: config.ui.shape,
     };
     await this.#d.api.tabs.sendMessage(b.openerTabId, message, { frameId: 0 });
   }
