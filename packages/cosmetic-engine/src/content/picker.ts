@@ -13,7 +13,14 @@ import { parseProcedural, containsProcedural } from '../procedural.ts';
 import { isSafeSelector } from '../css.ts';
 import { networkFilterFor } from '../picker-net.ts';
 import { select } from './evaluate.ts';
-import { captureEvents, createPageTool, DepthWalker, describeElement, el } from './page-tool.ts';
+import {
+  captureEvents,
+  createPageTool,
+  DepthWalker,
+  describeElement,
+  el,
+  type ToolShape,
+} from './page-tool.ts';
 
 export interface PickerCandidate {
   selector: string;
@@ -166,7 +173,7 @@ const PICKER_CSS = `
 .box.hover .box-label { background: #c6ff00; color: #10140a; }
 .box.match { border: 2px solid #ff2e63; background: rgba(255,46,99,.18); }
 .box.match .box-label { background: #ff2e63; color: #fff; }
-.panel { position: fixed; right: 12px; bottom: 12px; width: 360px; max-width: calc(100vw - 24px);
+.panel { --tool: #c6ff00; position: fixed; right: 12px; bottom: 12px; width: 360px; max-width: calc(100vw - 24px);
   pointer-events: auto; font: 12.5px/1.35 system-ui, sans-serif; color: #e6e9ef; background: #12151c;
   border: 1px solid #3b4357; border-left: 3px solid #c6ff00; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
 .panel.left { right: auto; left: 12px; }
@@ -222,6 +229,7 @@ export function startPicker(
   doc: Document,
   site: { host: string; domain: string },
   hooks: PickerHooks,
+  shape: ToolShape = 'neon',
 ): () => void {
   const win = doc.defaultView!;
   const E = <K extends keyof HTMLElementTagNameMap>(
@@ -321,7 +329,7 @@ export function startPicker(
     [E('b', { text: 'Picker' }), hint, closeBtn],
   );
   const panel = E('div', { className: 'panel', attrs: { 'data-k': 'panel' } }, [sheet, saved, bar]);
-  const tool = createPageTool(doc, 'noad-picker', PICKER_CSS, [panel]);
+  const tool = createPageTool(doc, 'noad-picker', PICKER_CSS, [panel], shape);
 
   type Phase = 'picking' | 'picked' | 'saved';
   let phase: Phase = 'picking';

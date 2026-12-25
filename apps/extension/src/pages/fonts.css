@@ -61,44 +61,37 @@
 /* Display fonts to choose from (Dashboard → Appearance → Font). OFL-1.1, latin only.
    The browser loads a file only when its font is in use. */
 @font-face {
-  font-family: 'Orbitron Variable';
+  font-family: 'Exo 2 Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 900;
-  src: url('@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  src: url('@fontsource-variable/exo-2/files/exo-2-latin-wght-normal.woff2') format('woff2-variations');
 }
 @font-face {
-  font-family: 'Oxanium Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 200 800;
-  src: url('@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2') format('woff2-variations');
-}
-@font-face {
-  font-family: 'Chakra Petch';
+  font-family: 'Rajdhani';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2') format('woff2');
+  src: url('@fontsource/rajdhani/files/rajdhani-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Chakra Petch';
+  font-family: 'Rajdhani';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/rajdhani/files/rajdhani-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Rajdhani';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
-  src: url('@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2') format('woff2');
+  src: url('@fontsource/rajdhani/files/rajdhani-latin-600-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Chakra Petch';
+  font-family: 'Rajdhani';
   font-style: normal;
   font-display: swap;
   font-weight: 700;
-  src: url('@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Audiowide';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400 700;
-  src: url('@fontsource/audiowide/files/audiowide-latin-400-normal.woff2') format('woff2');
+  src: url('@fontsource/rajdhani/files/rajdhani-latin-700-normal.woff2') format('woff2');
 }

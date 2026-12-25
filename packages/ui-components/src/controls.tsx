@@ -1,5 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
-import { MODES, type ModePickerStyle, type ProtectionMode } from '@noad/shared-types';
+import { MODES, type ModePickerStyle, type ProtectionMode, type SwitchStyle } from '@noad/shared-types';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -33,12 +33,15 @@ export function PowerSwitch({
   label,
   disabled = false,
   size = 'md',
+  look,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   label: string;
   disabled?: boolean;
   size?: 'sm' | 'md';
+  /** A switch style for this switch only (the Appearance samples); else the saved style. */
+  look?: SwitchStyle;
 }) {
   return (
     <button
@@ -49,6 +52,7 @@ export function PowerSwitch({
       disabled={disabled}
       onClick={() => onChange(!on)}
       data-size={size}
+      data-look={look}
       className="noad-switch group shrink-0"
     >
       <span aria-hidden="true" className="noad-switch-track">
@@ -57,6 +61,23 @@ export function PowerSwitch({
         <span className="noad-switch-chip">{on ? 'ON' : 'OFF'}</span>
       </span>
     </button>
+  );
+}
+
+/** A picture of a switch in one style, on and off (not a control: the Appearance samples). */
+export function SwitchSample({ look }: { look: SwitchStyle }) {
+  return (
+    <span aria-hidden="true" className="flex items-center gap-2">
+      {[true, false].map((on) => (
+        <span key={String(on)} className="noad-switch" data-look={look} aria-checked={on}>
+          <span className="noad-switch-track">
+            <span className="noad-switch-half">ON</span>
+            <span className="noad-switch-half">OFF</span>
+            <span className="noad-switch-chip">{on ? 'ON' : 'OFF'}</span>
+          </span>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -131,9 +152,9 @@ function ModeHex({ level }: { level: number }) {
 }
 
 /**
- * The four protection modes as a radio group, in one of six looks (a
- * display setting): a sliding chip, level pips, shield cards, hex cells, a
- * terminal, or a threat ladder. Arrow keys move between modes in every look.
+ * The four protection modes as a radio group, in one of four looks (a
+ * display setting): a sliding chip, level pips, shield cards or a hex chain.
+ * Arrow keys move between modes in every look.
  */
 export function ModeSelector({
   value,
@@ -163,16 +184,6 @@ export function ModeSelector({
         className={cx('noad-modes', disabled && 'opacity-50')}
       >
         {look === 'chip' && <span aria-hidden="true" className="noad-modes-chip" />}
-        {look === 'terminal' && (
-          <span aria-hidden="true" className="noad-term-prompt">
-            noad:~$ set --mode
-          </span>
-        )}
-        {look === 'ladder' && (
-          <span aria-hidden="true" className="noad-ladder-meter">
-            <span />
-          </span>
-        )}
         {MODES.map((mode, i) => {
           const selected = mode === value;
           return (
@@ -196,18 +207,15 @@ export function ModeSelector({
                 </span>
               )}
               {look === 'cards' && <ModeHex level={i + 1} />}
-              {look === 'hexcells' && i <= index && <span aria-hidden="true" className="noad-cell-on" />}
-              <span className="noad-mode-label">
-                {look === 'terminal' && <span aria-hidden="true">{selected ? '[*] ' : '[ ] '}</span>}
-                {look === 'cards' || look === 'ladder'
-                  ? MODE_INFO[mode].label
-                  : look === 'terminal'
-                    ? mode
-                    : MODE_LABEL_SHORT[mode]}
-              </span>
-              {(look === 'cards' || look === 'ladder') && (
-                <span className="noad-mode-sub">{MODE_SHORT[mode]}</span>
+              {look === 'hexchain' && (
+                <span aria-hidden="true" className="noad-chain-hex" data-on={i <= index || undefined}>
+                  {i + 1}
+                </span>
               )}
+              <span className="noad-mode-label">
+                {look === 'cards' ? MODE_INFO[mode].label : MODE_LABEL_SHORT[mode]}
+              </span>
+              {look === 'cards' && <span className="noad-mode-sub">{MODE_SHORT[mode]}</span>}
             </button>
           );
         })}

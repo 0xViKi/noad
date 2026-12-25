@@ -19,7 +19,8 @@ export { PAUSE_CHOICES, cleanLink, pauseSuffix, settingsSummary } from './popup-
 const MODE_ORDER: readonly ProtectionMode[] = ['light', 'medium', 'strong', 'aggressive'];
 
 const ICON = {
-  pause: 'M9 5v14M15 5v14',
+  // The pause sign of the paused toolbar icon: two bars in a circle.
+  pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
   reader: 'M4 5h7v14H4zM13 5h7v14h-7z',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   forget: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
@@ -42,7 +43,7 @@ export function Glyph({ d, className = 'size-4' }: { d: string; className?: stri
 }
 
 const actionBtn =
-  'lift chamfer-sm bg-surface2 noad-raised border-line text-text hover:border-accent flex flex-col items-center justify-center gap-1 border py-2 text-[10px] font-semibold tracking-[0.12em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
+  'noad-tool text-text flex h-[46px] items-center justify-center gap-1.5 px-1.5 text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap uppercase [&>svg]:shrink-0';
 
 /**
  * One row of four actions for this site: Pause (with a menu of lengths),
@@ -58,6 +59,7 @@ export function ActionRow({
   disabled,
   busy,
   onPause,
+  onResume,
   onError,
 }: {
   hostname: string;
@@ -67,6 +69,7 @@ export function ActionRow({
   disabled: boolean;
   busy: boolean;
   onPause: (minutes: number | undefined) => void;
+  onResume: () => void;
   onError: (e: unknown) => void;
 }) {
   const [menu, setMenu] = useState(false);
@@ -128,18 +131,19 @@ export function ActionRow({
         <div className="flex min-w-0">
           <button
             type="button"
-            className={`${actionBtn} min-w-0 flex-1`}
-            disabled={disabled || paused}
-            data-testid="action-pause-1h"
-            title={paused ? 'NoAd is paused here' : `Pause NoAd on ${hostname} for 1 hour`}
+            className={`${actionBtn} min-w-0 flex-1 ${paused ? 'noad-paused-btn' : ''}`}
+            disabled={disabled}
+            data-testid={paused ? 'action-resume' : 'action-pause-1h'}
+            title={paused ? `Resume NoAd on ${hostname}` : `Pause NoAd on ${hostname} for 1 hour`}
             onClick={() => {
               setConfirm(false);
               setMenu(false);
-              onPause(60);
+              if (paused) onResume();
+              else onPause(60);
             }}
           >
             <Glyph d={ICON.pause} />
-            Pause 1 h
+            {paused ? 'Resume' : 'Pause 1 h'}
           </button>
           <button
             type="button"
@@ -513,7 +517,7 @@ function OpenTile({
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={onOpen}
-      className={`lift chamfer-sm noad-raised bg-surface border-line flex min-w-0 items-center gap-1 border px-2.5 py-1.5 text-left ${tone === 'accent' ? 'hover:border-accent' : 'hover:border-amber'}`}
+      className="noad-box flex min-w-0 items-center gap-1 px-2.5 py-1.5 text-left"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-text truncate text-xs">{title}</span>
@@ -521,7 +525,10 @@ function OpenTile({
           {sub}
         </span>
       </span>
-      <Glyph d={ICON.chevron} className="text-muted size-3 shrink-0" />
+      <Glyph
+        d={ICON.chevron}
+        className={`${tone === 'accent' ? 'text-accent' : 'text-amber'} size-3 shrink-0`}
+      />
     </button>
   );
 }

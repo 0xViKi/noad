@@ -116,7 +116,7 @@ export interface ExtensionApi {
     setBadgeText(details: { tabId?: number; text: string }): Promise<void>;
     setBadgeBackgroundColor(details: { tabId?: number; color: string }): Promise<void>;
     setBadgeTextColor?(details: { tabId?: number; color: string }): Promise<void>;
-    setIcon?(details: { path: Record<string, string> }): Promise<void>;
+    setIcon?(details: { tabId?: number; path: Record<string, string> }): Promise<void>;
   };
   /** Scheduled list updates and pause expiry (`alarms` permission). */
   alarms?: {

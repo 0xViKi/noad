@@ -643,7 +643,11 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       })
     : null;
   if (lists) protection.selection = (config) => lists.selection(config);
-  const picker = lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists }) : null;
+  const toolShape = async () => (await deps.config.load()).config.ui.shape;
+  const picker =
+    lists && deps.api.scripting
+      ? new PickerService({ api: deps.api, myFilters: lists, shape: toolShape })
+      : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
   const passwords = deps.passwords;
   const privacy = new PrivacyService({
@@ -728,7 +732,10 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     api: deps.api,
     ...(deps.backend.setSessionRules ? { apply: (r) => deps.backend.setSessionRules!(r) } : {}),
   });
-  const hiding = lists && deps.api.scripting ? new TempCosmetics({ api: deps.api, myFilters: lists }) : null;
+  const hiding =
+    lists && deps.api.scripting
+      ? new TempCosmetics({ api: deps.api, myFilters: lists, shape: toolShape })
+      : null;
   hiding?.start();
   // Pop-ups: the site's policy, `$popup` filters and the pop-up guard close the new tab (every build).
   const cosmeticsForPopups = deps.cosmetics;

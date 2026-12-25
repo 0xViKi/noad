@@ -189,7 +189,9 @@ function ModeControl({
   return (
     <div className="flex flex-col gap-2" data-testid="mode-control">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-muted text-[11px] tracking-wider uppercase">Mode</span>
+        <span className="font-display text-muted text-[10px] font-semibold tracking-[0.18em] uppercase">
+          Mode
+        </span>
         {host !== null && (
           <ScopeChip
             label="Apply the mode to"
@@ -1000,6 +1002,7 @@ function Popup() {
                     state={state}
                     hostname={host}
                     tabId={tabId}
+                    url={tab.url}
                     stats={stats}
                     busy={busy}
                     onPause={pauseSite}
@@ -1076,6 +1079,7 @@ function Popup() {
                             disabled={busy || !state.settings.enabled}
                             busy={busy}
                             onPause={(minutes) => pauseSite(true, minutes)}
+                            onResume={() => pauseSite(false)}
                             onError={onError}
                           />
                           <SiteControls

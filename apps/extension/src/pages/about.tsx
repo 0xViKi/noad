@@ -114,7 +114,7 @@ export const CREDITS: readonly {
     group: 'Fonts',
     items: [
       {
-        name: 'Space Grotesk, Inter, JetBrains Mono, Literata, Atkinson Hyperlegible Next, Orbitron, Chakra Petch, Oxanium, Audiowide',
+        name: 'Space Grotesk, Inter, JetBrains Mono, Literata, Atkinson Hyperlegible Next, Rajdhani, Exo 2',
         by: 'Their project authors, via Fontsource',
         licence: 'OFL-1.1',
         url: 'https://fontsource.org/',

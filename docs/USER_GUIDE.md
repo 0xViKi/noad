@@ -65,8 +65,9 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 - **NoAd on all sites** is in Dashboard → Overview → Power, not in the popup (pause a site
   instead). While NoAd is off everywhere, the popup shows "Off everywhere", a note with the time it
   turns on again and a **Turn on** button; the view under it is dimmed.
-- **Toolbar badge**: the number blocked on the page, in your accent colour. On a paused site: a
-  pause sign (II) in the opposite colour. While NoAd is off on all sites: a grey icon, no number.
+- **Toolbar icon**: the number blocked on the page, in your accent colour. On a paused site: the
+  same NoAd logo with a pause dot (two bars in a circle) in the opposite colour at the bottom
+  right, and no number. While NoAd is off on all sites: a grey icon, no number.
 
 ### Simple
 
@@ -79,7 +80,11 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 - **Hide page clutter**: element hiding on the site (cookie notices, chat boxes, sticky bars).
 - **Block pop-ups**: on uses the filter lists and the pop-up guard; off allows pop-ups on the site.
   **Block all** is in Advanced → Site → Pop-ups.
-- **Zapper**, **Reader**, **Still an ad** (the element picker) and **Broken?** (the fixes, below).
+- Six tools in two rows: **Zapper**, **Reader**, **Still an ad** (the element picker); **Unlock
+  page** (gives scrolling back and removes blur and empty backdrops), **Clean link** (copies the
+  page address without tracking parameters and says "Copied") and **Broken?** (the fixes, below).
+  The tools have the lit edge of your panel shape; the boxes have a quiet edge that lights up
+  under the pointer.
 - **All sites today**: today's count, the last 7 days and their bars. Click it to open Dashboard →
   Statistics.
 
@@ -94,9 +99,9 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
     - Strong: Medium, plus annoyances and cookie notices.
     - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some
       sites to break.
-    - The mode picker has six looks (Dashboard → Appearance, or the setup Look step):
-      **Sliding chip** (default), **Level pips**, **Shield cards**, **Hex cells**, **Terminal** or
-      **Threat ladder**. Arrow keys move between modes.
+    - The mode picker has four looks (Dashboard → Appearance, or the setup Look step):
+      **Sliding chip** (default), **Level pips**, **Shield cards** or **Hex chain** (numbered
+      hexes on a line; the line fills up to your mode). Arrow keys move between modes.
     - **All sites / This site**: choose **This site** to give the site its own mode (it covers
       the site and its subdomains). **Use the mode for all sites** removes it. Dashboard → Sites
       lists sites with their own mode.
@@ -105,7 +110,8 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
       lists follow the mode for all sites, because the browser cannot turn a list on for one site
       only.
   - **Actions**: **Pause 1 h** with **▾** for 15 minutes, 1 hour, 24 hours or until you resume
-    (arrow keys move in the menu); **Reader**; **Clean link** (copies the page address without
+    (arrow keys move in the menu); while the site is paused the button shows **Resume** in the
+    paused colour; **Reader**; **Clean link** (copies the page address without
     tracking parameters such as `utm_*` and `fbclid`, and names the ones it removed); **Forget**
     (deletes the site's cookies, storage and cache after a confirmation; the first time, the
     browser asks for the "browsing data" permission). While a timed pause runs: the time left and
@@ -205,23 +211,27 @@ Dashboard → **Appearance** has five groups that fold. A closed group shows its
 one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
 in this browser; Colour is open the first time.
 
-- **Colour**: theme (System, Light, Dark, High contrast), accent colour (volt, cyan, magenta,
-  lime, amber, violet) and the toolbar icon: what the badge shows, in your colours.
-- **Style**: heading font (Space Grotesk, Orbitron, Chakra Petch, Oxanium, Audiowide; body text
-  stays Inter), panel shape (Rectangle, Chamfer, Double chamfer, HUD brackets, Neon glow,
-  Circuit), background grid, number style (1,284 or 1.3K) and density.
+- **Colour**: theme (System, Light, Dark, High contrast), accent colour (lime, cyan, magenta,
+  violet, solar, plasma, ember) and the toolbar icon: what it shows, in your colours. The paused
+  colour is the accent's opposite: lime and magenta, cyan and ember, violet and solar; plasma
+  pauses in lime.
+- **Style**: heading font (Space Grotesk, Rajdhani, Exo 2; body text stays Inter), panel shape
+  for the dashboard, the popup and the Zapper and Picker bars (**Neon**: a glowing outline;
+  **Notch**: two cut corners, the edge fades from the accent; **Frame**: glowing corner brackets;
+  **Rail**: an accent bar on the left), switch style for every on/off switch (**Segmented**,
+  **Glow pill**, **Rocker I/O**; on is always lime and off magenta), background grid, number
+  style (1,284 or 1.3K) and density.
 - **Popup**: opens in (Last view used, Always Simple, Always Advanced), the view Advanced opens
   on, mode picker and text size.
 - **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Keycap,
   Slide bolt, Rotary dial).
-- **Motion**: the level (Full, Reduced, Off) and one choice for each of twelve animations, in four
-  small groups: Page, Data, Pointer and Big changes. If your system asks for reduced motion, Full
-  acts as Reduced. The theme change animation needs a Chromium browser; Firefox changes the theme
-  at once.
-  - **Turning on or off** plays over the whole dashboard, from the power button: Fade, CRT,
-    Surge (a ring of light), Glitch, Reactor (the button spins up), Scan (a line runs down) and
-    Blackout, or Instant. While NoAd is off on all sites, the dashboard's panels stay dimmed;
-    the Power panel does not.
+- **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
+  marker trail, the background sweep (a beam crosses the dashboard every 8 s and lights the grid
+  lines; it waits while the tab is hidden), charts that grow, counting numbers, the panel hover
+  glow and the surge (a ring of light from the power button) when NoAd turns on or off. Reduced
+  and Off play none: things change at once. If your system asks for reduced motion, Full acts as
+  Reduced. While NoAd is off on all sites, the dashboard's panels stay dimmed; the Power panel
+  does not.
   - **No animations?** The browser follows the system's reduce-motion option. Turn animations on:
     - Windows 11: Settings → Accessibility → Visual effects → **Animation effects** on.
     - Windows 10: Settings → Ease of Access → Display → **Show animations in Windows** on.

@@ -46,6 +46,7 @@ const ICON = {
   reader: 'M4 5h7v14H4zM13 5h7v14h-7z',
   picker: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   broken: 'M12 4l9 16H3zM12 10v4M12 17v.5',
+  unlock: 'M7 11V7a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 } as const;
 
@@ -441,7 +442,7 @@ export function AdvancedHeader({
 
 /** All sites: today, 7 days (and all time in Advanced) and the 7-day bars. Opens Dashboard → Statistics. */
 export function AllSitesCard({ stats, full }: { stats: StatsSummary | null; full: boolean }) {
-  if (stats === null) return <div className="bg-surface border-line min-h-[52px] flex-1 border" />;
+  if (stats === null) return <div className="noad-box min-h-[52px] flex-1" />;
   const today = sumCounts(stats.today);
   const week = stats.last7.reduce((n, d) => n + d.blocked, 0);
   const total = sumCounts(stats.total);
@@ -451,7 +452,7 @@ export function AllSitesCard({ stats, full }: { stats: StatsSummary | null; full
       data-testid="stats-strip"
       title="Open Statistics in the dashboard"
       onClick={() => void openExtensionPage(api, 'dashboard.html#statistics').then(() => window.close())}
-      className="noad-hov bg-surface border-line hover:border-accent grid min-h-[52px] flex-1 grid-cols-[auto_1fr] items-end gap-3.5 border px-2.5 py-1.5 text-left"
+      className="noad-box grid min-h-[52px] flex-1 grid-cols-[auto_1fr] items-end gap-3.5 px-2.5 py-1.5 text-left"
     >
       {full ? (
         <span className="flex flex-col">
@@ -495,9 +496,9 @@ export function AllSitesCard({ stats, full }: { stats: StatsSummary | null; full
 }
 
 const toolBtn =
-  'lift chamfer-sm bg-surface2 noad-raised border-line text-text hover:border-accent relative grid place-items-center content-center gap-0.5 border py-[7px] text-[10px] font-semibold tracking-[0.08em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
+  'noad-tool text-text flex h-[46px] min-w-0 items-center justify-center gap-2 px-2 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap uppercase';
 
-/** A tool button: icon over a label. */
+/** A tool button: the icon and the word on one line, with the lit edge of the panel shape. */
 export function ToolButton({
   d,
   label,
@@ -522,7 +523,7 @@ export function ToolButton({
       data-testid={testId}
       onClick={onClick}
     >
-      <Glyph d={d} className="text-accent size-3.5" />
+      <Glyph d={d} className="size-4 shrink-0" />
       {label}
     </button>
   );
@@ -560,13 +561,14 @@ function SwitchRow({
 
 /**
  * Simple: three switches for this site (protect, hide clutter, block
- * pop-ups), four tools (Zapper, Reader, "Still an ad", "Broken?") and the
- * all-sites card.
+ * pop-ups), six tools in two rows (Zapper, Reader, "Still an ad"; Unlock
+ * page, Clean link, "Broken?") and the all-sites card.
  */
 export function SimpleView({
   state,
   hostname,
   tabId,
+  url,
   stats,
   busy,
   onPause,
@@ -577,6 +579,8 @@ export function SimpleView({
   state: ProtectionState;
   hostname: string | null;
   tabId: number | null;
+  /** The page address (http(s) only), for Clean link. */
+  url: string | null;
   stats: StatsSummary | null;
   busy: boolean;
   onPause: (paused: boolean, minutes?: number) => void;
@@ -587,6 +591,7 @@ export function SimpleView({
   const [popups, setPopups] = useState<PopupsView | null>(null);
   const [broken, setBroken] = useState(false);
   const [working, setWorking] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     if (tabId === null || hostname === null) return;
     rpc.call('popups.recent', { tabId }).then(setPopups, () => setPopups(null));
@@ -624,7 +629,7 @@ export function SimpleView({
   };
   return (
     <div className="flex h-full flex-col gap-2" data-testid="popup-simple">
-      <div className="bg-surface border-line border px-3">
+      <div className="noad-box px-3">
         <SwitchRow
           title="Protect this site"
           sub={
@@ -670,7 +675,7 @@ export function SimpleView({
           onChange={setPopupsOn}
         />
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         <ToolButton
           d={ICON.zapper}
           label="Zapper"
@@ -696,6 +701,51 @@ export function SimpleView({
           onClick={() => run('picker.start')}
         />
         <ToolButton
+          d={ICON.unlock}
+          label="Unlock page"
+          title="Let the page scroll again and remove blur and dark overlays"
+          testId="simple-unlock"
+          disabled={off || site !== 'on'}
+          onClick={() => {
+            if (tabId === null) return;
+            setNote(null);
+            rpc.call('hiding.unlock', { tabId }).then((r) => {
+              const done = [
+                r.unlocked ? 'scrolling unlocked' : '',
+                r.unblurred > 0 ? 'blur removed' : '',
+                r.backdrops > 0 ? `${r.backdrops} backdrop${r.backdrops === 1 ? '' : 's'} removed` : '',
+              ].filter((x) => x !== '');
+              setNote(
+                done.length > 0
+                  ? `${done.join(', ').replace(/^./, (c) => c.toUpperCase())}.`
+                  : 'The page did not lock scrolling or blur its content.',
+              );
+            }, onError);
+          }}
+        />
+        <ToolButton
+          d={ICON.link}
+          label="Clean link"
+          title="Copy this page's address without tracking parameters"
+          testId="simple-clean-link"
+          disabled={url === null}
+          onClick={() => {
+            if (url === null) return;
+            const { url: clean, removed } = cleanLink(url);
+            navigator.clipboard
+              .writeText(clean)
+              .then(
+                () =>
+                  setNote(
+                    removed.length === 0
+                      ? 'Copied. The address had no tracking parameters.'
+                      : `Copied. Removed ${removed.join(', ')}.`,
+                  ),
+                onError,
+              );
+          }}
+        />
+        <ToolButton
           d={ICON.broken}
           label="Broken?"
           title="Fixes for a site that does not work"
@@ -704,6 +754,11 @@ export function SimpleView({
           onClick={() => setBroken(true)}
         />
       </div>
+      {note !== null && (
+        <p className="text-accent text-[11px]" role="status" data-testid="simple-note">
+          {note}
+        </p>
+      )}
       <AllSitesCard stats={stats} full={false} />
       {broken && hostname !== null && (
         <BrokenSheet hostname={hostname} fixes={fixes} onClose={() => setBroken(false)} />
@@ -803,7 +858,7 @@ export const GRADE_BG: Record<SiteSecurity['score']['grade'], string> = {
   F: 'bg-crimson text-bg',
 };
 
-const cardCls = 'bg-surface border-line border px-2.5 py-1.5';
+const cardCls = 'noad-box px-2.5 py-1.5';
 const cardTitle = 'text-muted font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase';
 
 /** The four page guards that act on this page, from Settings → Privacy. */

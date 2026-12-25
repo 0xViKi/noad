@@ -45,10 +45,8 @@ The malware-filter lists (URLhaus, phishing) are dedicated to the public domain 
 | `@fontsource-variable/inter` (Inter) | 5.3 | OFL-1.1 | 2016 The Inter Project Authors |
 | `@fontsource-variable/jetbrains-mono` (JetBrains Mono) | 5.3 | OFL-1.1 | 2020 The JetBrains Mono Project Authors |
 | `@fontsource-variable/space-grotesk` (Space Grotesk) | 5.3 | OFL-1.1 | 2020 The Space Grotesk Project Authors |
-| `@fontsource-variable/orbitron` (Orbitron; Appearance font choice) | 5.3 | OFL-1.1 | 2018 The Orbitron Project Authors |
-| `@fontsource-variable/oxanium` (Oxanium; Appearance font choice) | 5.3 | OFL-1.1 | 2019 The Oxanium Project Authors |
-| `@fontsource/chakra-petch` (Chakra Petch; Appearance font choice) | 5.3 | OFL-1.1 | 2018 The Chakra Petch Project Authors |
-| `@fontsource/audiowide` (Audiowide; Appearance font choice) | 5.3 | OFL-1.1 | 2012 Brian J. Bonislawsky DBA Astigmatic (AOETI), Reserved Font Name "Audiowide" |
+| `@fontsource/rajdhani` (Rajdhani; Appearance font choice) | 5.2 | OFL-1.1 | 2014 Indian Type Foundry |
+| `@fontsource-variable/exo-2` (Exo 2; Appearance font choice) | 5.2 | OFL-1.1 | 2013 The Exo 2 Project Authors |
 | `@fontsource-variable/literata` (Literata; Reader view serif, in `reader-fonts/serif.js`) | 5.3 | OFL-1.1 | 2017 The Literata Project Authors |
 | `@fontsource-variable/atkinson-hyperlegible-next` (Atkinson Hyperlegible Next; Reader view sans, in `reader-fonts/sans.js`) | 5.3 | OFL-1.1 | 2020-2024 The Atkinson Hyperlegible Next Project Authors |
 | `tailwindcss` (base styles compiled into the CSS) | 4 | MIT | Tailwind Labs, Inc. |

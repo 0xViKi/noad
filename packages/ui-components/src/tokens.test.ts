@@ -41,11 +41,20 @@ describe('accent colours', () => {
   it('the contrast theme keeps its own yellow', () => {
     expect(paletteFor('contrast', 'magenta').volt).toBe(PALETTES.contrast.volt);
   });
-  it('the paused badge colour is a different accent, and the pairs are symmetric', () => {
+  it('the paused colour is a different accent; the pairs go both ways except plasma (to lime)', () => {
     for (const a of accents) {
       expect(PAUSED_ACCENT[a]).not.toBe(a);
-      expect(PAUSED_ACCENT[PAUSED_ACCENT[a]]).toBe(a);
+      if (a !== 'plasma') expect(PAUSED_ACCENT[PAUSED_ACCENT[a]]).toBe(a);
     }
+    expect(PAUSED_ACCENT).toEqual({
+      lime: 'magenta',
+      magenta: 'lime',
+      cyan: 'ember',
+      ember: 'cyan',
+      violet: 'solar',
+      solar: 'violet',
+      plasma: 'lime',
+    });
   });
 });
 

@@ -13,13 +13,11 @@ export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: st
   chip: { label: 'Sliding chip', hint: 'A chip slides to your mode.' },
   pips: { label: 'Level pips', hint: 'Buttons with 1 to 4 pips.' },
   cards: { label: 'Shield cards', hint: 'A hexagon fills a quarter per level.' },
-  hexcells: { label: 'Hex cells', hint: 'Cells fill up to your mode, like a power cell.' },
-  terminal: { label: 'Terminal', hint: 'A command line; your mode is the marked flag.' },
-  ladder: { label: 'Threat ladder', hint: 'Steps from Light to Aggressive beside a meter.' },
+  hexchain: { label: 'Hex chain', hint: 'Numbered hexes on a line; the line fills up to your mode.' },
 };
 
 export const POPUP_VIEW_TEXT: Record<PopupView, { label: string; hint: string }> = {
-  simple: { label: 'Simple', hint: 'Three switches and four tools for the site you are on.' },
+  simple: { label: 'Simple', hint: 'Three switches and six tools for the site you are on.' },
   advanced: { label: 'All controls', hint: 'Site, Hide, Page and Security views in a side rail.' },
 };
 
@@ -284,14 +282,12 @@ export const THEME_TEXT: Record<UiSettings['theme'], string> = {
 };
 export const FONT_TEXT: Record<UiSettings['font'], string> = {
   grotesk: 'Space Grotesk',
-  orbitron: 'Orbitron',
-  chakra: 'Chakra Petch',
-  oxanium: 'Oxanium',
-  audiowide: 'Audiowide',
+  rajdhani: 'Rajdhani',
+  exo: 'Exo 2',
 };
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
-/** Six colour swatches as a radio group. */
+/** The accent colour swatches as a radio group. */
 export function AccentPicker({
   value,
   onChange,
@@ -355,7 +351,7 @@ export function AccentPicker({
   );
 }
 
-/** The five heading fonts, each shown in its own face. */
+/** The three heading fonts, each shown in its own face. */
 export function FontChoices({
   value,
   onChange,

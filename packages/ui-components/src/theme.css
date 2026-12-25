@@ -42,7 +42,7 @@
     outline: 2px solid var(--noad-accent);
     outline-offset: 2px;
   }
-  /* Reduced motion: the system setting, or Appearance → Motion "Reduced" or "Off". */
+  /* Reduced motion (the system setting, or Appearance → Motion "Reduced" or "Off"): things change at once. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -57,15 +57,6 @@
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
   }
-  /* Reduced (also the system option, unless Motion is Off): no movement, only a short fade when the content changes. */
-  :root[data-motion='reduced'] .noad-section-in {
-    animation: noad-fade 150ms ease-out both !important;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-motion='off']) .noad-section-in {
-      animation: noad-fade 150ms ease-out both !important;
-    }
-  }
   /* Compact dashboard (Appearance → Density): everything sized in rem gets about 10% smaller. */
   :root[data-density='compact'] {
     font-size: 14.5px;
@@ -73,21 +64,22 @@
 }
 
 /*
- * Shapes (Appearance → Shape, `data-shape` on the root). `chamfer` and
- * `chamfer-sm` cut corners as the shape says; Panel adds outlines, glow,
- * brackets or scanlines through `.noad-shape` / `.noad-shape-in`.
+ * Shapes (Appearance → Shape, `data-shape` on the root), for every panel,
+ * tile and tool button in the dashboard and the popup. `chamfer` and
+ * `chamfer-sm` cut corners in the Notch shape; Panel and the popup's tools and
+ * containers (`.noad-shape` / `.noad-shape-in`) draw the edge.
+ *  - Neon: a lit tube edge; hover makes the core white-hot.
+ *  - Notch: two cut corners; the edge fades from the accent at the top left.
+ *  - Frame: glowing accent corner brackets; hover makes them longer.
+ *  - Rail: an accent bar on the left side; hover lights it with a soft glow.
  */
 :root {
-  --noad-clip: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  --noad-clip-sm: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
-}
-:root[data-shape='chamfer'] {
-  --noad-clip: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
-  --noad-clip-sm: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
-}
-:root:is([data-shape='rectangle'], [data-shape='hud'], [data-shape='neon'], [data-shape='circuit']) {
   --noad-clip: none;
   --noad-clip-sm: none;
+}
+:root[data-shape='notch'] {
+  --noad-clip: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  --noad-clip-sm: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
 }
 @utility chamfer {
   clip-path: var(--noad-clip);
@@ -130,51 +122,210 @@
 :root[data-shape='neon'] :is(.chamfer, .chamfer-sm).border-line {
   border-color: color-mix(in srgb, var(--noad-accent) 40%, var(--noad-line));
 }
-/* HUD: a faint outline with accent corner brackets. */
-:root[data-shape='hud'] .noad-shape.bg-line {
-  background-color: color-mix(in srgb, var(--noad-line) 55%, transparent);
+/* Quiet containers (popup): a plain edge until the pointer comes in. */
+:root[data-shape='neon'] .noad-shape.noad-quiet.bg-line:not(:hover) {
+  background-color: var(--noad-line);
+  box-shadow: none;
 }
-:root[data-shape='hud'] .noad-shape::after {
+:root[data-shape='neon'] .noad-shape.noad-quiet.bg-line:not(:hover) > .noad-shape-in {
+  box-shadow: none;
+}
+/* Notch: the edge fades from the accent at the top left; hover lights all of it. */
+:root[data-shape='notch'] .noad-shape.bg-line {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line)),
+    var(--noad-line) 45%
+  );
+}
+:root[data-shape='notch'] .noad-shape.bg-line:hover {
+  background-image: linear-gradient(
+    135deg,
+    var(--noad-accent),
+    color-mix(in srgb, var(--noad-accent) 45%, var(--noad-line)) 70%
+  );
+}
+:root[data-shape='notch'] .noad-shape.noad-quiet.bg-line:not(:hover) {
+  background-image: none;
+}
+/* Frame: a faint outline with glowing accent corner brackets. */
+:root[data-shape='frame'] .noad-shape.bg-line {
+  background-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
+}
+:root[data-shape='frame'] .noad-shape::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   --b: var(--noad-accent);
+  --l: 14px;
   background:
-    linear-gradient(var(--b), var(--b)) top left / 14px 2px,
-    linear-gradient(var(--b), var(--b)) top left / 2px 14px,
-    linear-gradient(var(--b), var(--b)) top right / 14px 2px,
-    linear-gradient(var(--b), var(--b)) top right / 2px 14px,
-    linear-gradient(var(--b), var(--b)) bottom left / 14px 2px,
-    linear-gradient(var(--b), var(--b)) bottom left / 2px 14px,
-    linear-gradient(var(--b), var(--b)) bottom right / 14px 2px,
-    linear-gradient(var(--b), var(--b)) bottom right / 2px 14px;
+    linear-gradient(var(--b), var(--b)) top left / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) top left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) top right / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) top right / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom left / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) bottom left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l);
   background-repeat: no-repeat;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) 55%, transparent));
 }
-/* Circuit: the outline and faint scanlines over the panel fill. The fill
-   colour is set again here: the dark theme's raised gradient (a background
-   shorthand) clears it, and without it the outline colour showed through. */
-:root[data-shape='circuit'] :is(.noad-shape-in, :is(.chamfer, .chamfer-sm):is(.bg-surface, .bg-surface2)) {
-  background-color: var(--noad-surface);
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent 0 3px,
-    color-mix(in srgb, var(--noad-text) 3%, transparent) 3px 4px
-  );
+:root[data-shape='frame'] .noad-shape:hover::after {
+  --l: 22px;
 }
-:root[data-shape='circuit'] :is(.chamfer, .chamfer-sm).bg-surface2 {
-  background-color: var(--noad-surface2);
+:root[data-shape='frame'] .noad-shape.noad-quiet:not(:hover)::after {
+  --b: var(--noad-muted);
+  --l: 8px;
+  filter: none;
 }
-/* Circuit hover: the edge brightens with a glow outside; nothing inside changes. */
-:root[data-shape='circuit'] .noad-shape.bg-line {
+/* Rail: an accent bar on the left side; hover lights it with a soft glow. */
+:root[data-shape='rail'] .noad-shape.bg-line > .noad-shape-in {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--noad-accent) 70%, var(--noad-line));
+}
+:root[data-shape='rail'] .noad-shape.bg-line:hover > .noad-shape-in {
+  box-shadow:
+    inset 3px 0 0 var(--noad-accent),
+    inset 10px 0 12px -10px var(--noad-accent);
+}
+:root[data-shape='rail'] .noad-shape.noad-quiet.bg-line:not(:hover) > .noad-shape-in {
+  box-shadow: inset 2px 0 0 var(--noad-line);
+}
+/*
+ * Popup tools and boxes in the panel style (one element each). A tool
+ * (`.noad-tool`) has the lit edge of the chosen shape; a box (`.noad-box`)
+ * has a quiet edge that lights up the same way under the pointer.
+ */
+.noad-tool,
+.noad-box {
+  position: relative;
+  border: 1px solid var(--noad-line);
   transition:
-    background-color 150ms ease-out,
-    box-shadow 150ms ease-out;
+    border-color 160ms ease-out,
+    box-shadow 160ms ease-out,
+    background-color 160ms ease-out;
 }
-:root[data-shape='circuit'] .noad-shape.bg-line:hover {
-  background-color: var(--noad-accent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--noad-accent) 35%, transparent);
+.noad-tool {
+  background: var(--noad-surface2);
 }
+.noad-box {
+  background: var(--noad-surface);
+}
+.noad-tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.noad-tool:not(:disabled) svg {
+  color: var(--noad-accent);
+}
+/* Neon: the tool's edge is a lit tube; a box lights the same way on hover. */
+:root[data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
+  border-color: color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line));
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--noad-accent) 22%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--noad-accent) 8%, transparent);
+}
+:root[data-shape='neon'] .noad-tool:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--noad-accent) 60%, #fff);
+  box-shadow:
+    0 0 2px #fff,
+    0 0 10px color-mix(in srgb, var(--noad-accent) 35%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--noad-accent) 16%, transparent);
+}
+/* Notch: two cut corners; the edge fades from the accent at the top left. */
+:root[data-shape='notch'] :is(.noad-tool, .noad-box) {
+  clip-path: var(--noad-clip-sm);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--noad-tool-bg), var(--noad-tool-bg)) padding-box,
+    linear-gradient(
+        135deg,
+        var(--noad-edge),
+        color-mix(in srgb, var(--noad-edge) 45%, var(--noad-line)) 45%,
+        var(--noad-line) 85%
+      )
+      border-box;
+}
+:root[data-shape='notch'] .noad-tool {
+  --noad-tool-bg: var(--noad-surface2);
+  --noad-edge: var(--noad-accent);
+}
+:root[data-shape='notch'] .noad-box {
+  --noad-tool-bg: var(--noad-surface);
+  --noad-edge: var(--noad-line);
+}
+:root[data-shape='notch'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover) {
+  --noad-edge: color-mix(in srgb, var(--noad-accent) 70%, #fff);
+}
+/* Frame: glowing accent corner brackets; a box has small grey brackets that light up on hover. */
+:root[data-shape='frame'] :is(.noad-tool, .noad-box) {
+  border-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
+}
+:root[data-shape='frame'] :is(.noad-tool, .noad-box)::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  --b: var(--noad-accent);
+  --l: 9px;
+  background:
+    linear-gradient(var(--b), var(--b)) top left / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) top left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) top right / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) top right / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom left / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) bottom left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px,
+    linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) 55%, transparent));
+}
+:root[data-shape='frame'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover)::after {
+  --l: 14px;
+}
+:root[data-shape='frame'] .noad-box:not(:hover)::after {
+  --b: var(--noad-muted);
+  --l: 6px;
+  filter: none;
+}
+/* Rail: an accent bar on the left side; hover lights it with a soft glow. */
+:root[data-shape='rail'] .noad-tool {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line));
+}
+:root[data-shape='rail'] .noad-box {
+  box-shadow: inset 2px 0 0 var(--noad-line);
+}
+:root[data-shape='rail'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover) {
+  box-shadow:
+    inset 3px 0 0 var(--noad-accent),
+    inset 12px 0 14px -12px var(--noad-accent);
+}
+/* Resume (the Pause button while NoAd is paused here): in the paused colour. */
+.noad-tool.noad-paused-btn {
+  color: var(--noad-paused);
+}
+.noad-tool.noad-paused-btn:not(:disabled) svg {
+  color: var(--noad-paused);
+}
+:root:not([data-shape='notch']) .noad-tool.noad-paused-btn {
+  border-color: var(--noad-paused);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--noad-paused) 30%, transparent);
+}
+:root[data-shape='notch'] .noad-tool.noad-paused-btn {
+  --noad-edge: var(--noad-paused);
+}
+:root[data-shape='frame'] .noad-tool.noad-paused-btn::after {
+  --b: var(--noad-paused);
+}
+/* The light theme and high contrast: no glow, the edge only. */
+:root:is([data-theme='light'], [data-theme='contrast'])
+  :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
+  filter: none;
+}
+:root:is([data-theme='light'], [data-theme='contrast'])[data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 30%, transparent);
+}
+
 /* Subtle static grid for dashboard backdrops (no animation). */
 @utility grid-backdrop {
   background-image:
@@ -347,6 +498,133 @@
 }
 .noad-switch:hover:not(:disabled) .noad-switch-half {
   color: var(--noad-text);
+}
+
+/*
+ * Switch styles (Appearance → Switch style, `data-switch` on the root; a
+ * sample switch sets its own `data-look`). The markup is the same; Segmented
+ * is the default above.
+ *  - Glow pill: a round track and knob; the knob sits right when on, with a glow.
+ *  - Rocker I/O: two keys; the pressed key shows the state (I on, O off).
+ */
+:is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill']) {
+  width: 44px;
+  height: 22px;
+}
+:is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill'])[data-size='sm'] {
+  width: 38px;
+  height: 20px;
+}
+:is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill'])
+  .noad-switch-track {
+  clip-path: none;
+  border-radius: 999px;
+  border-color: var(--sw);
+  background: color-mix(in srgb, var(--sw) 18%, var(--noad-surface2));
+}
+:is(
+    :root[data-switch='pill'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='pill']
+  )[aria-checked='true']
+  .noad-switch-track {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sw) 45%, transparent);
+}
+:is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill'])
+  .noad-switch-half {
+  visibility: hidden;
+}
+:is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill'])
+  .noad-switch-chip {
+  inset: 2px auto 2px 2px;
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  clip-path: none;
+  font-size: 0;
+  transform: translateX(var(--sw-x, 0));
+}
+:is(
+    :root[data-switch='pill'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='pill']
+  )[aria-checked='true']
+  .noad-switch-chip {
+  --sw-x: calc(44px - 22px);
+}
+:is(
+    :root[data-switch='pill'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='pill']
+  )[data-size='sm'][aria-checked='true']
+  .noad-switch-chip {
+  --sw-x: calc(38px - 20px);
+}
+:is(
+    :root[data-switch='pill'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='pill']
+  )[aria-checked='false']
+  .noad-switch-chip {
+  transform: none;
+  box-shadow: none;
+}
+[data-theme='light']
+  :is(
+    :is(:root[data-switch='pill'] .noad-switch:not([data-look]), .noad-switch[data-look='pill']):not(
+      [data-look]
+    ),
+    .noad-switch[data-look='pill']
+  )[aria-checked='true']
+  .noad-switch-track {
+  box-shadow: none;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker']) {
+  width: 50px;
+  height: 24px;
+}
+:is(
+  :root[data-switch='rocker'] .noad-switch:not([data-look]),
+  .noad-switch[data-look='rocker']
+)[data-size='sm'] {
+  width: 44px;
+  height: 20px;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-track {
+  clip-path: none;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-chip {
+  display: none;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-half {
+  font-size: 0;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-half::after {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-half:first-child::after {
+  content: 'I';
+}
+:is(:root[data-switch='rocker'] .noad-switch:not([data-look]), .noad-switch[data-look='rocker'])
+  .noad-switch-half:nth-child(2)::after {
+  content: 'O';
+}
+:is(
+    :root[data-switch='rocker'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='rocker']
+  )[aria-checked='true']
+  .noad-switch-half:first-child,
+:is(
+    :root[data-switch='rocker'] .noad-switch:not([data-look]),
+    .noad-switch[data-look='rocker']
+  )[aria-checked='false']
+  .noad-switch-half:nth-child(2) {
+  background: var(--sw);
+  color: var(--sw-ink);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 25%);
 }
 
 /* All sites | This site: a chip in the accent colour slides under the chosen side. */
@@ -523,113 +801,90 @@
   stroke: var(--noad-text);
 }
 
-/* Hex cells: the cells up to the chosen mode fill with the accent. */
-.noad-modes[data-look='hexcells'] {
-  gap: 4px;
+/* Hex chain: numbered hexes on a line; the line fills up to the chosen mode, whose hex is bigger and lit. */
+.noad-modes[data-look='hexchain'] {
+  --hx-line: 3px;
+  padding-top: 2px;
 }
-.noad-modes[data-look='hexcells'] .noad-mode {
-  height: 36px;
-  background: var(--noad-surface2);
-  clip-path: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%);
-}
-.noad-cell-on {
+.noad-modes[data-look='hexchain']::before,
+.noad-modes[data-look='hexchain']::after {
+  content: '';
   position: absolute;
-  inset: 0;
-  z-index: -1;
+  top: calc(2px + 17px - var(--hx-line) / 2);
+  left: 12.5%;
+  height: var(--hx-line);
+  pointer-events: none;
+}
+.noad-modes[data-look='hexchain']::before {
+  right: 12.5%;
+  background: var(--noad-line);
+}
+.noad-modes[data-look='hexchain']::after {
+  width: calc(var(--at, 0) * 25%);
   background: var(--noad-volt);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--noad-volt) 60%, transparent);
+  transition: width 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.noad-modes[data-look='hexcells'] .noad-mode:has(.noad-cell-on) {
-  color: var(--noad-onVolt);
+.noad-modes[data-look='hexchain'][data-at='1'] {
+  --at: 1;
 }
-.noad-modes[data-look='hexcells'] .noad-mode[aria-checked='true'] .noad-mode-label {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.noad-modes[data-look='hexchain'][data-at='2'] {
+  --at: 2;
 }
-/* Terminal: the modes as flags of a command line. */
-.noad-modes[data-look='terminal'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--noad-line);
-  background: #05070b;
-  color: #8ff7c0;
+.noad-modes[data-look='hexchain'][data-at='3'] {
+  --at: 3;
 }
-[data-theme='light'] .noad-modes[data-look='terminal'] {
-  background: #0b0d12;
+.noad-modes[data-look='hexchain'] .noad-mode {
+  gap: 5px;
+  padding: 0 0 2px;
 }
-.noad-term-prompt {
-  flex-basis: 100%;
-  font-family: var(--noad-font-mono);
+.noad-chain-hex {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  font-family: var(--noad-font-display);
   font-size: 11px;
-  color: #7c8aa5;
+  font-weight: 800;
+  color: var(--noad-muted);
+  background: var(--noad-line);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  transform: scale(0.8);
+  transition: transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.noad-modes[data-look='terminal'] .noad-mode {
-  color: #9aa3b8;
+.noad-chain-hex::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: var(--noad-surface);
+  clip-path: inherit;
 }
-.noad-modes[data-look='terminal'] .noad-mode-label {
-  font-family: var(--noad-font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.noad-modes[data-look='terminal'] .noad-mode[aria-checked='true'] {
+.noad-chain-hex[data-on] {
   background: var(--noad-volt);
+  color: var(--noad-accent);
+}
+.noad-chain-hex[data-on]::before {
+  background: color-mix(in srgb, var(--noad-volt) 18%, var(--noad-surface));
+}
+.noad-mode[aria-checked='true'] .noad-chain-hex {
+  transform: none;
   color: var(--noad-onVolt);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--noad-volt) 70%, transparent));
 }
-.noad-modes[data-look='terminal'] .noad-mode:hover:not(:disabled) {
-  color: #e8ecf4;
+.noad-mode[aria-checked='true'] .noad-chain-hex::before {
+  background: var(--noad-volt);
 }
-.noad-modes[data-look='terminal'] .noad-mode[aria-checked='true']:hover:not(:disabled) {
-  color: var(--noad-onVolt);
+[data-theme='light'] .noad-mode[aria-checked='true'] .noad-chain-hex {
+  filter: none;
 }
-/* Threat ladder: the steps from Light (bottom) to Aggressive (top), with a meter. */
-.noad-modes[data-look='ladder'] {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 3px;
-  padding-left: 18px;
-}
-.noad-ladder-meter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 10px;
-  border: 1px solid var(--noad-line);
-  background: var(--noad-surface2);
-}
-.noad-ladder-meter > span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 25%;
-  background: linear-gradient(0deg, var(--noad-lime), var(--noad-amber), var(--noad-magenta));
-  background-size: 100% 400%;
-  transition: height 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.noad-modes[data-look='ladder'][data-at='1'] .noad-ladder-meter > span {
-  height: 50%;
-}
-.noad-modes[data-look='ladder'][data-at='2'] .noad-ladder-meter > span {
-  height: 75%;
-}
-.noad-modes[data-look='ladder'][data-at='3'] .noad-ladder-meter > span {
-  height: 100%;
-}
-.noad-modes[data-look='ladder'] .noad-mode {
-  flex-direction: row;
-  justify-content: space-between;
-  padding: 4px 10px;
-  border: 1px solid var(--noad-line);
-  background: var(--noad-surface2);
-}
-.noad-modes[data-look='ladder'] .noad-mode[aria-checked='true'] {
-  border-color: var(--noad-accent);
-  background: color-mix(in srgb, var(--noad-volt) 12%, var(--noad-surface2));
+.noad-modes[data-look='hexchain'] .noad-mode[aria-checked='true'] .noad-mode-label {
   color: var(--noad-text);
+}
+.noad-modes[data-look='hexchain'] .noad-mode:hover:not(:disabled) .noad-chain-hex:not([data-on]) {
+  background: color-mix(in srgb, var(--noad-volt) 50%, var(--noad-line));
 }
 
 /*
@@ -1132,80 +1387,12 @@
 }
 
 /*
- * Dashboard motion (Appearance → Motion). Each idea is a `data-fx-<idea>`
- * value on the root, set on the dashboard only. Motion "Reduced", "Off" and
- * the system's reduce-motion option stop all of these (see the base layer).
+ * Motion (Appearance → Motion: Full, Reduced, Off). Six effects play at Full:
+ * the sidebar marker trail, the background sweep, charts that grow, numbers
+ * that count (motion.tsx), the panel hover glow and the power surge. Reduced
+ * and Off stop every animation (base layer); the hover glow is a state and
+ * still shows, without a fade.
  */
-@keyframes noad-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-}
-@keyframes noad-blur-in {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
-@keyframes noad-scan-in {
-  from {
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes noad-glitch-in {
-  0% {
-    opacity: 0;
-    transform: translateX(-6px);
-    clip-path: inset(10% 0 60% 0);
-  }
-  25% {
-    opacity: 1;
-    transform: translateX(5px);
-    clip-path: inset(50% 0 20% 0);
-  }
-  50% {
-    transform: translateX(-3px);
-    clip-path: inset(0 0 70% 0);
-  }
-  75% {
-    transform: translateX(2px);
-    clip-path: inset(30% 0 0 0);
-  }
-  100% {
-    transform: none;
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes noad-scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-@keyframes noad-boot {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.7;
-  }
-  30% {
-    opacity: 0.1;
-  }
-  55% {
-    opacity: 0.9;
-  }
-  65% {
-    opacity: 0.4;
-  }
-  100% {
-    opacity: 1;
-  }
-}
 @keyframes noad-grow {
   from {
     transform: scaleY(0);
@@ -1216,184 +1403,64 @@
     transform: scaleX(0);
   }
 }
-@keyframes noad-type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes noad-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
-}
-@keyframes noad-scanline {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
-@keyframes noad-drift {
-  to {
-    transform: translate(28px, 28px);
-  }
-}
 @keyframes noad-sweep {
   from {
-    transform: translateY(-30vh);
+    transform: translateX(-40vw);
   }
   to {
-    transform: translateY(130vh);
+    transform: translateX(140vw);
   }
 }
-@keyframes noad-power-fade {
-  40% {
-    opacity: 0.45;
-  }
-}
-@keyframes noad-crt {
-  0% {
-    transform: none;
-  }
-  25% {
-    transform: scaleY(0.04) scaleX(1.02);
-  }
-  45% {
-    transform: scaleY(0.04) scaleX(0.3);
-  }
-  70% {
-    transform: scaleY(1.03);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes noad-circle-in {
+/* The lit grid lines move against the beam, so they stay on the page's grid lines. */
+@keyframes noad-sweep-grid {
   from {
-    clip-path: circle(0 at var(--noad-vt-x, 50%) var(--noad-vt-y, 50%));
+    transform: translateX(-40vw);
+    background-position-x: 40vw;
   }
   to {
-    clip-path: circle(150vmax at var(--noad-vt-x, 50%) var(--noad-vt-y, 50%));
+    transform: translateX(140vw);
+    background-position-x: -140vw;
   }
 }
 
-/* Section change */
-:root[data-fx-section='rise'] .noad-section-in {
-  animation: noad-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-fx-section='slide'] .noad-section-in {
-  animation: noad-slide-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-fx-section='blur'] .noad-section-in {
-  animation: noad-blur-in 220ms ease-out both;
-}
-:root[data-fx-section='scan'] .noad-section-in {
-  animation: noad-scan-in 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-:root[data-fx-section='glitch'] .noad-section-in {
-  animation: noad-glitch-in 360ms steps(1, end) both;
-}
-
-/* Panels arrive one after another (the first six of a group) */
-:root[data-fx-panels='stagger'] .noad-section-in .noad-shape {
-  animation: noad-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-fx-panels='scale'] .noad-section-in .noad-shape {
-  animation: noad-scale-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-fx-panels='boot'] .noad-section-in .noad-shape {
-  animation: noad-boot 420ms linear both;
-}
-.noad-section-in .noad-shape:nth-child(2) {
-  animation-delay: 60ms;
-}
-.noad-section-in .noad-shape:nth-child(3) {
-  animation-delay: 120ms;
-}
-.noad-section-in .noad-shape:nth-child(4) {
-  animation-delay: 180ms;
-}
-.noad-section-in .noad-shape:nth-child(5) {
-  animation-delay: 240ms;
-}
-.noad-section-in .noad-shape:nth-child(n + 6) {
-  animation-delay: 300ms;
-}
-
-/* The entry animations keep their last frame, so each panel is its own stacking
-   layer: lift the one with an open menu above the panels after it. */
+/* A panel with an open menu stays above the panels after it. */
 .noad-section-in > :has([role='menu']),
 .noad-section-in .noad-shape:has([role='menu']) {
   position: relative;
   z-index: 30;
 }
 
-/* Sidebar marker: slides, trails a glow, or jumps to the open section */
+/* Sidebar marker: moves to the open section with a glowing trail. */
 .noad-nav-list {
   position: relative;
 }
 .noad-nav-mark {
   position: absolute;
+  top: 0;
   left: 0;
   width: 2px;
   background: var(--noad-volt);
+  box-shadow: 0 0 10px var(--noad-volt);
   pointer-events: none;
+  will-change: transform;
+  transition: transform 460ms cubic-bezier(0.7, 0, 0.2, 1);
 }
 .noad-nav-list .noad-nav[aria-current='page'] {
   border-left-color: transparent;
 }
-.noad-nav-mark {
-  top: 0;
-  will-change: transform;
-}
-:root[data-fx-nav='slide'] .noad-nav-mark {
-  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-:root[data-fx-nav='trail'] .noad-nav-mark {
-  box-shadow: 0 0 10px var(--noad-volt);
-  transition: transform 460ms cubic-bezier(0.7, 0, 0.2, 1);
-}
-
-/* Numbers: Roll (each digit turns) */
-.noad-roll {
-  display: inline-block;
-  height: 1lh;
-  overflow: hidden;
-  vertical-align: top;
-}
-.noad-roll-col {
-  display: flex;
-  flex-direction: column;
-  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
 
 /* Charts grow in */
-:root[data-fx-charts='grow'] .noad-bar-v {
+.noad-bar-v {
   transform-origin: bottom;
   animation: noad-grow 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-:root[data-fx-charts='grow'] .noad-bar-h {
+.noad-bar-h {
   transform-origin: left;
   animation: noad-grow-x 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* Hover on panels */
-/* Only transform and opacity move (the GPU draws them; nothing repaints). */
-:root[data-fx-hover='lift'] main .noad-shape {
-  transition: transform 160ms ease-out;
-}
-:root[data-fx-hover='lift'] main .noad-shape:hover {
-  transform: translateY(-2px);
-}
-/* Glow: a ready-drawn glow layer fades in. */
-:root[data-fx-hover='glow'] main .noad-shape::before {
+/* Hover glow on dashboard panels: a ready-drawn glow layer fades in (opacity only). */
+.noad-shape::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1402,140 +1469,14 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--noad-accent) 45%, transparent);
   transition: opacity 160ms ease-out;
 }
-:root[data-fx-hover='glow'] main .noad-shape:hover::before {
+.noad-shape:hover::before {
   opacity: 1;
-}
-/* Sweep: the panel keeps its fill; a light band on its own layer runs across once
-   when the pointer comes in (it does not run back). */
-:root[data-fx-hover='sweep'] main .noad-shape-in {
-  position: relative;
-  overflow: clip;
-}
-:root[data-fx-hover='sweep'] main .noad-shape-in::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    100deg,
-    transparent 35%,
-    color-mix(in srgb, var(--noad-accent) 16%, transparent) 50%,
-    transparent 65%
-  );
-  transform: translateX(-101%);
-}
-:root[data-fx-hover='sweep'] main .noad-shape:hover > .noad-shape-in::after {
-  transform: translateX(101%);
-  transition: transform 700ms cubic-bezier(0.3, 0.6, 0.2, 1);
-}
-:root[data-fx-hover='brackets'] main .noad-shape::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 160ms ease-out;
-  background:
-    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 12px 2px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 2px 12px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 12px 2px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 2px 12px;
-  background-repeat: no-repeat;
-}
-:root[data-fx-hover='brackets'] main .noad-shape:hover::before {
-  opacity: 1;
-}
-
-/* Hover in the popup: the same choice on its tiles, cards and rows. The popup's
-   panels draw a top highlight with ::before, so the effects use ::after. */
-:root[data-page='popup'] :is(.lift, .noad-tile, .noad-row, .noad-hov) {
-  position: relative;
-}
-:root[data-page='popup']:not([data-fx-hover='lift']) .lift:hover:not(:disabled) {
-  transform: none;
-}
-:root[data-page='popup'][data-fx-hover='lift'] :is(.lift, .noad-tile, .noad-hov) {
-  transition: transform 160ms ease-out;
-}
-:root[data-page='popup'][data-fx-hover='lift'] :is(.lift, .noad-tile, .noad-hov):hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-:root[data-page='popup']:is([data-fx-hover='glow'], [data-fx-hover='brackets'], [data-fx-hover='sweep'])
-  :is(.lift, .noad-tile, .noad-row, .noad-hov)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 160ms ease-out;
-}
-:root[data-page='popup'][data-fx-hover='glow'] :is(.lift, .noad-tile, .noad-row, .noad-hov)::after {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--noad-accent) 70%, transparent),
-    0 0 10px color-mix(in srgb, var(--noad-accent) 40%, transparent);
-}
-:root[data-page='popup'][data-fx-hover='brackets'] :is(.lift, .noad-tile, .noad-row, .noad-hov)::after {
-  inset: -2px;
-  background:
-    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 10px 2px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) top left / 2px 10px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 10px 2px,
-    linear-gradient(var(--noad-accent), var(--noad-accent)) bottom right / 2px 10px;
-  background-repeat: no-repeat;
-}
-:root[data-page='popup']:is([data-fx-hover='glow'], [data-fx-hover='brackets'])
-  :is(.lift, .noad-tile, .noad-row, .noad-hov):hover::after {
-  opacity: 1;
-}
-/* Sweep: a light band runs across once when the pointer comes in. */
-:root[data-page='popup'][data-fx-hover='sweep'] :is(.lift, .noad-tile, .noad-row, .noad-hov) {
-  overflow: clip;
-}
-:root[data-page='popup'][data-fx-hover='sweep'] :is(.lift, .noad-tile, .noad-row, .noad-hov)::after {
-  opacity: 1;
-  background: linear-gradient(
-    100deg,
-    transparent 35%,
-    color-mix(in srgb, var(--noad-accent) 18%, transparent) 50%,
-    transparent 65%
-  );
-  transform: translateX(-101%);
-  transition: none;
-}
-:root[data-page='popup'][data-fx-hover='sweep'] :is(.lift, .noad-tile, .noad-row, .noad-hov):hover::after {
-  transform: translateX(101%);
-  transition: transform 700ms cubic-bezier(0.3, 0.6, 0.2, 1);
-}
-/* Popup tab change: the Section choice; the tab's blocks arrive by the Panels
-   choice, shorter than on the dashboard (150 ms in all). */
-:root[data-page='popup'][data-fx-panels='stagger'] .noad-section-in > * {
-  animation: noad-rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-page='popup'][data-fx-panels='scale'] .noad-section-in > * {
-  animation: noad-scale-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-page='popup'][data-fx-panels='boot'] .noad-section-in > * {
-  animation: noad-boot 260ms linear both;
-}
-:root[data-page='popup'] .noad-section-in > :nth-child(2) {
-  animation-delay: 30ms;
-}
-:root[data-page='popup'] .noad-section-in > :nth-child(3) {
-  animation-delay: 60ms;
-}
-:root[data-page='popup'] .noad-section-in > :nth-child(4) {
-  animation-delay: 90ms;
-}
-:root[data-page='popup'] .noad-section-in > :nth-child(n + 5) {
-  animation-delay: 120ms;
 }
 
 /*
- * Turning NoAd on or off (Overview → Power; Motion → Turning on or off). The
- * effect plays over the whole dashboard from the power button (--noad-px,
- * --noad-py) while `data-power-run` is on the root. Only transform and opacity
- * move. Reduced and Off motion end every animation at once (base layer).
+ * Turning NoAd on or off (Overview → Power): a ring of light runs out from
+ * the power button (--noad-px, --noad-py) across the page while
+ * `data-power-run` is on the root. Only transform and opacity move.
  */
 .noad-power-fx {
   position: fixed;
@@ -1552,41 +1493,16 @@
 :root[data-power-run] .noad-power-fx {
   opacity: 1;
 }
-.noad-power-fx::before,
-.noad-power-fx::after {
+.noad-power-fx::before {
   content: '';
   position: absolute;
   pointer-events: none;
   opacity: 0;
 }
-/* While NoAd is off on all sites, the panels stay dimmed (not the Power panel). A
-   filter, not opacity: the panels' arrival animation keeps its end opacity. */
+/* While NoAd is off on all sites, the panels stay dimmed (not the Power panel). */
 :root[data-noad-off] .noad-ambient main .noad-shape:not(.noad-power-panel) {
   filter: saturate(0.3) brightness(0.6);
 }
-@keyframes noad-fx-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-/* Fade: the page dims and comes back. */
-:root[data-power-run][data-fx-power='fade'] .noad-ambient main {
-  animation: noad-power-fade 600ms ease-out;
-}
-/* CRT: the page collapses to a line and opens, with a flash. */
-:root[data-power-run][data-fx-power='crt'] .noad-ambient main {
-  transform-origin: 50% 40vh;
-  animation: noad-crt 520ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-:root[data-power-run][data-fx-power='crt'] .noad-power-fx::before {
-  inset: 0;
-  background: color-mix(in srgb, var(--c) 22%, transparent);
-  animation: noad-fx-fade-out 520ms ease-out;
-}
-/* Surge: a ring of light runs out from the button across the page. */
 @keyframes noad-surge {
   from {
     opacity: 1;
@@ -1597,7 +1513,7 @@
     transform: scale(1);
   }
 }
-:root[data-power-run][data-fx-power='surge'] .noad-power-fx::before {
+:root[data-power-run] .noad-power-fx::before {
   left: calc(var(--noad-px, 50vw) - 150vmax);
   top: calc(var(--noad-py, 50vh) - 150vmax);
   width: 300vmax;
@@ -1611,223 +1527,56 @@
   );
   animation: noad-surge 800ms cubic-bezier(0.2, 0.6, 0.3, 1);
 }
-/* Glitch: a short RGB split and jitter. */
-@keyframes noad-glitch-run {
-  0% {
-    transform: none;
-  }
-  15% {
-    transform: translate(-5px, 1px);
-  }
-  30% {
-    transform: translate(4px, -1px);
-  }
-  45% {
-    transform: translate(-2px, 0);
-  }
-  60% {
-    transform: translate(2px, 1px);
-  }
-  80% {
-    transform: translate(-1px, 0);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes noad-glitch-band {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  10% {
-    opacity: 0.5;
-    transform: translateX(-12px);
-  }
-  35% {
-    opacity: 0.4;
-    transform: translateX(10px) translateY(18vh);
-  }
-  60% {
-    opacity: 0.5;
-    transform: translateX(-6px) translateY(46vh);
-  }
-  80% {
-    opacity: 0.2;
-    transform: translateX(4px) translateY(30vh);
-  }
-}
-:root[data-power-run][data-fx-power='glitch'] .noad-ambient main {
-  animation: noad-glitch-run 450ms steps(1, end);
-}
-:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::before,
-:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::after {
-  left: 0;
-  right: 0;
-  height: 6vh;
-  top: 18vh;
-  background: color-mix(in srgb, var(--noad-magenta) 40%, transparent);
-  animation: noad-glitch-band 450ms steps(1, end);
-}
-:root[data-power-run][data-fx-power='glitch'] .noad-power-fx::after {
-  top: 40vh;
-  height: 3vh;
-  background: color-mix(in srgb, var(--noad-cyan) 40%, transparent);
-  animation-direction: reverse;
-}
-/* Reactor: the power button spins up and its core flashes. */
-@keyframes noad-reactor {
-  0% {
-    transform: none;
-  }
-  50% {
-    transform: rotate(180deg) scale(0.86);
-  }
-  80% {
-    transform: rotate(360deg) scale(1.08);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-@keyframes noad-reactor-glow {
-  0% {
-    opacity: 0;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-:root[data-power-run][data-fx-power='reactor'] .noad-power-panel [data-testid='power-button'] {
-  animation: noad-reactor 800ms cubic-bezier(0.3, 0.6, 0.2, 1);
-}
-:root[data-power-run][data-fx-power='reactor'] .noad-power-fx::before {
-  left: calc(var(--noad-px, 50vw) - 40vmax);
-  top: calc(var(--noad-py, 50vh) - 40vmax);
-  width: 80vmax;
-  height: 80vmax;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 55%);
-  animation: noad-reactor-glow 800ms ease-out;
-}
-/* Scan: a bright line runs down the page. */
-@keyframes noad-scan-line {
-  0% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(100vh);
-  }
-}
-:root[data-power-run][data-fx-power='scan'] .noad-power-fx::before {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  background: var(--c);
-  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--c) 60%, transparent);
-  animation: noad-scan-line 650ms linear;
-}
-:root[data-power-run][data-fx-power='scan'] .noad-ambient main {
-  animation: noad-power-fade 650ms ease-out;
-}
-/* Blackout: off, the light goes out from the edges; on, a flash of the accent. */
-@keyframes noad-blackout {
-  0% {
-    opacity: 0;
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-:root[data-power-run='off'][data-fx-power='blackout'] .noad-power-fx::before {
-  inset: 0;
-  background: radial-gradient(ellipse at center, transparent 15%, #000 80%);
-  animation: noad-blackout 800ms ease-in;
-}
-:root[data-power-run='on'][data-fx-power='blackout'] .noad-power-fx::before {
-  inset: 0;
-  background: color-mix(in srgb, var(--c) 30%, transparent);
-  animation: noad-fx-fade-out 450ms ease-out;
-}
 
-/* Theme change (browsers with view transitions; others change at once) */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 280ms;
-}
-:root[data-fx-theme='circle']::view-transition-old(root) {
-  animation: none;
-}
-:root[data-fx-theme='circle']::view-transition-new(root) {
-  animation: noad-circle-in 520ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* New rows in lists that grow (Activity, Logger) */
-:root[data-fx-feed='slide'] .noad-feed > * {
-  animation: noad-slide-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-:root[data-fx-feed='type'] .noad-feed > * {
-  animation: noad-type 420ms steps(18, end) both;
-}
-
-/* Loading text */
-:root[data-fx-loading='shimmer'] .noad-loading {
-  color: transparent;
-  background: linear-gradient(90deg, var(--noad-muted) 35%, var(--noad-text) 50%, var(--noad-muted) 65%) 0 0 /
-    200% 100%;
-  background-clip: text;
-  animation: noad-shimmer 1.4s linear infinite;
-}
-:root[data-fx-loading='scan'] .noad-loading {
-  position: relative;
-  overflow: hidden;
-  width: max-content;
-  padding-bottom: 3px;
-}
-:root[data-fx-loading='scan'] .noad-loading::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 40%;
-  height: 2px;
-  background: var(--noad-accent);
-  animation: noad-scanline 1.1s ease-in-out infinite;
-}
-
-/* Background */
-/* Drift: the grid is a fixed layer that moves (transform); the page does not repaint. */
+/*
+ * Background sweep: a bright beam crosses the dashboard every 8 s and the grid
+ * lines under it light up. The beam moves by transform only; the narrow grid
+ * layer also shifts its lines back so they stay on the page grid.
+ */
 .noad-ambient {
   isolation: isolate;
 }
-:root[data-fx-ambient='drift'][data-grid='on'] .noad-ambient.grid-backdrop {
-  background-image: none;
-}
-:root[data-fx-ambient='drift'][data-grid='on'] .noad-ambient::after {
+:root[data-page='dashboard'] .noad-ambient::before,
+:root[data-page='dashboard'][data-grid='on'] .noad-ambient::after {
   content: '';
   position: fixed;
-  inset: -28px 0 0 -28px;
-  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 24vw;
   pointer-events: none;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--noad-line) 35%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
   will-change: transform;
-  animation: noad-drift 6s linear infinite;
+  animation: noad-sweep 8s linear infinite;
+}
+:root[data-page='dashboard'] .noad-ambient::before {
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--noad-accent) 9%, transparent),
+    transparent
+  );
+}
+:root[data-page='dashboard'][data-grid='on'] .noad-ambient::after {
+  z-index: -1;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--noad-accent) 28%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 28px 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  animation-name: noad-sweep-grid;
+}
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-ambient::before,
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-ambient::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .noad-ambient::before,
+  :root:not([data-motion='full']) .noad-ambient::after {
+    display: none;
+  }
 }
 /* Hidden tab: endless animations wait. */
 :root[data-page-hidden] *,
@@ -1835,24 +1584,10 @@
 :root[data-page-hidden] *::after {
   animation-play-state: paused !important;
 }
-:root[data-fx-ambient='sweep'] .noad-ambient::before {
-  content: '';
-  position: fixed;
-  inset: 0 0 auto;
-  height: 22vh;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    color-mix(in srgb, var(--noad-accent) 5%, transparent),
-    transparent
-  );
-  animation: noad-sweep 9s linear infinite;
-}
 
-/* Switches move at once */
-:root[data-fx-toggles='instant'] :is(.noad-switch, .noad-switch *, .noad-power, .noad-power *) {
-  transition: none !important;
+/* Theme and accent changes happen at once; switches move at once. */
+:is(.noad-switch, .noad-switch *, .noad-power, .noad-power *) {
+  transition-property: background-color, border-color, color, box-shadow;
 }
 
 /* Scrollbars: a thin accent rail, no track. Chromium reads the ::-webkit

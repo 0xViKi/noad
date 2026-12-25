@@ -6,6 +6,49 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-25 · CHAMELEON
+
+One panel style across the whole extension, six tools in the Simple view, new colours and a
+clearer paused icon.
+
+### Added
+
+- Simple view: **Unlock page** and **Clean link** (copies the clean address and says "Copied").
+  The six tools are in two rows of three, 46 px high.
+- Panel shapes **Notch** (two cut corners, the edge fades from the accent), **Frame** (glowing
+  corner brackets) and **Rail** (an accent bar on the left), next to **Neon**.
+- Switch styles (Dashboard → Appearance → Style): **Segmented** (default), **Glow pill** and
+  **Rocker I/O**, for every ON | OFF switch. On is lime and off magenta in all three.
+- Mode picker **Hex chain**: numbered hexes on a line; the line fills up to your mode.
+- Accents **solar**, **plasma** and **ember**. Each accent has an opposite paused colour (lime and
+  magenta, cyan and ember, violet and solar; plasma pauses in lime).
+- Heading fonts **Rajdhani** and **Exo 2** (bundled, OFL).
+
+### Changed
+
+- The panel shape applies to the popup (tools have the lit edge; boxes have a quiet edge that lights
+  up under the pointer), the Zapper and Picker bars and the dashboard.
+- Popup box titles use the dashboard's small capitals.
+- Paused site: the toolbar icon keeps the NoAd logo and adds a pause dot (two bars in a circle) in
+  the paused colour, with no number. The popup's pause button uses the same sign and shows
+  **Resume** in the paused colour while the site is paused.
+- Motion is one choice: **Full**, **Reduced** or **Off**. Full plays the sidebar marker trail, a
+  stronger background sweep that lights the grid lines, growing charts, counting numbers, the panel
+  hover glow and the power surge. Reduced and Off play none.
+
+### Removed
+
+- Panel shapes Rectangle, Chamfer, Double chamfer, HUD brackets and Circuit; mode pickers Hex
+  cells, Terminal and Threat ladder; fonts Orbitron, Chakra Petch, Oxanium and Audiowide; accents
+  volt and amber; the twelve separate animation choices and the other power effects.
+
+### Migration
+
+- Config v19. Old values move to the nearest new one: volt → solar, amber → ember; old fonts →
+  Space Grotesk; Rectangle and Circuit → Neon, Chamfer and Double chamfer → Notch, HUD → Frame;
+  Hex cells → Hex chain; Terminal and Threat ladder → Sliding chip. The animation choices are
+  dropped; the Motion level stays.
+
 ## [3.6.0] - 2026-12-25 · CHAMELEON
 
 A taller popup with one header in both views, the NoAd logo, a new shield and clearer switches.
