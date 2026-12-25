@@ -996,7 +996,7 @@ function Popup() {
                   </button>
                 </div>
               )}
-              <div className={`flex min-h-0 flex-1 flex-col gap-2 ${dim ? 'opacity-45' : ''}`}>
+              <div className={`flex min-h-0 flex-1 flex-col gap-2 ${dim ? 'grayscale' : ''}`}>
                 {view === 'simple' && (
                   <SimpleView
                     state={state}
