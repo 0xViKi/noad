@@ -6,16 +6,6 @@
 import { type ExtensionApi, isSitePaused } from '@noad/browser-adapters';
 import type { ConfigRepository } from '@noad/storage';
 
-export const COMMANDS = {
-  'toggle-reader': 'Open or close Reader view',
-  'open-dashboard': 'Open the NoAd dashboard',
-  'pause-site': 'Pause or resume NoAd on this site',
-  'start-picker': 'Hide an element on this page',
-  'open-logger': 'Open the request logger',
-  'toggle-protection': 'Turn NoAd on or off everywhere',
-} as const;
-export type CommandId = keyof typeof COMMANDS;
-
 export interface CommandDeps {
   api: ExtensionApi;
   config: ConfigRepository;

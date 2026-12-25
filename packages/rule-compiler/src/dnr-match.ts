@@ -309,12 +309,6 @@ export class DnrMatcher {
   }
 }
 
-/** Does one rule's condition match the request? */
-export function dnrConditionMatches(rule: DnrRule, req: DnrRequest): boolean {
-  const x = context(req);
-  return x !== null && matches(prepare(rule), x);
-}
-
 const matchers = new WeakMap<readonly SourcedDnrRule[], DnrMatcher>();
 
 /** Chromium's decision for one request (the matcher is kept per rules array). */

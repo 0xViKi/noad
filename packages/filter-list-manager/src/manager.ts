@@ -17,8 +17,6 @@ import { resolveIncludes } from './includes.ts';
 import { sniffListText } from './sniff.ts';
 import { type ListState, type ListStore, type ListVersion, RETAINED_VERSIONS, sha256Hex } from './store.ts';
 
-export const LIST_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
 /** A list the manager looks after. */
 export interface ListSource {
   id: string;
