@@ -147,6 +147,9 @@ test.describe("NoAd's own lists", () => {
   }) => {
     const repo = fileURLToPath(new URL('../../', import.meta.url));
     const ads = readFileSync(`${repo}filters/noad-ads.txt`, 'utf8');
+    // The domains in the real list (one `||domain^` line each), so new entries need no test change.
+    const domains = (ads.match(/^\|\|[^/^$]+\^$/gm) ?? []).length;
+    const count = (n: number) => `${n} domain${n === 1 ? '' : 's'}`;
     const served: Record<string, string> = {
       'noad-ads.txt': ads
         .replace(/^! Version: .*$/m, '! Version: 2026.12.25.1')
@@ -183,7 +186,7 @@ test.describe("NoAd's own lists", () => {
     const table = ui.getByTestId('noad-entries-noad-ads');
     await table.locator('summary').click();
     await expect(table).toContainText('clickadu.tech');
-    await expect(table).toContainText('1 domain');
+    await expect(table).toContainText(count(domains));
     await ui.getByTestId('noad-entries-noad-malware').locator('summary').click();
     await expect(ui.getByTestId('noad-entries-noad-malware')).toContainText('No domains yet.');
 
@@ -195,7 +198,7 @@ test.describe("NoAd's own lists", () => {
       new Set(['noad-ads.txt', 'noad-privacy.txt', 'noad-malware.txt', 'noad-miners.txt']),
     );
     await expect(table).toContainText('freshnoad.test');
-    await expect(table).toContainText('2 domains');
+    await expect(table).toContainText(count(domains + 1));
     await expect(table).toContainText('version 2026.12.25.1');
     expect(await loadScript(page, fresh())).toBe('blocked');
 

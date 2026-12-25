@@ -74,6 +74,14 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
+## Current results (2026-12-25, release 3.6.0)
+
+- Unit (Vitest): 938 tests, all pass.
+- Chromium (Playwright): 100 tests. Full run: 98 passed, 2 failed. Neither came from this change: `lists.chromium.spec.ts` still expected "1 domain" after `filters/noad-ads.txt` grew to 3 domains (the test now counts the domains in the file), and `popups.chromium.spec.ts` hit the known cleanup race (`ENOTEMPTY` while it removed its temporary profile). Both files then passed, 7 of 7. New checks: popup 460 × 480 px (506 × 528 px at large text), the logo in the rail in the accent, the ON switch in lime with a violet accent, the Advanced header with the site switch, and Browser privacy Block | Allow (lime when private, magenta when not; Browser default).
+- Firefox: 25 tests, all pass.
+- Checked by eye in Chromium screenshots, not by an automated test: the Simple and Advanced headers, the shield with its gaps, edge light and glow, and the Block | Allow rows.
+- Not checked: the popup in Vivaldi and Firefox by eye.
+
 ## Current results (2026-12-24, release 3.5.0)
 
 - Unit: 938 tests in 91 files, all passing (`pnpm check`). New: config v17→v18 migration (width and popup style dropped, existing installs open in Advanced) and v18 defaults (Simple, opens in the last view; `popupWidth` refused).
