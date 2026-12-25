@@ -284,6 +284,58 @@ const CONTROL_NOTE: Record<BrowserPrivacySetting['levelOfControl'], string | nul
   controlled_by_this_extension: 'Set by NoAd.',
 };
 
+/**
+ * An on/off browser setting as its two real choices: Block | Allow (or On | Off
+ * where "on" is the private value). The private choice is lime when chosen, the
+ * other magenta.
+ */
+function BlockAllow({
+  s,
+  disabled,
+  onSet,
+}: {
+  s: BrowserPrivacySetting;
+  disabled: boolean;
+  onSet: (value: boolean) => void;
+}) {
+  const options =
+    s.privateValue === true
+      ? [
+          { label: 'On', value: true },
+          { label: 'Off', value: false },
+        ]
+      : [
+          { label: 'Block', value: false },
+          { label: 'Allow', value: true },
+        ];
+  return (
+    <div className="flex" role="group" aria-label={s.label} data-testid={`browser-privacy-${s.id}-choice`}>
+      {options.map((o) => {
+        const chosen = s.value === o.value;
+        const isPrivate = o.value === s.privateValue;
+        return (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={chosen}
+            disabled={disabled}
+            onClick={() => !chosen && onSet(o.value)}
+            className={`font-display -ml-px min-w-16 border px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] uppercase first:ml-0 disabled:cursor-not-allowed disabled:opacity-50 ${
+              chosen
+                ? isPrivate
+                  ? 'bg-lime border-lime text-bg'
+                  : 'bg-magenta border-magenta text-bg'
+                : 'bg-surface2 border-line text-muted hover:text-text'
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function BrowserSettingRow({
   s,
   onSet,
@@ -298,13 +350,7 @@ function BrowserSettingRow({
   const isPrivate = s.value === s.privateValue;
   const control =
     s.choices === null ? (
-      <PowerSwitch
-        on={s.value === true}
-        size="sm"
-        disabled={busy || locked}
-        label={`${s.label}: ${s.value === true ? 'on' : 'off'}`}
-        onChange={(on) => onSet(on)}
-      />
+      <BlockAllow s={s} disabled={busy || locked} onSet={onSet} />
     ) : (
       <select
         className="border-line bg-surface2 text-text max-w-56 border px-2 py-1 text-xs"
@@ -325,11 +371,13 @@ function BrowserSettingRow({
     <Row title={s.label} testId={`browser-privacy-${s.id}`} control={control}>
       <p>{s.detail}</p>
       <p className="mt-1 flex flex-wrap items-center gap-2">
-        <span className={isPrivate ? 'text-lime' : 'text-amber'}>
-          {isPrivate ? 'Private setting' : 'Not the private setting'}
-        </span>
+        {s.choices !== null && (
+          <span className={isPrivate ? 'text-lime' : 'text-amber'}>
+            {isPrivate ? 'Private setting' : 'Not the private setting'}
+          </span>
+        )}
         {note && <span>{note}</span>}
-        {!locked && !isPrivate && (
+        {!locked && !isPrivate && s.choices !== null && (
           <button
             type="button"
             className="text-accent underline"

@@ -226,6 +226,7 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
         className="flex text-[13px]"
       >
         <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
+          <img src={`/icons/${ui.accent}/48.png`} alt="" className="size-7" />
           <span className="bg-surface2 border-line relative h-[42px] w-6 rounded-full border">
             <span
               className={`bg-volt absolute left-[2px] size-[18px] rounded-full ${advanced ? 'top-[20px]' : 'top-[2px]'}`}
@@ -279,7 +280,7 @@ function PopupPreview({ ui }: { ui: UiSettings }) {
                     className={`${cell} text-text flex items-center justify-between px-3 py-2 text-xs`}
                   >
                     {t}
-                    <span className="bg-volt h-3 w-6" />
+                    <span className="bg-lime h-3 w-6" />
                   </span>
                 ))}
                 <div className="grid grid-cols-4 gap-1.5">
@@ -537,7 +538,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               <LookChoices preview={false} modePicker={u.modePicker} onChange={(patch) => ui(patch)} />
               <Row
                 label="Text size"
-                hint="Scales the whole popup: about 423 × 350 px small, 460 × 380 medium, 506 × 418 large."
+                hint="Scales the whole popup: about 423 × 442 px small, 460 × 480 medium, 506 × 528 large."
               >
                 <Segmented
                   label="Popup text size"
@@ -549,7 +550,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
                 />
               </Row>
               <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
-                The popup has one size: 460 × 380 px at medium text; a long view scrolls inside. Keys in the
+                The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. Keys in the
                 popup: S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z zapper, E picker,
                 R Reader, L Logger. The popup uses the Motion choices too (hover, numbers, switches, turning
                 on or off, view change, blocks, feed, theme change, loading), not the side-menu marker, the

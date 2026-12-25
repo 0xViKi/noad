@@ -262,10 +262,11 @@
  * ON is the accent chip with its own ink colour and a glow; OFF is a red chip
  * with dark text (white in the light theme, no glow). Sizes: md 64x24, sm 52x20.
  */
+/* ON is always lime and OFF always magenta, whatever the accent (3.6.0). */
 .noad-switch {
-  --sw-on: var(--noad-volt);
+  --sw-on: var(--noad-lime);
   --sw-off: var(--noad-magenta);
-  --sw-ink: var(--noad-onVolt);
+  --sw-ink: var(--noad-bg);
   --sw: var(--sw-on);
   position: relative;
   display: inline-flex;
@@ -278,6 +279,7 @@
 }
 [data-theme='light'] .noad-switch {
   --sw-off: #c2185b;
+  --sw-ink: #ffffff;
 }
 .noad-switch[aria-checked='false'] {
   --sw: var(--sw-off);
@@ -675,6 +677,33 @@
 [data-theme='dark'] .noad-nav[aria-current='page'] {
   background: linear-gradient(90deg, color-mix(in srgb, var(--noad-volt) 16%, transparent), transparent);
 }
+/* Shield (R2 Reactor): a light runs along the outer edge; the core pulses once on a new block. */
+.noad-shield-scan {
+  animation: noad-shield-scan 6s linear infinite;
+}
+@keyframes noad-shield-scan {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+.noad-shield-core {
+  animation: noad-shield-pulse 900ms ease-out;
+}
+@keyframes noad-shield-pulse {
+  40% {
+    opacity: 1;
+    filter: brightness(1.9);
+  }
+}
+/* Still with Motion "Reduced"/"Off" or the system's reduced-motion setting. */
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-shield-scan {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .noad-shield-scan {
+    display: none;
+  }
+}
 /* Shield segments: width and fade change smoothly on hover. */
 .noad-shield-seg {
   transition:
@@ -790,7 +819,7 @@
   color: var(--noad-volt);
 }
 
-/* Popup toggle chips (Hide → annoyances, Site settings). data-tone: crimson blocks, on (accent), off. */
+/* Popup toggle chips (Hide → annoyances, Site settings). data-tone: crimson blocks, on (lime, as the switches), off. */
 .noad-toggle {
   --tg: var(--noad-line);
   display: flex;
@@ -820,7 +849,7 @@
   --tg: var(--noad-magenta);
 }
 .noad-toggle[data-tone='on'] {
-  --tg: var(--noad-volt);
+  --tg: var(--noad-lime);
 }
 .noad-toggle-chip {
   height: 26px;
@@ -830,10 +859,7 @@
   background: var(--tg);
   color: var(--noad-bg);
 }
-.noad-toggle-chip[data-tone='on'] {
-  color: var(--noad-onVolt);
-}
-[data-theme='light'] .noad-toggle-chip[data-tone='crimson'] {
+[data-theme='light'] .noad-toggle-chip:is([data-tone='crimson'], [data-tone='on']) {
   color: #ffffff;
 }
 .noad-toggle:hover:not(:disabled) {

@@ -92,7 +92,7 @@ test.describe('Dashboard', () => {
     // The preview shows a dashboard panel until the Popup group opens.
     await expect(ui.getByTestId('dashboard-preview')).toBeVisible();
     await ui.getByTestId('appearance-toggle-popup').click();
-    await expect(ui.getByTestId('appearance-size')).toContainText('460 × 380 px');
+    await expect(ui.getByTestId('appearance-size')).toContainText('460 × 480 px');
     // Appearance → Popup: where it opens, and the mode picker style, with a live preview.
     const look = ui.getByTestId('appearance-look');
     await look

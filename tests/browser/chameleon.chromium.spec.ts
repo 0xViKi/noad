@@ -184,7 +184,7 @@ test("Popup: the window keeps its size and stays under the browsers' 600 px", as
   const minHeight = await popup.evaluate(() => getComputedStyle(document.body).minHeight);
   expect(minHeight).toBe('0px');
   const main = (await popup.getByTestId('popup-main').boundingBox())!;
-  expect([Math.round(main.width), Math.round(main.height)]).toEqual([460, 380]);
+  expect([Math.round(main.width), Math.round(main.height)]).toEqual([460, 480]);
   // Large text scales the popup and stays under the browsers' 600 px.
   await rpc(ui, 'config.update', { ui: { popupText: 'large' } });
   await popup.reload();

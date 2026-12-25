@@ -5,8 +5,8 @@ describe('shield segments', () => {
   it('splits the outline by share, with gaps only between segments', () => {
     const segs = shieldSegments({ ads: 3, trackers: 1, threats: 0, other: 0 });
     expect(segs.map((s) => s.k)).toEqual(['ads', 'trackers']);
-    expect(segs[0]).toEqual({ k: 'ads', dash: 75 - 1.2, offset: 0 });
-    expect(segs[1]).toEqual({ k: 'trackers', dash: 25 - 1.2, offset: 75 });
+    expect(segs[0]).toEqual({ k: 'ads', dash: 75 - 2, offset: 0 });
+    expect(segs[1]).toEqual({ k: 'trackers', dash: 25 - 2, offset: 75 });
     expect(shieldSegments({ ads: 2, trackers: 0, threats: 0, other: 0 })).toEqual([
       { k: 'ads', dash: 100, offset: 0 },
     ]);

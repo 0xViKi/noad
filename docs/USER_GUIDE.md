@@ -40,11 +40,15 @@ browser lets NoAd do.
 
 ## 3. The toolbar popup
 
-The popup has one size: **460 × 380 px** at medium text (Dashboard → Appearance → Popup → Text
-size zooms it: about 423 × 350 px small, 506 × 418 px large). A long view scrolls inside.
+The popup has one size: **460 × 480 px** at medium text (Dashboard → Appearance → Popup → Text
+size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scrolls inside.
+
+- **Switches**: every ON | OFF switch shows ON in lime and OFF in magenta, with every accent
+  colour. Annoyance chips that are on are lime too. Links, hover and focus use your accent.
 
 - **Side rail** (left, 48 px):
-  - Top: the **Simple / Advanced** switch (a slider: knob up is Simple, knob down is Advanced;
+  - Top: the NoAd logo in your accent colour (grey while NoAd is off on all sites), then the
+    **Simple / Advanced** switch (a slider: knob up is Simple, knob down is Advanced;
     key `S`).
   - In Advanced only: the views **Site**, **Hide**, **Page** and **Sec.** (Security; the rail shows
     the site's grade letter on it). Keys `1` to `4`; ↑/↓ move along the rail.
@@ -66,8 +70,10 @@ size zooms it: about 423 × 350 px small, 506 × 418 px large). A long view scro
 
 ### Simple
 
-- **Top**: the number blocked on this page inside a hexagon shield (its edge is split by kind;
-  point at a part to see that kind), the site, the status and mode, a bar by kind and one line
+- **Top** (the same header in Advanced): the number blocked on this page inside a hexagon shield
+  with "Blocked" under it (its edge is split by kind, with small gaps; point at a part to see that
+  kind; a thin light runs along the outer edge, and the centre glows once for each new block; with
+  Motion "Reduced" or "Off", or your system's reduced-motion setting, the light does not move), the site, the status and mode, a bar by kind and one line
   with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
 - **Protect this site**: off pauses NoAd on the site until you turn it on again (Undo for 5 s).
 - **Hide page clutter**: element hiding on the site (cookie notices, chat boxes, sticky bars).
@@ -79,8 +85,8 @@ size zooms it: about 423 × 350 px small, 506 × 418 px large). A long view scro
 
 ### Advanced
 
-- **Top** (every view): a small shield with the count, the site, the mode, the site's **ON | OFF**
-  switch (pause or resume) and the bar by kind.
+- **Top** (every view): the same header as Simple, with the site's **ON | OFF** switch (pause or
+  resume) to the right of the site name.
 - **Site** view:
   - **Mode**: Light, Medium (default), Strong or Aggressive, with a line on what it adds.
     - Light: ads, plus the fixes that keep sites working.
@@ -341,6 +347,20 @@ each extension may do and where it came from, riskiest first, with **Turn off** 
 Some sites record your mouse, clicks and typing (Hotjar, FullStory, Clarity…). The popup tells you
 when a page does. Click **Block session recorders**, or choose Ignore / Warn / Block in
 Dashboard → Privacy.
+
+### Browser privacy settings
+
+Dashboard → Privacy → Browser privacy settings shows your browser's own privacy settings with their
+live values. Click **Allow** once (the optional "privacy" permission). NoAd changes a setting only
+when you do.
+
+- On/off settings show their two choices: **Block | Allow** (Resist fingerprinting: **On | Off**).
+  The private choice is lime when chosen; the other choice is magenta.
+- Settings with a list (WebRTC, HTTPS-Only Mode, Cookie policy, Firefox tracking protection) show
+  "Private setting" or "Not the private setting" and **Use the private setting**.
+- **Browser default** gives a setting NoAd changed back to the browser. Settings stay as set if you
+  remove NoAd, unless you choose **Browser default** first.
+- A setting that another extension or a policy controls is locked; the row says why.
 
 ### Block one domain
 

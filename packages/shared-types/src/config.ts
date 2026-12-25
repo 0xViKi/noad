@@ -513,8 +513,8 @@ export const POPUP_VIEWS = ['simple', 'advanced'] as const;
 export type PopupView = (typeof POPUP_VIEWS)[number];
 /** Which view the popup opens in: the one used last, or always one of them. */
 export const POPUP_OPENS = ['last', 'simple', 'advanced'] as const;
-/** The popup's fixed size in CSS px at Medium text (version 18); Small and Large text scale it. */
-export const POPUP_SIZE = { width: 460, height: 380 } as const;
+/** The popup's fixed size in CSS px at Medium text (480 px high since 3.6.0); Small and Large text scale it. */
+export const POPUP_SIZE = { width: 460, height: 480 } as const;
 export const DASHBOARD_STARTS = ['overview', 'last'] as const;
 
 /** Dashboard animations, one choice each (Appearance → Dashboard → Motion). The first is the default. */

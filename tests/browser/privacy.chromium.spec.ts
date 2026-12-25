@@ -231,6 +231,23 @@ test.describe('page guards and browser settings', () => {
     await row.getByRole('button', { name: 'Browser default' }).click();
     await expect(row.getByRole('combobox')).toHaveValue('default');
     expect(await policy()).toBe('default');
+
+    // An on/off setting shows Block | Allow: the private choice is lime, the other magenta.
+    const pings = ui.getByTestId('browser-privacy-hyperlinkAuditing');
+    const choice = pings.getByTestId('browser-privacy-hyperlinkAuditing-choice');
+    const block = choice.getByRole('button', { name: 'Block' });
+    const allow = choice.getByRole('button', { name: 'Allow' });
+    await expect(allow).toHaveAttribute('aria-pressed', 'true');
+    await expect(allow).toHaveClass(/bg-magenta/);
+    await block.click();
+    await expect(block).toHaveAttribute('aria-pressed', 'true');
+    await expect(block).toHaveClass(/bg-lime/);
+    const auditing = () =>
+      ui.evaluate(async () => (await chrome.privacy.websites.hyperlinkAuditingEnabled.get({})).value);
+    expect(await auditing()).toBe(false);
+    await pings.getByRole('button', { name: 'Browser default' }).click();
+    await expect(allow).toHaveAttribute('aria-pressed', 'true');
+    expect(await auditing()).toBe(true);
   });
 });
 

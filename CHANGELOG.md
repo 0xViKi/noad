@@ -6,6 +6,32 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-25 · CHAMELEON
+
+A taller popup with one header in both views, the NoAd logo, a new shield and clearer switches.
+
+### Added
+
+- The NoAd logo at the top of the popup's side rail, in the accent colour (grey while NoAd is off
+  on all sites).
+- Dashboard → Privacy → Browser privacy settings: on/off settings show **Block | Allow** (Resist
+  fingerprinting: **On | Off**); the private choice is lime when chosen, the other magenta.
+
+### Changed
+
+- The popup is **460 × 480 px** at medium text (was 380 px high); Small and Large text scale it
+  (about 423 × 442 and 506 × 528 px).
+- A bigger header: shield 68 px, count 23 px, site name 19 px, status 12.5 px. Advanced uses the
+  same header as Simple, with the site's ON | OFF switch next to the site name; "Medium" is in the
+  status line.
+- The hexagon shield (popup and dashboard): small gaps between the kinds, a thin outer edge with a
+  light that runs along it, a centre that glows once for each new block, and "Blocked" under the
+  popup count. The light does not move with Motion "Reduced" or "Off" or the system's
+  reduced-motion setting.
+- Every ON | OFF switch shows ON in lime and OFF in magenta, with every accent colour; annoyance
+  chips that are on and the list switches are lime too.
+
+
 ## [3.5.0] - 2026-12-24 · CHAMELEON
 
 A new popup: one size, a side rail, and a Simple view with the three switches most people need.
@@ -672,7 +698,8 @@ keys are configured. Engine restore in Firefox takes about 0.3 s (budget 50 ms, 
 content-script budgets were revised to count the checks run after load (`docs/PERFORMANCE.md`).
 Brave, Opera, Vivaldi and Firefox 128 ESR were not tested.
 
-[Unreleased]: https://github.com/0xViKi/noad/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/0xViKi/noad/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/0xViKi/noad/compare/v3.5.0...v3.6.0
 [2.0.0]: https://github.com/0xViKi/noad/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/0xViKi/noad/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/0xViKi/noad/compare/v1.0.0...v1.1.0

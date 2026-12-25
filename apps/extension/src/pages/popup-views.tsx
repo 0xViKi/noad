@@ -1,7 +1,7 @@
 /**
  * The popup's frame (3.5.0): the side rail with the Simple/Advanced switch,
  * the headers, the Simple view, the Security view and the all-sites card.
- * One layout at 460 × 380 px (Appearance → Popup → Text size zooms it).
+ * One layout at 460 × 480 px (Appearance → Popup → Text size zooms it).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type {
@@ -137,9 +137,12 @@ export function Rail({
   grade,
   dimSite,
   tabId,
+  logo,
   onView,
   onSection,
 }: {
+  /** The NoAd mark in the accent colour (grey while NoAd is off on all sites). */
+  logo: string;
   view: PopupView;
   section: PopupTab;
   grade: SiteSecurity['score']['grade'] | null;
@@ -157,6 +160,15 @@ export function Rail({
       className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-px border-r py-1"
       data-testid="popup-rail"
     >
+      <img
+        src={logo}
+        alt=""
+        width={28}
+        height={28}
+        className="mt-1.5 mb-1 size-7 select-none"
+        draggable={false}
+        data-testid="rail-logo"
+      />
       <ViewToggle view={view} onChange={onView} />
       {view === 'advanced' && (
         <>
@@ -292,21 +304,39 @@ function modeOf(state: ProtectionState, hostname: string | null): { mode: Protec
   return { mode: (own ? s?.policy.mode : undefined) ?? state.settings.mode, own };
 }
 
-/** Simple header: the hex with the count, the host, the status and mode, the bar and the kinds. */
-export function SimpleHeader({ state, hostname, page, status, site }: HeaderProps) {
+/**
+ * The page header in both views: the hex with the count, the host, the status
+ * and mode, the bar and the kinds. Advanced adds this site's ON/OFF switch
+ * (`action`) next to the host.
+ */
+export function SimpleHeader({
+  state,
+  hostname,
+  page,
+  status,
+  site,
+  action,
+  advanced = false,
+}: HeaderProps & {
+  /** Advanced: this site's switch next to the host. */
+  action?: ReactNode;
+  /** Advanced: a line under the header; its panels say when NoAd does not filter a page. */
+  advanced?: boolean;
+}) {
   const total = sumCounts(page);
   const { mode, own } = modeOf(state, hostname);
   const kinds = BLOCK_CATEGORIES.filter((c) => page[c] > 0);
   return (
     <section
-      className="flex items-center gap-3 px-3.5 pt-3 pb-2"
+      className={`flex items-center gap-4 px-3.5 pt-4 pb-3 ${advanced ? 'border-line border-b' : ''}`}
       aria-label="This page"
       data-testid="popup-hero"
     >
       <CategoryShield
         counts={page}
         label="Blocked on this page"
-        size={50}
+        size={68}
+        caption="Blocked"
         tone={SHIELD_TONE[site]}
         tooltip="bottom"
         testId="page-shield"
@@ -314,22 +344,27 @@ export function SimpleHeader({ state, hostname, page, status, site }: HeaderProp
         <CountUp
           value={total}
           testId="page-blocked"
-          className="font-display text-text text-[17px] leading-none font-bold"
+          className="font-display text-text text-[23px] leading-none font-bold"
         />
       </CategoryShield>
       <div className="flex min-w-0 flex-1 flex-col">
-        {hostname === null ? (
-          <p className="font-display text-text text-base font-bold">This page</p>
-        ) : (
-          <p
-            className="font-display text-text truncate text-base font-bold"
-            title={hostname}
-            data-testid="site-hostname"
-          >
-            {hostname}
-          </p>
-        )}
-        <p className="text-muted mt-0.5 flex items-center gap-1.5 text-[11px]">
+        <div className="flex items-center gap-2">
+          {hostname === null ? (
+            <p className="font-display text-text min-w-0 flex-1 text-[19px] leading-tight font-bold">
+              This page
+            </p>
+          ) : (
+            <p
+              className="font-display text-text min-w-0 flex-1 truncate text-[19px] leading-tight font-bold"
+              title={hostname}
+              data-testid="site-hostname"
+            >
+              {hostname}
+            </p>
+          )}
+          {action}
+        </div>
+        <p className="text-muted mt-1 flex items-center gap-1.5 text-[12.5px]">
           <span aria-hidden="true" className={`inline-block size-[7px] rotate-45 ${DOT[status.tone]}`} />
           <span
             className={status.tone === 'crimson' ? 'text-crimson' : ''}
@@ -346,18 +381,18 @@ export function SimpleHeader({ state, hostname, page, status, site }: HeaderProp
           )}
         </p>
         {hostname === null ? (
-          <p className="text-muted mt-1 text-[11px]">NoAd does not filter this page.</p>
+          !advanced && <p className="text-muted mt-1 text-xs">NoAd does not filter this page.</p>
         ) : (
           <>
-            <CountBar counts={page} className="mt-[7px]" />
-            <p className="text-muted mt-[3px] text-[11px]" data-testid="page-kinds">
+            <CountBar counts={page} className="mt-2" />
+            <p className="text-muted mt-1 text-xs" data-testid="page-kinds">
               {kinds.length === 0
                 ? 'Nothing blocked on this page yet.'
                 : kinds.map((c, i) => (
                     <span key={c}>
                       {i > 0 && ' · '}
                       {SERIES[c].label}{' '}
-                      <b className="text-text tabular-nums" data-testid={`page-${c}`}>
+                      <b className="text-text tabular-nums" data-testid={`hero-${c}`}>
                         {formatCount(page[c])}
                       </b>
                     </span>
@@ -377,67 +412,20 @@ const DOT: Record<'lime' | 'amber' | 'crimson' | 'muted', string> = {
   muted: 'bg-muted',
 };
 
-/** Advanced header: small hex, host, mode, the ON/OFF chip for this site and the bar. */
+/** Advanced header: the same header as Simple, with this site's ON/OFF switch next to the host. */
 export function AdvancedHeader({
-  state,
-  hostname,
-  page,
-  status,
-  site,
   busy,
   onPause,
+  ...props
 }: HeaderProps & { busy: boolean; onPause: (paused: boolean) => void }) {
-  const total = sumCounts(page);
-  const { mode, own } = modeOf(state, hostname);
+  const { state, hostname, site } = props;
   const on = site === 'on';
   return (
-    <section className="border-line border-b px-3.5 py-2" aria-label="This page" data-testid="popup-hero">
-      <div className="flex items-center gap-2">
-        <CategoryShield
-          counts={page}
-          label="Blocked on this page"
-          size={26}
-          tone={SHIELD_TONE[site]}
-          tooltip="bottom"
-          testId="page-shield"
-        >
-          <CountUp
-            value={total}
-            testId="page-blocked"
-            className="font-display text-text text-[9.5px] leading-none font-bold"
-          />
-        </CategoryShield>
-        <span
-          className="text-text min-w-0 flex-1 truncate text-[13px] font-semibold"
-          title={hostname ?? undefined}
-          data-testid={hostname === null ? undefined : 'site-hostname'}
-        >
-          {hostname ?? 'Browser page'}
-        </span>
-        <span className="text-muted text-[11px]">
-          <span
-            className={
-              status.tone === 'lime'
-                ? 'sr-only'
-                : status.tone === 'crimson'
-                  ? 'text-crimson'
-                  : status.tone === 'amber'
-                    ? 'text-amber'
-                    : ''
-            }
-            data-testid="protection-status"
-            role="status"
-          >
-            {status.text}
-          </span>
-          {state.settings.enabled && hostname !== null && on && (
-            <span data-testid="hero-mode">
-              {MODE_INFO[mode].label}
-              {own && ' · this site'}
-            </span>
-          )}
-        </span>
-        {hostname !== null && (
+    <SimpleHeader
+      {...props}
+      advanced
+      action={
+        hostname === null ? undefined : (
           <PowerSwitch
             size="sm"
             on={on}
@@ -445,10 +433,9 @@ export function AdvancedHeader({
             label={on ? `Pause NoAd on ${hostname}` : `Resume NoAd on ${hostname}`}
             onChange={(v) => onPause(!v)}
           />
-        )}
-      </div>
-      {hostname !== null && <CountBar counts={page} className="mt-[7px]" />}
-    </section>
+        )
+      }
+    />
   );
 }
 
