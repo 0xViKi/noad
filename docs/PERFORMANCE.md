@@ -89,7 +89,19 @@ warm-up fall inside timed calls. The best of 3 runs is within it in Light and Me
   - content script, idle page: first load 5.6 ms, then 4.5–6.3 ms, median 4.9–5.5 ms; of which
     4.2 ms median at load (measured with the deferred top-frame checks left out).
 
-- **Dashboard motion** (3.2.0): every animation moves only `transform` or `opacity`, so the
+- **Release 4.0.1, Chromium Standard, Medium mode** (2026-12-26, headless Chromium in a Linux container
+  with **no graphics card**, so the processor also draws; a normal computer should need less):
+  - Size: 8.2 MB zip, 31 MB unpacked, and about 18 MB for the rule index that Chromium makes.
+  - Memory of NoAd's extension process (PSS, much of it the browser's own cost per process): 130–160 MB
+    with the background awake, 75–90 MB after 60–90 s with nothing of NoAd open (why the process stays
+    was not studied), about 140 MB with the popup, 140–220 MB with the dashboard.
+  - Processor, all browser processes, 100 % = one core: idle page and popup under 1 %, dashboard in a
+    background tab about 2 %, Overview with Motion Off under 1 %. With Motion Full, old → new sweep, two
+    runs each: Filter lists 53–56 % → 29 %, Overview with the Hex ring 93–98 % → 67–70 %. The rest is the
+    power button (about 26 % alone), the comet of the count hexagon and the beam. 60 frames per second,
+    no long tasks.
+- **Dashboard motion** (3.2.0; the sweep's lit grid lines, added later, moved `background-position` until
+  4.0.1; the power buttons also move strokes): every animation moves only `transform` or `opacity`, so the
   browser's compositor draws it without painting the page again:
   - Drift (background) moved the whole page's grid with `background-position` (a full repaint
     on every frame). Now the grid is a fixed layer that moves with `transform`.

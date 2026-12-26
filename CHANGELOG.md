@@ -42,6 +42,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
+- Dashboard, Motion **Full**: the grid lines that light up in the background sweep were painted again in
+  every frame. Now they only move, which lowers the processor load (about 54 % to 29 % of one core on
+  Filter lists, measured without a graphics card). The look is the same.
 - Snooze and Banish: Esc did not work before the first click on the page when they started from the
   popup. The page now gets the keyboard at the start.
 - Banish: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font

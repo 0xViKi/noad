@@ -244,9 +244,27 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
   const ambient = ui.locator('.noad-ambient');
   expect(await ambient.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe('noad-sweep');
-  expect(await ambient.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe(
-    'noad-sweep-grid',
+  const sweep = ui.locator('.noad-sweep-window');
+  await expect(sweep).toHaveCSS('animation-name', 'noad-sweep');
+  // Only `transform` moves (nothing is painted again), and the lines stay on the page's grid.
+  const lines = await sweep.evaluate((el) =>
+    [0, 2500, 6100].map((t) => {
+      const span = el.firstElementChild as HTMLElement;
+      const all = [...el.getAnimations(), ...span.getAnimations()];
+      for (const a of all) {
+        a.pause();
+        a.currentTime = t;
+      }
+      const props = all.flatMap((a) =>
+        (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)),
+      );
+      return {
+        left: Math.abs(Math.round(span.getBoundingClientRect().left)),
+        props: [...new Set(props)].filter((k) => !/offset|easing|composite/i.test(k)),
+      };
+    }),
   );
+  expect(lines).toEqual(Array(3).fill({ left: 0, props: ['transform'] }));
 
   // Power: the surge plays over the whole dashboard; while off, the other panels are dimmed.
   const html = ui.locator('html');
@@ -271,6 +289,7 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
     await ui.reload();
     await expect(html).toHaveAttribute('data-motion', motion);
     expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
+    await expect(ui.locator('.noad-sweep-window')).toBeHidden();
   }
 
   // Appearance remembers which groups are open; Motion is one choice.
