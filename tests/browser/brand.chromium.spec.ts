@@ -391,6 +391,17 @@ test('popup: Undo after a pause, the grade card, the rail links', async ({
   // The shield names the counts for assistive technology.
   await expect(popup.getByRole('img', { name: /^Blocked on this page: Ads 1/ })).toBeVisible();
 
+  // A comet runs around it; with Motion "Reduced" it is hidden the next time the popup opens.
+  const comet = popup.getByTestId('page-shield').locator('.noad-shield-comet').first();
+  const offset = () => comet.evaluate((e) => getComputedStyle(e).strokeDashoffset);
+  const before = await offset();
+  await expect.poll(offset).not.toBe(before);
+  await rpc(ui, 'config.update', { ui: { motion: 'reduced' } });
+  await popup.reload();
+  await expect.poll(() => comet.evaluate((e) => getComputedStyle(e).display)).toBe('none');
+  await rpc(ui, 'config.update', { ui: { motion: 'full' } });
+  await popup.reload();
+
   // Pause: the bar offers Undo and Reload; Undo resumes the site.
   await popup.getByRole('switch', { name: 'Pause NoAd on news.test' }).click();
   await expect(popup.getByTestId('protection-status')).toHaveText('Paused');

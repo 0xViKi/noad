@@ -309,6 +309,10 @@ function modeOf(state: ProtectionState, hostname: string | null): { mode: Protec
   return { mode: (own ? s?.policy.mode : undefined) ?? state.settings.mode, own };
 }
 
+/** The count's text size in the header's hex: long numbers must stay inside the band. */
+const countSize = (n: number): string =>
+  n < 1000 ? 'text-[31px]' : n < 10_000 ? 'text-[21px]' : 'text-[17px]';
+
 /**
  * The page header in both views: the hex with the count, the host, the status
  * and mode, the bar and the kinds. Advanced adds this site's ON/OFF switch
@@ -343,7 +347,7 @@ export function SimpleHeader({
       <CategoryShield
         counts={page}
         label="Blocked on this page"
-        size={68}
+        size={92}
         caption="Blocked"
         tone={SHIELD_TONE[site]}
         tooltip="bottom"
@@ -352,7 +356,7 @@ export function SimpleHeader({
         <CountUp
           value={total}
           testId="page-blocked"
-          className="font-display text-text text-[23px] leading-none font-bold"
+          className={`font-display text-text leading-none font-bold ${countSize(total)}`}
         />
       </CategoryShield>
       <div className="flex min-w-0 flex-1 flex-col">

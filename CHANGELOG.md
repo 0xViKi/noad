@@ -6,6 +6,13 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+### Changed
+
+- The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
+  smaller text, so that they stay inside.
+- The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a
+  fading tail in your accent runs around it. It is hidden with Motion **Reduced** or **Off**.
+
 ## [4.0.0] - 2026-12-26 · ZENITH
 
 The first release for everyone: a complete first setup, short tours, a new pop-up notice, and page

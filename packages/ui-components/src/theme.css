@@ -953,13 +953,17 @@
 [data-theme='dark'] .noad-nav[aria-current='page'] {
   background: linear-gradient(90deg, color-mix(in srgb, var(--noad-volt) 16%, transparent), transparent);
 }
-/* Shield (R2 Reactor): a light runs along the outer edge; the core pulses once on a new block. */
-.noad-shield-scan {
-  animation: noad-shield-scan 6s linear infinite;
+/* Shield (R2 Reactor): a comet runs along the outer edge; the core pulses once on a new block. */
+.noad-shield-comet {
+  stroke-dashoffset: var(--comet-lag);
+  animation: noad-shield-comet 4s linear infinite;
 }
-@keyframes noad-shield-scan {
+@keyframes noad-shield-comet {
+  from {
+    stroke-dashoffset: var(--comet-lag);
+  }
   to {
-    stroke-dashoffset: -100;
+    stroke-dashoffset: calc(var(--comet-lag) - 100px);
   }
 }
 .noad-shield-core {
@@ -971,12 +975,16 @@
     filter: brightness(1.9);
   }
 }
+/* On a light surface a white centre makes the head look hollow. */
+[data-theme='light'] .noad-shield-spark {
+  display: none;
+}
 /* Still with Motion "Reduced"/"Off" or the system's reduced-motion setting. */
-:root:is([data-motion='reduced'], [data-motion='off']) .noad-shield-scan {
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-shield-comet {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .noad-shield-scan {
+  .noad-shield-comet {
     display: none;
   }
 }

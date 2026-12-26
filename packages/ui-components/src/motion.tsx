@@ -1,4 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   BRAND,
   RELEASE_CODENAME,
@@ -94,6 +103,24 @@ const hexScaled = (f: number) =>
   `M${HEX_POINTS.map(([x, y]) => `${+(50 + (x - 50) * f).toFixed(2)} ${+(52 + (y - 52) * f).toFixed(2)}`).join(' L')} Z`;
 const HEX_CORE = hexScaled(0.8);
 const HEX_EDGE = hexScaled(1.11);
+
+/** Width of the category band, in drawing units. */
+const HEX_BAND = 5.25;
+
+/**
+ * The comet that runs along the outer edge, back to front: a tail that fades,
+ * the glow, the head and its bright centre. `lag` is where the part starts
+ * (of 100), so that all parts end near the front of the head.
+ */
+const COMET: readonly { dash: number; width: number; opacity: number; lag: number; spark?: true }[] = [
+  { dash: 24, width: 2, opacity: 0.22, lag: 0 },
+  { dash: 18, width: 2.4, opacity: 0.3, lag: 6 },
+  { dash: 12, width: 3, opacity: 0.5, lag: 12 },
+  { dash: 7, width: 11, opacity: 0.13, lag: 17 },
+  { dash: 7, width: 7.5, opacity: 0.26, lag: 17 },
+  { dash: 7, width: 4.4, opacity: 0.95, lag: 17 },
+  { dash: 5, width: 1.6, opacity: 0.95, lag: 18, spark: true },
+];
 
 /**
  * Where a point lies along the hexagon outline: 0–100 from the top, clockwise
@@ -237,19 +264,13 @@ export function CategoryShield({
         {/* The core glows in the site's tone; it pulses once when a block arrives (key = total). */}
         <path key={total} d={HEX_CORE} fill={`url(#${core})`} className="noad-shield-core" />
         <path d={HEX_EDGE} fill="none" stroke="var(--noad-line)" strokeWidth={1} />
-        {tone !== 'muted' && (
-          <path
-            d={HEX_EDGE}
-            pathLength={100}
-            fill="none"
-            stroke="var(--noad-accent)"
-            strokeWidth={1.6}
-            strokeDasharray="8 92"
-            filter={`url(#${glow})`}
-            className="noad-shield-scan"
-          />
-        )}
-        <path d={HEX_PATH} pathLength={100} fill="none" stroke="var(--noad-surface2)" strokeWidth={7} />
+        <path
+          d={HEX_PATH}
+          pathLength={100}
+          fill="none"
+          stroke="var(--noad-surface2)"
+          strokeWidth={HEX_BAND}
+        />
         {segments.map((s) => {
           const lit = hover === null ? newest === s.k : hover === s.k;
           return (
@@ -260,7 +281,7 @@ export function CategoryShield({
               pathLength={100}
               fill="none"
               stroke={seriesVar(s.k)}
-              strokeWidth={hover === s.k ? 10 : lit ? 8 : 7}
+              strokeWidth={hover === s.k ? 8 : lit ? 6 : HEX_BAND}
               strokeOpacity={hover !== null && hover !== s.k ? 0.35 : 1}
               strokeDasharray={`${s.dash} ${100 - s.dash}`}
               strokeDashoffset={-s.offset}
@@ -268,6 +289,22 @@ export function CategoryShield({
             />
           );
         })}
+        {tone !== 'muted' &&
+          COMET.map((c, i) => (
+            <path
+              key={i}
+              d={HEX_EDGE}
+              pathLength={100}
+              fill="none"
+              stroke={c.spark ? '#fff' : 'var(--noad-accent)'}
+              strokeWidth={c.width}
+              strokeOpacity={c.opacity}
+              strokeLinecap="round"
+              strokeDasharray={`${c.dash} ${100 - c.dash}`}
+              className={cx('noad-shield-comet', c.spark && 'noad-shield-spark')}
+              style={{ '--comet-lag': `${-c.lag}px` } as CSSProperties}
+            />
+          ))}
       </svg>
       <div className="pointer-events-none relative flex flex-col items-center text-center">
         {hover ? (
