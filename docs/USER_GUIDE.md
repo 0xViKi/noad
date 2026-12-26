@@ -87,7 +87,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 
 - **Top** (the same header in Advanced): the number blocked on this page inside a hexagon shield
   with "Blocked" under it (its edge is split by kind, with small gaps; point at a part to see that
-  kind; a thin light runs along the outer edge, and the centre glows once for each new block; with
+  kind; a comet in your accent runs around it, and the centre glows once for each new block; with
   Motion "Reduced" or "Off", or your system's reduced-motion setting, the light does not move), the site, the status and mode, a bar by kind and one line
   with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
 - **Use Strong / Use Medium / Use Light** (on the status line): for a site that does not work.
