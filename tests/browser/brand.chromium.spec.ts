@@ -238,7 +238,10 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await expect(row.getByTestId('domain-allow')).toHaveText('Allow');
   expect(((await rpc(ui, 'myFilters.get')) as { filters: string[] }).filters).not.toContain(exception);
 
-  // The popup opens on the view chosen in Appearance (Site by default), not the last one.
+  // The popup opens on the last view used; or on the view chosen in Appearance.
+  await popup.reload();
+  await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
+  await rpc(ui, 'config.update', { ui: { popupStart: 'site' } });
   await popup.reload();
   await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
 

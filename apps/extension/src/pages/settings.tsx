@@ -3,7 +3,7 @@
  * NoAd keeps on this device. The theme and styles are in Appearance. Every control here changes stored configuration.
  */
 import { useEffect, useState } from 'react';
-import type { Config, ConfigPatch, NotificationPermission, UiMode } from '@noad/shared-types';
+import type { Config, ConfigPatch, NotificationPermission, Tours, UiMode } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
 import { RECOMMENDATIONS_HINT } from './recommendations.tsx';
 import { api, rpc } from './shared/rpc.ts';
@@ -25,7 +25,14 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void }) {
+export function SettingsPage({
+  onConfig,
+  onTour,
+}: {
+  onConfig?: (config: Config) => void;
+  /** Starts the dashboard tour again. */
+  onTour?: (tours: Tours) => void;
+}) {
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,6 +100,28 @@ export function SettingsPage({ onConfig }: { onConfig?: (config: Config) => void
                   <option value="advanced">Advanced</option>
                 </select>
               </Row>
+              {onTour && (
+                <Row
+                  label="Tours"
+                  hint="The dashboard tour starts now. The popup tour shows the next time you open the popup."
+                >
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    data-testid="tour-again"
+                    onClick={() => {
+                      const tours = { popup: false, dashboard: false, advanced: false };
+                      setError(null);
+                      rpc.call('config.update', { tours }).then(
+                        (c) => onTour(c.tours),
+                        (e: unknown) => setError(errorText(e)),
+                      );
+                    }}
+                  >
+                    Show the tour again
+                  </Button>
+                </Row>
+              )}
               <p
                 className="text-muted border-line border-t pt-3 text-xs"
                 data-testid="settings-appearance-link"

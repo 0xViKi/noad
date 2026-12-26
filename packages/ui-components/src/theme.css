@@ -1669,3 +1669,25 @@
 [data-theme] body.noad-popup-body {
   min-height: 0;
 }
+
+/* The tours (shared/tour.tsx): the lit part of the page, and the card. */
+.noad-tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 6 11 / 74%);
+}
+.noad-tour-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+.noad-tour-card {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion='full'] .noad-tour-card {
+    transition: transform 200ms ease;
+  }
+}

@@ -1,4 +1,6 @@
 /** Hiding elements: temporary filters (zapper), scopes and per-site annoyance kinds. */
+import { ACCENT_COLOURS } from './accents.ts';
+import type { MOTIONS, SHAPES, ThemePreference, UiSettings } from './config.ts';
 
 /** Where a kept filter applies: this host, its whole registrable domain, or every site. */
 export const COSMETIC_SCOPES = ['site', 'domain', 'all'] as const;
@@ -57,8 +59,33 @@ export interface PopupNoticeMessage {
   count: number;
   url: string;
   why: string;
-  /** The user's accent: the fill colour and the text on it (#rrggbb), and the panel shape. */
-  accent: string;
-  onAccent: string;
-  shape: string;
+  /** Card or Slim (Appearance → Popup → Pop-up notice). */
+  style: string;
+  look: ToolLook;
+}
+
+/** How NoAd's on-page tools (Zapper, Picker, pop-up notice) look: they follow the dashboard. */
+export interface ToolLook {
+  /** `system` is resolved in the page. */
+  theme: ThemePreference;
+  /** The accent (#rrggbb): the fill, the text on it, and the accent as a line or text on dark and light. */
+  fill: string;
+  onFill: string;
+  inkDark: string;
+  inkLight: string;
+  shape: (typeof SHAPES)[number];
+  motion: (typeof MOTIONS)[number];
+}
+
+export function toolLook(ui: Pick<UiSettings, 'theme' | 'accent' | 'shape' | 'motion'>): ToolLook {
+  const c = ACCENT_COLOURS[ui.accent];
+  return {
+    theme: ui.theme,
+    fill: c.fill,
+    onFill: c.onFill,
+    inkDark: c.ink.dark,
+    inkLight: c.ink.light,
+    shape: ui.shape,
+    motion: ui.motion,
+  };
 }

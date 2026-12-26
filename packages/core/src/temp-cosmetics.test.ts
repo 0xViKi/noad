@@ -1,5 +1,6 @@
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { describe, expect, it } from 'vitest';
+import { defaultConfig, toolLook } from '@noad/shared-types';
 import { TempCosmetics, permanentFilter } from './temp-cosmetics.ts';
 
 type Commit = (d: { tabId: number; frameId: number; url: string }) => void;
@@ -44,6 +45,7 @@ function setup(url = 'https://www.example.com/a') {
   } as unknown as ExtensionApi;
   const svc = new TempCosmetics({
     api,
+    look: () => Promise.resolve(toolLook(defaultConfig().ui)),
     myFilters: {
       addMyFilter: (f) => {
         kept.push(f);

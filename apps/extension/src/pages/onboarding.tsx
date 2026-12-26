@@ -1,328 +1,731 @@
-import { useState } from 'react';
-import type { ConfigPatch, ThemePreference } from '@noad/shared-types';
-import { requestAllSitesAccess } from '@noad/browser-adapters';
-import { BRAND } from '@noad/shared-types';
-import { BrandFooter, Button, FullName, Panel, Pillars, StatusDot, Wordmark } from '@noad/ui-components';
-import { mount, setAppearance } from './shared/bootstrap.tsx';
-import { AccentPicker, FontChoices, LookChoices, THEME_TEXT } from './shared/look.tsx';
-import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
-import { api, rpc, useRpcQuery } from './shared/rpc.ts';
-
-const PRINCIPLES = [
-  ['Local-first', 'All filtering and configuration happen on this device.'],
-  ['No telemetry', 'NoAd sends nothing about you or your browsing anywhere.'],
-  ['Honest', 'Every feature states what your browser allows it to do.'],
-] as const;
-
-function SiteAccessStep({ onChange }: { onChange: () => void }) {
-  const [caps] = useRpcQuery('capabilities.get');
-  const [message, setMessage] = useState<string | null>(null);
-  const firefox = caps.status === 'ready' && caps.data.target === 'firefox';
-
-  async function grantAll() {
-    try {
-      const granted = await requestAllSitesAccess(api);
-      setMessage(
-        granted
-          ? 'Access granted for all sites.'
-          : 'Access was not granted. You can change this at any time.',
-      );
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    }
-    onChange();
-  }
-
-  const allSites = caps.status === 'ready' && caps.data.hostAccess.allSites;
-  return (
-    <Panel title="1 · Site access" accent={allSites ? 'lime' : 'cyan'}>
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-muted">
-          Network blocking rules {firefox ? 'on Firefox need' : 'work without'} access to the sites you visit.
-          Cosmetic filtering, the request logger and per-site statistics need it everywhere. You can grant it
-          for all sites now, or later per site from the popup.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void grantAll()} disabled={allSites} data-testid="grant-all">
-            {allSites ? 'All sites granted' : 'Grant access to all sites'}
-          </Button>
-          <span className="text-text flex items-center gap-2" data-testid="access-state">
-            <StatusDot tone={allSites ? 'lime' : 'cyan'} />
-            {caps.status !== 'ready'
-              ? '…'
-              : allSites
-                ? 'All sites'
-                : caps.data.hostAccess.origins.length > 0
-                  ? `${caps.data.hostAccess.origins.length} site pattern(s)`
-                  : 'Not granted'}
-          </span>
-        </div>
-        {message !== null && <p className="text-muted text-xs">{message}</p>}
-      </div>
-    </Panel>
-  );
-}
-
 /**
- * Scriptlets run before a page's own scripts only as user scripts, which the
- * browser keeps off until the user allows them (ADR-0013).
+ * First setup, in five steps: Protection, Permissions, Appearance, Popup and
+ * Ready. Everything is saved at once, so the user can leave at any step, and
+ * opening it again (Dashboard → Setup & capabilities) shows what is in force.
+ * The browser capability report is on the last step.
  */
-function UserScriptsStep({ onChange }: { onChange: () => void }) {
-  const [caps, refresh] = useRpcQuery('capabilities.get');
-  const [message, setMessage] = useState<string | null>(null);
-  // The browser told this page that user scripts work, while the background
-  // still reports them off (some Chromium browsers apply the switch only
-  // after the extension restarts).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Config, ConfigPatch, ProtectionMode } from '@noad/shared-types';
+import { BRAND, HAGEZI_PRO_LIST_ID, MODES } from '@noad/shared-types';
+import {
+  BrandFooter,
+  Button,
+  MODE_INFO,
+  Panel,
+  PowerSwitch,
+  StatusDot,
+  Wordmark,
+  cx,
+} from '@noad/ui-components';
+import {
+  cap,
+  ColourRows,
+  DashboardRows,
+  MotionRows,
+  NOTICE_TEXT,
+  PopupPreview,
+  PopupRows,
+  Row,
+  SHAPE_TEXT,
+  StyleRows,
+} from './shared/appearance-rows.tsx';
+import { mount, setAppearance } from './shared/bootstrap.tsx';
+import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
+import { ChoiceCards, Segmented, THEME_TEXT } from './shared/look.tsx';
+import { api, rpc } from './shared/rpc.ts';
+import {
+  type PermissionId,
+  type SetupPermissions,
+  askPermission,
+  userScriptsHere,
+  useSetupPermissions,
+} from './shared/setup-permissions.ts';
+import {
+  PRESETS,
+  type PresetId,
+  type SetupValues,
+  presetOf,
+  setupChanges,
+  setupValues,
+} from './shared/setup-presets.ts';
+
+const STEPS = ['Protection', 'Permissions', 'Appearance', 'Popup', 'Ready'] as const;
+const LAST = STEPS.length - 1;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const linkCls = 'text-accent underline underline-offset-2 disabled:opacity-50';
+
+const PRESET_TEXT: { value: PresetId; label: string; hint: string }[] = [
+  {
+    value: 'recommended',
+    label: 'Recommended',
+    hint: 'Blocks ads, trackers and scam sites. Sites work as usual.',
+  },
+  {
+    value: 'maximum',
+    label: 'Maximum',
+    hint: 'Adds cookie notices, annoyances and all guards. Some sites can need a pause.',
+  },
+  { value: 'custom', label: 'My choice', hint: 'Set each line yourself.' },
+];
+
+function StepTitle({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <header className="flex flex-col gap-1">
+      <h1 className="font-display text-text text-2xl font-bold tracking-wide">{title}</h1>
+      <p className="text-muted text-sm">{children}</p>
+    </header>
+  );
+}
+
+function ProtectionStep({
+  values,
+  busy,
+  onChange,
+}: {
+  values: SetupValues;
+  busy: boolean;
+  onChange: (patch: Partial<SetupValues>) => void;
+}) {
+  // "My choice" changes nothing by itself; the lines below do.
+  const [mine, setMine] = useState(false);
+  const preset = mine ? 'custom' : presetOf(values);
+  const sw = (key: 'hagezi' | 'guards' | 'fingerprint' | 'https' | 'notifications', label: string) => (
+    <PowerSwitch
+      size="sm"
+      on={values[key]}
+      disabled={busy}
+      label={label}
+      onChange={(on) => onChange({ [key]: on })}
+    />
+  );
+  return (
+    <>
+      <StepTitle title="Choose your protection">
+        One choice sets every line. You can still change each line.
+      </StepTitle>
+      <ChoiceCards
+        label="Protection"
+        testId="setup-preset"
+        disabled={busy}
+        value={preset}
+        options={PRESET_TEXT}
+        onChange={(id) => {
+          setMine(id === 'custom');
+          if (id !== 'custom') onChange(PRESETS[id]);
+        }}
+      />
+      <div className="flex flex-col gap-3" data-testid="setup-lines">
+        <Row label="Protection level" hint={MODE_INFO[values.mode].adds}>
+          <Segmented
+            label="Protection level"
+            testId="setup-mode"
+            disabled={busy}
+            value={values.mode}
+            options={MODES.map((value: ProtectionMode) => ({ value, label: MODE_INFO[value].label }))}
+            onChange={(mode) => onChange({ mode })}
+          />
+        </Row>
+        <Row label="Extra list: HaGeZi Multi PRO" hint="More ads, trackers and scam sites.">
+          {sw('hagezi', 'HaGeZi Multi PRO')}
+        </Row>
+        <Row label="Session recorders" hint="Services that record your clicks, scrolling and typing.">
+          <Segmented
+            label="Session recorders"
+            testId="setup-recorders"
+            disabled={busy}
+            value={values.recorders}
+            options={[
+              { value: 'off', label: 'Ignore' },
+              { value: 'warn', label: 'Warn' },
+              { value: 'block', label: 'Block' },
+            ]}
+            onChange={(recorders) => onChange({ recorders })}
+          />
+        </Row>
+        <Row
+          label="Scam-page, clipboard and password guards"
+          hint="The pop-up guard comes with the level: it is on from Medium."
+        >
+          {sw('guards', 'Scam-page, clipboard and password guards')}
+        </Row>
+        <Row
+          label="Fingerprint guard and its stronger part"
+          hint={
+            values.fingerprint
+              ? 'Hides some details that identify this browser. Images that a site draws can show small errors.'
+              : 'Hides some details that identify this browser.'
+          }
+        >
+          {sw('fingerprint', 'Fingerprint guards')}
+        </Row>
+        <Row label="HTTPS upgrade" hint="Opens the encrypted version of a site when there is one.">
+          {sw('https', 'HTTPS upgrade')}
+        </Row>
+        <Row label="Block notification prompts" hint="Sites cannot ask to send you notifications.">
+          {sw('notifications', 'Block notification prompts')}
+        </Row>
+      </div>
+    </>
+  );
+}
+
+const PERMISSION_TEXT: Record<
+  PermissionId,
+  { label: string; needed?: true; hint: (firefox: boolean) => string; button: (firefox: boolean) => string }
+> = {
+  sites: {
+    label: 'Access to all sites',
+    needed: true,
+    hint: (firefox) =>
+      firefox
+        ? 'Block requests, hide ads, block pop-ups and show statistics. Without it, Firefox shows NoAd no requests.'
+        : 'Hide ads, block pop-ups, run the guards and show statistics.',
+    button: () => 'Allow',
+  },
+  scripts: {
+    label: 'Allow User Scripts',
+    needed: true,
+    hint: (firefox) =>
+      firefox
+        ? 'Stops anti-adblock checks before the page starts.'
+        : "Stops anti-adblock checks before the page starts. It is a switch on the browser's own page for NoAd.",
+    button: (firefox) => (firefox ? 'Allow' : 'Open the switch'),
+  },
+  browser: {
+    label: 'Browser privacy settings',
+    hint: (firefox) =>
+      firefox
+        ? 'WebRTC addresses and link-click pings: set to private.'
+        : 'WebRTC addresses, link-click pings, ad topics and ad measurement: set to private.',
+    button: () => 'Allow and set',
+  },
+  downloads: {
+    label: 'Download checks',
+    hint: () => 'Warns about risky files, for example invoice.pdf.exe.',
+    button: () => 'Allow',
+  },
+  logger: {
+    label: 'Request logger',
+    hint: () => 'Shows each request and the rule that decided it. Kept in memory only.',
+    button: () => 'Allow',
+  },
+};
+const TEST_ID: Record<PermissionId, string> = {
+  sites: 'grant-all',
+  scripts: 'allow-user-scripts',
+  browser: 'setup-allow-browser',
+  downloads: 'setup-allow-downloads',
+  logger: 'setup-allow-logger',
+};
+
+interface PermissionProps {
+  state: SetupPermissions;
+  refresh: () => void;
+}
+
+function PermissionsStep({ state, refresh }: PermissionProps) {
+  const [notes, setNotes] = useState<Partial<Record<PermissionId, string | null>>>({});
+  // The browser lets this page use user scripts, but the background does not
+  // see it yet: some Chromium browsers apply the switch only after a restart
+  // of the extension.
   const [stale, setStale] = useState(false);
-  if (caps.status !== 'ready') return null;
-  const entry = caps.data.entries.find((e) => e.id === 'userScripts');
-  if (entry === undefined || entry.level === 'not-requested') return null;
-  const on = entry.level === 'full';
-  const firefox = caps.data.target === 'firefox';
+  const { rows, firefox } = state;
+  const counted = rows.filter((r) => !r.unsupported);
+  const ready = counted.filter((r) => r.ready).length;
+  const scriptsReady = rows.find((r) => r.id === 'scripts')?.ready ?? true;
+  useEffect(() => {
+    if (scriptsReady) return;
+    let live = true;
+    const look = () => void userScriptsHere().then((here) => live && setStale(here));
+    look();
+    window.addEventListener('focus', look);
+    return () => {
+      live = false;
+      window.removeEventListener('focus', look);
+    };
+  }, [scriptsReady]);
 
-  async function checkAgain() {
-    refresh();
-    onChange();
-    let here = false;
-    try {
-      const us = (api as unknown as { userScripts?: { getScripts?: () => Promise<unknown> } }).userScripts;
-      if (typeof us?.getScripts === 'function') {
-        await us.getScripts();
-        here = true;
-      }
-    } catch {
-      here = false;
-    }
-    setStale(here && !on);
-    setMessage(
-      here
-        ? null
-        : 'The browser still reports user scripts as not allowed. Check that "Allow User Scripts" is on for NoAd (in some browsers it also needs Developer mode on), then check again.',
-    );
-  }
-
-  async function allow() {
-    try {
-      if (firefox) {
-        const granted = await api.permissions.request({ permissions: ['userScripts'] });
-        setMessage(granted ? null : 'The permission was not granted. You can change this at any time.');
-      } else {
-        // The toggle lives on the browser's own page for NoAd.
-        await api.tabs.create({ url: `chrome://extensions/?id=${api.runtime.id}` });
-        setMessage('Turn on "Allow User Scripts", then come back and check again.');
-      }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    }
-    refresh();
-    onChange();
-  }
-
-  return (
-    <Panel title="2 · Scriptlets at page start" accent={on ? 'lime' : 'amber'}>
-      <div className="flex flex-col gap-3 text-sm" data-testid="user-scripts-step">
-        <p className="text-muted">
-          Some filters run small scripts in the page (scriptlets), for example to defuse anti-adblock checks.
-          To run them before the page&apos;s own scripts, NoAd needs the browser&apos;s permission for user
-          scripts.{' '}
-          {firefox
-            ? 'Firefox asks you to grant it.'
-            : 'Chromium browsers keep it behind an "Allow User Scripts" switch on NoAd\'s details page.'}{' '}
-          Without it, scriptlets are injected as each page starts loading and can be too late on some sites.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          {!on && entry.level !== 'unsupported' && (
-            <Button onClick={() => void allow()} data-testid="allow-user-scripts">
-              {firefox ? 'Allow user scripts' : 'Open NoAd’s details page'}
-            </Button>
-          )}
-          {!on && !firefox && (
-            <Button variant="secondary" onClick={() => void checkAgain()} data-testid="user-scripts-check">
-              Check again
-            </Button>
-          )}
-          {!on && stale && (
-            <Button onClick={() => api.runtime.reload?.()} data-testid="user-scripts-reload">
-              Reload NoAd
-            </Button>
-          )}
-          <span className="text-text flex items-center gap-2" data-testid="user-scripts-state">
-            <StatusDot tone={on ? 'lime' : 'amber'} />
-            {on
-              ? 'Allowed'
-              : entry.level === 'unsupported'
-                ? 'Not supported by this browser version'
-                : 'Not allowed'}
-          </span>
-        </div>
-        {!on && stale && (
-          <p className="text-muted text-xs" data-testid="user-scripts-stale">
-            The browser allows user scripts, but NoAd&apos;s background has not seen the change yet. Reload
-            NoAd to apply it. This page closes; open it again from the dashboard.
-          </p>
-        )}
-        {message !== null && <p className="text-muted text-xs">{message}</p>}
-      </div>
-    </Panel>
-  );
-}
-
-function AppearanceStep() {
-  const [config, refresh] = useRpcQuery('config.get');
-  const current = config.status === 'ready' ? config.data.config.ui.theme : undefined;
-  async function choose(theme: ThemePreference) {
-    const next = await rpc.call('config.update', { ui: { theme } });
-    setAppearance(next.ui);
-    refresh();
-  }
-  return (
-    <Panel title="3 · Appearance">
-      <div role="radiogroup" aria-label="Theme" className="flex gap-2">
-        {(['dark', 'light', 'system', 'contrast'] as const).map((t) => (
-          <Button
-            key={t}
-            role="radio"
-            aria-checked={current === t}
-            variant={current === t ? 'primary' : 'secondary'}
-            onClick={() => void choose(t)}
-          >
-            {THEME_TEXT[t]}
-          </Button>
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
-/** How the popup looks: mode picker style and site controls layout (display only). */
-function LookStep() {
-  const [config, refresh] = useRpcQuery('config.get');
-  if (config.status !== 'ready') return null;
-  const { ui } = config.data.config;
-  const save = (patch: NonNullable<ConfigPatch['ui']>) =>
-    void rpc
-      .call('config.update', { ui: patch })
-      .then((next) => {
-        setAppearance(next.ui);
+  const ask = (id: PermissionId) => {
+    void askPermission(id, firefox)
+      .catch(errorText)
+      .then((note) => {
+        setNotes((n) => ({ ...n, [id]: note }));
         refresh();
-      })
-      .catch(() => undefined);
+      });
+  };
+  const checkAgain = async () => {
+    refresh();
+    const here = await userScriptsHere();
+    setStale(here);
+    setNotes((n) => ({
+      ...n,
+      scripts: here
+        ? null
+        : 'The browser still reports user scripts as not allowed. Check that "Allow User Scripts" is on for NoAd (some browsers also need Developer mode on), then check again.',
+    }));
+  };
+
   return (
-    <Panel title="4 · Look">
-      <div className="flex flex-col gap-3" data-testid="look-step">
-        <p className="text-muted text-sm">
-          Choose how NoAd looks. Only the look changes; protection stays the same. More choices, and these
-          again, in Dashboard → Appearance.
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-text text-sm">Accent colour</span>
-          <AccentPicker value={ui.accent} disabled={false} onChange={(accent) => save({ accent })} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-text text-sm">Heading font</span>
-          <FontChoices value={ui.font} onChange={(font) => save({ font })} />
-        </div>
-        <LookChoices modePicker={ui.modePicker} popupView={ui.popupView} onChange={(patch) => save(patch)} />
+    <>
+      <StepTitle title="Permissions for full protection">
+        NoAd uses each permission only for the job written here. Nothing leaves this browser.
+      </StepTitle>
+      <div className="flex items-center gap-3 text-sm">
+        <b data-testid="setup-permissions-count">
+          {ready} of {counted.length} ready
+        </b>
+        <span className="bg-line h-1 flex-1" aria-hidden="true">
+          <span
+            className="bg-volt block h-1 origin-left transition-transform duration-200"
+            style={{ transform: `scaleX(${counted.length === 0 ? 0 : ready / counted.length})` }}
+          />
+        </span>
       </div>
+      <div className="flex flex-col gap-3">
+        {rows.map((r) => {
+          const t = PERMISSION_TEXT[r.id];
+          const note = notes[r.id];
+          return (
+            <div
+              key={r.id}
+              className="border-line flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0"
+              data-testid={r.id === 'scripts' ? 'user-scripts-step' : `setup-permission-${r.id}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-text flex items-center gap-2 text-sm">
+                    {t.label}
+                    {t.needed && !r.ready && !r.unsupported && (
+                      <span className="text-amber border-amber border px-1 text-[10px] font-bold tracking-wider">
+                        NEEDED
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-muted text-xs">{t.hint(firefox)}</span>
+                </div>
+                {r.ready ? (
+                  <span
+                    className="text-text flex items-center gap-2 text-sm"
+                    data-testid={r.id === 'sites' ? 'access-state' : `setup-ready-${r.id}`}
+                  >
+                    <StatusDot tone="lime" />
+                    {r.id === 'browser' ? 'Set to private' : 'Allowed'}
+                  </span>
+                ) : r.unsupported ? (
+                  <span className="text-muted text-sm">Not supported by this browser version</span>
+                ) : (
+                  <span className="flex flex-wrap gap-2">
+                    {r.id === 'scripts' && !firefox && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => void checkAgain()}
+                        data-testid="user-scripts-check"
+                      >
+                        Check again
+                      </Button>
+                    )}
+                    <Button
+                      variant={t.needed ? 'primary' : 'secondary'}
+                      onClick={() => ask(r.id)}
+                      data-testid={TEST_ID[r.id]}
+                    >
+                      {t.button(firefox)}
+                    </Button>
+                  </span>
+                )}
+              </div>
+              {r.id === 'scripts' && !r.ready && stale && (
+                <div className="flex flex-wrap items-center gap-3" data-testid="user-scripts-stale">
+                  <p className="text-muted min-w-0 flex-1 text-xs">
+                    The browser allows user scripts, but NoAd must start again to use them. This page closes;
+                    open it again from the dashboard.
+                  </p>
+                  <Button onClick={() => api.runtime.reload?.()} data-testid="user-scripts-reload">
+                    Reload NoAd
+                  </Button>
+                </div>
+              )}
+              {!r.ready && note && (
+                <p className="text-amber text-xs" role="status">
+                  {note}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-muted border-line border-t pt-3 text-xs">
+        Third-party cookies stay as they are: when they are off, sign-in can fail on some sites. You can
+        change this in Dashboard → Privacy.
+      </p>
+    </>
+  );
+}
+
+function ReadyStep({
+  config,
+  values,
+  state,
+  refresh,
+}: PermissionProps & { config: Config; values: SetupValues }) {
+  const [report, setReport] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const { caps, rows, firefox } = state;
+  const need = (id: PermissionId, text: string) => {
+    const r = rows.find((x) => x.id === id);
+    if (!r || r.unsupported) return null;
+    return r.ready ? (
+      <On key={id}>{text}</On>
+    ) : (
+      <li key={id} className="text-amber">
+        ! {text}:{' '}
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() =>
+            void askPermission(id, firefox)
+              .catch(errorText)
+              .then((n) => {
+                setNote(n);
+                refresh();
+              })
+          }
+        >
+          {id === 'scripts' && !firefox ? 'Open the switch' : 'Allow'}
+          <span className="sr-only"> ({text})</span>
+        </button>
+      </li>
+    );
+  };
+  const { ui } = config;
+  return (
+    <>
+      <StepTitle title="NoAd is ready">✓ is on. ! needs your permission.</StepTitle>
+      <div className="grid gap-3 sm:grid-cols-2" data-testid="setup-summary">
+        <Summary title="Ad blocking">
+          <On>{MODE_INFO[values.mode].label} level</On>
+          {values.hagezi && <On>HaGeZi Multi PRO</On>}
+          {need('sites', 'All sites')}
+          {need('scripts', 'User scripts')}
+        </Summary>
+        <Summary title="Privacy">
+          {values.recorders !== 'off' && (
+            <On>{values.recorders === 'block' ? 'Session recorders blocked' : 'Session recorder warning'}</On>
+          )}
+          {values.fingerprint && <On>Fingerprint guards</On>}
+          {values.notifications && <On>No notification prompts</On>}
+          {need('browser', 'Browser privacy settings')}
+        </Summary>
+        <Summary title="Security">
+          {values.guards && <On>Scam-page, clipboard and password guards</On>}
+          {values.mode !== 'light' && <On>Pop-up guard</On>}
+          {values.https && <On>HTTPS upgrade</On>}
+          {need('downloads', 'Download checks')}
+          {need('logger', 'Request logger')}
+        </Summary>
+        <Summary title="Look">
+          <On>
+            {THEME_TEXT[ui.theme]}, {cap(ui.accent)}
+          </On>
+          <On>{SHAPE_TEXT[ui.shape].label} panels</On>
+          <On>{NOTICE_TEXT[ui.notice].label} pop-up notice</On>
+        </Summary>
+      </div>
+      {note && (
+        <p className="text-amber text-xs" role="status">
+          {note}
+        </p>
+      )}
+      <p className="bg-surface2 text-text p-3 text-sm">
+        <b>Tip:</b> pin the NoAd icon to the browser toolbar. <b>Finish</b> opens the dashboard
+        {config.tours.dashboard ? '' : ' with a short tour. You can skip it'}.
+      </p>
+      <div className="flex flex-col gap-4">
+        <button
+          type="button"
+          className={cx(linkCls, 'self-start text-sm')}
+          aria-expanded={report}
+          aria-controls="capabilities"
+          data-testid="capability-toggle"
+          onClick={() => setReport((r) => !r)}
+        >
+          Browser capability report
+        </button>
+        {report && (
+          <section id="capabilities" className="flex flex-col gap-4">
+            <p className="text-muted text-sm">
+              Measured live in {caps.browser.name} {caps.browser.majorVersion ?? ''}
+              {caps.browser.engineVersion !== null && caps.browser.engineVersion !== caps.browser.majorVersion
+                ? ` (Chromium ${caps.browser.engineVersion})`
+                : ''}{' '}
+              at {new Date(caps.generatedAt).toLocaleString()}. “Not used” means this build does not ask for
+              that permission: NoAd does the job another way, or does not need it.
+            </p>
+            <Panel title="Capabilities">
+              <CapabilityList report={caps} />
+            </Panel>
+            <Panel title="Rule budget (declarativeNetRequest)">
+              <DnrLimitsTable report={caps} />
+            </Panel>
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+const On = ({ children }: { children: React.ReactNode }) => <li>✓ {children}</li>;
+
+function Summary({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Panel title={title}>
+      <ul className="flex flex-col gap-1 text-sm">{children}</ul>
     </Panel>
   );
 }
+
+const stepFromHash = () => {
+  const n = Number(/^#step-(\d)$/.exec(window.location.hash)?.[1] ?? 1) - 1;
+  return n >= 0 && n <= LAST ? n : 0;
+};
 
 function Onboarding() {
-  const [caps, refreshCaps] = useRpcQuery('capabilities.get');
-  const [config, refreshConfig] = useRpcQuery('config.get');
-  const done = config.status === 'ready' && config.data.config.onboarding.completedAt !== null;
+  const [step, setStep] = useState(stepFromHash);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [problems, setProblems] = useState<{ code: string; message: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const permissions = useSetupPermissions();
 
-  async function finish() {
-    await rpc.call('onboarding.complete');
-    refreshConfig();
-  }
+  const load = useCallback(
+    () =>
+      rpc.call('config.get').then((s) => {
+        setConfig(s.config);
+        setProblems(s.diagnostics);
+      }),
+    [],
+  );
+  useEffect(() => {
+    load().catch((e: unknown) => setError(errorText(e)));
+  }, [load]);
+  useEffect(() => {
+    const on = () => setStep(stepFromHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
 
+  const go = (n: number) => {
+    window.location.assign(`#step-${n + 1}`);
+    setStep(n);
+    window.scrollTo(0, 0);
+    // The new step starts at its top for the keyboard and screen readers.
+    top.current?.focus({ preventScroll: true });
+  };
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const protect = async (patch: Partial<SetupValues>) => {
+    const c = setupChanges(patch);
+    if (c.mode !== undefined) await rpc.call('protection.update', { mode: c.mode });
+    if (c.hagezi !== undefined)
+      await rpc.call('lists.setEnabled', { id: HAGEZI_PRO_LIST_ID, enabled: c.hagezi });
+    if (Object.keys(c.privacy).length > 0) await rpc.call('privacy.update', c.privacy);
+    await load();
+  };
+  const ui = (patch: NonNullable<ConfigPatch['ui']>) =>
+    void run(async () => {
+      const next = await rpc.call('config.update', { ui: patch });
+      setConfig(next);
+      setAppearance(next.ui);
+    });
+  const finish = () =>
+    run(async () => {
+      if (config?.onboarding.completedAt === null) await rpc.call('onboarding.complete');
+      window.location.assign('dashboard.html#overview');
+    });
+
+  const values = config && setupValues(config);
+  const rows = config && { u: config.ui, busy, ui };
+  const first = config?.onboarding.completedAt === null;
+  const preview = step === 2 || step === 3;
   return (
     <div className="bg-bg grid-backdrop min-h-screen">
-      <main className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-10">
-        <header className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Wordmark
-              size="xl"
-              subtitle={
-                caps.status === 'ready' ? `v${caps.data.extensionVersion} · ${caps.data.target}` : undefined
-              }
-            />
-            <FullName className="text-xs" />
-          </div>
-          <p className="font-display text-text text-2xl font-semibold" data-testid="tagline">
+      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <Wordmark subtitle={`Setup · v${api.runtime.getManifest().version}`} />
+          <p className="font-display text-muted text-sm" data-testid="tagline">
             {BRAND.tagline}
           </p>
-          <Pillars className="text-muted" />
-          <h1 className="font-display mt-4 text-3xl font-bold tracking-wide">Setup &amp; capabilities</h1>
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {PRINCIPLES.map(([title, text]) => (
-              <li key={title} className="border-volt border-l-2 pl-3">
-                <div className="font-display text-sm font-semibold tracking-wider uppercase">{title}</div>
-                <div className="text-muted text-xs">{text}</div>
-              </li>
-            ))}
-          </ul>
         </header>
+        <Panel>
+          <div className="border-line -mx-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-4 pb-3">
+            <nav aria-label="Setup steps">
+              <ol className="flex flex-wrap gap-x-4 gap-y-2" data-testid="setup-steps">
+                {STEPS.map((name, i) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      aria-current={i === step ? 'step' : undefined}
+                      onClick={() => go(i)}
+                      className={cx(
+                        'flex items-center gap-2 text-sm',
+                        i === step ? 'text-accent font-semibold' : 'text-muted hover:text-text',
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cx(
+                          'font-display grid size-5 place-items-center border text-[11px] font-bold',
+                          i === step
+                            ? 'bg-volt text-on-volt border-volt'
+                            : i < step
+                              ? 'border-accent text-accent'
+                              : 'border-line',
+                        )}
+                      >
+                        {i < step ? '✓' : i + 1}
+                      </span>
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+            {first && step < LAST && (
+              <button
+                type="button"
+                className="text-muted hover:text-text text-xs underline underline-offset-2"
+                disabled={busy}
+                data-testid="setup-skip"
+                onClick={() => void run(() => protect(PRESETS.recommended)).then(() => go(LAST))}
+              >
+                Skip: use recommended
+              </button>
+            )}
+          </div>
 
-        {config.status === 'ready' && config.data.diagnostics.length > 0 && (
-          <Panel title="Configuration notice" accent="amber">
-            <ul className="text-sm" data-testid="config-diagnostics">
-              {config.data.diagnostics.map((d) => (
+          {problems.length > 0 && (
+            <ul className="border-amber mt-4 border p-3 text-sm" data-testid="config-diagnostics">
+              {problems.map((d) => (
                 <li key={d.code}>
                   <span className="text-amber font-mono">{d.code}</span> {d.message}
                 </li>
               ))}
             </ul>
-          </Panel>
-        )}
+          )}
+          {(error ?? permissions.error) && (
+            <p role="alert" className="text-crimson mt-4 text-sm">
+              {error ?? permissions.error}
+            </p>
+          )}
 
-        <SiteAccessStep onChange={refreshCaps} />
-        <UserScriptsStep onChange={refreshCaps} />
-        <AppearanceStep />
-        <LookStep />
+          <div className="flex items-start gap-6 py-5">
+            <section
+              ref={top}
+              tabIndex={-1}
+              aria-label={STEPS[step]}
+              data-testid={`setup-step-${step + 1}`}
+              className="flex min-w-0 flex-1 flex-col gap-5 outline-none"
+            >
+              {config === null || values === null || rows === null ? (
+                <p className="noad-loading text-muted text-sm">Loading…</p>
+              ) : step === 0 ? (
+                <ProtectionStep
+                  values={values}
+                  busy={busy}
+                  onChange={(patch) => void run(() => protect(patch))}
+                />
+              ) : step === 1 ? (
+                permissions.state && (
+                  <PermissionsStep state={permissions.state} refresh={permissions.refresh} />
+                )
+              ) : step === 2 ? (
+                <>
+                  <StepTitle title="Appearance">
+                    Every change shows at once, here and in the preview. Only the look changes.
+                  </StepTitle>
+                  <Section title="Colour">
+                    <ColourRows {...rows} />
+                  </Section>
+                  <Section title="Style">
+                    <StyleRows {...rows} />
+                  </Section>
+                  <Section title="Dashboard">
+                    <DashboardRows {...rows} />
+                  </Section>
+                  <Section title="Motion">
+                    <MotionRows {...rows} />
+                  </Section>
+                </>
+              ) : step === 3 ? (
+                <>
+                  <StepTitle title="Popup and notice">
+                    What you see when you click the NoAd icon, and when NoAd blocks a pop-up.
+                  </StepTitle>
+                  <PopupRows {...rows} />
+                </>
+              ) : (
+                permissions.state && (
+                  <ReadyStep
+                    config={config}
+                    values={values}
+                    state={permissions.state}
+                    refresh={permissions.refresh}
+                  />
+                )
+              )}
+            </section>
+            {preview && config && (
+              <aside
+                className="sticky top-6 hidden w-[280px] shrink-0 flex-col gap-2 lg:flex"
+                aria-label="Popup preview"
+              >
+                <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Live preview</span>
+                <PopupPreview ui={config.ui} />
+              </aside>
+            )}
+          </div>
 
-        <Panel title="5 · Finish" accent={done ? 'lime' : 'volt'}>
-          <div className="flex items-center gap-3">
-            <Button onClick={() => void finish()} disabled={done} data-testid="finish">
-              {done ? 'Setup complete' : 'Finish setup'}
-            </Button>
-            <span className="text-muted text-sm">
-              You can change all of this later in Dashboard → Settings.
-            </span>
+          <div className="border-line -mx-4 flex justify-between gap-3 border-t px-4 pt-4">
+            {step > 0 ? (
+              <Button variant="secondary" onClick={() => go(step - 1)} data-testid="setup-back">
+                Back
+              </Button>
+            ) : (
+              <span />
+            )}
+            {step < LAST ? (
+              <Button onClick={() => go(step + 1)} data-testid="setup-next">
+                Next
+              </Button>
+            ) : (
+              <Button onClick={() => void finish()} disabled={busy || config === null} data-testid="finish">
+                Finish
+              </Button>
+            )}
           </div>
         </Panel>
-
-        <section id="capabilities" className="flex flex-col gap-4">
-          <h2 className="font-display text-xl font-bold tracking-wide">Browser capability report</h2>
-          {caps.status === 'loading' && <p className="text-muted">Probing…</p>}
-          {caps.status === 'error' && <p className="text-crimson">{caps.message}</p>}
-          {caps.status === 'ready' && (
-            <>
-              <p className="text-muted text-sm">
-                Measured live in {caps.data.browser.name} {caps.data.browser.majorVersion ?? ''}
-                {caps.data.browser.engineVersion !== null &&
-                caps.data.browser.engineVersion !== caps.data.browser.majorVersion
-                  ? ` (Chromium ${caps.data.browser.engineVersion})`
-                  : ''}{' '}
-                at {new Date(caps.data.generatedAt).toLocaleString()}. “Not used” means this build does not
-                ask for that permission: NoAd does the job another way, or does not need it.
-              </p>
-              <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-                <Panel title="Capabilities">
-                  <CapabilityList report={caps.data} />
-                </Panel>
-                <Panel title="Rule budget (declarativeNetRequest)">
-                  <DnrLimitsTable report={caps.data} />
-                </Panel>
-              </div>
-            </>
-          )}
-        </section>
-        <BrandFooter version={api.runtime.getManifest().version} className="mt-4" />
+        <BrandFooter version={api.runtime.getManifest().version} />
       </main>
     </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-accent text-xs font-bold tracking-[0.18em] uppercase">{title}</h2>
+      {children}
+    </section>
   );
 }
 

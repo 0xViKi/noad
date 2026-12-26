@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 3.8.1 CHAMELEON"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 4.0.0 ZENITH"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -14,15 +14,67 @@
 Its own filtering engine, uBlock Origin–style lists and scriptlets, site security checks,<br>
 Reader view and developer tools. Local-first, with no account, no server and no telemetry.
 
-[**Features**](#-features) · [**Install**](#-install) · [**Modes**](#-modes) · [**Builds**](#-three-builds) · [**Docs**](#-documentation) · [**Develop**](#-develop) · [**Credits**](#-credits)
+[**Install**](#-install) · [**Features**](#-features) · [**Help test NoAd**](#-help-test-noad) · [**Modes**](#-modes) · [**Builds**](#-three-builds) · [**Docs**](#-documentation) · [**Develop**](#-develop) · [**Credits**](#-credits)
 
 </div>
 
 <br>
 
-<img src="docs/assets/popup.png" alt="Three NoAd popups on the same page, 14 requests blocked, each with a different accent colour, panel shape and mode picker" width="100%">
+<img src="docs/assets/popup.png" alt="Three NoAd popups on the same page, 8 requests blocked: the Simple view in lime, the Advanced Page view in cyan, and the Advanced Security view in violet" width="100%">
 
-<sub>The same popup in three of its looks (accent colour, panel shape, heading font, mode picker), on a local test page where 14 ad requests were blocked.</sub>
+<sub>The popup on a local test page with 8 blocked requests: the Simple view, and the Page and Security views of Advanced, in three accent colours and panel shapes.</sub>
+
+## ◆ Install
+
+NoAd is not in a browser store yet. Download it from the [**latest release**](https://github.com/0xViKi/noad/releases/latest).
+
+**Chrome, Edge, Brave, Opera, Vivaldi (128+)**
+
+1. Download `noad-chromium-<version>.zip` and unzip it into a folder that you keep.
+2. Open `chrome://extensions` (Vivaldi: `vivaldi://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder.
+
+**Firefox (128+)**
+
+1. Download `noad-firefox-<version>.zip` (or the `-signed.xpi` when the release has one: open it in Firefox).
+2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select the ZIP. Firefox removes a temporary add-on when it closes.
+
+The setup opens by itself. It has five steps, and **Skip: use recommended** sets the protection for you.
+
+<img src="docs/assets/setup.png" alt="The first setup, step 1 of 5: Recommended, Maximum or My choice, and a line for each kind of protection" width="100%">
+
+Update: replace the files in the folder with the new ones and click the reload button on the extensions page. Your settings stay.
+
+<details>
+<summary>Build from source</summary>
+
+Node 22+ and pnpm 10:
+
+```bash
+git clone https://github.com/0xViKi/noad.git
+```
+
+```bash
+cd noad && pnpm install && pnpm build
+```
+
+Then load `dist/chromium` (Chromium browsers) or `dist/firefox/manifest.json` (Firefox) as above. Chromium Full: [INSTALL_FULL.md](docs/INSTALL_FULL.md).
+
+</details>
+
+<details>
+<summary>No animations on the dashboard?</summary>
+
+NoAd follows your system's reduce-motion option. Turn animations on, then restart the browser:
+
+- **Windows 11:** Settings → Accessibility → Visual effects → **Animation effects** on.
+- **Windows 10:** Settings → Ease of Access → Display → **Show animations in Windows** on.
+- **macOS:** System Settings → Accessibility → Display → **Reduce motion** off.
+- **Linux (GNOME):** Settings → Accessibility → **Reduce animation** off.
+
+</details>
+
+More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## ◆ Features
 
@@ -32,7 +84,8 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 ### 🛡️ Blocking
 - Network filtering with EasyList / ABP syntax, uBlock Origin extensions and an AdGuard subset
-- Cosmetic filtering, procedural selectors and the **element picker**
+- **Pop-up guard**: closes ad tabs that open when you click a player or an empty part of the page, and stops pages that send their own tab to an ad; a short notice says what was closed and why
+- Cosmetic filtering, procedural selectors, the **element picker** and the **zapper**
 - uBlock Origin's **99 scriptlets and 48 redirect resources** (uBO 1.77.4, hash-locked); run before the page's own scripts when user scripts are allowed
 - **Per-site mode**, pause, script block and site settings
 - **Filter list manager**: safe updates, version history, rollback, custom lists, uBO and AdGuard backup import
@@ -43,7 +96,8 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 ### 🔒 Privacy and security
 - Tracking-parameter removal and browser privacy settings
-- Page guards: canvas fingerprint noise, common WebGL and hardware values, notification prompts
+- Page guards: scam pages, clipboard, password fields, canvas fingerprint noise, common WebGL and hardware values, notification prompts
+- Session-recorder warning or block, HTTPS upgrade, download checks
 - **Site security report** and privacy score, look-alike domain warnings, threat lists
 - CNAME uncloaking and HTML filtering (Firefox)
 - All data stays in the browser; the only network traffic is list downloads ([PRIVACY.md](PRIVACY.md))
@@ -74,13 +128,13 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 <tr>
 <td width="50%" valign="top">
 
-### 🎨 Your look (3.0 CHAMELEON)
+### 🎨 Your look
 - Dark, Light, System or **High contrast**; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
-- Three heading fonts, four panel shapes (also on the popup and the Zapper and Picker bars), three switch styles, five power buttons, four mode pickers
+- Three heading fonts, four panel shapes (also on the popup, the Zapper, the Picker and the pop-up notice), three switch styles, five power buttons, four mode pickers
 - Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a power surge
   (no animations? turn on your system's animations, see [Install](#-install))
-- Popup: Simple or Advanced, the view it opens on, text size; a live preview and Reset with Undo
-- A tracker graph you can move and zoom; a grouped dashboard menu (3.1)
+- Popup: Simple or Advanced, the view it opens on, text size, Card or Slim notice; a live preview and Reset with Undo
+- Every choice is also in the first setup
 
 </td>
 <td width="50%" valign="top">
@@ -99,9 +153,21 @@ Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md) · [F
 
 <br>
 
-<img src="docs/assets/dashboard.png" alt="The NoAd 3.0 dashboard Overview: today's blocks by category, the Power panel with the Hex ring switch and the choice of how long NoAd stays off, protection mode and totals" width="100%">
+<img src="docs/assets/dashboard.png" alt="The dashboard Overview: today's blocks by category, the Power panel with the Hex ring switch and the choice of how long NoAd stays off, protection mode and totals" width="100%">
 
-<img src="docs/assets/appearance.png" alt="Dashboard → Appearance: theme, accent colour swatches, heading fonts shown in their own face, panel shapes, and a live popup preview" width="100%">
+<img src="docs/assets/appearance.png" alt="Dashboard → Appearance: theme, accent colour swatches, the toolbar icon in its three states, heading fonts shown in their own face, and a live preview" width="100%">
+
+<img src="docs/assets/notice.png" alt="The pop-up notice at the bottom right of a page: Pop-up blocked, the address, the reason, Open once, Allow on this site, Don't show again, and a 5-second countdown bar" width="100%">
+
+## ◆ Help test NoAd
+
+NoAd 4.0 is ready for daily use, and it needs more real sites and more browsers than one person can test. You can help:
+
+1. Use it for a few days as your only blocker (two blockers at once hide each other's faults).
+2. When an ad stays, a pop-up opens or a site breaks, [**open an issue**](https://github.com/0xViKi/noad/issues/new) with the site's address, your browser and its version, the mode (Light to Aggressive), and what you saw.
+3. For a broken site, first try **Broken?** in the popup and say which fix helped.
+
+NoAd sends no reports by itself. Leave private addresses and personal data out of an issue: issues are public.
 
 ## ◆ Modes
 
@@ -124,34 +190,6 @@ One control, four levels. Set it for all sites, or save a mode for one site (for
 | Install | Load unpacked | Policy ([INSTALL_FULL.md](docs/INSTALL_FULL.md)) | Temporary add-on, or unsigned on Developer Edition / Nightly / ESR |
 
 NoAd does not claim full uBlock Origin parity. Its engine agrees with an independent engine on **99.964% of 213,171** test requests ([DIFFERENTIAL.md](docs/DIFFERENTIAL.md)). What each build can and cannot do is reported in the extension and in [FILTER_SYNTAX.md](docs/FILTER_SYNTAX.md).
-
-## ◆ Install
-
-No signed release is published yet. Build NoAd from source (Node 22+, pnpm 10):
-
-```bash
-git clone https://github.com/0xViKi/noad.git
-```
-
-```bash
-cd noad && pnpm install && pnpm build
-```
-
-Then load the build:
-
-- **Chrome, Edge, Brave, Opera, Vivaldi:** open `chrome://extensions` (Vivaldi: `vivaldi://extensions`), turn on **Developer mode**, click **Load unpacked** and select `dist/chromium`. To run scriptlets before page scripts, also turn on **Allow User Scripts** in NoAd's details.
-- **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select `dist/firefox/manifest.json`.
-- **Chromium Full:** follow [INSTALL_FULL.md](docs/INSTALL_FULL.md).
-
-**No animations on the dashboard?** NoAd follows your system's reduce-motion option. Turn
-animations on, then restart the browser:
-
-- **Windows 11:** Settings → Accessibility → Visual effects → **Animation effects** on.
-- **Windows 10:** Settings → Ease of Access → Display → **Show animations in Windows** on.
-- **macOS:** System Settings → Accessibility → Display → **Reduce motion** off.
-- **Linux (GNOME):** Settings → Accessibility → **Reduce animation** off.
-
-The setup page opens on first start. Step-by-step help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## ◆ Principles
 
@@ -181,7 +219,7 @@ The setup page opens on first start. Step-by-step help: [USER_GUIDE.md](docs/USE
 - [Installing NoAd Full](docs/INSTALL_FULL.md)
 - [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Permissions](docs/PERMISSIONS.md)
 - [Privacy score](docs/PRIVACY_SCORE.md)
-- [Changelog](CHANGELOG.md)
+- [Release notes 4.0.0](docs/releases/4.0.0.md) · [Changelog](CHANGELOG.md)
 
 </td>
 <td valign="top" width="50%">

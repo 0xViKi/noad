@@ -106,15 +106,14 @@ describe('PopupService', () => {
     expect(sent.filter((s) => s.message['noad'] === 'popup-notice')).toHaveLength(1);
   });
 
-  it('the notice carries the accent and the panel shape', async () => {
+  it('the notice carries the style and the look of the dashboard', async () => {
     const { service, config, sent } = setup();
-    await config.update({ ui: { accent: 'plasma', shape: 'frame' } });
+    await config.update({ ui: { accent: 'plasma', shape: 'frame', theme: 'light', notice: 'slim' } });
     await service.guard.opened({ sourceTabId: 1, tabId: 9, url: 'https://popads.example/a' });
     await flush();
     expect(sent.find((s) => s.message['noad'] === 'popup-notice')!.message).toMatchObject({
-      accent: '#ff4fd8',
-      onAccent: '#07080d',
-      shape: 'frame',
+      style: 'slim',
+      look: { theme: 'light', fill: '#ff4fd8', onFill: '#07080d', inkLight: '#c20097', shape: 'frame' },
     });
   });
 

@@ -241,6 +241,23 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return { ...input, schemaVersion: 19, ui: out };
     },
   },
+  {
+    from: 19,
+    describe:
+      'The pop-up notice starts in the Card style; the popup opens on the view used last (it was Site); the tours count as seen for existing users.',
+    migrate: (input) => {
+      const ui =
+        typeof input['ui'] === 'object' && input['ui'] !== null
+          ? (input['ui'] as Record<string, unknown>)
+          : {};
+      return {
+        ...input,
+        schemaVersion: 20,
+        ui: { ...ui, notice: 'card', popupStart: ui['popupStart'] === 'site' ? 'last' : ui['popupStart'] },
+        tours: { popup: true, dashboard: true, advanced: true },
+      };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 
@@ -363,6 +380,7 @@ export class ConfigRepository {
       storage: { ...current.storage, ...stripUndefined(patch.storage) },
       notifications: { ...current.notifications, ...stripUndefined(patch.notifications) },
       recommendations: { ...current.recommendations, ...stripUndefined(patch.recommendations) },
+      tours: { ...current.tours, ...stripUndefined(patch.tours) },
     }));
   }
 

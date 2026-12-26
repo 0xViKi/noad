@@ -21,8 +21,10 @@ import {
   DepthWalker,
   describeElement,
   el,
-  type ToolShape,
+  escButton,
+  icon,
 } from './page-tool.ts';
+import type { ToolLook } from './tool-look.ts';
 import { unlockScroll } from './unlock.ts';
 
 export interface ZapperHooks {
@@ -31,22 +33,10 @@ export interface ZapperHooks {
 }
 
 const CSS = `
-.box.zap { border: 2px solid #ff4d5e; background: rgba(255,77,94,.18); }
-.box.zap .box-label { background: #ff4d5e; color: #fff; }
-.bar { --tool: #ff4d5e; position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 7px 9px;
-  font: 12.5px/1.3 system-ui, sans-serif; color: #e6e9ef; background: #12151c; border: 1px solid #3b4357;
-  border-left: 3px solid #ff4d5e; box-shadow: 0 8px 28px rgba(0,0,0,.5); pointer-events: auto; max-width: calc(100vw - 24px);
-  flex-wrap: wrap; }
-.bar.left { right: auto; left: 12px; }
-.bar b { color: #ff8a95; letter-spacing: .04em; }
-.status { color: #9aa3b5; }
-button { font: inherit; color: #e6e9ef; background: #2a3040; border: 1px solid #3b4357; padding: 3px 9px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: #ff8a95; }
-button:disabled { opacity: .45; cursor: default; }
-.seg { display: inline-flex; border: 1px solid #3b4357; }
-.seg button { border: 0; background: transparent; color: #9aa3b5; font-weight: 600; font-size: 11px;
-  letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; }
-.seg button[aria-pressed='true'] { background: #ff4d5e; color: #fff; }
+.nw { position: fixed; right: 14px; bottom: 14px; }
+.nw.left { right: auto; left: 14px; }
+.bar { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; padding: 9px 11px; }
+.tt { min-width: 96px; }
 `;
 
 /** The selector to keep for `el`: the most specific candidate that matches it alone, else the most specific. */
@@ -113,36 +103,53 @@ class RemoveGuard {
 
 const guards = new WeakMap<Document, RemoveGuard>();
 
-export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape = 'neon'): () => void {
+export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): () => void {
   const win = doc.defaultView!;
   const guard = guards.get(doc) ?? new RemoveGuard(doc);
   guards.set(doc, guard);
 
-  const bar = el(doc, 'div', { className: 'bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd zapper' } });
-  const title = el(doc, 'b', { text: 'Zapper' });
-  const hideBtn = el(doc, 'button', {
-    text: 'Hide',
-    title: 'Hide the element (it stays in the page)',
-    attrs: { 'aria-pressed': 'true' },
-  });
-  const removeBtn = el(doc, 'button', {
-    text: 'Remove',
-    title: 'Take the element out of the page; NoAd keeps it out if the page adds it again',
-    attrs: { 'aria-pressed': 'false' },
-  });
-  const seg = el(doc, 'span', { className: 'seg', attrs: { role: 'group', 'aria-label': 'How to zap' } }, [
-    hideBtn,
-    removeBtn,
+  const button = (text: string, k: string, title: string, pressed?: boolean) =>
+    el(doc, 'button', {
+      text,
+      title,
+      attrs: {
+        type: 'button',
+        'data-k': k,
+        ...(pressed === undefined ? {} : { 'aria-pressed': String(pressed) }),
+      },
+    });
+  const hideBtn = button('Hide', 'hide', 'Hide the element (it stays in the page)', true);
+  const removeBtn = button(
+    'Remove',
+    'remove',
+    'Take the element out of the page; NoAd keeps it out if the page adds it again',
+    false,
+  );
+  const unlockBtn = button(
+    'Unlock page',
+    'unlock',
+    'Give scrolling back and remove the blur and empty backdrops',
+  );
+  const undoBtn = button('Undo', 'undo', 'Bring the last element back (Ctrl+Z)');
+  const closeBtn = escButton(doc, 'Zapper');
+  const status = el(doc, 'span', { className: 'mu', attrs: { role: 'status', 'data-k': 'status' } });
+  const bar = el(doc, 'div', { className: 'nw' }, [
+    el(doc, 'div', { className: 'pn bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd zapper' } }, [
+      icon(doc, ['M13 3L5 14h6l-1 7 8-11h-6z']),
+      el(doc, 'div', { className: 'tt', title: '↑ bigger, ↓ smaller, Enter hides, Ctrl+Z brings back' }, [
+        el(doc, 'b', { text: 'Zapper' }),
+        status,
+      ]),
+      el(doc, 'span', { className: 'sg', attrs: { role: 'group', 'aria-label': 'How to zap' } }, [
+        hideBtn,
+        removeBtn,
+      ]),
+      unlockBtn,
+      undoBtn,
+      closeBtn,
+    ]),
   ]);
-  const unlockBtn = el(doc, 'button', {
-    text: 'Unlock page',
-    title: 'Give scrolling back and remove the blur and empty backdrops',
-  });
-  const undoBtn = el(doc, 'button', { text: 'Undo', title: 'Bring the last element back (Ctrl+Z)' });
-  const done = el(doc, 'button', { text: 'Done', title: 'Stop the zapper (Esc)' });
-  const status = el(doc, 'span', { className: 'status', attrs: { role: 'status' } });
-  bar.append(title, seg, unlockBtn, undoBtn, done, status);
-  const tool = createPageTool(doc, 'noad-zapper', CSS, [bar], shape);
+  const tool = createPageTool(doc, 'noad-zapper', CSS, [bar], look);
 
   let mode: ZapMode = 'hide';
   const zapped: Zapped[] = [];
@@ -150,7 +157,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape 
   let pointer = { x: 0, y: 0 };
   let note = '';
   const render = () => {
-    status.textContent = `${zapped.length} zapped · ↑↓ bigger/smaller · Esc${note ? ` · ${note}` : ''}`;
+    status.textContent = note || (zapped.length === 0 ? 'Click an element' : `${zapped.length} hidden`);
     undoBtn.disabled = zapped.length === 0;
     hideBtn.setAttribute('aria-pressed', String(mode === 'hide'));
     removeBtn.setAttribute('aria-pressed', String(mode === 'remove'));
@@ -160,16 +167,17 @@ export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape 
   const draw = () => {
     const cur = walker.current;
     if (!cur || !cur.isConnected) {
-      tool.highlight([], null, 'zap');
+      tool.highlight([], null, 'hover');
       return;
     }
     const label = `${describeElement(cur)}${coversWindow(win, cur) ? ' · full-page cover' : ''}`;
-    tool.highlight([cur], label, 'zap');
+    tool.highlight([cur], label, 'hover');
     // Keep the bar off the element when it sits bottom right.
     const r = cur.getBoundingClientRect();
+    const w = bar.offsetWidth;
     bar.classList.toggle(
       'left',
-      r.right > win.innerWidth - 360 && r.bottom > win.innerHeight - 60 && r.left > 380,
+      r.right > win.innerWidth - w - 20 && r.bottom > win.innerHeight - 70 && r.left > w + 20,
     );
   };
 
@@ -215,7 +223,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape 
       if (!kept) {
         restore(entry);
         zapped.splice(zapped.indexOf(entry), 1);
-        note = 'NoAd could not keep that one';
+        note = 'NoAd could not hide it';
         render();
       }
     });
@@ -279,13 +287,10 @@ export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape 
   tool.act(undoBtn, undo);
   tool.act(unlockBtn, () => {
     const r = unlockScroll(doc);
-    note =
-      r.unlocked || r.unblurred > 0 || r.backdrops > 0
-        ? 'page unlocked'
-        : 'the page did not lock scrolling or blur its content';
+    note = r.unlocked || r.unblurred > 0 || r.backdrops > 0 ? 'Page unlocked' : 'Nothing was locked';
     render();
   });
-  tool.act(done, () => stop());
+  tool.act(closeBtn, () => stop());
 
   let stopped = false;
   function stop() {
@@ -297,4 +302,4 @@ export function startZapper(doc: Document, hooks: ZapperHooks, shape: ToolShape 
   }
   return stop;
 }
-export type { ToolShape } from './page-tool.ts';
+export type { ToolLook } from './tool-look.ts';

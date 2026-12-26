@@ -78,8 +78,20 @@ for (const theme of ['dark', 'light', 'contrast'] as const) {
     findings.push(...(await scan(popup, 'popup')));
 
     const onboarding = await openExtensionPage('onboarding.html');
-    await expect(onboarding.locator('h1').first()).toBeVisible();
-    findings.push(...(await scan(onboarding, 'onboarding')));
+    for (const step of [1, 2, 3, 4, 5]) {
+      await onboarding
+        .getByTestId('setup-steps')
+        .getByRole('button')
+        .nth(step - 1)
+        .click();
+      await expect(onboarding.getByTestId(`setup-step-${step}`).locator('h1')).toBeVisible();
+      findings.push(...(await scan(onboarding, `setup step ${step}`)));
+    }
+    await onboarding.getByTestId('finish').click();
+    await expect(onboarding.getByTestId('tour')).toBeVisible();
+    await onboarding.waitForTimeout(300);
+    findings.push(...(await scan(onboarding, 'tour')));
+    await onboarding.keyboard.press('Escape');
 
     const blocked = await openExtensionPage('blocked.html');
     await expect(blocked.locator('h1').first()).toBeVisible();

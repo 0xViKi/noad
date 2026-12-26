@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { noticeLook } from './popup-notice.ts';
+import { defaultConfig, toolLook } from '@noad/shared-types';
+import { noticeStyle } from './popup-notice.ts';
+import { safeLook } from './tool-look.ts';
 
-describe('noticeLook', () => {
-  it('takes the accent and the shape, and falls back to lime and Neon', () => {
-    expect(noticeLook({ accent: '#ff4fd8', onAccent: '#07080d', shape: 'frame' })).toEqual({
-      accent: '#ff4fd8',
-      onAccent: '#07080d',
-      shape: 'frame',
-    });
-    const fallback = { accent: '#3dff9a', onAccent: '#07080d', shape: 'neon' };
-    expect(noticeLook({})).toEqual(fallback);
-    expect(noticeLook({ accent: 'red;}', onAccent: 7, shape: 'round' })).toEqual(fallback);
+describe('the look of the on-page tools', () => {
+  it('keeps every value the dashboard can send', () => {
+    const look = toolLook({ ...defaultConfig().ui, theme: 'light', accent: 'plasma', shape: 'frame' });
+    expect(look).toMatchObject({ theme: 'light', fill: '#ff4fd8', inkLight: '#c20097', shape: 'frame' });
+    expect(safeLook(look)).toEqual(look);
+  });
+
+  it('falls back to dark, lime and Neon for anything unknown', () => {
+    const fallback = toolLook(defaultConfig().ui);
+    expect(safeLook(undefined)).toEqual(fallback);
+    expect(safeLook({ fill: 'red;}', onFill: 7, inkDark: 'url(x)', shape: 'round', theme: '1' })).toEqual(
+      fallback,
+    );
+  });
+
+  it('knows two notice styles', () => {
+    expect([noticeStyle('slim'), noticeStyle('card'), noticeStyle({})]).toEqual(['slim', 'card', 'card']);
   });
 });

@@ -6,6 +6,44 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-26 · ZENITH
+
+The first release for everyone: a complete first setup, short tours, a new pop-up notice, and page
+tools that look like the rest of NoAd. For the main changes since 2.0, read the
+[release notes](docs/releases/4.0.0.md).
+
+### Added
+
+- **First setup in five steps**: Protection (Recommended, Maximum or My choice, with a line for each
+  setting), Permissions (all sites, user scripts, browser privacy settings, download checks, request
+  logger, each with its reason and a "ready" count), Appearance, Popup, and Ready (what is on and
+  what still needs a permission). **Skip: use recommended** goes to the last step. The browser
+  capability report is on the last step.
+- **Popup tour** (5 steps) and **dashboard tour** (4 steps, and 2 more the first time Advanced is on)
+  for new users, once. Dashboard → Settings → **Show the tour again** starts them again.
+- Appearance → Popup → **Pop-up notice**: **Card** (everything at once) or **Slim** (one line; the
+  reason and the buttons open under the pointer), each with a picture. **Show it** plays the notice.
+
+### Changed
+
+- The blocked pop-up notice slides in and out, has a 5-second countdown bar that waits while the
+  pointer is on it, and follows your theme as well as your accent and panel shape.
+- The Zapper and the Picker follow your theme, accent and panel shape, with a clearer bar and an
+  **Esc Close** button.
+- The Advanced popup opens on the view you used last (it opened on Site). You can still choose one view
+  in Appearance → Popup.
+- The Appearance section and the setup use the same controls.
+- The GitHub release shows the release notes in `docs/releases/`.
+
+### Fixed
+
+- Esc did not close the Zapper or the Picker when the keyboard focus was in an embedded frame.
+
+### Migration
+
+- Config v20: `ui.notice` (Card), `tours` (seen, for existing users), and "Advanced opens on" changes
+  from Site to Last used. The setup does not open again for existing users.
+
 ## [3.8.1] - 2026-12-25 · CHAMELEON
 
 A clearer left bar in the popup.

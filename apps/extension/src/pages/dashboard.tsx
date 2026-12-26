@@ -15,6 +15,7 @@ import type {
   ModePickerStyle,
   ProtectionState,
   StatsOverview,
+  Tours,
   UiMode,
   UiSettings,
 } from '@noad/shared-types';
@@ -43,6 +44,7 @@ import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
 import { PowerPanel, setOffLook } from './power.tsx';
 import { offText, useNow } from './shared/off-time.ts';
 import { CommandPalette } from './shared/palette.tsx';
+import { Tour, type TourStep } from './shared/tour.tsx';
 import { api, rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -640,6 +642,44 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 const AppearancePage = lazy(() => import('./appearance.tsx').then((m) => ({ default: m.AppearancePage })));
 const SettingsPage = lazy(() => import('./settings.tsx').then((m) => ({ default: m.SettingsPage })));
 
+const nav = (...ids: SectionId[]) => ids.map((id) => `[data-nav="${id}"]`);
+/** Once, after the first setup. */
+const TOUR_DASHBOARD: readonly TourStep[] = [
+  {
+    targets: ['[data-testid="dash-hero"]'],
+    title: 'Overview',
+    text: 'What NoAd blocked today, and whether you are protected.',
+  },
+  {
+    targets: nav('statistics', 'sites'),
+    title: 'Statistics and Sites',
+    text: 'See what was blocked. Change NoAd for one site.',
+  },
+  {
+    targets: nav('lists', 'domains', 'hiding', 'privacy', 'security'),
+    title: 'Protection',
+    text: 'Lists, hiding, privacy and security. Setup already set these.',
+  },
+  {
+    targets: nav('appearance', 'reader', 'settings'),
+    title: 'Customize',
+    text: 'Change the look or a setting. "Advanced", below the menu, adds more tools.',
+  },
+];
+/** The first time Advanced is on. */
+const TOUR_ADVANCED: readonly TourStep[] = [
+  {
+    targets: nav('logger', 'rules'),
+    title: 'Logger and Rules',
+    text: 'See why a request was blocked. Write your own rules.',
+  },
+  {
+    targets: nav('dns', 'performance', 'diagnostics'),
+    title: 'DNS, Performance, Diagnostics',
+    text: 'Look up a domain, check the speed, find a problem.',
+  },
+];
+
 const LAST_SECTION = 'noad.dashboard.last';
 const isSection = (id: string | null): id is SectionId => SECTIONS.some((x) => x.id === id);
 const sectionFromHash = (): SectionId => {
@@ -702,6 +742,23 @@ function Dashboard() {
   const [signal, setSignal] = useState(0);
   const [palette, setPalette] = useState(0);
   const mode = ui.mode;
+  // The tours: a new user's, after the first setup; or again from Settings.
+  const [tours, setTours] = useState<Tours | null>(null);
+  const tour =
+    tours === null
+      ? null
+      : !tours.dashboard
+        ? current === 'overview'
+          ? 'dashboard'
+          : null
+        : !tours.advanced && mode === 'advanced'
+          ? 'advanced'
+          : null;
+  const endTour = () => {
+    if (tour === null) return;
+    setTours((t) => t && { ...t, [tour]: true });
+    void rpc.call('config.update', { tours: { [tour]: true } }).catch(() => undefined);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -726,7 +783,10 @@ function Dashboard() {
   }, [current]);
   useEffect(() => {
     rpc.call('config.get').then(
-      (s) => setUi(s.config.ui),
+      ({ config }) => {
+        setUi(config.ui);
+        if (config.onboarding.completedAt !== null) setTours(config.tours);
+      },
       () => undefined,
     );
   }, []);
@@ -790,6 +850,7 @@ function Dashboard() {
                     <a
                       aria-current={current === x.id ? 'page' : undefined}
                       href={`#${x.id}`}
+                      data-nav={x.id}
                       className={navClass(x.id)}
                     >
                       <NavIcon id={x.id} />
@@ -849,7 +910,13 @@ function Dashboard() {
               ) : current === 'appearance' ? (
                 <AppearancePage onConfig={(c: Config) => setUi(c.ui)} />
               ) : current === 'settings' ? (
-                <SettingsPage onConfig={(c: Config) => setUi(c.ui)} />
+                <SettingsPage
+                  onConfig={(c: Config) => setUi(c.ui)}
+                  onTour={(t: Tours) => {
+                    setTours(t);
+                    window.location.hash = 'overview';
+                  }}
+                />
               ) : active.Page ? (
                 <active.Page />
               ) : null}
@@ -859,6 +926,14 @@ function Dashboard() {
         </main>
       </div>
       <CommandPalette openSignal={palette} sections={SECTIONS} />
+      {tour !== null && (
+        <Tour
+          key={tour}
+          label={tour === 'dashboard' ? 'Dashboard tour' : 'Advanced tour'}
+          steps={tour === 'dashboard' ? TOUR_DASHBOARD : TOUR_ADVANCED}
+          onEnd={endTour}
+        />
+      )}
     </div>
   );
 }

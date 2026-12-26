@@ -19,8 +19,10 @@ import {
   DepthWalker,
   describeElement,
   el,
-  type ToolShape,
+  escButton,
+  icon,
 } from './page-tool.ts';
+import type { ToolLook } from './tool-look.ts';
 
 export interface PickerCandidate {
   selector: string;
@@ -169,41 +171,30 @@ export function testSelector(doc: Document, selector: string): TestedMessage {
 }
 
 const PICKER_CSS = `
-.box.hover { border: 2px solid #c6ff00; background: rgba(198,255,0,.16); }
-.box.hover .box-label { background: #c6ff00; color: #10140a; }
-.box.match { border: 2px solid #ff2e63; background: rgba(255,46,99,.18); }
-.box.match .box-label { background: #ff2e63; color: #fff; }
-.panel { --tool: #c6ff00; position: fixed; right: 12px; bottom: 12px; width: 360px; max-width: calc(100vw - 24px);
-  pointer-events: auto; font: 12.5px/1.35 system-ui, sans-serif; color: #e6e9ef; background: #12151c;
-  border: 1px solid #3b4357; border-left: 3px solid #c6ff00; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
-.panel.left { right: auto; left: 12px; }
-.bar { display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
-.bar b { color: #c6ff00; letter-spacing: .04em; }
-.hint { color: #9aa3b5; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sheet, .saved { display: flex; flex-direction: column; gap: 7px; padding: 9px 10px; border-bottom: 1px solid #2a3142; }
-[hidden] { display: none !important; }
-.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.slider { color: #8a93a6; font-size: 11px; }
-.slider input { flex: 1; accent-color: #c6ff00; }
-.filter { width: 100%; box-sizing: border-box; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #e6e9ef; background: #0b0e14; border: 1px solid #2a3142; padding: 4px 6px; resize: none; }
-.filter[readonly] { color: #c9d1e0; }
-.muted { color: #8a93a6; font-size: 11.5px; }
-.warn { color: #ffb020; font-size: 11.5px; }
-.bad { color: #ff4d5e; font-size: 11.5px; }
-.ok { color: #3cff9e; font-size: 12px; }
-code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0b0e14; border: 1px solid #2a3142;
-  padding: 3px 6px; word-break: break-all; }
-button { font: inherit; font-size: 12px; color: #e6e9ef; background: #2a3040; border: 1px solid #3b4357; padding: 3px 9px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: #c6ff00; }
-button:disabled { opacity: .45; cursor: default; }
-button.primary { background: #c6ff00; border-color: #c6ff00; color: #10140a; font-weight: 700; }
-button.x { background: transparent; border: 0; color: #8a93a6; padding: 0 4px; }
-.seg { display: inline-flex; border: 1px solid #3b4357; }
-.seg button { border: 0; background: transparent; color: #9aa3b5; font-weight: 600; font-size: 10.5px;
-  letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; }
-.seg button[aria-pressed='true'] { background: #c6ff00; color: #10140a; }
-label.confirm { display: flex; gap: 6px; align-items: flex-start; color: #ffb020; font-size: 11.5px; }
+.nw { position: fixed; right: 14px; bottom: 14px; }
+.nw.left { right: auto; left: 14px; }
+.nw.wide { width: 372px; }
+.pn { display: flex; flex-direction: column; gap: 10px; padding: 9px 11px; }
+.wide > .pn { padding: 11px 12px; }
+.bar, .row { display: flex; align-items: center; gap: 9px; }
+.tt { min-width: 96px; }
+.tt .mu { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ky { display: inline-flex; align-items: center; gap: 4px; }
+.sheet, .saved { display: flex; flex-direction: column; gap: 10px; }
+.slider input { flex: 1; min-width: 0; height: 16px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.slider input:disabled { opacity: .45; cursor: default; }
+.slider input::-webkit-slider-runnable-track { height: 3px; background: var(--ln); }
+.slider input::-moz-range-track { height: 3px; background: var(--ln); }
+.slider input::-webkit-slider-thumb { appearance: none; width: 9px; height: 15px; margin-top: -6px; border: 0; border-radius: 0;
+  background: var(--fill); box-shadow: 0 0 6px color-mix(in srgb, var(--fill) calc(70% * var(--gl)), transparent); }
+.slider input::-moz-range-thumb { width: 9px; height: 15px; border: 0; border-radius: 0; background: var(--fill); }
+.filter, code { width: 100%; font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--tx);
+  background: var(--bg); border: 1px solid var(--ln); border-radius: 0; padding: 6px 9px; margin: 0; resize: none; word-break: break-all; }
+.filter:not([readonly]) { border-color: var(--ink); }
+.lb { width: 46px; }
+.ft { border-top: 1px solid var(--ln); padding-top: 10px; gap: 5px; }
+label.confirm { display: flex; gap: 6px; align-items: flex-start; }
+label.confirm input { accent-color: var(--fill); }
 `;
 
 /** Where a picked filter applies. */
@@ -229,7 +220,7 @@ export function startPicker(
   doc: Document,
   site: { host: string; domain: string },
   hooks: PickerHooks,
-  shape: ToolShape = 'neon',
+  look: ToolLook,
 ): () => void {
   const win = doc.defaultView!;
   const E = <K extends keyof HTMLElementTagNameMap>(
@@ -260,9 +251,9 @@ export function startPicker(
     className: 'filter',
     attrs: { rows: '2', spellcheck: 'false', readonly: '', 'data-k': 'filter', 'aria-label': 'Filter' },
   });
-  const count = E('div', { className: 'muted', attrs: { role: 'status', 'data-k': 'count' } });
+  const count = E('div', { className: 'mu', attrs: { role: 'status', 'data-k': 'count' } });
   const confirmBox = E('input', { attrs: { type: 'checkbox', 'data-k': 'confirm-main' } });
-  const confirm = E('label', { className: 'confirm' }, [
+  const confirm = E('label', { className: 'confirm warn' }, [
     confirmBox,
     "This hides the page's main content. Save it anyway.",
   ]);
@@ -276,60 +267,88 @@ export function startPicker(
     remove: button('Remove', 'mode-remove', 'Take matching elements out of the page (:remove())'),
   } as const;
   const previewBtn = button('Preview', 'preview', 'Hide the matches on this page now');
-  const editBtn = button('Edit', 'edit', 'Change the filter by hand');
-  const netBtn = button('Block its request', 'network', 'Block what the element loads instead of hiding it');
-  const repickBtn = button('Pick again', 'repick');
-  const saveBtn = button('Save', 'save', 'Save to My filters (Enter)', 'primary');
+  const editBtn = button('Edit', 'edit', 'Change the filter by hand', 'tx');
+  const netBtn = button(
+    'Block its request',
+    'network',
+    'Block what the element loads instead of hiding it',
+    'tx',
+  );
+  const repickBtn = button('Pick again', 'repick', 'Choose another element', 'tx');
+  const saveBtn = E(
+    'button',
+    { className: 'p', title: 'Save to My filters (Enter)', attrs: { type: 'button', 'data-k': 'save' } },
+    ['Save', E('kbd', { text: 'Enter' })],
+  );
   const error = E('div', { className: 'bad', attrs: { role: 'alert', 'data-k': 'error' } });
   const allNote = E('div', {
     className: 'warn',
     text: 'All sites: this hides matching elements on every site.',
   });
+  const space = () => E('i', { className: 'f' });
+  const label = (text: string) => E('span', { className: 'mu lb', text });
   const sheet = E('div', { className: 'sheet', attrs: { 'data-k': 'sheet' } }, [
-    E('div', { className: 'row slider' }, ['exact', range, 'broad']),
+    E('div', { className: 'row slider mu' }, ['Exact', range, 'Broad']),
     filterBox,
     count,
     confirm,
     E('div', { className: 'row' }, [
+      label('Where'),
       E(
         'span',
-        { className: 'seg', attrs: { role: 'group', 'aria-label': 'Where to hide' } },
+        { className: 'sg', attrs: { role: 'group', 'aria-label': 'Where to hide' } },
         Object.values(scopeBtns),
-      ),
-      E(
-        'span',
-        { className: 'seg', attrs: { role: 'group', 'aria-label': 'Hide or remove' } },
-        Object.values(modeBtns),
       ),
     ]),
     allNote,
-    E('div', { className: 'row' }, [previewBtn, editBtn, netBtn, repickBtn, saveBtn]),
+    E('div', { className: 'row' }, [
+      label('How'),
+      E(
+        'span',
+        { className: 'sg', attrs: { role: 'group', 'aria-label': 'Hide or remove' } },
+        Object.values(modeBtns),
+      ),
+      space(),
+      previewBtn,
+    ]),
     error,
+    E('div', { className: 'row ft' }, [editBtn, netBtn, repickBtn, space(), saveBtn]),
   ]);
   // After saving
   const savedCode = E('code', { attrs: { 'data-k': 'saved-filter' } });
-  const undoBtn = button('Undo', 'undo');
+  const undoBtn = button('Undo', 'undo', undefined, 'tx');
   const anotherBtn = button('Pick another', 'another');
-  const doneBtn = button('Done', 'done', undefined, 'primary');
+  const doneBtn = button('Done', 'done', undefined, 'p');
   const savedError = E('div', { className: 'bad', attrs: { role: 'alert' } });
   const saved = E('div', { className: 'saved', attrs: { 'data-k': 'saved' } }, [
-    E('div', { className: 'ok', text: 'Saved to My filters.' }),
     savedCode,
-    E('div', { className: 'muted', text: 'Remove it any time: Dashboard → Rules (My filters).' }),
-    E('div', { className: 'row' }, [undoBtn, anotherBtn, doneBtn]),
+    E('div', { className: 'mu', text: 'Remove it any time: Dashboard → Rules (My filters).' }),
     savedError,
+    E('div', { className: 'row ft' }, [undoBtn, space(), anotherBtn, doneBtn]),
   ]);
   // Bar
-  const hint = E('span', { className: 'hint', attrs: { 'data-k': 'hint' } });
-  const closeBtn = button('✕', 'close', 'Close the picker (Esc)', 'x');
-  closeBtn.setAttribute('aria-label', 'Close the picker');
+  const hint = E('span', { className: 'mu', attrs: { role: 'status', 'data-k': 'hint' } });
+  const keys = E(
+    'span',
+    { className: 'mu ky', title: 'Arrow keys: a bigger or smaller element. Enter picks it.' },
+    [E('kbd', { text: '↑' }), E('kbd', { text: '↓' }), 'size'],
+  );
+  const closeBtn = escButton(doc, 'Picker');
   const bar = E(
     'div',
     { className: 'bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd element picker' } },
-    [E('b', { text: 'Picker' }), hint, closeBtn],
+    [
+      icon(doc, ['M6 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'M12 2v5M12 17v5M2 12h5M17 12h5']),
+      E('div', { className: 'tt' }, [E('b', { text: 'Picker' }), hint]),
+      keys,
+      space(),
+      closeBtn,
+    ],
   );
-  const panel = E('div', { className: 'panel', attrs: { 'data-k': 'panel' } }, [sheet, saved, bar]);
-  const tool = createPageTool(doc, 'noad-picker', PICKER_CSS, [panel], shape);
+  const panel = E('div', { className: 'nw', attrs: { 'data-k': 'panel' } }, [
+    E('div', { className: 'pn' }, [bar, sheet, saved]),
+  ]);
+  const tool = createPageTool(doc, 'noad-picker', PICKER_CSS, [panel], look);
 
   type Phase = 'picking' | 'picked' | 'saved';
   let phase: Phase = 'picking';
@@ -382,12 +401,10 @@ export function startPicker(
   const render = () => {
     sheet.hidden = phase !== 'picked';
     saved.hidden = phase !== 'saved';
-    hint.textContent =
-      phase === 'picking'
-        ? 'Click an element · ↑ bigger ↓ smaller · Enter picks · Esc'
-        : phase === 'picked'
-          ? `${picked ? describeElement(picked) : ''} · Enter saves · Esc`
-          : 'Saved · Esc closes';
+    keys.hidden = phase !== 'picking';
+    panel.classList.toggle('wide', phase !== 'picking');
+    hint.className = phase === 'saved' ? 'ok' : 'mu';
+    hint.textContent = phase === 'saved' ? 'Saved to My filters' : 'Click an element';
     if (phase === 'saved') {
       savedCode.textContent = savedFilter ?? '';
       undoBtn.disabled = busy;
@@ -422,22 +439,25 @@ export function startPicker(
     let blocked = filter === '';
     let matches: Element[] = [];
     if (body === null) {
-      count.className = 'muted';
+      hint.textContent = 'Blocks a request';
+      count.hidden = false;
+      count.className = 'mu';
       count.textContent = 'Network filter: blocks the request on later loads.';
       confirm.hidden = true;
     } else {
       const t = testSelector(doc, body);
       matches = match(doc, body) ?? [];
-      count.className = t.count <= 0 ? (t.count < 0 ? 'bad' : 'warn') : 'muted';
+      hint.textContent =
+        t.count > 0 ? `${t.count} element${t.count === 1 ? '' : 's'} selected` : 'Nothing selected';
+      // The line under the filter: only when something is wrong with it.
+      count.hidden = t.count > 0 && !t.root;
+      count.className = t.count === 0 ? 'warn' : 'bad';
       count.textContent =
         t.count < 0
           ? 'Invalid selector.'
           : t.count === 0
             ? 'Matches nothing on this page.'
-            : t.root
-              ? 'This hides the whole page. Pick a smaller element.'
-              : `Matches ${t.count} element${t.count === 1 ? '' : 's'}.`;
-      if (t.root) count.className = 'bad';
+            : 'This hides the whole page. Pick a smaller element.';
       confirm.hidden = !(t.main && !t.root);
       confirmBox.checked = confirmedFor === body;
       blocked ||= t.count <= 0 || t.root || (t.main && confirmedFor !== body);
@@ -447,7 +467,7 @@ export function startPicker(
     tool.highlight(
       preview ? [] : matches,
       matches.length > 0 ? `${matches.length} match${matches.length === 1 ? '' : 'es'}` : null,
-      'match',
+      'sel',
     );
     // Keep the panel off the picked element when it sits bottom right.
     const r = picked?.getBoundingClientRect();

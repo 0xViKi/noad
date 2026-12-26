@@ -12,6 +12,7 @@
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { checkPickerFilter } from '@noad/cosmetic-engine';
 import { analyzeHostname } from '@noad/security-engine';
+import type { ToolLook } from '@noad/shared-types';
 
 interface ScriptingApi {
   executeScript(details: {
@@ -38,8 +39,8 @@ export interface PickerServiceDeps {
     addMyFilter(filter: string): Promise<string[]>;
     removeMyFilter(filter: string): Promise<string[]>;
   };
-  /** The panel shape for the picker panel (Appearance → Shape). */
-  shape?: () => Promise<string>;
+  /** The dashboard's look for the picker panel (Dashboard → Appearance). */
+  look: () => Promise<ToolLook>;
   now?: () => number;
 }
 
@@ -68,11 +69,11 @@ export function newToken(): string {
 }
 
 /** Runs in the page's isolated world, after picker.js defined its entry point. */
-function startInPage(token: string, host: string, domain: string, shape: string): void {
+function startInPage(token: string, host: string, domain: string, look: ToolLook): void {
   const start = (
-    globalThis as { __noadPicker?: (token: string, host: string, domain: string, shape: string) => void }
+    globalThis as { __noadPicker?: (token: string, host: string, domain: string, look: ToolLook) => void }
   ).__noadPicker;
-  start?.(token, host, domain, shape);
+  start?.(token, host, domain, look);
 }
 
 const hideCss = (selector: string) => `${selector}{display:none!important}\n`;
@@ -108,11 +109,11 @@ export class PickerService {
     const target = { tabId, frameIds: [0] };
     const scripting = this.#scripting();
     await scripting.executeScript({ target, files: ['picker.js'] });
-    const shape = (await this.#d.shape?.().catch(() => undefined)) ?? 'neon';
+    const look = await this.#d.look();
     await scripting.executeScript({
       target,
       func: startInPage,
-      args: [token, host, analyzeHostname(host).registrable || host, shape],
+      args: [token, host, analyzeHostname(host).registrable || host, look],
     });
     return { started: true };
   }

@@ -6,89 +6,30 @@
  */
 import { useEffect, useState } from 'react';
 import type { Config, ConfigPatch, UiSettings } from '@noad/shared-types';
+import { defaultUiSettings } from '@noad/shared-types';
+import { Button, CountUp, Panel, cx } from '@noad/ui-components';
 import {
-  DASHBOARD_STARTS,
-  DENSITIES,
-  MOTIONS,
-  NUMBER_STYLES,
-  PAUSED_ACCENT,
-  POPUP_OPENS,
-  POPUP_SIZE,
-  POPUP_STARTS,
-  POPUP_TEXT_SIZES,
-  POWER_STYLES,
-  SHAPES,
-  SWITCH_STYLES,
-  THEMES,
-  defaultUiSettings,
-} from '@noad/shared-types';
-import {
-  ACCENT_COLOURS,
-  Button,
-  CountUp,
-  ModeSelector,
-  Panel,
-  SwitchSample,
-  cx,
-  formatCount,
-} from '@noad/ui-components';
+  cap,
+  ColourRows,
+  DashboardRows,
+  MOTION_TEXT,
+  MotionRows,
+  NOTICE_TEXT,
+  OPENS_TEXT,
+  PopupPreview,
+  PopupRows,
+  POWER_TEXT,
+  SHAPE_TEXT,
+  StyleRows,
+  SWITCH_TEXT,
+  tabName,
+  ToolbarIcons,
+} from './shared/appearance-rows.tsx';
 import { setAppearance } from './shared/bootstrap.tsx';
-import {
-  AccentPicker,
-  ChoiceCards,
-  FONT_TEXT,
-  FontChoices,
-  LookChoices,
-  MODE_PICKER_TEXT,
-  Segmented,
-  THEME_TEXT,
-} from './shared/look.tsx';
+import { FONT_TEXT, MODE_PICKER_TEXT, THEME_TEXT } from './shared/look.tsx';
 import { rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-/** Popup view names: the stored value `stats` is the Page view since 3.1.1. */
-const tabName = (t: string) => (t === 'stats' ? 'Page' : t === 'last' ? 'Last used' : cap(t));
-const OPENS_TEXT: Record<UiSettings['popupOpens'], string> = {
-  last: 'Last view used',
-  simple: 'Always Simple',
-  advanced: 'Always Advanced',
-};
-const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
-const opts = <T extends string>(values: readonly T[], label: (v: T) => string = cap) =>
-  values.map((value) => ({ value, label: label(value) }));
-
-const SHAPE_TEXT: Record<UiSettings['shape'], { label: string; hint: string }> = {
-  neon: { label: 'Neon', hint: 'A glowing outline in the accent colour.' },
-  notch: { label: 'Notch', hint: 'Two cut corners; the edge fades from the accent at the top left.' },
-  frame: { label: 'Frame', hint: 'Glowing corner brackets that grow under the pointer.' },
-  rail: { label: 'Rail', hint: 'An accent bar on the left side that lights up under the pointer.' },
-};
-const SWITCH_TEXT: Record<UiSettings['switchStyle'], { label: string; hint: string }> = {
-  segmented: { label: 'Segmented', hint: 'A chip slides between ON and OFF.' },
-  pill: { label: 'Glow pill', hint: 'A round knob slides right when on, with a glow.' },
-  rocker: { label: 'Rocker I/O', hint: 'Two keys; the pressed key shows I (on) or O (off).' },
-};
-const POWER_TEXT: Record<UiSettings['powerStyle'], { label: string; hint: string }> = {
-  hex: { label: 'Hex ring', hint: 'A hexagon ring; dashed when off.' },
-  reactor: { label: 'Reactor core', hint: 'A glowing core in turning rings.' },
-  keycap: { label: 'Keycap', hint: 'A large key that stays down when off.' },
-  slide: { label: 'Slide bolt', hint: 'Slide right to engage, left to disengage.' },
-  dial: { label: 'Rotary dial', hint: 'A knob that turns between OFF and ON.' },
-};
-const MOTION_TEXT: Record<UiSettings['motion'], string> = {
-  full: 'Full',
-  reduced: 'Reduced',
-  off: 'Off',
-};
-/** What each Motion level plays. */
-const MOTION_HINT: Record<UiSettings['motion'], string> = {
-  full: 'The sidebar marker trail, the background sweep, charts that grow, counting numbers, the panel hover glow and the surge when NoAd turns on or off.',
-  reduced:
-    'No movement: things change at once. If your system asks for reduced motion, Full acts as Reduced.',
-  off: 'No animation at all.',
-};
-
 const GROUPS = ['colour', 'style', 'popup', 'dashboard', 'motion'] as const;
 type GroupId = (typeof GROUPS)[number];
 /** Which groups are open; kept in this browser only. Colour is open the first time. */
@@ -153,142 +94,6 @@ function Group({
         </div>
       )}
     </Panel>
-  );
-}
-
-/** A row: a label and a hint on the left, the control on the right. */
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-3 first:border-t-0 first:pt-0">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-text text-sm">{label}</span>
-        {hint && <span className="text-muted text-xs">{hint}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** The toolbar icon with its badge, as the browser shows it. */
-function BadgeSample({
-  fill,
-  ink,
-  text,
-  grey = false,
-  src = '/icons/32.png',
-}: {
-  fill: string;
-  ink: string;
-  text: string;
-  grey?: boolean;
-  src?: string;
-}) {
-  return (
-    <span aria-hidden="true" className="relative inline-block size-8 shrink-0">
-      <img src={src} alt="" className={cx('size-8', grey && 'grayscale')} />
-      {text && (
-        <span
-          className="absolute -right-2 -bottom-1 rounded-[3px] px-1 font-mono text-[10px] leading-4 font-bold"
-          style={{ background: fill, color: ink }}
-        >
-          {text}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** A picture of the popup with the chosen settings (not a control): the rail and the view it opens in. */
-function PopupPreview({ ui }: { ui: UiSettings }) {
-  const zoom = POPUP_ZOOM[ui.popupText];
-  const scale = 280 / (POPUP_SIZE.width * zoom);
-  const advanced = ui.popupOpens === 'advanced' || (ui.popupOpens === 'last' && ui.popupView === 'advanced');
-  const start = ui.popupStart === 'last' ? 'site' : ui.popupStart;
-  const cell = 'bg-surface2 border-line border';
-  return (
-    <div
-      aria-hidden="true"
-      inert
-      data-testid="look-preview"
-      className="border-line bg-bg overflow-hidden border"
-      style={{ width: 280, height: Math.round(POPUP_SIZE.height * zoom * scale) }}
-    >
-      <div
-        style={{ width: POPUP_SIZE.width, height: POPUP_SIZE.height, zoom: zoom * scale }}
-        className="flex text-[13px]"
-      >
-        <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
-          <img src={`/icons/${ui.accent}/48.png`} alt="" className="size-7" />
-          <span className="bg-surface2 border-line text-muted font-display relative grid h-[46px] w-7 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold">
-            <span>S</span>
-            <span>A</span>
-            <span
-              className={`noad-view-knob bg-volt text-on-volt absolute inset-x-[2px] top-[2px] grid h-5 place-items-center ${advanced ? 'translate-y-5' : ''}`}
-            >
-              {advanced ? 'A' : 'S'}
-            </span>
-          </span>
-          <span className="text-accent text-[8px] font-bold uppercase">{advanced ? 'Adv.' : 'Simple'}</span>
-          {advanced &&
-            POPUP_STARTS.filter((t) => t !== 'last').map((t) => (
-              <span
-                key={t}
-                className={cx(
-                  'grid h-9 w-11 place-items-center text-[8px] font-semibold uppercase',
-                  t === start ? 'noad-rail-on text-accent' : 'text-muted',
-                )}
-              >
-                {tabName(t).slice(0, 4)}
-              </span>
-            ))}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="bg-volt block h-0.5" />
-          <div className="flex items-center gap-3 px-3.5 py-3">
-            <span className="font-display text-text text-2xl font-bold">{formatCount(47)}</span>
-            <span className="flex flex-col">
-              <span className="text-text font-semibold">news.example</span>
-              <span className="text-muted text-[11px]">Protected · Medium</span>
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col gap-2 px-3.5 pb-3">
-            {advanced ? (
-              <>
-                <ModeSelector compact look={ui.modePicker} value="medium" onChange={() => undefined} />
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={`${cell} h-10`} />
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className={`${cell} h-9`} />
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                {['Protect this site', 'Hide page clutter', 'Block pop-ups'].map((t) => (
-                  <span
-                    key={t}
-                    className={`${cell} text-text flex items-center justify-between px-3 py-2 text-xs`}
-                  >
-                    {t}
-                    <span className="bg-lime h-3 w-6" />
-                  </span>
-                ))}
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={`${cell} h-10`} />
-                  ))}
-                </div>
-              </>
-            )}
-            <span className={`${cell} flex-1`} />
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -362,6 +167,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       `Advanced on ${tabName(u.popupStart)}`,
       MODE_PICKER_TEXT[u.modePicker].label,
       `${cap(u.popupText)} text`,
+      `${NOTICE_TEXT[u.notice].label} notice`,
     ].join(' · '),
     dashboard: `Opens on ${u.dashboardStart === 'last' ? 'last section' : 'Overview'} · ${POWER_TEXT[u.powerStyle].label}`,
     motion: MOTION_TEXT[u.motion],
@@ -406,203 +212,24 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <Group id="colour" title="Colour" summary={summary.colour} open={open} onToggle={toggle}>
-            <Row label="Theme" hint="High contrast: black and white with yellow, for low vision.">
-              <Segmented
-                label="Theme"
-                testId="appearance-theme"
-                disabled={busy}
-                value={u.theme}
-                options={opts(THEMES, (t) => THEME_TEXT[t])}
-                onChange={(theme) => ui({ theme })}
-              />
-            </Row>
-            <Row label="Accent colour" hint="Buttons, the open section and the toolbar badge.">
-              <AccentPicker value={u.accent} disabled={busy} onChange={(accent) => ui({ accent })} />
-            </Row>
-            <div className="border-line flex flex-col gap-2 border-t pt-3">
-              <span className="text-text text-sm">Toolbar icon</span>
-              <ul className="flex flex-col gap-3 text-sm" data-testid="appearance-toolbar">
-                <li className="flex items-center gap-4">
-                  <BadgeSample
-                    fill={ACCENT_COLOURS[u.accent].fill}
-                    ink={ACCENT_COLOURS[u.accent].onFill}
-                    text="14"
-                    src={`/icons/${u.accent}/32.png`}
-                  />
-                  <span className="text-muted">
-                    <span className="text-text">Protecting:</span> the number blocked on the page, in the
-                    accent colour.
-                  </span>
-                </li>
-                <li className="flex items-center gap-4">
-                  <BadgeSample fill="" ink="" text="" src={`/icons/${u.accent}/paused-32.png`} />
-                  <span className="text-muted">
-                    <span className="text-text">Paused on the site:</span> the same logo with a pause dot in{' '}
-                    {PAUSED_ACCENT[u.accent]}, the opposite of {u.accent}, and no number.
-                  </span>
-                </li>
-                <li className="flex items-center gap-4">
-                  <BadgeSample fill="" ink="" text="" grey />
-                  <span className="text-muted">
-                    <span className="text-text">Off on all sites:</span> a grey icon and no number.
-                  </span>
-                </li>
-              </ul>
-            </div>
+            <ColourRows u={u} busy={busy} ui={ui} />
+            <ToolbarIcons accent={u.accent} />
           </Group>
 
           <Group id="style" title="Style" summary={summary.style} open={open} onToggle={toggle}>
-            <div className="flex flex-col gap-2">
-              <span className="text-text text-sm">Heading font</span>
-              <FontChoices value={u.font} disabled={busy} onChange={(font) => ui({ font })} />
-            </div>
-            <div className="border-line flex flex-col gap-2 border-t pt-3">
-              <span className="text-text text-sm">Panel shape</span>
-              <ChoiceCards
-                label="Panel shape"
-                testId="appearance-shape"
-                disabled={busy}
-                value={u.shape}
-                options={SHAPES.map((v) => ({ value: v, ...SHAPE_TEXT[v] }))}
-                onChange={(shape) => ui({ shape })}
-              />
-            </div>
-            <div className="border-line flex flex-col gap-2 border-t pt-3">
-              <span className="text-text text-sm">Switch style</span>
-              <span className="text-muted text-xs">
-                Every on/off switch. On is always lime and off magenta.
-              </span>
-              <ChoiceCards
-                label="Switch style"
-                testId="appearance-switch"
-                disabled={busy}
-                value={u.switchStyle}
-                options={SWITCH_STYLES.map((v) => ({ value: v, ...SWITCH_TEXT[v] }))}
-                sketch={(v) => <SwitchSample look={v} />}
-                onChange={(switchStyle) => ui({ switchStyle })}
-              />
-            </div>
-            <Row label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
-              <Segmented
-                label="Background grid"
-                testId="appearance-grid"
-                disabled={busy}
-                value={u.grid ? 'on' : 'off'}
-                options={[
-                  { value: 'on', label: 'On' },
-                  { value: 'off', label: 'Off' },
-                ]}
-                onChange={(v) => ui({ grid: v === 'on' })}
-              />
-            </Row>
-            <Row label="Numbers" hint="Large counts in full or short.">
-              <Segmented
-                label="Number style"
-                testId="appearance-numbers"
-                disabled={busy}
-                value={u.numbers}
-                options={opts(NUMBER_STYLES, (n) => (n === 'full' ? '1,284' : '1.3K'))}
-                onChange={(numbers) => ui({ numbers })}
-              />
-            </Row>
-            <Row label="Density" hint="Compact makes text and spacing about 10% smaller.">
-              <Segmented
-                label="Density"
-                testId="appearance-density"
-                disabled={busy}
-                value={u.density}
-                options={opts(DENSITIES)}
-                onChange={(density) => ui({ density })}
-              />
-            </Row>
+            <StyleRows u={u} busy={busy} ui={ui} />
           </Group>
 
           <Group id="popup" title="Popup" summary={summary.popup} open={open} onToggle={toggle}>
-            <div className="flex flex-col gap-4" data-testid="appearance-look">
-              <Row
-                label="Opens in"
-                hint="Simple: three switches and six tools. Advanced: the Site, Hide, Page and Security views."
-              >
-                <Segmented
-                  label="Popup opens in"
-                  testId="appearance-popup-opens"
-                  disabled={busy}
-                  value={u.popupOpens}
-                  options={POPUP_OPENS.map((value) => ({ value, label: OPENS_TEXT[value] }))}
-                  onChange={(popupOpens) => ui({ popupOpens })}
-                />
-              </Row>
-              <Row label="Advanced opens on" hint="The view the Advanced popup shows first.">
-                <Segmented
-                  label="Advanced popup opens on"
-                  testId="appearance-popup-start"
-                  disabled={busy}
-                  value={u.popupStart}
-                  options={opts(POPUP_STARTS, tabName)}
-                  onChange={(popupStart) => ui({ popupStart })}
-                />
-              </Row>
-              <LookChoices preview={false} modePicker={u.modePicker} onChange={(patch) => ui(patch)} />
-              <Row
-                label="Text size"
-                hint="Scales the whole popup: about 423 × 442 px small, 460 × 480 medium, 506 × 528 large."
-              >
-                <Segmented
-                  label="Popup text size"
-                  testId="appearance-popup-text"
-                  disabled={busy}
-                  value={u.popupText}
-                  options={opts(POPUP_TEXT_SIZES)}
-                  onChange={(popupText) => ui({ popupText })}
-                />
-              </Row>
-              <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
-                The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. Keys in the
-                popup: S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z zapper, E picker,
-                R Reader, L Logger. The popup follows Motion too: hover glow and counting numbers with Full,
-                none with Reduced or Off.
-              </p>
-            </div>
+            <PopupRows u={u} busy={busy} ui={ui} />
           </Group>
 
           <Group id="dashboard" title="Dashboard" summary={summary.dashboard} open={open} onToggle={toggle}>
-            <Row label="Opens on">
-              <Segmented
-                label="Dashboard opens on"
-                testId="appearance-dashboard-start"
-                disabled={busy}
-                value={u.dashboardStart}
-                options={opts(DASHBOARD_STARTS, (d) => (d === 'last' ? 'Last section' : 'Overview'))}
-                onChange={(dashboardStart) => ui({ dashboardStart })}
-              />
-            </Row>
-            <div className="border-line flex flex-col gap-2 border-t pt-3">
-              <span className="text-text text-sm">Power button</span>
-              <span className="text-muted text-xs">The NoAd on all sites switch in Overview → Power.</span>
-              <ChoiceCards
-                label="Power button"
-                testId="appearance-power"
-                disabled={busy}
-                value={u.powerStyle}
-                options={POWER_STYLES.map((v) => ({ value: v, ...POWER_TEXT[v] }))}
-                onChange={(powerStyle) => ui({ powerStyle })}
-              />
-            </div>
+            <DashboardRows u={u} busy={busy} ui={ui} />
           </Group>
 
           <Group id="motion" title="Motion" summary={summary.motion} open={open} onToggle={toggle}>
-            <div className="flex flex-col gap-3" data-testid="appearance-fx">
-              <Row label="Motion" hint={MOTION_HINT[u.motion]}>
-                <Segmented
-                  label="Motion"
-                  testId="appearance-motion"
-                  disabled={busy}
-                  value={u.motion}
-                  options={opts(MOTIONS, (m) => MOTION_TEXT[m])}
-                  onChange={(motion) => ui({ motion })}
-                />
-              </Row>
-            </div>
+            <MotionRows u={u} busy={busy} ui={ui} />
           </Group>
         </div>
         <aside

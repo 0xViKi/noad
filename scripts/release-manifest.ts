@@ -1,8 +1,9 @@
 /**
  * Writes artifacts/SHA256SUMS and artifacts/release.json for the packages in
  * artifacts/ (run after packaging). `sha256sum -c SHA256SUMS` checks a
- * download. With CHANGELOG.md, writes artifacts/RELEASE_NOTES.md: that
- * version's section, for the GitHub release.
+ * download. Also writes artifacts/RELEASE_NOTES.md for the GitHub release:
+ * docs/releases/<version>.md when there is one, else the version's section in
+ * CHANGELOG.md.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -48,8 +49,11 @@ writeFileSync(
   `${JSON.stringify({ name: 'NoAd', version, commit, node: process.version, files: entries }, null, 2)}\n`,
 );
 
+const notesPath = `${root}docs/releases/${version}.md`;
 const changelogPath = `${root}CHANGELOG.md`;
-if (existsSync(changelogPath)) {
+if (existsSync(notesPath)) {
+  writeFileSync(join(dir, 'RELEASE_NOTES.md'), readFileSync(notesPath));
+} else if (existsSync(changelogPath)) {
   const text = readFileSync(changelogPath, 'utf8');
   const start = text.indexOf(`## [${version}]`);
   if (start >= 0) {
