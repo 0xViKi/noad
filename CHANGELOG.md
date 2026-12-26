@@ -39,6 +39,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 ### Removed
 
 - Power buttons Keycap, Slide bolt and Rotary dial.
+- Dashboard: the surge (the ring of light across the page when NoAd turned on or off). The power button
+  keeps its own animation, and the popup keeps the surge.
 
 ### Fixed
 

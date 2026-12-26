@@ -93,7 +93,7 @@ export const MOTION_TEXT: Record<UiSettings['motion'], string> = {
 };
 /** What each Motion level plays. */
 const MOTION_HINT: Record<UiSettings['motion'], string> = {
-  full: 'The sidebar marker trail, the background sweep, charts that grow, counting numbers, the panel hover glow and the surge when NoAd turns on or off. The comet and the power button rest after 6 seconds, until the pointer is on them.',
+  full: 'The sidebar marker trail, the background sweep, charts that grow, counting numbers, the panel hover glow, and the surge in the popup when NoAd turns on or off. The comet and the power button rest after 6 seconds, until the pointer is on them.',
   reduced:
     'No movement: things change at once. If your system asks for reduced motion, Full acts as Reduced.',
   off: 'No animation at all.',

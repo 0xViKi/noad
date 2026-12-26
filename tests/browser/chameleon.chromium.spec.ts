@@ -259,7 +259,7 @@ test('Motion: the endless pictures rest after a moment and wake again', async ({
   expect(pageErrors(ui)).toEqual([]);
 });
 
-test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the off look', async ({
+test('Motion: Full plays the sweep, Reduced and Off play none; the off look', async ({
   openExtensionPage,
 }) => {
   const ui = await openExtensionPage('dashboard.html#overview');
@@ -293,20 +293,15 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
   );
   expect(lines).toEqual(Array(3).fill({ left: 0, props: ['transform'] }));
 
-  // Power: the surge plays over the whole dashboard; while off, the other panels are dimmed.
+  // While NoAd is off, the other panels are dimmed.
   const html = ui.locator('html');
   await ui.getByTestId('power-button').click();
-  await expect(html).toHaveAttribute('data-power-run', 'off');
   await expect(html).toHaveAttribute('data-noad-off', '');
-  expect(
-    await ui.locator('.noad-power-fx').evaluate((el) => getComputedStyle(el, '::before').animationName),
-  ).toBe('noad-surge');
+  await expect(ui.locator('.noad-power-fx')).toHaveCount(0); // the surge plays in the popup only
   const dimmed = ui.locator('main .noad-shape:not(.noad-power-panel)').first();
   expect(await dimmed.evaluate((el) => getComputedStyle(el).filter)).toContain('brightness(0.6)');
   expect(await ui.locator('.noad-power-panel').evaluate((el) => getComputedStyle(el).filter)).toBe('none');
-  await expect(html).not.toHaveAttribute('data-power-run', /./, { timeout: 3000 });
   await ui.getByTestId('power-button').click();
-  await expect(html).toHaveAttribute('data-power-run', 'on');
   await expect(html).not.toHaveAttribute('data-noad-off', /.*/);
   expect(await dimmed.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
 

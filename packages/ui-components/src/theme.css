@@ -1171,7 +1171,7 @@
 /*
  * Motion (Appearance → Motion: Full, Reduced, Off). Six effects play at Full:
  * the sidebar marker trail, the background sweep, charts that grow, numbers
- * that count (motion.tsx), the panel hover glow and the power surge. Reduced
+ * that count (motion.tsx), the panel hover glow and the popup's surge. Reduced
  * and Off stop every animation (base layer); the hover glow is a state and
  * still shows, without a fade.
  */
@@ -1254,8 +1254,8 @@
 }
 
 /*
- * Turning NoAd on or off (Overview → Power): a ring of light runs out from
- * the power button (--noad-px, --noad-py) across the page while
+ * Turning NoAd on or off in the popup: a ring of light runs out from the
+ * switch (--noad-px, --noad-py) across the popup while
  * `data-power-run` is on the root. Only transform and opacity move.
  */
 .noad-power-fx {
