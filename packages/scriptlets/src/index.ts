@@ -19,5 +19,6 @@ export {
   type UserScriptPlan,
   type UserScriptRegistration,
   buildUserScripts,
+  userScriptSteps,
   dispatchScriptlets,
 } from './user-scripts.ts';

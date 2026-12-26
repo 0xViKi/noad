@@ -37,6 +37,9 @@ export interface CosmeticIndexStats {
   urlskips: number;
 }
 
+/** Rules handled in one step of a build. */
+const STEP = 256;
+
 const NONE: CosmeticExemptions = { elemhide: false, generichide: false, specifichide: false };
 
 export class CosmeticIndex {
@@ -46,21 +49,43 @@ export class CosmeticIndex {
   readonly #byDomain = new Map<string, CosmeticEntry[]>();
   /** Generic entries with exclusions only (`~a.com##.ad`). */
   readonly #unscoped: CosmeticEntry[] = [];
-  readonly #exempt: FilterEngine | null;
-  readonly #popups: FilterEngine | null;
-  readonly #urlskips: FilterEngine | null;
-  readonly #stats: CosmeticIndexStats;
+  #exempt: FilterEngine | null = null;
+  #popups: FilterEngine | null = null;
+  #urlskips: FilterEngine | null = null;
+  #stats: CosmeticIndexStats = {
+    lists: 0,
+    low: 0,
+    high: 0,
+    entries: 0,
+    exemptions: 0,
+    popups: 0,
+    urlskips: 0,
+  };
 
   constructor(bundles: readonly CosmeticBundle[]) {
+    const steps = this.#load(bundles);
+    while (steps.next().done !== true);
+  }
+
+  /** The same index, built in small steps: the caller may do other work between them. */
+  static *build(bundles: readonly CosmeticBundle[]): Generator<void, CosmeticIndex> {
+    const index = new CosmeticIndex([]);
+    yield* index.#load(bundles);
+    return index;
+  }
+
+  *#load(bundles: readonly CosmeticBundle[]): Generator<void, void> {
     for (const b of bundles) for (const s of b.genericExceptions) this.#genericExceptions.add(s);
     const seenHigh = new Set<string>();
     let low = 0;
     let entries = 0;
+    let n = 0;
     const exemptions: NetworkRule[] = [];
     const popups: NetworkRule[] = [];
     const urlskips: NetworkRule[] = [];
     for (const b of bundles) {
       for (const [key, sel] of b.low) {
+        if (++n % STEP === 0) yield;
         if (this.#genericExceptions.has(sel)) continue;
         let list = this.#low.get(key);
         if (list === undefined) this.#low.set(key, (list = []));
@@ -73,6 +98,7 @@ export class CosmeticIndex {
         this.#high.push(sel);
       }
       for (const e of b.entries) {
+        if (++n % STEP === 0) yield;
         entries++;
         if (e.i.length === 0) {
           this.#unscoped.push(e);
@@ -84,21 +110,23 @@ export class CosmeticIndex {
           list.push(e);
         }
       }
-      b.exemptions.forEach((raw, n) => {
-        const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
-        if (r.rule) exemptions.push(r.rule);
-      });
-      b.popups.forEach((raw, n) => {
-        const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
-        if (r.rule) popups.push(r.rule);
-      });
-      b.urlskips.forEach((raw, n) => {
-        const r = parseNetworkFilter(raw, { listId: b.listId, line: n + 1, layer: 'subscription' });
-        if (r.rule) urlskips.push(r.rule);
-      });
+      for (const [raws, out] of [
+        [b.exemptions, exemptions],
+        [b.popups, popups],
+        [b.urlskips, urlskips],
+      ] as const) {
+        for (const [line, raw] of raws.entries()) {
+          if (++n % STEP === 0) yield;
+          const r = parseNetworkFilter(raw, { listId: b.listId, line: line + 1, layer: 'subscription' });
+          if (r.rule) out.push(r.rule);
+        }
+      }
     }
+    yield;
     this.#exempt = exemptions.length > 0 ? new FilterEngine(exemptions) : null;
+    yield;
     this.#popups = popups.length > 0 ? new FilterEngine(popups) : null;
+    yield;
     this.#urlskips = urlskips.length > 0 ? new FilterEngine(urlskips) : null;
     this.#stats = {
       lists: bundles.length,

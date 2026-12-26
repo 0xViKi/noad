@@ -8,7 +8,7 @@ import { rpc, waitReady } from './helpers.ts';
  * Performance.
  */
 const ALL = [
-  ['overview', /./],
+  ['overview', /Overview/],
   ['statistics', /Statistics/],
   ['privacy', /Privacy/],
   ['logger', /Logger/],

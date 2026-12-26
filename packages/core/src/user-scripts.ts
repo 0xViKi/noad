@@ -48,10 +48,13 @@ function dedupe(scripts: readonly UserScriptRegistration[]): UserScriptRegistrat
   return scripts.filter((s) => !seen.has(s.id) && seen.add(s.id) !== undefined);
 }
 
+/** A plan, or how to build it when it is needed. */
+export type UserScriptPlanSource = UserScriptPlan | (() => Promise<UserScriptPlan>);
+
 export class UserScriptSync {
   readonly #api: ExtensionApi;
   #queue: Promise<void> = Promise.resolve();
-  #wanted: UserScriptPlan | null = null;
+  #wanted: UserScriptPlanSource | null = null;
   /** The plan registered, and its scriptlets that registered. */
   #active: { plan: UserScriptPlan; names: Set<string> } | null = null;
   #status: UserScriptStatus = { state: 'off', scriptlets: 0, error: null };
@@ -72,7 +75,7 @@ export class UserScriptSync {
   }
 
   /** Installs `plan` (null: none), replacing NoAd's other registrations. */
-  sync(plan: UserScriptPlan | null): Promise<void> {
+  sync(plan: UserScriptPlanSource | null): Promise<void> {
     this.#wanted = plan;
     const run = this.#queue.then(() => this.#apply());
     this.#queue = run.catch(() => undefined);
@@ -91,14 +94,15 @@ export class UserScriptSync {
   }
 
   async #apply(): Promise<void> {
-    const plan = this.#wanted;
+    const wanted = this.#wanted;
     const us = userScriptsApi(this.#api);
     if (!us) {
       this.#active = null;
-      this.#status = { state: plan === null ? 'off' : 'unavailable', scriptlets: 0, error: null };
+      this.#status = { state: wanted === null ? 'off' : 'unavailable', scriptlets: 0, error: null };
       return;
     }
     try {
+      const plan = typeof wanted === 'function' ? await wanted() : wanted;
       const ours = (await us.getScripts()).map((s) => s.id).filter((id) => id.startsWith(USER_SCRIPT_PREFIX));
       const want = dedupe(plan?.scripts ?? []);
       const wantIds = new Set(want.map((s) => s.id));

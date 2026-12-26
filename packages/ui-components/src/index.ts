@@ -7,3 +7,4 @@ export * from './controls.tsx';
 export * from './search.ts';
 export * from './motion.tsx';
 export * from './power.tsx';
+export * from './rest.ts';

@@ -87,7 +87,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 
 - **Top** (the same header in Advanced): the number blocked on this page inside a hexagon shield
   with "Blocked" under it (its edge is split by kind, with small gaps; point at a part to see that
-  kind; a comet in your accent runs around it, and the centre glows once for each new block; with
+  kind; a comet in your accent runs around it for 6 seconds, then rests until a new block or the pointer, and the centre glows once for each new block; with
   Motion "Reduced" or "Off", or your system's reduced-motion setting, the comet is hidden), the site, the status and mode, a bar by kind and one line
   with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
 - **Use Strong / Use Medium / Use Light** (on the status line): for a site that does not work.
@@ -252,9 +252,11 @@ in this browser; Colour is open the first time. Most choices have a small pictur
   power-down. The dots that hit the Shield lock are decoration; they do not show real trackers. The
   movement stops while the button is not on the screen, and with Motion Reduced or Off.
 - **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
-  marker trail, the background sweep (a beam crosses the dashboard every 8 s and lights the grid
-  lines; it waits while the tab is hidden), charts that grow, counting numbers, the panel hover
-  glow and the surge (a ring of light from the power button) when NoAd turns on or off. Reduced
+  marker trail, the background sweep (a beam crosses the dashboard once when you open a section and
+  lights the grid lines), charts that grow, counting numbers, the panel hover
+  glow and the surge (a ring of light from the power button) when NoAd turns on or off. The
+  comet around the hex and the power button play for 6 seconds and then rest, to save the
+  processor; they wake when the pointer is on them, a count goes up or you open a section. Reduced
   and Off play none: things change at once. If your system asks for reduced motion, Full acts as
   Reduced. While NoAd is off on all sites, the dashboard's panels stay dimmed; the Power panel
   does not.

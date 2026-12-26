@@ -95,11 +95,15 @@ warm-up fall inside timed calls. The best of 3 runs is within it in Light and Me
   - Memory of NoAd's extension process (PSS, much of it the browser's own cost per process): 130–160 MB
     with the background awake, 75–90 MB after 60–90 s with nothing of NoAd open (why the process stays
     was not studied), about 140 MB with the popup, 140–220 MB with the dashboard.
-  - Processor, all browser processes, 100 % = one core: idle page and popup under 1 %, dashboard in a
-    background tab about 2 %, Overview with Motion Off under 1 %. With Motion Full, old → new sweep, two
-    runs each: Filter lists 53–56 % → 29 %, Overview with the Hex ring 93–98 % → 67–70 %. The rest is the
-    power button (about 26 % alone), the comet of the count hexagon and the beam. 60 frames per second,
-    no long tasks.
+  - Processor, all browser processes, 100 % = one core: idle page under 1 %, dashboard in a background
+    tab about 2 %. With Motion Full, while it plays → at rest (after 6 s; the sweep after 8 s): popup
+    25 % → 1 %, Overview 93 % → 0 %, Filter lists 47 % → 0 %. Before, it never rested: popup 26 %,
+    Overview 93–98 %, Filter lists 53–56 %. 60 frames per second, no long tasks.
+  - Popup filled with data, eight openings each: 0.08 s with the background awake (as before); with the
+    background asleep 0.15–0.21 s (before: 0.47–0.60 s). An ad on a page that loads while the background
+    is asleep is hidden after 0.23–0.31 s (before: 0.44–0.62 s).
+  - Why: the hiding index and the scriptlet registrations are built in slices of 8 ms at background
+    priority (`packages/core/src/slices.ts`), and the registrations only when user scripts are allowed.
 - **Dashboard motion** (3.2.0; the sweep's lit grid lines, added later, moved `background-position` until
   4.0.1; the power buttons also move strokes): every animation moves only `transform` or `opacity`, so the
   browser's compositor draws it without painting the page again:
