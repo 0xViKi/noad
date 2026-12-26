@@ -14,8 +14,8 @@ import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { catalogEntry } from '@noad/catalog';
 import type { ConfigRepository } from '@noad/storage';
 import {
-  ACCENT_COLOURS,
   popupPolicyFor,
+  toolLook,
   type BlockedPopupView,
   type PopupNoticeMessage,
   type PopupPolicy,
@@ -179,9 +179,8 @@ export class PopupService {
       count,
       url: b.url,
       why: popupView(b).why,
-      accent: ACCENT_COLOURS[config.ui.accent].fill,
-      onAccent: ACCENT_COLOURS[config.ui.accent].onFill,
-      shape: config.ui.shape,
+      style: config.ui.notice,
+      look: toolLook(config.ui),
     };
     await this.#d.api.tabs.sendMessage(b.openerTabId, message, { frameId: 0 });
   }

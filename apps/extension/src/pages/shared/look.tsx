@@ -1,24 +1,14 @@
-/**
- * Display choices with a preview: Dashboard → Appearance and the setup
- * "Look" step. The popup view (Simple or all controls, setup only) and the
- * mode picker style change only how the popup and Overview look, never what
- * NoAd blocks.
- */
+/** The choice controls of Dashboard → Appearance and the first setup. */
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Accent, ModePickerStyle, PopupView, UiSettings } from '@noad/shared-types';
-import { ACCENTS, FONT_CHOICES, MODE_PICKER_STYLES, POPUP_VIEWS } from '@noad/shared-types';
-import { ACCENT_COLOURS, DISPLAY_FONTS, ModeSelector, ScopeChip, cx } from '@noad/ui-components';
+import type { Accent, ModePickerStyle, UiSettings } from '@noad/shared-types';
+import { ACCENTS, FONT_CHOICES } from '@noad/shared-types';
+import { ACCENT_COLOURS, DISPLAY_FONTS, cx } from '@noad/ui-components';
 
 export const MODE_PICKER_TEXT: Record<ModePickerStyle, { label: string; hint: string }> = {
   chip: { label: 'Sliding chip', hint: 'A chip slides to your mode.' },
   pips: { label: 'Level pips', hint: 'Buttons with 1 to 4 pips.' },
   cards: { label: 'Shield cards', hint: 'A hexagon fills a quarter per level.' },
   hexchain: { label: 'Hex chain', hint: 'Numbered hexes on a line; the line fills up to your mode.' },
-};
-
-export const POPUP_VIEW_TEXT: Record<PopupView, { label: string; hint: string }> = {
-  simple: { label: 'Simple', hint: 'Three switches and six tools for the site you are on.' },
-  advanced: { label: 'All controls', hint: 'Site, Hide, Page and Security views in a side rail.' },
 };
 
 /** Arrow keys move the choice in a radio group (the ARIA pattern). */
@@ -30,42 +20,6 @@ function arrowStep(e: KeyboardEvent<HTMLElement>): number {
       : 0;
 }
 
-/** A small picture of a popup style (not interactive). */
-/** A small picture of a popup view: the rail and the body. */
-function ViewSketch({ value }: { value: PopupView }) {
-  const cell = 'bg-surface2 border-line block border';
-  return (
-    <span aria-hidden="true" className="bg-bg border-line flex h-12 gap-1 border p-1">
-      <span className="bg-surface border-line flex w-3 flex-col items-center gap-0.5 border py-0.5">
-        <span className="bg-volt block size-1.5 rounded-full" />
-        {value === 'advanced' &&
-          [0, 1, 2, 3].map((i) => <span key={i} className="bg-line block h-1 w-1.5" />)}
-      </span>
-      {value === 'simple' ? (
-        <span className="flex flex-1 flex-col gap-0.5">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={`${cell} flex h-2 items-center justify-end px-0.5`}>
-              <span className="bg-volt block h-1 w-2" />
-            </span>
-          ))}
-          <span className="grid flex-1 grid-cols-4 gap-0.5">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className={cell} />
-            ))}
-          </span>
-        </span>
-      ) : (
-        <span className="grid flex-1 grid-cols-4 grid-rows-3 gap-0.5">
-          <span className={`${cell} col-span-4`} />
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <span key={i} className={cell} />
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** A radio group of cards, each with a label, a hint and an optional sketch. */
 export function ChoiceCards<T extends string>({
   label,
@@ -75,6 +29,7 @@ export function ChoiceCards<T extends string>({
   disabled = false,
   testId,
   sketch,
+  columns = 3,
 }: {
   label: string;
   options: readonly { value: T; label: string; hint: string }[];
@@ -83,6 +38,7 @@ export function ChoiceCards<T extends string>({
   disabled?: boolean;
   testId?: string;
   sketch?: (v: T) => ReactNode;
+  columns?: 2 | 3;
 }) {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = arrowStep(e);
@@ -98,7 +54,7 @@ export function ChoiceCards<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+      className={cx('grid grid-cols-1 gap-2', columns === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}
       onKeyDown={onKey}
       data-testid={testId}
     >
@@ -187,89 +143,6 @@ export function Segmented<T extends string>({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-/** A small picture of a site controls layout (not interactive). */
-/** The popup view (setup only) and the mode picker style, with a preview. */
-export function LookChoices({
-  modePicker,
-  popupView,
-  onChange,
-  disabled = false,
-  preview = true,
-}: {
-  modePicker: ModePickerStyle;
-  /** The setup step asks Simple or All controls; Appearance has its own rows. */
-  popupView?: PopupView;
-  onChange: (patch: { modePicker?: ModePickerStyle; popupView?: PopupView }) => void;
-  disabled?: boolean;
-  /** The inline preview (setup). Appearance has its own live popup preview. */
-  preview?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-4">
-      {popupView !== undefined && (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-text text-sm">Popup</span>
-            <span className="text-muted text-xs">
-              The switch at the top of the popup's side rail changes it at any time (key S).
-            </span>
-          </div>
-          <ChoiceCards
-            label="Popup view"
-            testId="look-popup-view"
-            disabled={disabled}
-            value={popupView}
-            options={POPUP_VIEWS.map((v) => ({ value: v, ...POPUP_VIEW_TEXT[v] }))}
-            onChange={(v) => onChange({ popupView: v })}
-            sketch={(v) => <ViewSketch value={v} />}
-          />
-        </div>
-      )}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-text text-sm">Mode picker style</span>
-          <span className="text-muted text-xs">
-            How the four protection modes look in the popup's Site view and in Overview.
-          </span>
-        </div>
-        <ChoiceCards
-          label="Mode picker style"
-          testId="look-mode-picker"
-          disabled={disabled}
-          value={modePicker}
-          options={MODE_PICKER_STYLES.map((v) => ({ value: v, ...MODE_PICKER_TEXT[v] }))}
-          onChange={(v) => onChange({ modePicker: v })}
-        />
-      </div>
-      {/* A picture of the choice, not a control: hidden from assistive technology and not focusable. */}
-      {preview && (
-        <div
-          className="border-line flex flex-col gap-2 border border-dashed p-3"
-          data-testid="look-preview"
-          aria-hidden="true"
-          inert
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Preview</span>
-            <ScopeChip
-              label="Preview: apply the mode to"
-              value="all"
-              options={[
-                { value: 'all', label: 'All sites' },
-                { value: 'site', label: 'This site' },
-              ]}
-              onChange={() => undefined}
-            />
-          </div>
-          <div className="max-w-[380px]">
-            <ModeSelector compact look={modePicker} value="medium" onChange={() => undefined} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -9,8 +9,8 @@ export const BRAND = {
   pillars: ['Ad blocking', 'Privacy', 'Security', 'Control'],
 } as const;
 
-/** Codename of the current major release line (3.x). */
-export const RELEASE_CODENAME = 'CHAMELEON';
+/** Codename of the current major release line (4.x). */
+export const RELEASE_CODENAME = 'ZENITH';
 
 /** The author and the project's home, as shown in Dashboard → About. */
 export const PROJECT = {

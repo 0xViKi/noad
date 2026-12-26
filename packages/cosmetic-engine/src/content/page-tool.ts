@@ -12,6 +12,7 @@
  */
 
 import { TOOL_EVENTS, toolHub } from './tool-hub.ts';
+import { applyLook, LOOK_CSS, safeLook, type ToolLook } from './tool-look.ts';
 
 /** Plain-DOM element builder (the tools run in the page's isolated world, without React). */
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -70,39 +71,13 @@ const BASE_CSS = `
 :host { all: initial; }
 .glass { position: fixed; inset: 0; pointer-events: auto; cursor: crosshair; background: transparent; }
 .box { position: fixed; pointer-events: none; box-sizing: border-box; }
-.box-label { position: absolute; left: -2px; bottom: 100%; padding: 1px 6px; white-space: nowrap;
-  font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.box { border: 2px solid var(--fill); background: color-mix(in srgb, var(--fill) 20%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fill) calc(55% * var(--gl)), transparent); }
+.box.sel { background: color-mix(in srgb, var(--fill) 38%, transparent); }
+.box-label { position: absolute; left: -2px; bottom: calc(100% + 3px); padding: 1px 6px; white-space: nowrap;
+  font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--sf); color: var(--ink); border: 1px solid var(--ink); }
 .box-label.in { bottom: auto; top: 0; }
-`;
-
-/**
- * The panel shape (Appearance → Shape) for the tool's bar and buttons. Each
- * tool sets its colour in `--tool` on its bar.
- */
-export const TOOL_SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
-export type ToolShape = (typeof TOOL_SHAPES)[number];
-/** Styles of the panel shapes; `--tool` is the panel's colour. */
-export const SHAPE_CSS = `
-[data-shape='neon'] { border: 1px solid var(--tool);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--tool) 35%, transparent), 0 8px 28px rgba(0,0,0,.5); }
-[data-shape='notch'] { border: 1px solid transparent;
-  background: linear-gradient(#12151c, #12151c) padding-box, linear-gradient(135deg, var(--tool), #3b4357 55%) border-box;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
-[data-shape='notch'] button:not(.x) { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
-[data-shape='frame'] { border: 1px solid #2a3142; }
-[data-shape='frame']::after { content: ''; position: absolute; inset: -1px; pointer-events: none; --l: 12px;
-  background:
-    linear-gradient(var(--tool), var(--tool)) top left / var(--l) 2px no-repeat,
-    linear-gradient(var(--tool), var(--tool)) top left / 2px var(--l) no-repeat,
-    linear-gradient(var(--tool), var(--tool)) top right / var(--l) 2px no-repeat,
-    linear-gradient(var(--tool), var(--tool)) top right / 2px var(--l) no-repeat,
-    linear-gradient(var(--tool), var(--tool)) bottom left / var(--l) 2px no-repeat,
-    linear-gradient(var(--tool), var(--tool)) bottom left / 2px var(--l) no-repeat,
-    linear-gradient(var(--tool), var(--tool)) bottom right / var(--l) 2px no-repeat,
-    linear-gradient(var(--tool), var(--tool)) bottom right / 2px var(--l) no-repeat;
-  filter: drop-shadow(0 0 3px var(--tool)); }
-[data-shape='rail'] { border: 1px solid #3b4357; border-left: 3px solid var(--tool);
-  box-shadow: inset 12px 0 14px -12px var(--tool), 0 8px 28px rgba(0,0,0,.5); }
 `;
 
 export interface PageTool {
@@ -134,24 +109,25 @@ export interface PageTool {
 
 /**
  * Creates the tool's host. `ui` are the tool's controls (bar, sheet): clicks
- * on them go to them; everywhere else the glass takes the pointer.
+ * on them go to them; everywhere else the glass takes the pointer. They are
+ * wrappers (`.nw`) that get the dashboard's look.
  */
 export function createPageTool(
   doc: Document,
   tag: string,
   css: string,
   ui: HTMLElement[],
-  shape: ToolShape = 'neon',
+  look: ToolLook,
 ): PageTool {
   const host = doc.createElement(tag);
   host.setAttribute('style', HOST_STYLE);
   const shadow = host.attachShadow({ mode: 'closed' });
-  const style = el(doc, 'style', { text: BASE_CSS + css + SHAPE_CSS });
-  // Only a known shape: the value comes from the background, but check it all the same.
-  const safe: ToolShape = (TOOL_SHAPES as readonly string[]).includes(shape) ? shape : 'neon';
-  for (const u of ui) u.dataset['shape'] = safe;
+  const style = el(doc, 'style', { text: LOOK_CSS + BASE_CSS + css });
   const glass = el(doc, 'div', { className: 'glass', attrs: { 'aria-hidden': 'true' } });
   const boxes = el(doc, 'div', { attrs: { 'aria-hidden': 'true' } });
+  const safe = safeLook(look);
+  for (const u of [boxes, ...ui]) applyLook(u, safe, doc.defaultView!);
+  delete boxes.dataset['shape']; // only the colours: the shape's glow is for the panel
   shadow.append(style, glass, boxes, ...ui);
 
   const popover = typeof (host as { showPopover?: unknown }).showPopover === 'function';
@@ -289,15 +265,70 @@ export function captureEvents(
     if (e.type === 'mousemove') handlers.move(x, y);
     else if (e.type === 'click') handlers.click(x, y);
   };
+  const releaseFocus = keepKeys(win);
   const hub = toolHub();
-  if (hub) {
-    hub.set(on);
-    return () => hub.set(null);
-  }
-  for (const t of TOOL_EVENTS) win.addEventListener(t, on, { capture: true, passive: false });
+  if (hub) hub.set(on);
+  else for (const t of TOOL_EVENTS) win.addEventListener(t, on, { capture: true, passive: false });
   return () => {
-    for (const t of TOOL_EVENTS) win.removeEventListener(t, on, { capture: true });
+    releaseFocus();
+    if (hub) hub.set(null);
+    else for (const t of TOOL_EVENTS) win.removeEventListener(t, on, { capture: true });
   };
+}
+
+/**
+ * Keeps the keyboard on the page while a tool runs. Keys go to the frame that
+ * has the focus: with the focus in an embedded frame (a player, an ad), Esc
+ * would never reach the tool. So the focus comes back to the page at the
+ * start and each time a frame takes it.
+ */
+function keepKeys(win: Window): () => void {
+  const doc = win.document;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const take = () => {
+    const a = doc.activeElement;
+    if (a === null || !/^(iframe|frame|object|embed)$/.test(a.localName)) return;
+    (a as HTMLElement).blur();
+    win.focus();
+  };
+  // The short wait: the frame has the focus only after this event, and a frame that fights for it cannot spin.
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(take, 60);
+  };
+  take();
+  win.addEventListener('blur', later);
+  win.addEventListener('mousemove', later, { capture: true, passive: true });
+  return () => {
+    clearTimeout(timer);
+    win.removeEventListener('blur', later);
+    win.removeEventListener('mousemove', later, { capture: true });
+  };
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** A small line icon for a tool's bar. */
+export function icon(doc: Document, paths: string[], className = 'ic', box = 24): SVGSVGElement {
+  const svg = doc.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('viewBox', `0 0 ${box} ${box}`);
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = doc.createElementNS(SVG, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+/** The visible way out, the same in every tool: Esc Close. */
+export function escButton(doc: Document, what: string): HTMLButtonElement {
+  return el(
+    doc,
+    'button',
+    { className: 'esc', title: `Close the ${what} (Esc)`, attrs: { type: 'button', 'data-k': 'close' } },
+    [el(doc, 'kbd', { text: 'Esc' }), 'Close'],
+  );
 }
 
 /** The bigger / smaller element under the pointer (↑ / ↓ keys). */

@@ -91,7 +91,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `page.loaded` | E | tabId |
 | `capabilities.get` | E | — |
 | `config.get` | E | — |
-| `config.update` | E | ui, stats, storage, notifications, recommendations |
+| `config.update` | E | ui, stats, storage, notifications, recommendations, tours |
 | `config.backups` | E | — |
 | `config.restore` | E | key |
 | `onboarding.complete` | E | — |

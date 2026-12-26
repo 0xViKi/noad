@@ -5,6 +5,7 @@ import {
   MAX_MY_DOMAINS,
   type ProtectionState,
   resolveSitePolicies,
+  toolLook,
   topConfidence,
 } from '@noad/shared-types';
 import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
@@ -643,11 +644,9 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       })
     : null;
   if (lists) protection.selection = (config) => lists.selection(config);
-  const toolShape = async () => (await deps.config.load()).config.ui.shape;
+  const look = async () => toolLook((await deps.config.load()).config.ui);
   const picker =
-    lists && deps.api.scripting
-      ? new PickerService({ api: deps.api, myFilters: lists, shape: toolShape })
-      : null;
+    lists && deps.api.scripting ? new PickerService({ api: deps.api, myFilters: lists, look }) : null;
   if (picker) deps.api.tabs.onRemoved?.addListener((tabId) => picker.forgetTab(tabId));
   const passwords = deps.passwords;
   const privacy = new PrivacyService({
@@ -733,9 +732,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
     ...(deps.backend.setSessionRules ? { apply: (r) => deps.backend.setSessionRules!(r) } : {}),
   });
   const hiding =
-    lists && deps.api.scripting
-      ? new TempCosmetics({ api: deps.api, myFilters: lists, shape: toolShape })
-      : null;
+    lists && deps.api.scripting ? new TempCosmetics({ api: deps.api, myFilters: lists, look }) : null;
   hiding?.start();
   // Pop-ups: the site's policy, `$popup` filters and the pop-up guard close the new tab (every build).
   const cosmeticsForPopups = deps.cosmetics;

@@ -6,7 +6,7 @@ test.describe('Chromium build: foundation smoke test', () => {
     const onboarding =
       context.pages().find((p) => p.url().endsWith('/onboarding.html')) ??
       (await context.waitForEvent('page', { predicate: (p) => p.url().endsWith('/onboarding.html') }));
-    await expect(onboarding.getByRole('heading', { name: /setup & capabilities/i })).toBeVisible();
+    await expect(onboarding.getByRole('heading', { name: 'Choose your protection' })).toBeVisible();
   });
 
   test('popup controls protection', async ({ openExtensionPage }) => {
@@ -52,7 +52,8 @@ test.describe('Chromium build: foundation smoke test', () => {
   });
 
   test('capability report reflects the real browser', async ({ openExtensionPage }) => {
-    const page = await openExtensionPage('onboarding.html');
+    const page = await openExtensionPage('onboarding.html#step-5');
+    await page.getByTestId('capability-toggle').click();
     const list = page.getByTestId('capability-list');
     await expect(list.locator('[data-capability="dnr"]')).toHaveAttribute('data-level', 'full');
     await expect(list.locator('[data-capability="webRequest.blocking"]')).toHaveAttribute(
@@ -75,7 +76,7 @@ test.describe('Chromium build: foundation smoke test', () => {
   });
 
   test('theme preference persists through the background', async ({ openExtensionPage }) => {
-    const page = await openExtensionPage('onboarding.html');
+    const page = await openExtensionPage('onboarding.html#step-3');
     await page.getByRole('radio', { name: 'dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('radio', { name: 'light' }).click();
@@ -86,11 +87,13 @@ test.describe('Chromium build: foundation smoke test', () => {
   });
 
   test('finishing onboarding persists', async ({ openExtensionPage }) => {
-    const page = await openExtensionPage('onboarding.html');
+    const page = await openExtensionPage('onboarding.html#step-5');
     await page.getByTestId('finish').click();
-    await expect(page.getByTestId('finish')).toHaveText(/setup complete/i);
-    await page.reload();
-    await expect(page.getByTestId('finish')).toBeDisabled();
+    await expect(page).toHaveURL(/dashboard\.html#overview$/);
+    // Opened again, there is no "Skip": it would replace the user's settings.
+    await page.goto(page.url().replace(/dashboard.*$/, 'onboarding.html'));
+    await expect(page.getByTestId('setup-step-1').locator('h1')).toBeVisible();
+    await expect(page.getByTestId('setup-skip')).toHaveCount(0);
   });
 
   test('a web page cannot talk to the extension', async ({ context, extensionId }) => {

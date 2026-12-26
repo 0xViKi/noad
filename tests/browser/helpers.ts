@@ -112,7 +112,15 @@ export async function clickTool(
   host: 'noad-picker' | 'noad-zapper' | 'noad-notice',
   key: string,
 ): Promise<void> {
-  const p = await toolPart(page, host, key);
+  let p = await toolPart(page, host, key);
+  // The notice slides in from the right: click when it is in the window and has stopped.
+  const width = await page.evaluate(() => window.innerWidth);
+  for (let i = 0; i < 60; i++) {
+    const last = p;
+    await page.waitForTimeout(50);
+    p = await toolPart(page, host, key);
+    if (!p || (p.x === last?.x && p.y === last.y && p.x + p.w <= width)) break;
+  }
   if (!p || p.hidden || p.w === 0) throw new Error(`${host} has no visible "${key}"`);
   await page.mouse.click(p.x + p.w / 2, p.y + p.h / 2);
 }

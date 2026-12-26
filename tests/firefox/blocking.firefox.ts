@@ -322,6 +322,7 @@ after(async () => {
 
 void test('onboarding grants site access', async () => {
   await ff.switchTo(extTab);
+  await ff.click('[data-testid="setup-next"]'); // step 2: permissions
   await ff.click('[data-testid="grant-all"]');
   for (let i = 0; i < 50; i++) {
     if (await ff.run<boolean>("return await browser.permissions.contains({ origins: ['<all_urls>'] });"))

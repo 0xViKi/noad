@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type {
   BreakageReason,
   CapabilityReport,
@@ -24,6 +24,7 @@ import { offText, useNow } from './shared/off-time.ts';
 import { HideTab } from './popup-hide.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
 import { ActionRow, SiteControls, pauseSuffix } from './popup-site.tsx';
+import { Tour, type TourStep } from './shared/tour.tsx';
 import { PageSummary } from './popup-stats.tsx';
 import {
   AdvancedHeader,
@@ -639,6 +640,40 @@ function PauseUntil({
   );
 }
 
+/** The popup tour (a new user, once): the Simple view, then the Advanced views behind their icons. */
+const TOUR: readonly (Omit<TourStep, 'show'> & { tab: PopupTab | null })[] = [
+  {
+    tab: null,
+    targets: ['[data-testid="popup-hero"]'],
+    title: 'This page',
+    text: 'The shield counts the ads and trackers that NoAd blocked here.',
+  },
+  {
+    tab: null,
+    targets: ['[data-testid="simple-protect"]'],
+    title: 'A site does not work?',
+    text: 'Turn NoAd off for this site, or pause it for 1 hour.',
+  },
+  {
+    tab: 'hide',
+    targets: ['#popup-tab-hide'],
+    title: 'Hide',
+    text: 'Remove a cookie box, chat or leftover ad. Click it once and it is gone.',
+  },
+  {
+    tab: 'stats',
+    targets: ['#popup-tab-stats'],
+    title: 'Page',
+    text: 'See each blocked domain and allow one if you need it.',
+  },
+  {
+    tab: 'security',
+    targets: ['#popup-tab-security'],
+    title: 'Security and privacy',
+    text: 'A grade for this site, the reason, and the guards that are on. More privacy settings are in the dashboard.',
+  },
+];
+
 const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
 /** localStorage keys: the last Advanced view, and the one-time rail tip. */
 const LAST_TAB_KEY = 'noad.popup.lastTab';
@@ -706,6 +741,28 @@ function Popup() {
   const chosen = useRef(false);
   const [tip, setTip] = useState(() => localStorage.getItem(TIP_KEY) === null);
   const now = useNow();
+  // The tour changes the view for its steps only; the user's own view comes back at the end.
+  const [tour, setTour] = useState(false);
+  const before = useRef<{ view: PopupView; section: PopupTab } | null>(null);
+  const tourSteps = useMemo<TourStep[]>(
+    () =>
+      TOUR.map(({ tab: t, ...s }) => ({
+        ...s,
+        show: () => {
+          setView(t === null ? 'simple' : 'advanced');
+          if (t !== null) setSection(t);
+        },
+      })),
+    [],
+  );
+  const endTour = () => {
+    setTour(false);
+    if (before.current) {
+      setView(before.current.view);
+      setSection(before.current.section);
+    }
+    closeTip();
+  };
 
   useEffect(() => {
     void activeTab().then(setTab, () => setTab({ id: null, hostname: null, url: null }));
@@ -718,6 +775,12 @@ function Popup() {
         if (chosen.current) return;
         setView(startView(config.ui));
         setSection(startTab(config.ui));
+        if (config.onboarding.completedAt === null || config.tours.popup) return;
+        before.current = { view: startView(config.ui), section: startTab(config.ui) };
+        chosen.current = true;
+        setTour(true);
+        // Seen from now on: a click outside closes the popup in the middle of the tour.
+        rpc.call('config.update', { tours: { popup: true } }).catch(() => undefined);
       },
       () => undefined,
     );
@@ -740,7 +803,7 @@ function Popup() {
   };
   // The tip lets clicks through to the controls under it, and the first
   // click anywhere closes it.
-  const tipShown = tip && view === 'advanced';
+  const tipShown = tip && !tour && view === 'advanced';
   useEffect(() => {
     if (!tipShown) return;
     const close = (e: PointerEvent) => {
@@ -1181,6 +1244,7 @@ function Popup() {
           }
         />
       </div>
+      {tour && ready && <Tour label="Popup tour" steps={tourSteps} onEnd={endTour} />}
       {tipShown && (
         <div
           role="note"

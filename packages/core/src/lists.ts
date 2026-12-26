@@ -738,6 +738,7 @@ export class ListService {
     const { config, backupKey } = await this.#d.config.importConfig(file.config, (current, imported) => ({
       ...imported,
       onboarding: current.onboarding,
+      tours: current.tours,
     }));
     const problems: string[] = [];
     const kept = new Set(config.lists.custom.map((c) => c.id));

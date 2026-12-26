@@ -9,7 +9,7 @@ import { collectSecurityFacts } from './security.ts';
 import { recordersIn } from '@noad/shared-types/recorders';
 import { watchPasswordFields } from './password-warning.ts';
 import { installToolHub } from '@noad/cosmetic-engine/tool-hub';
-import { noticeLook, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
+import { noticeStyle, safeLook, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
 import { answerClicks } from './last-click.ts';
 
 const begin = performance.now();
@@ -53,9 +53,8 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
       count?: unknown;
       url?: unknown;
       why?: unknown;
-      accent?: unknown;
-      onAccent?: unknown;
-      shape?: unknown;
+      style?: unknown;
+      look?: unknown;
     } | null;
     if (m?.noad === 'stop-navigation' && top) {
       window.stop();
@@ -67,7 +66,14 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
       typeof m.url === 'string' &&
       typeof m.why === 'string'
     ) {
-      const data = { token: m.token, count: m.count, url: m.url, why: m.why, look: noticeLook(m) };
+      const data = {
+        token: m.token,
+        count: m.count,
+        url: m.url,
+        why: m.why,
+        style: noticeStyle(m.style),
+        look: safeLook(m.look),
+      };
       showPopupNotice(document, data, async (token, action) => {
         const r = await send<{ done: boolean }>('popups.notice', { token, action });
         return r?.done === true;

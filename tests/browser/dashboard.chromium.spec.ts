@@ -153,7 +153,7 @@ test.describe('Dashboard', () => {
     ui.on('request', (r) => !r.url().startsWith('chrome-extension://') && external.push(r.url()));
     await ui.reload();
     await expect(ui.getByTestId('about-handle')).toHaveText('0xViKi');
-    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · CHAMELEON$/);
+    await expect(ui.getByTestId('about-version')).toHaveText(/^\d+\.\d+\.\d+ · ZENITH$/);
     await expect(ui.getByTestId('about-github')).toHaveAttribute('href', 'https://github.com/0xViKi');
     await expect(ui.getByTestId('about-github')).toHaveAttribute('rel', 'noopener noreferrer');
     const picture = ui.getByTestId('about-author').locator('image');

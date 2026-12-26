@@ -234,7 +234,7 @@ test.describe('Pop-up blocking', () => {
       );
       await expect
         .poll(async () => (await toolPart(page, 'noad-notice', 'title'))?.text)
-        .toBe('NoAd blocked a pop-up');
+        .toBe('Pop-up blocked');
       expect((await toolPart(page, 'noad-notice', 'why'))?.text).toBe(view.items[0]!.why);
 
       // The popup's Site view lists it, with the reason (Pop-ups panel).

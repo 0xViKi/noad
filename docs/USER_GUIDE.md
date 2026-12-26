@@ -26,17 +26,31 @@ Check a download with `sha256sum -c SHA256SUMS` (the file is in the release).
 
 ## 2. First start
 
-NoAd opens its setup page after installation.
+NoAd opens its setup after installation. It has five steps. Every choice is saved at once, and you
+can click a step's name to go to it. **Skip: use recommended** sets the recommended protection and
+goes to the last step; you must still allow the browser permissions.
 
-1. **Grant access to all sites.** Optional, but needed for hiding elements, scriptlets, the
-   logger and site reports. Without it, Chromium Standard still blocks requests; Firefox blocks
-   nothing until you allow it.
-2. **Allow User Scripts** (Chromium: a switch on NoAd's details page; Firefox: a button). It
-   lets scriptlets run before the page's own scripts. Without it they run a little later and can
-   miss some sites' ad code.
+1. **Protection.** **Recommended** (Medium, the page guards and a warning about session recorders),
+   **Maximum** (Strong, HaGeZi Multi PRO, session recorders blocked, all guards, HTTPS upgrade and no
+   notification prompts), or **My choice**: change any line.
+2. **Permissions.** Each one says what it is for:
+   - **Access to all sites** (needed): hiding, the pop-up guard, the page guards, statistics. Without
+     it, Chromium Standard still blocks requests; Firefox blocks nothing.
+   - **Allow User Scripts** (needed): scriptlets run before the page's own scripts. In Chromium it is a
+     switch on NoAd's details page: turn it on, then come back. Some browsers then ask you to press
+     **Reload NoAd**.
+   - **Browser privacy settings**: sets WebRTC addresses, link-click pings and, in Chrome, ad topics and
+     ad measurement to private. Third-party cookies are not changed.
+   - **Download checks** and the **Request logger**.
+3. **Appearance.** Theme, accent, font, shape and the other display settings, with a live preview.
+4. **Popup.** What the popup opens on, its text size, and the pop-up notice (Card or Slim).
+5. **Ready.** What is on (✓) and what still needs your permission (!). **Browser capability report**
+   shows what your browser lets NoAd do.
 
-You can come back to this page from the dashboard: **Setup & capabilities**. It shows what your
-browser lets NoAd do.
+**Finish** opens the dashboard with a short tour. The popup has its own tour the first time you open
+it. **Skip** or Esc ends a tour. To see them again: Dashboard → Settings → **Show the tour again**.
+
+To open the setup again: Dashboard → **Setup & capabilities**.
 
 ## 3. The toolbar popup
 
@@ -55,8 +69,8 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   - Bottom: **Log** (the Logger, filtered to this tab), **Set** (Settings) and **Dash** (the
     dashboard).
 - **Where it opens** (Dashboard → Appearance → Popup): **Opens in** Last view used (default),
-  Always Simple or Always Advanced; **Advanced opens on** Site (default), Hide, Page, Security or
-  Last used. New installs open in Simple; after an update from 3.4 or earlier the popup opens in
+  Always Simple or Always Advanced; **Advanced opens on** Last used (default), Site, Hide, Page or
+  Security. New installs open in Simple; after an update from 3.4 or earlier the popup opens in
   Advanced on your old start tab, with a one-time tip about the rail.
 - **Keys** (not while you type in a field): `S` Simple or Advanced, `1`–`4` the Advanced views,
   `P` pause the site for 1 hour (or resume it), `Z` zapper, `E` picker, `R` Reader, `L` Logger.
@@ -104,7 +118,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
     - Strong: Medium, plus annoyances and cookie notices.
     - Aggressive: Strong, plus hosts lists and all third-party scripts and frames. Expect some
       sites to break.
-    - The mode picker has four looks (Dashboard → Appearance, or the setup Look step):
+    - The mode picker has four looks (Dashboard → Appearance, or setup step 4):
       **Sliding chip** (default), **Level pips**, **Shield cards** or **Hex chain** (numbered
       hexes on a line; the line fills up to your mode). Arrow keys move between modes.
     - **All sites / This site**: choose **This site** to give the site its own mode (it covers
@@ -221,13 +235,13 @@ in this browser; Colour is open the first time.
   colour is the accent's opposite: lime and magenta, cyan and ember, violet and solar; plasma
   pauses in lime.
 - **Style**: heading font (Space Grotesk, Rajdhani, Exo 2; body text stays Inter), panel shape
-  for the dashboard, the popup and the Zapper and Picker bars (**Neon**: a glowing outline;
+  for the dashboard, the popup, the Zapper, the Picker and the pop-up notice (**Neon**: a glowing outline;
   **Notch**: two cut corners, the edge fades from the accent; **Frame**: glowing corner brackets;
   **Rail**: an accent bar on the left), switch style for every on/off switch (**Segmented**,
   **Glow pill**, **Rocker I/O**; on is always lime and off magenta), background grid, number
   style (1,284 or 1.3K) and density.
 - **Popup**: opens in (Last view used, Always Simple, Always Advanced), the view Advanced opens
-  on, mode picker and text size.
+  on, mode picker, text size and the pop-up notice (**Card** or **Slim**; **Show it** plays it).
 - **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Keycap,
   Slide bolt, Rotary dial).
 - **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
@@ -272,7 +286,7 @@ Popup → **Hide an element**, or `Alt+Shift+E`. A bar opens at the top of the p
    frame, **Block its request** blocks its address instead.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
-Esc quits. The picker and the zapper sit above everything on the page, so they also pick full-page
+Esc closes the picker and the zapper. They follow your theme, accent and panel shape. The picker and the zapper sit above everything on the page, so they also pick full-page
 covers such as age-verification overlays.
 
 For a quick clean-up that ends with the tab, use Popup → Hide → **Zapper** and click each thing to
@@ -292,10 +306,11 @@ The guard also stops two tricks. A new tab that starts on the same site and goes
 within 5 seconds is closed, unless you opened it with a link or clicked in it. A page that opens a
 new tab and sends its own tab to an ad is kept where it was.
 
-A notice at the bottom right of the page, in your accent colour and panel shape, tells you what
-was closed and why:
+A notice at the bottom right of the page, in your theme, accent colour and panel shape, tells you
+what was closed and why. It closes after 5 seconds; the countdown waits while the pointer is on it.
+Choose **Card** or **Slim** in Dashboard → Appearance → Popup.
 
-- **Open it once** opens the address in a new tab.
+- **Open once** opens the address in a new tab.
 - **Allow on this site** lets every pop-up from this site through.
 - **Don't show again** turns the notice off (turn it on again in Dashboard → Settings →
   Notifications → **Blocked pop-ups**).

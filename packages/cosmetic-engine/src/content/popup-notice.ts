@@ -1,20 +1,27 @@
 /**
- * The blocked pop-up notice (top frame): a small card at the bottom right
- * that says NoAd closed a pop-up, where it was going and why, with Open it
- * once, Allow on this site and Don't show again. It closes after 6 s and
- * stays while the pointer is on it. A second pop-up while it shows updates
- * the same card ("NoAd blocked 2 pop-ups").
+ * The blocked pop-up notice (top frame), bottom right: NoAd closed a pop-up,
+ * where it was going and why, with Open once, Allow on this site and Don't
+ * show again. Two styles (Appearance → Popup → Pop-up notice): Card shows
+ * everything; Slim is one line that opens under the pointer or the keyboard
+ * focus. It closes after 5 s with a countdown, which waits while the pointer
+ * or the focus is on it or the tab is hidden. A second pop-up while it shows
+ * updates it ("2 pop-ups blocked").
  *
- * It has the user's accent colour and panel shape.
+ * It follows the dashboard's theme, accent and panel shape (tool-look.ts).
  *
- * The card is in a closed shadow root in the browser's top layer. Its clicks
- * go through NoAd's event hub (first in the capture phase), so a page that
- * stops every click cannot break its buttons, and the page never sees them.
+ * It is in a closed shadow root in the browser's top layer. Its clicks go
+ * through NoAd's event hub (first in the capture phase), so a page that stops
+ * every click cannot break its buttons, and the page never sees them.
  */
-import { SHAPE_CSS, TOOL_SHAPES, type ToolShape, el } from './page-tool.ts';
+import type { NoticeStyle } from '@noad/shared-types';
+import { el, icon } from './page-tool.ts';
 import { toolHub } from './tool-hub.ts';
+import { applyLook, LOOK_CSS, mayMove, safeLook, type ToolLook } from './tool-look.ts';
 
-export const NOTICE_MS = 6000;
+export { safeLook, TOOL_THEMES } from './tool-look.ts';
+
+export const NOTICE_MS = 5000;
+const SLIDE_MS = 240;
 
 export type NoticeAction = 'open' | 'allow' | 'mute';
 
@@ -23,45 +30,130 @@ export interface NoticeData {
   count: number;
   url: string;
   why: string;
-  look: NoticeLook;
+  style: NoticeStyle;
+  look: ToolLook;
+  /** Appearance → Show it: a sample; its buttons only close it. */
+  sample?: boolean;
 }
 
-export interface NoticeLook {
-  accent: string;
-  onAccent: string;
-  shape: ToolShape;
-}
-
-/** The look from the background's message; the defaults (lime, Neon) for anything unknown. */
-export function noticeLook(m: { accent?: unknown; onAccent?: unknown; shape?: unknown }): NoticeLook {
-  const colour = (v: unknown, or: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : or);
-  return {
-    accent: colour(m.accent, '#3dff9a'),
-    onAccent: colour(m.onAccent, '#07080d'),
-    shape: TOOL_SHAPES.find((s) => s === m.shape) ?? 'neon',
-  };
-}
+export const noticeStyle = (v: unknown): NoticeStyle => (v === 'slim' ? 'slim' : 'card');
 
 const HOST_STYLE =
-  'all:initial;position:fixed;right:16px;bottom:16px;left:auto;top:auto;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;z-index:2147483647;inset:auto 16px 16px auto';
+  'all:initial;position:fixed;inset:auto 16px 16px auto;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;z-index:2147483647';
 
 const CSS =
+  LOOK_CSS +
   `
-.card { position: relative; box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); font: 12.5px/1.4 system-ui, sans-serif;
-  color: #e6e9ef; background: #12151c; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.head { display: flex; align-items: center; gap: 8px; }
-.head b { color: var(--tool); font-size: 13px; flex: 1; }
-.url { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1e0; word-break: break-all;
-  max-height: 3em; overflow: hidden; }
-.why { color: #9aa3b5; font-size: 12px; }
-.row { display: flex; gap: 6px; flex-wrap: wrap; }
-button { font: inherit; font-size: 12px; color: #e6e9ef; background: #2a3040; border: 1px solid #3b4357;
-  padding: 3px 9px; cursor: pointer; }
-button:hover { border-color: var(--tool); }
-button.primary { background: var(--tool); border-color: var(--tool); color: var(--on); font-weight: 700; }
-button.x { background: transparent; border: 0; color: #8a93a6; padding: 0 4px; }
-.done { color: #3cff9e; font-size: 12px; }
-` + SHAPE_CSS;
+.nt { width: 364px; max-width: calc(100vw - 32px); padding: 12px 12px 15px; display: flex; flex-direction: column; gap: 9px; line-height: 1.4; }
+.hd { display: grid; grid-template-columns: 26px minmax(0, 1fr) 24px 24px; align-items: center; column-gap: 9px; }
+.hd .ic { width: 26px; height: 26px; stroke-width: 1.8; fill: color-mix(in srgb, var(--ink) 14%, transparent); }
+.tt b { font-size: 13.5px; }
+.ho { display: block; color: var(--mu); font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec, .hd .cl { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; }
+.sec { font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.hd .cl { color: var(--mu); }
+.hd .cl:hover { color: var(--ink); }
+.xx { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.wy { color: var(--mu); font-size: 12px; }
+.mo { display: flex; flex-direction: column; gap: 9px; }
+.bt { display: flex; align-items: center; gap: 8px; }
+.bt button { height: 27px; padding: 0 10px; }
+.bt button.tx { padding: 0; font-weight: 500; font-size: 11.5px; }
+.br { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--ink) 18%, var(--sf2)); }
+.br i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; box-shadow: 0 0 6px var(--ink); }
+.run .br i { animation: count ${NOTICE_MS}ms linear forwards; }
+.still.run .br i { animation-timing-function: steps(${NOTICE_MS / 1000}); }
+.wait .br i { animation-play-state: paused; }
+/* Slim: the details open above the line, so the close button stays under the pointer. */
+.slim .nt { flex-direction: column-reverse; padding: 8px 10px 11px; gap: 8px; }
+.slim .hd { grid-template-columns: 20px auto minmax(0, 1fr) 24px; }
+.slim .hd .ic { width: 20px; height: 20px; }
+.slim .ho { text-align: right; }
+.slim .sec, .slim:not(.open) .mo { display: none; }
+.in { animation: in ${SLIDE_MS}ms cubic-bezier(.2,.8,.3,1); }
+.out { animation: in ${SLIDE_MS}ms cubic-bezier(.6,0,.8,.3) reverse forwards; }
+@keyframes in { from { transform: translateX(calc(100% + 24px)); opacity: .4; } }
+@keyframes count { to { transform: scaleX(0); } }
+`;
+
+/** The notice's elements, without behaviour. */
+function build(doc: Document, style: NoticeStyle) {
+  const E = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    props: Parameters<typeof el>[2] = {},
+    children: (Node | string)[] = [],
+  ) => el(doc, tag, props, children);
+  const button = (text: string, k: string, className?: string) =>
+    E('button', { text, attrs: { type: 'button', 'data-k': k }, ...(className ? { className } : {}) });
+  const title = E('b', { attrs: { 'data-k': 'title' } });
+  const url = E('span', { className: 'ho', attrs: { 'data-k': 'url' } });
+  const seconds = E('span', { className: 'sec', attrs: { 'aria-hidden': 'true', 'data-k': 'seconds' } });
+  const close = button('', 'close', 'cl');
+  close.setAttribute('aria-label', 'Close');
+  close.append(icon(doc, ['M1 1l8 8M9 1l-8 8'], 'xx', 10));
+  const why = E('div', { className: 'wy', attrs: { 'data-k': 'why' } });
+  const open = button('Open once', 'open', 'p');
+  const allow = button('Allow on this site', 'allow');
+  const mute = button("Don't show again", 'mute', 'tx');
+  const status = E('div', { className: 'ok', attrs: { role: 'status', 'data-k': 'status' } });
+  status.hidden = true;
+  const shield = icon(doc, ['M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z', 'M8.5 15.5l7-7']);
+  const slim = style === 'slim';
+  const card = E(
+    'div',
+    { className: 'pn nt', attrs: { role: 'alert', 'aria-label': 'NoAd blocked a pop-up' } },
+    [
+      E(
+        'div',
+        { className: 'hd' },
+        slim
+          ? [shield, E('div', { className: 'tt' }, [title]), url, close]
+          : [shield, E('div', { className: 'tt' }, [title, url]), seconds, close],
+      ),
+      E('div', { className: 'mo' }, [
+        why,
+        E('div', { className: 'bt' }, [open, allow, E('i', { className: 'f' }), mute]),
+        status,
+      ]),
+      E('div', { className: 'br', attrs: { 'aria-hidden': 'true' } }, [E('i')]),
+    ],
+  );
+  const wrap = E('div', { className: `nw${slim ? ' slim' : ''}` }, [card]);
+  const fill = (d: Pick<NoticeData, 'count' | 'url' | 'why' | 'look'>) => {
+    applyLook(wrap, d.look, doc.defaultView!);
+    title.textContent = d.count > 1 ? `${d.count} pop-ups blocked` : 'Pop-up blocked';
+    const host = /^https?:\/\/([^/?#]+)/i.exec(d.url)?.[1];
+    url.textContent = d.url === '' ? '(no address yet)' : (host ?? d.url);
+    url.title = d.url;
+    why.textContent = d.why;
+    open.hidden = d.url === '';
+  };
+  return { wrap, card, seconds, close, open, allow, mute, status, fill };
+}
+
+/** The sample both the dashboard preview and "Show it" use. */
+export const NOTICE_SAMPLE = {
+  count: 1,
+  url: 'https://cheap-deals.example/offer',
+  why: 'You did not click a link. The page opened this tab by itself.',
+} as const;
+
+/** A still picture of the notice in `host` (Appearance and setup); returns its updater. */
+export function noticePreview(host: HTMLElement): (style: NoticeStyle, look: ToolLook) => void {
+  const doc = host.ownerDocument;
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+  return (style, look) => {
+    const n = build(doc, style);
+    n.fill({ ...NOTICE_SAMPLE, look: safeLook(look) });
+    n.seconds.textContent = '3';
+    n.card.removeAttribute('role');
+    n.wrap.inert = true;
+    shadow.replaceChildren(
+      el(doc, 'style', { text: `${CSS}.nt{max-width:100%}.br i{transform:scaleX(.6)}` }),
+      n.wrap,
+    );
+  };
+}
 
 /**
  * Shows (or updates) the notice. `act` runs a button's action in the
@@ -77,40 +169,19 @@ export function showPopupNotice(
     g.__noadPopupNotice(data);
     return () => undefined;
   }
-  const E = <K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    props: Parameters<typeof el>[2] = {},
-    children: (Node | string)[] = [],
-  ) => el(doc, tag, props, children);
-  const button = (text: string, k: string, className?: string) =>
-    E('button', { text, attrs: { type: 'button', 'data-k': k }, ...(className ? { className } : {}) });
-
+  const win = doc.defaultView!;
   let current = data;
-  const title = E('b', { attrs: { 'data-k': 'title' } });
-  const closeBtn = button('✕', 'close', 'x');
-  closeBtn.setAttribute('aria-label', 'Close');
-  const url = E('div', { className: 'url', attrs: { 'data-k': 'url' } });
-  const why = E('div', { className: 'why', attrs: { 'data-k': 'why' } });
-  const open = button('Open it once', 'open', 'primary');
-  const allow = button('Allow on this site', 'allow');
-  const mute = button("Don't show again", 'mute');
-  const status = E('div', { className: 'done', attrs: { role: 'status', 'data-k': 'status' } });
-  const card = E(
-    'div',
-    { className: 'card', attrs: { role: 'alert', 'aria-label': 'NoAd blocked a pop-up' } },
-    [
-      E('div', { className: 'head' }, [title, closeBtn]),
-      url,
-      why,
-      E('div', { className: 'row' }, [open, allow, mute]),
-      status,
-    ],
-  );
+  const n = build(doc, data.style);
+  const { wrap, card, open, allow, mute, status } = n;
+  n.fill(data);
+  const moves = mayMove(data.look, win);
+  if (moves) wrap.classList.add('in');
+  else wrap.classList.add('still');
 
   const host = doc.createElement('noad-notice');
   host.setAttribute('style', HOST_STYLE);
   const shadow = host.attachShadow({ mode: 'closed' });
-  shadow.append(E('style', { text: CSS }), card);
+  shadow.append(el(doc, 'style', { text: CSS }), wrap);
   const popover = typeof (host as { showPopover?: unknown }).showPopover === 'function';
   if (popover) host.setAttribute('popover', 'manual');
   doc.documentElement.append(host);
@@ -122,44 +193,59 @@ export function showPopupNotice(
     }
   }
 
-  const render = () => {
-    card.dataset['shape'] = current.look.shape;
-    card.style.setProperty('--tool', current.look.accent);
-    card.style.setProperty('--on', current.look.onAccent);
-    title.textContent = current.count > 1 ? `NoAd blocked ${current.count} pop-ups` : 'NoAd blocked a pop-up';
-    url.textContent = current.url === '' ? '(no address yet)' : current.url;
-    why.textContent = current.why;
-    open.hidden = current.url === '';
-  };
-  render();
-
+  // The countdown: `left` ms remain; it runs while nothing holds it.
+  let left = NOTICE_MS;
+  let since: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hovered = false;
-  const arm = () => {
+  let focused = false;
+  const remaining = () => (since === null ? left : Math.max(0, left - (performance.now() - since)));
+  const tick = () => {
     clearTimeout(timer);
-    if (!hovered) timer = setTimeout(() => close(), NOTICE_MS);
+    const ms = remaining();
+    n.seconds.textContent = since === null ? 'II' : String(Math.max(1, Math.ceil(ms / 1000)));
+    if (since === null) return;
+    if (ms <= 0) close();
+    else timer = setTimeout(tick, ms % 1000 || 1000);
   };
-  arm();
+  const hold = () => {
+    const held = hovered || focused || doc.hidden;
+    left = remaining();
+    since = held ? null : performance.now();
+    wrap.classList.toggle('wait', held);
+    wrap.classList.toggle('open', hovered || focused);
+    tick();
+  };
+  const restart = () => {
+    left = NOTICE_MS;
+    since = null;
+    wrap.classList.remove('run');
+    void wrap.offsetWidth; // the bar starts again from full
+    wrap.classList.add('run');
+    hold();
+  };
 
   const run = async (action: NoticeAction) => {
+    if (current.sample) return close();
     const ok = await act(current.token, action).catch(() => false);
+    status.hidden = false;
     if (!ok) {
-      status.className = 'why';
+      status.className = 'bad';
       status.textContent = 'NoAd could not do that. Use the NoAd button: Site → Pop-ups.';
       return;
     }
-    if (action === 'open') close();
-    else {
-      status.className = 'done';
-      status.textContent =
-        action === 'allow' ? 'Pop-ups are allowed on this site.' : 'NoAd will not show this notice again.';
-      allow.disabled = mute.disabled = true;
-      hovered = false;
-      arm();
-    }
+    if (action === 'open') return close();
+    status.className = 'ok';
+    status.textContent =
+      action === 'allow' ? 'Pop-ups are allowed on this site.' : 'NoAd will not show this notice again.';
+    allow.disabled = mute.disabled = true;
+    hovered = focused = false;
+    restart();
+    // Slim: keep the answer in view.
+    wrap.classList.add('open');
   };
   const actions = new Map<Element, () => void>([
-    [closeBtn, () => close()],
+    [n.close, () => close()],
     [open, () => void run('open')],
     [allow, () => void run('allow')],
     [mute, () => void run('mute')],
@@ -175,28 +261,45 @@ export function showPopupNotice(
     if (!keyboard && !inCard(m.clientX, m.clientY)) {
       if (e.type === 'mousemove' && hovered) {
         hovered = false;
-        arm();
+        hold();
       }
       return;
     }
     if (e.type === 'mousemove' && !hovered) {
       hovered = true;
-      clearTimeout(timer);
+      hold();
     }
     // The notice's own events: hidden from the page; buttons run here.
     e.stopImmediatePropagation();
     if (!e.isTrusted || e.type !== 'click') return;
-    let n: Element | null = keyboard ? shadow.activeElement : shadow.elementFromPoint(m.clientX, m.clientY);
-    for (; n; n = n.parentElement) {
-      const f = actions.get(n);
+    let t: Element | null = keyboard ? shadow.activeElement : shadow.elementFromPoint(m.clientX, m.clientY);
+    for (; t; t = t.parentElement) {
+      const f = actions.get(t);
       if (f) {
-        if (!(n as HTMLButtonElement).disabled) f();
+        if (!(t as HTMLButtonElement).disabled) f();
         return;
       }
     }
   };
+  wrap.addEventListener('focusin', (e) => {
+    // Only the keyboard's focus holds it; a click also focuses a button.
+    if (!(e.target as Element).matches(':focus-visible')) return;
+    focused = true;
+    hold();
+  });
+  wrap.addEventListener('focusout', () => {
+    if (!focused) return;
+    focused = false;
+    hold();
+  });
+  doc.addEventListener('visibilitychange', hold);
+  const leave = () => {
+    if (!hovered) return;
+    hovered = false;
+    hold();
+  };
+  doc.documentElement.addEventListener('mouseleave', leave);
   const hub = toolHub();
-  const win = doc.defaultView!;
   const types = ['mousemove', 'click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup'] as const;
   const unlisten = hub
     ? hub.listen(onEvent)
@@ -209,19 +312,26 @@ export function showPopupNotice(
 
   g.__noadPopupNotice = (d) => {
     current = d;
-    status.textContent = '';
+    status.hidden = true;
     allow.disabled = mute.disabled = false;
-    render();
-    arm();
+    n.fill(d);
+    restart();
   };
   let closed = false;
+  restart();
   function close(): void {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
     unlisten();
+    doc.removeEventListener('visibilitychange', hold);
+    doc.documentElement.removeEventListener('mouseleave', leave);
     delete g.__noadPopupNotice;
-    host.remove();
+    if (!moves) return host.remove();
+    wrap.classList.remove('in');
+    void wrap.offsetWidth; // the same keyframes again, backwards
+    wrap.classList.add('out');
+    setTimeout(() => host.remove(), SLIDE_MS);
   }
   return close;
 }

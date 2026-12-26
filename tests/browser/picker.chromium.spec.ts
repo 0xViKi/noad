@@ -65,7 +65,7 @@ test.describe('with all-sites access', () => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await part('filter'))?.value).toBe('picker.test###top-banner');
-    await expect.poll(async () => (await part('count'))?.text).toBe('Matches 1 element.');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('1 element selected');
     // The slider goes from the exact selector to broader ones.
     expect(Number((await part('range'))?.value)).toBe(0);
     await page.keyboard.press('ArrowRight');
@@ -91,7 +91,7 @@ test.describe('with all-sites access', () => {
     expect((await part('save'))?.disabled).toBe(true);
     // Another site's name is refused by the background.
     await type('example.com###top-banner');
-    await expect.poll(async () => (await part('count'))?.text).toBe('Matches 1 element.');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('1 element selected');
     await clickTool(page, 'noad-picker', 'save');
     await expect.poll(async () => (await part('error'))?.text).toContain('is not this site');
     // Typing never reached the page.

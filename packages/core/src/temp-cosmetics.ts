@@ -13,7 +13,7 @@
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { checkPickerFilter } from '@noad/cosmetic-engine';
 import { unlockScroll, type UnlockResult } from '@noad/cosmetic-engine/unlock';
-import type { CosmeticScope, TempCosmeticsView } from '@noad/shared-types';
+import type { CosmeticScope, TempCosmeticsView, ToolLook } from '@noad/shared-types';
 import { analyzeHostname } from '@noad/security-engine';
 
 const KEY = 'noad.tempCosmetic';
@@ -43,8 +43,8 @@ interface Scripting {
 export interface TempCosmeticsDeps {
   api: ExtensionApi;
   myFilters: { addMyFilter(filter: string): Promise<string[]> };
-  /** The panel shape for the zapper bar (Appearance → Shape). */
-  shape?: () => Promise<string>;
+  /** The dashboard's look for the zapper bar (Dashboard → Appearance). */
+  look: () => Promise<ToolLook>;
   now?: () => number;
 }
 
@@ -69,8 +69,8 @@ function newToken(): string {
   return [...bytes].map((b) => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
 }
 
-function startInPage(token: string, shape: string): void {
-  (globalThis as { __noadZapper?: (t: string, s: string) => void }).__noadZapper?.(token, shape);
+function startInPage(token: string, look: ToolLook): void {
+  (globalThis as { __noadZapper?: (t: string, l: ToolLook) => void }).__noadZapper?.(token, look);
 }
 
 /** The filter that keeps `selector` for good, at the chosen scope. */
@@ -152,8 +152,8 @@ export class TempCosmetics {
     this.#sessions.set(tabId, { token, host, expires: this.#now() + ZAPPER_SESSION_MS });
     const target = { tabId, frameIds: [0] };
     await this.#scripting.executeScript({ target, files: ['zapper.js'] });
-    const shape = (await this.#d.shape?.().catch(() => undefined)) ?? 'neon';
-    await this.#scripting.executeScript({ target, func: startInPage, args: [token, shape] });
+    const look = await this.#d.look();
+    await this.#scripting.executeScript({ target, func: startInPage, args: [token, look] });
     return { started: true };
   }
 

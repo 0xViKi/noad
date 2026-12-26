@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-25, release 3.8.1)
+## Current results (2026-12-26, release 4.0.0)
+
+- Unit (Vitest): 965 tests, all pass. New: config v20 migration, the setup presets, the tour card's place, the notice (countdown, styles, sample), and that the page tools' colours equal the dashboard's.
+- Chromium (Playwright): 107 tests, all pass, run as three shards at the same time. New (`zenith.chromium.spec.ts`): the setup's presets, single lines and Skip; all five steps and Finish; the dashboard and popup tours, once, and "Show the tour again"; the notice styles and "Show it"; Esc closes the Zapper and the Picker while an embedded frame has the keyboard. The axe scan also covers the five setup steps and a tour.
+- Firefox: 26 tests, all pass.
+- Checked by eye in Chromium screenshots: the setup, both tours, the notice, the Zapper and the Picker in four looks.
+- Not checked: the browser's own permission prompts in setup step 2 on Chromium (Playwright cannot click them); Vivaldi and Firefox by eye; real ad sites.
+
+## Results (2026-12-25, release 3.8.1)
 
 - Unit (Vitest): 951 tests, all pass.
 - Chromium (Playwright): only the files this change touches (brand, chameleon, smoke, a11y, dashboard): 28 tests, all pass. New checks: the slider shows S or A, the open view's icon and text glow and the others do not, no action button cuts its text, the toolbar samples use the accent and keep 32 × 32 px.

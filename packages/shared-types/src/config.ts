@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 19;
+export const CONFIG_SCHEMA_VERSION = 20;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
@@ -609,7 +609,7 @@ export const UiSettingsV18Schema = v.strictObject({
  * the per-animation choices (`motionFx` is gone); `switchStyle` picks the look
  * of every on/off switch.
  */
-export const UiSettingsSchema = v.strictObject({
+export const UiSettingsV19Schema = v.strictObject({
   ...v.omit(UiSettingsV18Schema, ['motionFx']).entries,
   modePicker: ModePickerStyle,
   accent: v.picklist(ACCENTS),
@@ -618,6 +618,16 @@ export const UiSettingsSchema = v.strictObject({
   shape: v.picklist(SHAPES),
   /** The look of every on/off switch. */
   switchStyle: v.picklist(SWITCH_STYLES),
+});
+
+/** The in-page pop-up notice: a card with everything on it, or one slim line that opens under the pointer. */
+export const NOTICE_STYLES = ['card', 'slim'] as const;
+export type NoticeStyle = (typeof NOTICE_STYLES)[number];
+
+/** Version 20 (4.0.0): the look of the pop-up notice; the popup opens on the view used last. */
+export const UiSettingsSchema = v.strictObject({
+  ...UiSettingsV19Schema.entries,
+  notice: v.picklist(NOTICE_STYLES),
 });
 export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
 
@@ -681,12 +691,30 @@ export const ConfigV18Schema = v.strictObject({
 export const ConfigV19Schema = v.strictObject({
   ...ConfigV18Schema.entries,
   schemaVersion: v.literal(19),
+  ui: UiSettingsV19Schema,
+});
+
+/** The short tours; `true` once the user saw (or skipped) one. */
+export const ToursSchema = v.strictObject({
+  popup: v.boolean(),
+  /** The dashboard after the first setup. */
+  dashboard: v.boolean(),
+  /** The Advanced sections, the first time Advanced is turned on. */
+  advanced: v.boolean(),
+});
+export type Tours = v.InferOutput<typeof ToursSchema>;
+
+/** Version 20: the pop-up notice style and the tours. */
+export const ConfigV20Schema = v.strictObject({
+  ...ConfigV19Schema.entries,
+  schemaVersion: v.literal(20),
   ui: UiSettingsSchema,
+  tours: ToursSchema,
 });
 /** The current configuration schema. */
-export const ConfigSchema = ConfigV19Schema;
+export const ConfigSchema = ConfigV20Schema;
 
-export type Config = v.InferOutput<typeof ConfigV19Schema>;
+export type Config = v.InferOutput<typeof ConfigV20Schema>;
 
 /** Version 18 → 19: each removed display choice becomes the nearest kept one. */
 export const UI_V19_REPLACEMENTS = {
@@ -822,13 +850,15 @@ export function defaultUiSettings(): UiSettings {
     shape: 'neon',
     popupView: 'simple',
     popupOpens: 'last',
+    popupStart: 'last',
     switchStyle: 'segmented',
+    notice: 'card',
   };
 }
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 19,
+    schemaVersion: 20,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -849,6 +879,7 @@ export function defaultConfig(): Config {
     reader: defaultReaderSettings(),
     notifications: { ...defaultNotificationPrefs(), popups: true },
     recommendations: { enabled: false },
+    tours: { popup: false, dashboard: false, advanced: false },
   };
 }
 
@@ -870,6 +901,7 @@ export const ConfigPatchSchema = v.strictObject({
   ),
   notifications: v.optional(v.partial(NotificationPrefsV17Schema)),
   recommendations: v.optional(v.partial(RecommendationPrefsSchema)),
+  tours: v.optional(v.partial(ToursSchema)),
 });
 export type ConfigPatch = v.InferOutput<typeof ConfigPatchSchema>;
 
