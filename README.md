@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 4.0.0 ZENITH"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 4.0.1 ZENITH"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -219,7 +219,7 @@ NoAd does not claim full uBlock Origin parity. Its engine agrees with an indepen
 - [Installing NoAd Full](docs/INSTALL_FULL.md)
 - [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Permissions](docs/PERMISSIONS.md)
 - [Privacy score](docs/PRIVACY_SCORE.md)
-- [Release notes 4.0.0](docs/releases/4.0.0.md) · [Changelog](CHANGELOG.md)
+- [Release notes 4.0.1](docs/releases/4.0.1.md) · [Changelog](CHANGELOG.md)
 
 </td>
 <td valign="top" width="50%">

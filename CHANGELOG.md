@@ -6,12 +6,19 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-26 · ZENITH
+
 ### Changed
 
 - The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a
   fading tail in your accent runs around it. It is hidden with Motion **Reduced** or **Off**.
+
+### Fixed
+
+- Picker: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
+  mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
 
 ## [4.0.0] - 2026-12-26 · ZENITH
 

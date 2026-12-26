@@ -92,6 +92,9 @@ test.describe('with all-sites access', () => {
     // Another site's name is refused by the background.
     await type('example.com###top-banner');
     await expect.poll(async () => (await part('hint'))?.text).toBe('1 element selected');
+    // While you edit, Save stays inside the panel (wide system fonts wrap the row).
+    const [save, panel] = [(await part('save'))!, (await part('panel'))!];
+    expect(save.x + save.w).toBeLessThanOrEqual(panel.x + panel.w);
     await clickTool(page, 'noad-picker', 'save');
     await expect.poll(async () => (await part('error'))?.text).toContain('is not this site');
     // Typing never reached the page.
