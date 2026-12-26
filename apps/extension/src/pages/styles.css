@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@noad/ui-components/theme.css';
+@import '@noad/ui-components/power.css';
 @source '../../../../packages/ui-components/src';
 
 @import './fonts.css';

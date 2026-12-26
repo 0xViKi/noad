@@ -23,7 +23,7 @@ async function call<T>(method: string, params: unknown): Promise<T> {
   const res = (await runtime?.sendMessage({ noad: 1, method, params })) as
     { ok: true; result: T } | { ok: false; error?: { message?: string } } | undefined;
   if (res?.ok === true) return res.result;
-  throw new Error(res?.error?.message ?? 'NoAd did not answer. Start the picker again.');
+  throw new Error(res?.error?.message ?? 'NoAd did not answer. Start Banish again.');
 }
 
 g.__noadPicker = (token, host, domain, look) => {

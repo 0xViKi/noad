@@ -1,6 +1,6 @@
 /**
  * Dashboard → Hiding: saved hiding filters (My filters) by site, temporary
- * (zapped) filters in open tabs, per-site annoyance kinds, and sites where
+ * (snoozed) filters in open tabs, per-site annoyance kinds, and sites where
  * hiding is off.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -74,7 +74,7 @@ export function HidingPage() {
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-text text-2xl font-bold tracking-wider uppercase">Hiding</h1>
         <p className="text-muted text-sm">
-          Elements NoAd hides for you: saved filters, zapped ones in open tabs, annoyances by site, and sites
+          Elements NoAd hides for you: saved filters, snoozed ones in open tabs, annoyances by site, and sites
           where hiding is off. Popup → Hide adds to them.
         </p>
       </header>
@@ -83,10 +83,10 @@ export function HidingPage() {
           {error}
         </p>
       )}
-      <Panel title="Saved hiding filters" accent="volt">
+      <Panel title="Saved hiding filters">
         <p className="text-muted mb-3 text-xs">
-          Element-hiding filters in My filters (from the picker, the zapper&apos;s Keep, or typed in Rules).
-          Deleting one applies at the next page load.
+          Element-hiding filters in My filters (from Banish, Keep, or typed in Rules). Deleting one applies at
+          the next page load.
         </p>
         <input
           type="search"
@@ -138,15 +138,15 @@ export function HidingPage() {
         )}
       </Panel>
 
-      <Panel title="Zapped (temporary)" accent="cyan">
+      <Panel title="Snoozed (until reload)">
         <p className="text-muted mb-3 text-xs">
-          Hidden with the zapper. Each stays until its tab closes. Keep one to save it as a filter.
+          Hidden with Snooze. Each comes back when its page loads again. Keep one to hide it for good.
         </p>
         {temp === null ? (
           <p className="noad-loading text-muted text-sm">Loading…</p>
         ) : temp.length === 0 ? (
           <p className="text-muted text-sm" data-testid="hiding-temp-none">
-            Nothing zapped in open tabs.
+            Nothing snoozed in open tabs.
           </p>
         ) : (
           <div className="flex flex-col gap-3" data-testid="hiding-temp">

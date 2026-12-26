@@ -1,13 +1,13 @@
 /**
- * Dashboard → Appearance: how NoAd looks, never what it blocks. Five groups
- * that fold (Colour, Style, Popup, Dashboard, Motion); a closed group shows
- * its current values. Beside them a live preview: the popup while Popup is
- * open, else a dashboard panel. Reset to defaults has an Undo.
+ * Dashboard → Appearance: how NoAd looks, never what it blocks. Six groups
+ * that fold (Colour, Style, Popup, Reader view, Dashboard, Motion); a closed
+ * group shows its current values. Beside them live previews of the popup, the
+ * dashboard and Reader view. Reset to defaults has an Undo.
  */
 import { useEffect, useState } from 'react';
-import type { Config, ConfigPatch, UiSettings } from '@noad/shared-types';
-import { defaultUiSettings } from '@noad/shared-types';
-import { Button, CountUp, Panel, cx } from '@noad/ui-components';
+import type { Config, ConfigPatch, ReaderPrefs, UiSettings } from '@noad/shared-types';
+import { defaultConfig, defaultUiSettings } from '@noad/shared-types';
+import { Button, Panel, cx } from '@noad/ui-components';
 import {
   cap,
   ColourRows,
@@ -16,21 +16,23 @@ import {
   MotionRows,
   NOTICE_TEXT,
   OPENS_TEXT,
-  PopupPreview,
   PopupRows,
   POWER_TEXT,
+  ReaderRows,
   SHAPE_TEXT,
   StyleRows,
   SWITCH_TEXT,
-  tabName,
   ToolbarIcons,
 } from './shared/appearance-rows.tsx';
 import { setAppearance } from './shared/bootstrap.tsx';
-import { FONT_TEXT, MODE_PICKER_TEXT, THEME_TEXT } from './shared/look.tsx';
+import { FONT_TEXT, MODE_PICKER_TEXT, READER_THEME_TEXT, THEME_TEXT } from './shared/look.tsx';
+import { tabName } from './shared/popup-preview.tsx';
+import { LivePreviews } from './shared/previews.tsx';
 import { rpc } from './shared/rpc.ts';
 
+const READER_DEFAULT = defaultConfig().reader.defaults.theme;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const GROUPS = ['colour', 'style', 'popup', 'dashboard', 'motion'] as const;
+const GROUPS = ['colour', 'style', 'popup', 'reader', 'dashboard', 'motion'] as const;
 type GroupId = (typeof GROUPS)[number];
 /** Which groups are open; kept in this browser only. Colour is open the first time. */
 const OPEN_KEY = 'noad.appearance.open';
@@ -101,7 +103,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [undo, setUndo] = useState<UiSettings | null>(null);
+  const [undo, setUndo] = useState<{ ui: UiSettings; reader: ReaderPrefs['theme'] } | null>(null);
   const [open, setOpen] = useState<GroupId[]>(readOpen);
   const toggle = (id: GroupId) =>
     setOpen((now) => {
@@ -121,17 +123,17 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
     );
   }, []);
 
-  const save = (patch: ConfigPatch, keepUndo = false) => {
+  const save = (patch: ConfigPatch | null, reader?: ReaderPrefs['theme'], keepUndo = false) => {
     setBusy(true);
     setError(null);
     if (!keepUndo) setUndo(null);
-    rpc
-      .call('config.update', patch)
-      .then((next) => {
-        setConfig(next);
-        setAppearance(next.ui);
-        onConfig?.(next);
-      })
+    (async () => {
+      if (reader) await rpc.call('reader.setDefaults', { theme: reader });
+      const next = patch ? await rpc.call('config.update', patch) : (await rpc.call('config.get')).config;
+      setConfig(next);
+      setAppearance(next.ui);
+      onConfig?.(next);
+    })()
       .catch((e: unknown) => setError(errorText(e)))
       .finally(() => setBusy(false));
   };
@@ -152,6 +154,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
     );
 
   const u = config.ui;
+  const reader = config.reader.defaults.theme;
   const summary: Record<GroupId, string> = {
     colour: `${THEME_TEXT[u.theme]} · ${cap(u.accent)} · toolbar icon in ${cap(u.accent)}`,
     style: [
@@ -169,6 +172,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
       `${cap(u.popupText)} text`,
       `${NOTICE_TEXT[u.notice].label} notice`,
     ].join(' · '),
+    reader: READER_THEME_TEXT[reader],
     dashboard: `Opens on ${u.dashboardStart === 'last' ? 'last section' : 'Overview'} · ${POWER_TEXT[u.powerStyle].label}`,
     motion: MOTION_TEXT[u.motion],
   };
@@ -185,9 +189,8 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
           variant="secondary"
           disabled={busy}
           onClick={() => {
-            const before = u;
-            save({ ui: { ...defaultUiSettings(), mode: u.mode } });
-            setUndo(before);
+            save({ ui: { ...defaultUiSettings(), mode: u.mode } }, READER_DEFAULT);
+            setUndo({ ui: u, reader });
           }}
         >
           Reset to defaults
@@ -201,7 +204,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
               onClick={() => {
                 const back = undo;
                 setUndo(null);
-                save({ ui: back }, true);
+                save({ ui: back.ui }, back.reader, true);
               }}
             >
               Undo
@@ -224,6 +227,10 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
             <PopupRows u={u} busy={busy} ui={ui} />
           </Group>
 
+          <Group id="reader" title="Reader view" summary={summary.reader} open={open} onToggle={toggle}>
+            <ReaderRows theme={reader} accent={u.accent} busy={busy} onChange={(t) => save(null, t)} />
+          </Group>
+
           <Group id="dashboard" title="Dashboard" summary={summary.dashboard} open={open} onToggle={toggle}>
             <DashboardRows u={u} busy={busy} ui={ui} />
           </Group>
@@ -232,31 +239,7 @@ export function AppearancePage({ onConfig }: { onConfig?: (config: Config) => vo
             <MotionRows u={u} busy={busy} ui={ui} />
           </Group>
         </div>
-        <aside
-          className="sticky top-8 hidden w-[280px] shrink-0 flex-col gap-2 xl:flex"
-          aria-label={open.includes('popup') ? 'Popup preview' : 'Dashboard preview'}
-        >
-          {open.includes('popup') ? (
-            <>
-              <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Popup preview</span>
-              <PopupPreview ui={u} />
-              <span className="text-muted text-xs">
-                {OPENS_TEXT[u.popupOpens]}, Advanced on {tabName(u.popupStart)}, {u.popupText} text.
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-muted text-[11px] tracking-[0.16em] uppercase">Preview · dashboard</span>
-              <div aria-hidden="true" inert data-testid="dashboard-preview">
-                <Panel title="Today">
-                  <CountUp value={1284} className="font-display text-text text-3xl font-bold" />
-                  <p className="text-muted mt-1 text-xs">Ads 812 · Trackers 401 · Threats 71</p>
-                </Panel>
-              </div>
-              <span className="text-muted text-xs">Changes show here and on the page at once.</span>
-            </>
-          )}
-        </aside>
+        <LivePreviews ui={u} reader={reader} className="top-8 hidden xl:flex" />
       </div>
     </div>
   );

@@ -22,6 +22,7 @@ import { BrokenSheet, Glyph, MODE_ORDER, WeekBars, useFixes } from './popup-site
 import { cleanLink } from './popup-logic.ts';
 import { useNow } from './shared/off-time.ts';
 import { api, rpc } from './shared/rpc.ts';
+import { startTool } from './shared/start-tool.ts';
 
 export type PopupTab = 'site' | 'hide' | 'stats' | 'security';
 export const TAB_ORDER: readonly PopupTab[] = ['site', 'hide', 'stats', 'security'];
@@ -44,9 +45,9 @@ const ICON = {
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   dashboard: 'M7 17L17 7M9 7h8v8',
-  zapper: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  snooze: 'M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z',
   reader: 'M4 5h7v14H4zM13 5h7v14h-7z',
-  picker: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  banish: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 9l6 6M15 9l-6 6',
   broken: 'M12 4l9 16H3zM12 10v4M12 17v.5',
   unlock: 'M7 11V7a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2',
   pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
@@ -640,7 +641,7 @@ function SwitchRow({
 
 /**
  * Simple: three switches for this site (protect, hide clutter, block
- * pop-ups), six tools in two rows (Zapper, Reader, "Still an ad"; Unlock
+ * pop-ups), six tools in two rows (Snooze, Reader, Banish; Unlock
  * page, Clean link, "Broken?") and the all-sites card.
  */
 export function SimpleView({
@@ -693,7 +694,7 @@ export function SimpleView({
   const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
   const run = (method: 'zapper.start' | 'picker.start' | 'reader.toggle') => {
     if (tabId === null) return;
-    rpc.call(method, { tabId }).then(() => window.close(), onError);
+    startTool(method, tabId).then(() => window.close(), onError);
   };
   const popupsOn = popups?.policy !== 'allow';
   const setPopupsOn = (on: boolean) => {
@@ -775,9 +776,9 @@ export function SimpleView({
       </div>
       <div className="grid grid-cols-3 gap-1.5">
         <ToolButton
-          d={ICON.zapper}
-          label="Zapper"
-          title="Click elements to hide them until this tab closes (Z)"
+          d={ICON.snooze}
+          label="Snooze"
+          title="Hide elements until the page reloads (Z)"
           testId="simple-zapper"
           disabled={off || site !== 'on'}
           onClick={() => run('zapper.start')}
@@ -791,9 +792,9 @@ export function SimpleView({
           onClick={() => run('reader.toggle')}
         />
         <ToolButton
-          d={ICON.picker}
-          label="Still an ad"
-          title="Pick the ad and hide it from now on (E)"
+          d={ICON.banish}
+          label="Banish"
+          title="Still an ad? Hide it for good (E)"
           testId="simple-picker"
           disabled={off || site !== 'on'}
           onClick={() => run('picker.start')}

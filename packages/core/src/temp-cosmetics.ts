@@ -1,14 +1,15 @@
 /**
- * Temporary hiding (zapper) and "Unlock page", background side.
+ * Temporary hiding (Snooze; `zapper` in the code) and "Unlock page",
+ * background side.
  *
- * The popup starts the zapper for its tab: NoAd injects `zapper.js` into the
+ * The popup starts the tool for its tab: NoAd injects `zapper.js` into the
  * top frame (isolated world; `activeTab` gives access) with a random token.
  * Each zap sends a selector with that token; the background checks the token
  * and the selector, takes the site from the browser, and keeps the selector
- * as a temporary filter for that site in that tab. Temporary filters apply
- * again after reloads (inserted at each commit) and end when the tab closes.
- * They live in session storage, so they survive a background restart but not
- * a browser restart.
+ * as a temporary filter for that site in that tab. Temporary filters end with
+ * the page: each new load in the tab's top frame (a reload, a link) forgets
+ * them, and so does closing the tab. "Keep" makes one a saved filter. They
+ * live in session storage, so they survive a background restart.
  */
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { checkPickerFilter } from '@noad/cosmetic-engine';
@@ -43,7 +44,7 @@ interface Scripting {
 export interface TempCosmeticsDeps {
   api: ExtensionApi;
   myFilters: { addMyFilter(filter: string): Promise<string[]> };
-  /** The dashboard's look for the zapper bar (Dashboard → Appearance). */
+  /** The dashboard's look for the Snooze bar (Dashboard → Appearance). */
   look: () => Promise<ToolLook>;
   now?: () => number;
 }
@@ -51,8 +52,7 @@ export interface TempCosmeticsDeps {
 /** tabId → host → selectors (oldest first). */
 type State = Record<string, Record<string, string[]>>;
 
-const hideCss = (selectors: readonly string[]) =>
-  selectors.map((s) => `${s}{display:none!important}`).join('\n');
+const hideCss = (selector: string) => `${selector}{display:none!important}`;
 
 function hostOf(url: string | undefined): string | null {
   if (url === undefined) return null;
@@ -101,14 +101,18 @@ export class TempCosmetics {
 
   start(): void {
     this.#d.api.webNavigation?.onCommitted.addListener((d) => {
-      if (d.frameId !== 0) return;
-      void this.#apply(d.tabId, d.url);
+      if (d.frameId === 0) void this.#forget(d.tabId);
     });
-    this.#d.api.tabs.onRemoved?.addListener((tabId) => {
-      this.#sessions.delete(tabId);
-      void this.#update((s) => {
-        delete s[String(tabId)];
-      });
+    this.#d.api.tabs.onRemoved?.addListener((tabId) => void this.#forget(tabId));
+  }
+
+  /** The page is gone (a new load, or the tab closed): its tool session and temporary filters end. */
+  async #forget(tabId: number): Promise<void> {
+    this.#sessions.delete(tabId);
+    const key = String(tabId);
+    if ((await this.#load())[key] === undefined) return;
+    await this.#update((s) => {
+      delete s[key];
     });
   }
 
@@ -127,16 +131,6 @@ export class TempCosmetics {
     this.#state = s;
     const area = this.#d.api.storage.session ?? this.#d.api.storage.local;
     await area.set({ [KEY]: s }).catch(() => undefined);
-  }
-
-  async #apply(tabId: number, url: string): Promise<void> {
-    const host = hostOf(url);
-    if (host === null) return;
-    const list = (await this.#load())[String(tabId)]?.[host] ?? [];
-    if (list.length === 0) return;
-    await this.#scripting
-      .insertCSS({ target: { tabId, frameIds: [0] }, css: hideCss(list), origin: 'USER' })
-      .catch(() => undefined); // no access to the site any more
   }
 
   async #hostOfTab(tabId: number): Promise<string> {
@@ -167,16 +161,16 @@ export class TempCosmetics {
       s.token !== token ||
       s.expires < this.#now()
     ) {
-      throw new Error('This zapper session has ended. Start it again from the NoAd button.');
+      throw new Error('This Snooze session has ended. Start it again from the NoAd button.');
     }
-    if (hostOf(ctx.tabUrl) !== s.host) throw new Error('The page changed. Start the zapper again.');
+    if (hostOf(ctx.tabUrl) !== s.host) throw new Error('The page changed. Start Snooze again.');
     return { tabId, host: s.host };
   }
 
   #checked(host: string, selector: string): string {
     const c = checkPickerFilter(`${host}##${selector}`, host);
     if (!c.ok) throw new Error(c.error);
-    if (c.kind !== 'cosmetic' || c.procedural) throw new Error('The zapper keeps plain CSS selectors only.');
+    if (c.kind !== 'cosmetic' || c.procedural) throw new Error('Snooze keeps plain CSS selectors only.');
     return c.selector;
   }
 
@@ -195,7 +189,7 @@ export class TempCosmetics {
       count = list.length;
     });
     await this.#scripting
-      .insertCSS({ target: { tabId, frameIds: [0] }, css: hideCss([selector]), origin: 'USER' })
+      .insertCSS({ target: { tabId, frameIds: [0] }, css: hideCss(selector), origin: 'USER' })
       .catch(() => undefined);
     return { count };
   }
@@ -217,7 +211,7 @@ export class TempCosmetics {
     });
     if (removed) {
       await this.#scripting
-        .removeCSS?.({ target: { tabId, frameIds: [0] }, css: hideCss([selector]), origin: 'USER' })
+        .removeCSS?.({ target: { tabId, frameIds: [0] }, css: hideCss(selector), origin: 'USER' })
         .catch(() => undefined);
     }
     return { removed };

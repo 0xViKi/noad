@@ -1,18 +1,80 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { PowerStyle } from '@noad/shared-types';
+import { PowerArt } from './power-art.tsx';
 
-const HEX_OUT = '66,4 122,36 122,96 66,128 10,96 10,36';
-const HEX_IN = '66,13 114,41 114,91 66,119 18,91 18,41';
+/** The power-down: the movement slows for this long, then the picture is off (ms). */
+const SLOW_MS = 700;
+const DOWN_MS = 850;
+/** The start sequences are over by then (ms). */
+const START_MS = 2600;
 
-function PowerIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="noad-power-icon" aria-hidden="true">
-      <path d="M12 3v8M6.3 7.2a8 8 0 1 0 11.4 0" />
-    </svg>
-  );
+const moves = (): boolean =>
+  document.documentElement.dataset['motion'] === 'full' &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Shows `on` in the picture. The state (role, text) changes at once; the
+ * picture follows: `lit` plays the start and then runs, `dn` is the
+ * power-down. A click in the middle starts the other way cleanly. When it
+ * opens already on, the start is skipped. Off the screen, everything waits.
+ */
+function usePicture(on: boolean, look: PowerStyle) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef<{ on: boolean; look: PowerStyle } | null>(null);
+
+  useLayoutEffect(() => {
+    const face = ref.current;
+    if (!face) return;
+    const before = shown.current;
+    shown.current = { on, look };
+    const list = face.classList;
+    if (before === null || before.look !== look || !moves()) {
+      list.toggle('lit', on);
+      list.remove('dn');
+      if (on && before === null)
+        for (const a of face.getAnimations?.({ subtree: true }) ?? []) a.currentTime = START_MS;
+      return;
+    }
+    if (before.on === on) return;
+    if (on) {
+      list.remove('lit', 'dn');
+      void face.offsetWidth; // start again from the beginning
+      list.add('lit');
+      return;
+    }
+    list.add('dn');
+    const endless = face
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getTiming().iterations === Infinity);
+    const t0 = performance.now();
+    let frame = 0;
+    const slow = (now: number) => {
+      const left = Math.max(0.02, 1 - (now - t0) / SLOW_MS);
+      for (const a of endless) a.playbackRate = left;
+      if (now - t0 < SLOW_MS) frame = requestAnimationFrame(slow);
+    };
+    frame = requestAnimationFrame(slow);
+    const timer = setTimeout(() => list.remove('lit', 'dn'), DOWN_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [on, look]);
+
+  useLayoutEffect(() => {
+    const face = ref.current;
+    if (!face || typeof IntersectionObserver === 'undefined') return;
+    const seen = new IntersectionObserver((entries) => {
+      face.classList.toggle('pw-wait', entries.at(-1)?.isIntersecting === false);
+    });
+    seen.observe(face);
+    return () => seen.disconnect();
+  }, []);
+  return ref;
 }
 
 /**
- * The big "NoAd on all sites" switch (Overview → Power), in one of five looks
+ * The big "NoAd on all sites" switch (Overview → Power), in one of six looks
  * (Appearance → Dashboard → Power button). One `role="switch"` in every look:
  * the same name, state, keyboard use (Space or Enter) and text (ON / OFF).
  */
@@ -31,7 +93,7 @@ export function PowerButton({
   disabled?: boolean;
   testId?: string;
 }) {
-  const state = on ? 'ON' : 'OFF';
+  const face = usePicture(on, look);
   return (
     <button
       type="button"
@@ -44,48 +106,19 @@ export function PowerButton({
       onClick={() => onChange(!on)}
       className="noad-power"
     >
-      <span aria-hidden="true" className="noad-power-face">
-        {look === 'hex' && (
-          <>
-            <svg viewBox="0 0 132 132" className="noad-power-hex">
-              <polygon points={HEX_OUT} className="noad-power-hex-base" />
-              <polygon points={HEX_IN} className="noad-power-hex-ring" />
-            </svg>
-            <span className="noad-power-text">{state}</span>
-          </>
-        )}
-        {look === 'reactor' && (
-          <>
-            <span className="noad-reactor-r1" />
-            <span className="noad-reactor-r2" />
-            <span className="noad-reactor-core" />
-            <span className="noad-power-text">{state}</span>
-          </>
-        )}
-        {look === 'keycap' && (
-          <>
-            <PowerIcon />
-            <span className="noad-power-text">{on ? 'ONLINE' : 'OFFLINE'}</span>
-          </>
-        )}
-        {look === 'slide' && (
-          <>
-            <span className="noad-slide-label">{on ? 'ENGAGED' : 'DISENGAGED'}</span>
-            <span className="noad-slide-bolt">{state}</span>
-          </>
-        )}
-        {look === 'dial' && (
-          <>
-            <span className="noad-dial-mark" data-side="off">
-              OFF
-            </span>
-            <span className="noad-dial-mark" data-side="on">
-              ON
-            </span>
-            <span className="noad-dial-knob" />
-          </>
-        )}
+      <span ref={face} aria-hidden="true" data-look={look} className="noad-power-face">
+        <PowerArt key={look} look={look} />
+        <span className="noad-power-text">{on ? 'ON' : 'OFF'}</span>
       </span>
     </button>
+  );
+}
+
+/** A small picture of a look, turned on. It moves only while the pointer (or the focus) is on its card. */
+export function PowerSample({ look }: { look: PowerStyle }) {
+  return (
+    <span aria-hidden="true" data-look={look} className="noad-power-face noad-power-sample lit">
+      <PowerArt look={look} />
+    </span>
   );
 }

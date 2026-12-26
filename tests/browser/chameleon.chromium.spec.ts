@@ -111,7 +111,10 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
     .toContain('Rajdhani');
   // The bundled font file loads (no remote fonts).
   await expect.poll(() => ui.evaluate(() => document.fonts.check('700 16px Rajdhani'))).toBe(true);
-  await ui.getByRole('radiogroup', { name: 'Power button' }).getByRole('radio', { name: 'Keycap' }).click();
+  await ui
+    .getByRole('radiogroup', { name: 'Power button' })
+    .getByRole('radio', { name: 'Shield lock' })
+    .click();
   // Motion is one choice now.
   await expect(ui.getByTestId('appearance-fx').getByRole('radiogroup')).toHaveCount(1);
   await ui
@@ -124,7 +127,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
     shape: 'frame',
     font: 'rajdhani',
     switchStyle: 'rocker',
-    powerStyle: 'keycap',
+    powerStyle: 'shield',
     theme: 'contrast',
   });
   expect(await uiOf(ui)).not.toHaveProperty('motionFx');
@@ -147,7 +150,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
 
   // Overview uses the chosen power button.
   await ui.goto(ui.url().replace(/#.*$/, '#overview'));
-  await expect(ui.getByTestId('power-button')).toHaveAttribute('data-look', 'keycap');
+  await expect(ui.getByTestId('power-button')).toHaveAttribute('data-look', 'shield');
 
   // Reset to defaults, then Undo.
   await ui.goto(ui.url().replace(/#.*$/, '#appearance'));
@@ -164,7 +167,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
   expect(await uiOf(ui)).toMatchObject({
     shape: 'frame',
     theme: 'contrast',
-    powerStyle: 'keycap',
+    powerStyle: 'shield',
     switchStyle: 'rocker',
   });
   await rpc(ui, 'config.update', {
@@ -277,6 +280,58 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
   await ui.reload();
   await expect(ui.getByTestId('appearance-toggle-motion')).toHaveAttribute('aria-expanded', 'true');
   await expect(ui.getByTestId('appearance-summary-motion')).toContainText('Off');
+  await rpc(ui, 'config.update', { ui: { motion: 'full' } });
+  expect(pageErrors(ui)).toEqual([]);
+});
+
+test('the six power buttons: state at once, a start and a power-down, safe with fast clicks', async ({
+  openExtensionPage,
+}) => {
+  test.setTimeout(90_000);
+  const ui = await openExtensionPage('dashboard.html#overview');
+  await waitReady(ui);
+  await ui.bringToFront();
+  const button = ui.getByTestId('power-button');
+  const face = button.locator('.noad-power-face');
+  const running = () =>
+    face.evaluate(
+      (el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+    );
+  for (const look of ['hex', 'reactor', 'swarm', 'shield', 'stargate', 'sunrise']) {
+    await rpc(ui, 'config.update', { ui: { powerStyle: look } });
+    await ui.reload();
+    await expect(button).toHaveAttribute('data-look', look);
+    await expect(face).toHaveClass(/\blit\b/);
+    expect(await running(), look).toBeGreaterThan(0);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-checked', 'false');
+    await expect(face).toHaveText('OFF');
+    // The picture follows, then nothing moves.
+    await expect(face).not.toHaveClass(/\blit\b|\bdn\b/);
+    await expect.poll(running, look).toBe(0);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-checked', 'true');
+    await expect(face).toHaveClass(/\blit\b/);
+  }
+  // Fast clicks: the picture ends in the state of the switch.
+  await button.evaluate(async (el: HTMLButtonElement) => {
+    for (let i = 0; i < 12; i++) {
+      el.click();
+      await new Promise((r) => setTimeout(r, 60 + i * 30));
+    }
+  });
+  await ui.waitForTimeout(1200);
+  const on = (await button.getAttribute('aria-checked')) === 'true';
+  expect(await face.evaluate((el) => [el.classList.contains('lit'), el.classList.contains('dn')])).toEqual([
+    on,
+    false,
+  ]);
+  // Reduced motion: a still picture.
+  await rpc(ui, 'protection.update', { enabled: true });
+  await rpc(ui, 'config.update', { ui: { motion: 'reduced', powerStyle: 'hex' } });
+  await ui.reload();
+  await expect(face).toHaveClass(/\blit\b/);
+  expect(await running()).toBe(0);
   await rpc(ui, 'config.update', { ui: { motion: 'full' } });
   expect(pageErrors(ui)).toEqual([]);
 });

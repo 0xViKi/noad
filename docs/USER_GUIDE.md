@@ -73,7 +73,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   Security. New installs open in Simple; after an update from 3.4 or earlier the popup opens in
   Advanced on your old start tab, with a one-time tip about the rail.
 - **Keys** (not while you type in a field): `S` Simple or Advanced, `1`–`4` the Advanced views,
-  `P` pause the site for 1 hour (or resume it), `Z` zapper, `E` picker, `R` Reader, `L` Logger.
+  `P` pause the site for 1 hour (or resume it), `Z` Snooze, `E` Banish, `R` Reader, `L` Logger.
 - **State line**: the 2 px line at the top is your accent colour while NoAd protects the site,
   amber while a timed pause runs, and grey when NoAd is off on the site or everywhere.
 - **NoAd on all sites** is in Dashboard → Overview → Power, not in the popup (pause a site
@@ -99,7 +99,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 - **Hide page clutter**: element hiding on the site (cookie notices, chat boxes, sticky bars).
 - **Block pop-ups**: on uses the filter lists and the pop-up guard; off allows pop-ups on the site.
   **Block all** is in Advanced → Site → Pop-ups.
-- Six tools in two rows: **Zapper**, **Reader**, **Still an ad** (the element picker); **Unlock
+- Six tools in two rows: **Snooze** (hide until the page reloads), **Reader**, **Banish** (hide an ad that is still there, for good); **Unlock
   page** (gives scrolling back and removes blur and empty backdrops), **Clean link** (copies the
   page address without tracking parameters and says "Copied") and **Broken?** (the fixes, below).
   The tools have the lit edge of your panel shape; the boxes have a quiet edge that lights up
@@ -147,14 +147,15 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   - **Off on this site** (paused until you resume): **Turn on for this site**, **Reader** and
     **Clean link** only.
 - **Hide** view:
-  - **Zapper**: click things on the page to hide them until the tab closes (they stay hidden after
-    reloads). ↑/↓ choose a larger or smaller element, Enter zaps. **Hide** or **Remove** sets how
+  - **Snooze**: click things on the page to hide them until the page loads again (a reload or a
+    link). ↑/↓ choose a larger or smaller element, Enter hides it. **Hide** or **Remove** sets how
     it goes. **Unlock page** gives scrolling back and removes blur and empty backdrops. `Ctrl+Z`
-    undoes, Esc stops. Scrolling is unlocked after each zap.
-  - **Picker**: the element picker, as a bar and a sheet on the page; the filter it saves stays.
+    undoes, Esc stops. Scrolling is unlocked after each click.
+  - **Banish**: hides an element for good, with a bar and a sheet on the page; the filter it saves
+    stays.
   - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
-  - **Zapped in tab** and **Saved for site**, side by side. Zapped: **Keep** saves one to My
+  - **Snoozed** and **Saved for site**, side by side. Snoozed: **Keep** saves one to My
     filters (this site, the whole domain or all sites); **Show** brings it back; **Undo last**,
     **Show all**. Saved: hiding filters in My filters that name the site, with **Delete**.
   - **Annoyances on this site**: chips for sticky headers and footers, floating video players,
@@ -197,7 +198,7 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Logger | Every request and what NoAd did, with the rule and list; make a rule from an entry |
 | Filter lists | Turn lists on and off, update, roll back, add a list by address or file, import a uBlock Origin or AdGuard backup |
 | Blocked domains | Block a domain (and its subdomains) as Ads, Privacy or Malware; change the type, unblock, import and export |
-| Hiding | Saved hiding filters by site, zapped filters in open tabs, annoyance kinds by site, sites with hiding off |
+| Hiding | Saved hiding filters by site, snoozed elements in open tabs, annoyance kinds by site, sites with hiding off |
 | Rules | My filters editor, version history, and the simulator |
 | Sites | Per-site settings and pauses |
 | Profiles | Protection profiles and site profiles; Allowlist-only |
@@ -226,24 +227,28 @@ Extension Shortcuts in Firefox. The Power panel shows the key you set.
 
 ### Change how NoAd looks
 
-Dashboard → **Appearance** has five groups that fold. A closed group shows its current values on
+Dashboard → **Appearance** has six groups that fold. A closed group shows its current values on
 one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
-in this browser; Colour is open the first time.
+in this browser; Colour is open the first time. Each choice has a small picture of what it changes.
 
 - **Colour**: theme (System, Light, Dark, High contrast), accent colour (lime, cyan, magenta,
   violet, solar, plasma, ember) and the toolbar icon: what it shows, in your colours. The paused
   colour is the accent's opposite: lime and magenta, cyan and ember, violet and solar; plasma
   pauses in lime.
 - **Style**: heading font (Space Grotesk, Rajdhani, Exo 2; body text stays Inter), panel shape
-  for the dashboard, the popup, the Zapper, the Picker and the pop-up notice (**Neon**: a glowing outline;
+  for the dashboard, the popup, Snooze, Banish and the pop-up notice (**Neon**: a glowing outline;
   **Notch**: two cut corners, the edge fades from the accent; **Frame**: glowing corner brackets;
   **Rail**: an accent bar on the left), switch style for every on/off switch (**Segmented**,
   **Glow pill**, **Rocker I/O**; on is always lime and off magenta), background grid, number
   style (1,284 or 1.3K) and density.
 - **Popup**: opens in (Last view used, Always Simple, Always Advanced), the view Advanced opens
   on, mode picker, text size and the pop-up notice (**Card** or **Slim**; **Show it** plays it).
-- **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Keycap,
-  Slide bolt, Rotary dial).
+- **Reader view**: the Reader theme (Follow system, Light, Paper, Sepia, Dark, OLED black, High
+  contrast, Cyberpunk). It is the same setting as in Dashboard → Reader view.
+- **Dashboard**: the section it opens on and the power button (Hex ring, Reactor core, Hex swarm,
+  Shield lock, Stargate, Sunrise). Point at a card to see it move. Each one has its own start and
+  power-down. The dots that hit the Shield lock are decoration; they do not show real trackers. The
+  movement stops while the button is not on the screen, and with Motion Reduced or Off.
 - **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
   marker trail, the background sweep (a beam crosses the dashboard every 8 s and lights the grid
   lines; it waits while the tab is hidden), charts that grow, counting numbers, the panel hover
@@ -258,8 +263,9 @@ in this browser; Colour is open the first time.
     - Linux (GNOME): Settings → Accessibility → **Reduce animation** off.
     Then restart the browser.
 
-On wide windows a preview is on the right: the popup while the Popup group is open, else a
-dashboard panel. **Reset to defaults** sets every display setting back (Lime, Neon glow, Dark);
+On wide windows live previews of the popup, the dashboard and Reader view are on the right. The
+setup shows the same choices and previews. **Reset to defaults** sets every display setting and the
+Reader theme back (Lime, Neon glow, Dark, Follow system);
 **Undo** brings your settings back.
 
 ## 5. Common tasks
@@ -276,7 +282,7 @@ sites are listed in Sites.
 
 ### Hide something NoAd missed
 
-Popup → **Hide an element**, or `Alt+Shift+E`. A bar opens at the top of the page.
+Popup → **Banish** (in Advanced: the Hide view), or `Alt+Shift+E`. A bar opens at the top of the page.
 
 1. Move the pointer over the element (↑/↓ choose a larger or smaller element) and click it, or
    press Enter.
@@ -286,11 +292,11 @@ Popup → **Hide an element**, or `Alt+Shift+E`. A bar opens at the top of the p
    frame, **Block its request** blocks its address instead.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
-Esc closes the picker and the zapper. They follow your theme, accent and panel shape. The picker and the zapper sit above everything on the page, so they also pick full-page
-covers such as age-verification overlays.
+Esc closes Banish and Snooze. They follow your theme, accent and panel shape, and they sit above
+everything on the page, so they also pick full-page covers such as age-verification overlays.
 
-For a quick clean-up that ends with the tab, use Popup → Hide → **Zapper** and click each thing to
-hide. A page that will not scroll or stays blurred: Popup → Hide → **Unlock page**.
+For a quick clean-up that ends when the page loads again, use Popup → **Snooze** and click each
+thing to hide. **Keep** (Popup → Hide) makes one permanent. A page that will not scroll or stays blurred: Popup → Hide → **Unlock page**.
 
 ### Stop ad pop-ups
 
@@ -480,7 +486,7 @@ Reader view by itself.
 | `Alt+Shift+M` | Reader view |
 | `Alt+Shift+D` | Open the dashboard |
 | `Alt+Shift+O` | Pause or resume NoAd on this site |
-| `Alt+Shift+E` | Hide an element |
+| `Alt+Shift+E` | Banish: hide an element for good |
 | (none) | Open the logger; turn NoAd on or off on all sites: set keys in the browser's shortcuts page (Overview → Power shows the key) |
 | `Ctrl+K` / `⌘K` | Command palette (in the dashboard) |
 

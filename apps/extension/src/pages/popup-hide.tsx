@@ -1,6 +1,5 @@
 /**
- * Popup → Hide: the zapper (hide until the tab closes), the element picker
- * (hide for good), "Unlock page", per-site hiding on/off, per-site
+ * Popup → Hide: Snooze (hide until the page reloads), Banish (hide for good), "Unlock page", per-site hiding on/off, per-site
  * annoyance kinds, and this site's temporary and saved hiding filters.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -18,6 +17,7 @@ import { registrableDomain } from '@noad/filter-engine';
 import { PowerSwitch } from '@noad/ui-components';
 import { effectivePolicy } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
+import { startTool } from './shared/start-tool.ts';
 
 const actionClass =
   'noad-tool text-text flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] uppercase';
@@ -114,22 +114,22 @@ export function HideTab({
           className={actionClass}
           disabled={off}
           data-testid="start-zapper"
-          title="Click elements to hide them until this tab closes"
-          onClick={() => void rpc.call('zapper.start', { tabId }).then(() => window.close(), onError)}
+          title="Click elements to hide them until the page reloads (Z)"
+          onClick={() => void startTool('zapper.start', tabId).then(() => window.close(), onError)}
         >
-          Zapper
-          <span className={ACTION_SUB}>click to hide</span>
+          Snooze
+          <span className={ACTION_SUB}>until reload</span>
         </button>
         <button
           type="button"
           className={actionClass}
           disabled={off}
           data-testid="hide-start-picker"
-          title="Pick an element and save a filter that hides it from now on"
-          onClick={() => void rpc.call('picker.start', { tabId }).then(() => window.close(), onError)}
+          title="Pick an element and save a filter that always hides it (E)"
+          onClick={() => void startTool('picker.start', tabId).then(() => window.close(), onError)}
         >
-          Picker
-          <span className={ACTION_SUB}>save a filter</span>
+          Banish
+          <span className={ACTION_SUB}>for good</span>
         </button>
         <button
           type="button"
@@ -187,7 +187,7 @@ export function HideTab({
               id="hide-temp"
               className="font-display text-muted text-[10px] font-semibold tracking-[0.18em] uppercase"
             >
-              Zapped in tab{temp && temp.selectors.length > 0 ? ` (${temp.selectors.length})` : ''}
+              Snoozed{temp && temp.selectors.length > 0 ? ` (${temp.selectors.length})` : ''}
             </h3>
             {temp && temp.selectors.length > 0 && (
               <div className="flex items-center gap-1">
@@ -211,7 +211,7 @@ export function HideTab({
           {temp === null ? (
             <p className="text-muted text-xs">Hiding works on web pages only.</p>
           ) : temp.selectors.length === 0 ? (
-            <p className="text-muted text-xs">Nothing zapped. Start the Zapper and click what to hide.</p>
+            <p className="text-muted text-xs">Nothing snoozed. Start Snooze and click what to hide.</p>
           ) : (
             <>
               <ul className="flex max-h-36 flex-col gap-1 overflow-auto">

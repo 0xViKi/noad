@@ -343,7 +343,7 @@ export const RPC_METHODS = {
     }),
     allowedFrom: ['extension-page'],
   },
-  // Element picker: started from the popup for the active tab; its page
+  // Banish (the element picker): started from the popup for the active tab; its page
   // script (top frame, isolated world) saves with the session token.
   'picker.start': {
     params: v.strictObject({ tabId: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
@@ -354,7 +354,7 @@ export const RPC_METHODS = {
     params: v.strictObject({ token: PickerToken, filter: PickerFilter, generic: v.optional(v.boolean()) }),
     allowedFrom: ['content-script'],
   },
-  // Zapper (temporary hiding until the tab closes) and "Unlock page".
+  // Snooze (`zapper`: hiding until the page loads again) and "Unlock page".
   'zapper.start': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
   'zapper.zap': {
     params: v.strictObject({ token: PickerToken, selector: Selector }),

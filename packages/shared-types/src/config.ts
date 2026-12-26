@@ -8,7 +8,7 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 20;
+export const CONFIG_SCHEMA_VERSION = 21;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
@@ -507,7 +507,10 @@ export const FONT_CHOICES = ['grotesk', 'rajdhani', 'exo'] as const;
 export const SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
 export const SWITCH_STYLES = ['segmented', 'pill', 'rocker'] as const;
 export type SwitchStyle = (typeof SWITCH_STYLES)[number];
-export const POWER_STYLES = ['hex', 'reactor', 'keycap', 'slide', 'dial'] as const;
+/** Version 16 to 20 looks of the big power button. */
+export const POWER_STYLES_V16 = ['hex', 'reactor', 'keycap', 'slide', 'dial'] as const;
+/** Version 21: six animated looks (Hex ring is the default). */
+export const POWER_STYLES = ['hex', 'reactor', 'swarm', 'shield', 'stargate', 'sunrise'] as const;
 export const DENSITIES = ['comfortable', 'compact'] as const;
 /** Full: all motion, unless the system asks for reduced motion. Reduced: no movement, short fades only. Off: none. */
 export const MOTIONS = ['full', 'reduced', 'off'] as const;
@@ -569,7 +572,7 @@ export const UiSettingsV16Schema = v.strictObject({
   /** Outline of panels, cards, tiles and buttons (dashboard and popup). */
   shape: v.picklist(SHAPES_V16),
   /** The "NoAd on all sites" switch in Overview. */
-  powerStyle: v.picklist(POWER_STYLES),
+  powerStyle: v.picklist(POWER_STYLES_V16),
   /** Dashboard spacing. */
   density: v.picklist(DENSITIES),
   /** Animation level; `motionFx` chooses each dashboard animation. */
@@ -614,7 +617,7 @@ export const UiSettingsV19Schema = v.strictObject({
   modePicker: ModePickerStyle,
   accent: v.picklist(ACCENTS),
   font: v.picklist(FONT_CHOICES),
-  /** Outline of panels, cards, tiles and buttons (dashboard, popup, Zapper and Picker bars). */
+  /** Outline of panels, cards, tiles and buttons (dashboard, popup, Snooze and Banish bars). */
   shape: v.picklist(SHAPES),
   /** The look of every on/off switch. */
   switchStyle: v.picklist(SWITCH_STYLES),
@@ -625,9 +628,15 @@ export const NOTICE_STYLES = ['card', 'slim'] as const;
 export type NoticeStyle = (typeof NOTICE_STYLES)[number];
 
 /** Version 20 (4.0.0): the look of the pop-up notice; the popup opens on the view used last. */
-export const UiSettingsSchema = v.strictObject({
+export const UiSettingsV20Schema = v.strictObject({
   ...UiSettingsV19Schema.entries,
   notice: v.picklist(NOTICE_STYLES),
+});
+
+/** Version 21 (4.0.1): six animated power button looks. */
+export const UiSettingsSchema = v.strictObject({
+  ...UiSettingsV20Schema.entries,
+  powerStyle: v.picklist(POWER_STYLES),
 });
 export type UiSettings = v.InferOutput<typeof UiSettingsSchema>;
 
@@ -708,13 +717,20 @@ export type Tours = v.InferOutput<typeof ToursSchema>;
 export const ConfigV20Schema = v.strictObject({
   ...ConfigV19Schema.entries,
   schemaVersion: v.literal(20),
-  ui: UiSettingsSchema,
+  ui: UiSettingsV20Schema,
   tours: ToursSchema,
 });
-/** The current configuration schema. */
-export const ConfigSchema = ConfigV20Schema;
 
-export type Config = v.InferOutput<typeof ConfigV20Schema>;
+/** Version 21: the new power button looks (see `UiSettingsSchema`). */
+export const ConfigV21Schema = v.strictObject({
+  ...ConfigV20Schema.entries,
+  schemaVersion: v.literal(21),
+  ui: UiSettingsSchema,
+});
+/** The current configuration schema. */
+export const ConfigSchema = ConfigV21Schema;
+
+export type Config = v.InferOutput<typeof ConfigV21Schema>;
 
 /** Version 18 → 19: each removed display choice becomes the nearest kept one. */
 export const UI_V19_REPLACEMENTS = {
@@ -848,6 +864,7 @@ export function defaultUiSettings(): UiSettings {
     accent: 'lime',
     font: 'grotesk',
     shape: 'neon',
+    powerStyle: 'hex',
     popupView: 'simple',
     popupOpens: 'last',
     popupStart: 'last',
@@ -858,7 +875,7 @@ export function defaultUiSettings(): UiSettings {
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 20,
+    schemaVersion: 21,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },

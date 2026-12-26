@@ -77,13 +77,14 @@ test.describe('Chromium build: foundation smoke test', () => {
 
   test('theme preference persists through the background', async ({ openExtensionPage }) => {
     const page = await openExtensionPage('onboarding.html#step-3');
-    await page.getByRole('radio', { name: 'dark' }).click();
+    const theme = page.getByRole('radiogroup', { name: 'Theme', exact: true });
+    await theme.getByRole('radio', { name: 'dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('radio', { name: 'light' }).click();
+    await theme.getByRole('radio', { name: 'light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.getByRole('radio', { name: 'light' })).toHaveAttribute('aria-checked', 'true');
+    await expect(theme.getByRole('radio', { name: 'light' })).toHaveAttribute('aria-checked', 'true');
   });
 
   test('finishing onboarding persists', async ({ openExtensionPage }) => {

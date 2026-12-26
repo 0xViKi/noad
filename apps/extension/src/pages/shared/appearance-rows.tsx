@@ -1,10 +1,10 @@
 /**
- * The display settings as rows of controls, and the popup preview: used by
+ * The display settings as rows of controls: used by
  * Dashboard → Appearance and by the first setup, so both offer the same
  * choices.
  */
 import { useEffect, useRef } from 'react';
-import type { ConfigPatch, NoticeStyle, UiSettings } from '@noad/shared-types';
+import type { ConfigPatch, NoticeStyle, ReaderPrefs, UiSettings } from '@noad/shared-types';
 import {
   DASHBOARD_STARTS,
   DENSITIES,
@@ -14,18 +14,39 @@ import {
   NUMBER_STYLES,
   PAUSED_ACCENT,
   POPUP_OPENS,
-  POPUP_SIZE,
   POPUP_STARTS,
   POPUP_TEXT_SIZES,
   POWER_STYLES,
+  READER_THEMES,
   SHAPES,
   SWITCH_STYLES,
   THEMES,
   toolLook,
 } from '@noad/shared-types';
 import { NOTICE_SAMPLE, noticePreview, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
-import { ACCENT_COLOURS, Button, ModeSelector, SwitchSample, cx, formatCount } from '@noad/ui-components';
-import { AccentPicker, ChoiceCards, FontChoices, Segmented, THEME_TEXT, MODE_PICKER_TEXT } from './look.tsx';
+import { ACCENT_COLOURS, Button, PowerSample, SwitchSample, cx } from '@noad/ui-components';
+import {
+  AccentPicker,
+  ChoiceCards,
+  FontChoices,
+  MODE_PICKER_TEXT,
+  READER_THEME_TEXT,
+  Segmented,
+  SmallCards,
+  THEME_TEXT,
+} from './look.tsx';
+import { tabName } from './popup-preview.tsx';
+import {
+  DensityPicture,
+  GridPicture,
+  MotionPicture,
+  NumberPicture,
+  OpensPicture,
+  Picture,
+  ReaderPicture,
+  ShapePicture,
+  ThemePicture,
+} from './previews.tsx';
 
 export interface RowsProps {
   u: UiSettings;
@@ -35,14 +56,11 @@ export interface RowsProps {
 }
 
 export const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-/** Popup view names: the stored value `stats` is the Page view since 3.1.1. */
-export const tabName = (t: string) => (t === 'stats' ? 'Page' : t === 'last' ? 'Last used' : cap(t));
 export const OPENS_TEXT: Record<UiSettings['popupOpens'], string> = {
   last: 'Last view used',
   simple: 'Always Simple',
   advanced: 'Always Advanced',
 };
-const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = cap) =>
   values.map((value) => ({ value, label: label(value) }));
 
@@ -58,11 +76,15 @@ export const SWITCH_TEXT: Record<UiSettings['switchStyle'], { label: string; hin
   rocker: { label: 'Rocker I/O', hint: 'Two keys; the pressed key shows I (on) or O (off).' },
 };
 export const POWER_TEXT: Record<UiSettings['powerStyle'], { label: string; hint: string }> = {
-  hex: { label: 'Hex ring', hint: 'A hexagon ring; dashed when off.' },
-  reactor: { label: 'Reactor core', hint: 'A glowing core in turning rings.' },
-  keycap: { label: 'Keycap', hint: 'A large key that stays down when off.' },
-  slide: { label: 'Slide bolt', hint: 'Slide right to engage, left to disengage.' },
-  dial: { label: 'Rotary dial', hint: 'A knob that turns between OFF and ON.' },
+  hex: { label: 'Hex ring', hint: 'A neon tube that two sparks draw; a tunnel of hexagons behind it.' },
+  reactor: {
+    label: 'Reactor core',
+    hint: 'The gauge fills, the turbine starts, the core lights up and beats.',
+  },
+  swarm: { label: 'Hex swarm', hint: 'Power spreads from cell to cell; two sparks run round the grid.' },
+  shield: { label: 'Shield lock', hint: 'Two halves close and fill. The dots that hit it are decoration.' },
+  stargate: { label: 'Stargate', hint: 'The ring dials, nine locks close and the tunnel opens.' },
+  sunrise: { label: 'Sunrise', hint: 'A flash of colour, then the sun comes out from behind the moon.' },
 };
 export const MOTION_TEXT: Record<UiSettings['motion'], string> = {
   full: 'Full',
@@ -86,6 +108,32 @@ export const NOTICE_TEXT: Record<NoticeStyle, { label: string; hint: string }> =
 export function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-3 first:border-t-0 first:pt-0">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-text text-sm">{label}</span>
+        {hint && <span className="text-muted text-xs">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A setting with its cards below the label. */
+function CardRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-line flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-text text-sm">{label}</span>
+        {hint && <span className="text-muted text-xs">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A setting with two small cards at the right. */
+function SideRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-line flex items-center justify-between gap-4 border-t pt-3 first:border-t-0 first:pt-0">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-text text-sm">{label}</span>
         {hint && <span className="text-muted text-xs">{hint}</span>}
@@ -124,117 +172,25 @@ function BadgeSample({
   );
 }
 
-/** A picture of the popup with the chosen settings (not a control): the rail and the view it opens in. */
-export function PopupPreview({ ui }: { ui: UiSettings }) {
-  const zoom = POPUP_ZOOM[ui.popupText];
-  const scale = 280 / (POPUP_SIZE.width * zoom);
-  const advanced = ui.popupOpens === 'advanced' || (ui.popupOpens === 'last' && ui.popupView === 'advanced');
-  const start = ui.popupStart === 'last' ? 'site' : ui.popupStart;
-  const cell = 'bg-surface2 border-line border';
-  return (
-    <div
-      aria-hidden="true"
-      inert
-      data-testid="look-preview"
-      className="border-line bg-bg overflow-hidden border"
-      style={{ width: 280, height: Math.round(POPUP_SIZE.height * zoom * scale) }}
-    >
-      <div
-        style={{ width: POPUP_SIZE.width, height: POPUP_SIZE.height, zoom: zoom * scale }}
-        className="flex text-[13px]"
-      >
-        <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
-          <img src={`/icons/${ui.accent}/48.png`} alt="" className="size-7" />
-          <span className="bg-surface2 border-line text-muted font-display relative grid h-[46px] w-7 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold">
-            <span>S</span>
-            <span>A</span>
-            <span
-              className={`noad-view-knob bg-volt text-on-volt absolute inset-x-[2px] top-[2px] grid h-5 place-items-center ${advanced ? 'translate-y-5' : ''}`}
-            >
-              {advanced ? 'A' : 'S'}
-            </span>
-          </span>
-          <span className="text-accent text-[8px] font-bold uppercase">{advanced ? 'Adv.' : 'Simple'}</span>
-          {advanced &&
-            POPUP_STARTS.filter((t) => t !== 'last').map((t) => (
-              <span
-                key={t}
-                className={cx(
-                  'grid h-9 w-11 place-items-center text-[8px] font-semibold uppercase',
-                  t === start ? 'noad-rail-on text-accent' : 'text-muted',
-                )}
-              >
-                {tabName(t).slice(0, 4)}
-              </span>
-            ))}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="bg-volt block h-0.5" />
-          <div className="flex items-center gap-3 px-3.5 py-3">
-            <span className="font-display text-text text-2xl font-bold">{formatCount(47)}</span>
-            <span className="flex flex-col">
-              <span className="text-text font-semibold">news.example</span>
-              <span className="text-muted text-[11px]">Protected · Medium</span>
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col gap-2 px-3.5 pb-3">
-            {advanced ? (
-              <>
-                <ModeSelector compact look={ui.modePicker} value="medium" onChange={() => undefined} />
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={`${cell} h-10`} />
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className={`${cell} h-9`} />
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                {['Protect this site', 'Hide page clutter', 'Block pop-ups'].map((t) => (
-                  <span
-                    key={t}
-                    className={`${cell} text-text flex items-center justify-between px-3 py-2 text-xs`}
-                  >
-                    {t}
-                    <span className="bg-lime h-3 w-6" />
-                  </span>
-                ))}
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={`${cell} h-10`} />
-                  ))}
-                </div>
-              </>
-            )}
-            <span className={`${cell} flex-1`} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** Theme and accent. */
 export function ColourRows({ u, busy, ui }: RowsProps) {
   return (
     <>
-      <Row label="Theme" hint="High contrast: black and white with yellow, for low vision.">
-        <Segmented
+      <CardRow label="Theme" hint="High contrast: black and white with yellow, for low vision.">
+        <ChoiceCards
           label="Theme"
           testId="appearance-theme"
+          columns={4}
           disabled={busy}
           value={u.theme}
           options={opts(THEMES, (t) => THEME_TEXT[t])}
+          sketch={(theme) => <ThemePicture theme={theme} accent={u.accent} />}
           onChange={(theme) => ui({ theme })}
         />
-      </Row>
-      <Row label="Accent colour" hint="Buttons, the open section and the toolbar badge.">
+      </CardRow>
+      <CardRow label="Accent colour" hint="Buttons, the open section and the toolbar badge.">
         <AccentPicker value={u.accent} disabled={busy} onChange={(accent) => ui({ accent })} />
-      </Row>
+      </CardRow>
     </>
   );
 }
@@ -288,9 +244,11 @@ export function StyleRows({ u, busy, ui }: RowsProps) {
         <ChoiceCards
           label="Panel shape"
           testId="appearance-shape"
+          columns={4}
           disabled={busy}
           value={u.shape}
           options={SHAPES.map((v) => ({ value: v, ...SHAPE_TEXT[v] }))}
+          sketch={(shape) => <ShapePicture shape={shape} />}
           onChange={(shape) => ui({ shape })}
         />
       </div>
@@ -307,8 +265,8 @@ export function StyleRows({ u, busy, ui }: RowsProps) {
           onChange={(switchStyle) => ui({ switchStyle })}
         />
       </div>
-      <Row label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
-        <Segmented
+      <SideRow label="Background grid" hint="Faint grid lines behind the dashboard and setup pages.">
+        <SmallCards
           label="Background grid"
           testId="appearance-grid"
           disabled={busy}
@@ -317,29 +275,32 @@ export function StyleRows({ u, busy, ui }: RowsProps) {
             { value: 'on', label: 'On' },
             { value: 'off', label: 'Off' },
           ]}
+          sketch={(v) => <GridPicture on={v === 'on'} />}
           onChange={(v) => ui({ grid: v === 'on' })}
         />
-      </Row>
-      <Row label="Numbers" hint="Large counts in full or short.">
-        <Segmented
+      </SideRow>
+      <SideRow label="Numbers" hint="Large counts in full or short.">
+        <SmallCards
           label="Number style"
           testId="appearance-numbers"
           disabled={busy}
           value={u.numbers}
           options={opts(NUMBER_STYLES, (n) => (n === 'full' ? '1,284' : '1.3K'))}
+          sketch={(n) => <NumberPicture text={n === 'full' ? '1,284' : '1.3K'} />}
           onChange={(numbers) => ui({ numbers })}
         />
-      </Row>
-      <Row label="Density" hint="Compact makes text and spacing about 10% smaller.">
-        <Segmented
+      </SideRow>
+      <SideRow label="Density" hint="Compact makes text and spacing about 10% smaller.">
+        <SmallCards
           label="Density"
           testId="appearance-density"
           disabled={busy}
           value={u.density}
           options={opts(DENSITIES)}
+          sketch={(density) => <DensityPicture density={density} />}
           onChange={(density) => ui({ density })}
         />
-      </Row>
+      </SideRow>
     </>
   );
 }
@@ -402,7 +363,7 @@ export function PopupRows({ u, busy, ui }: RowsProps) {
         <NoticeRow u={u} busy={busy} ui={ui} />
         <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
           The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. Keys in the popup:
-          S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z zapper, E picker, R Reader, L
+          S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z Snooze, E Banish, R Reader, L
           Logger. The popup follows Motion too: hover glow and counting numbers with Full, none with Reduced
           or Off.
         </p>
@@ -415,16 +376,17 @@ export function PopupRows({ u, busy, ui }: RowsProps) {
 export function DashboardRows({ u, busy, ui }: RowsProps) {
   return (
     <>
-      <Row label="Opens on">
-        <Segmented
+      <SideRow label="Opens on">
+        <SmallCards
           label="Dashboard opens on"
           testId="appearance-dashboard-start"
           disabled={busy}
           value={u.dashboardStart}
           options={opts(DASHBOARD_STARTS, (d) => (d === 'last' ? 'Last section' : 'Overview'))}
+          sketch={(on) => <OpensPicture on={on} />}
           onChange={(dashboardStart) => ui({ dashboardStart })}
         />
-      </Row>
+      </SideRow>
       <div className="border-line flex flex-col gap-2 border-t pt-3">
         <span className="text-text text-sm">Power button</span>
         <span className="text-muted text-xs">The NoAd on all sites switch in Overview → Power.</span>
@@ -434,10 +396,48 @@ export function DashboardRows({ u, busy, ui }: RowsProps) {
           disabled={busy}
           value={u.powerStyle}
           options={POWER_STYLES.map((v) => ({ value: v, ...POWER_TEXT[v] }))}
+          sketch={(look) => (
+            <Picture h={78}>
+              <span className="absolute inset-0 grid place-items-center">
+                <PowerSample look={look} />
+              </span>
+            </Picture>
+          )}
           onChange={(powerStyle) => ui({ powerStyle })}
         />
       </div>
     </>
+  );
+}
+
+/** The colours of Reader view on every site without its own. */
+export function ReaderRows({
+  theme,
+  accent,
+  busy,
+  onChange,
+}: {
+  theme: ReaderPrefs['theme'];
+  accent: UiSettings['accent'];
+  busy: boolean;
+  onChange: (theme: ReaderPrefs['theme']) => void;
+}) {
+  return (
+    <CardRow
+      label="Reader theme"
+      hint="The colours of an article when you open Reader view. Text size and font are in Reader view."
+    >
+      <ChoiceCards
+        label="Reader theme"
+        testId="appearance-reader-theme"
+        columns={4}
+        disabled={busy}
+        value={theme}
+        options={opts(READER_THEMES, (t) => READER_THEME_TEXT[t])}
+        sketch={(t) => <ReaderPicture theme={t} accent={accent} />}
+        onChange={onChange}
+      />
+    </CardRow>
   );
 }
 
@@ -446,16 +446,17 @@ export function MotionRows({ u, busy, ui }: RowsProps) {
   return (
     <>
       <div className="flex flex-col gap-3" data-testid="appearance-fx">
-        <Row label="Motion" hint={MOTION_HINT[u.motion]}>
-          <Segmented
+        <CardRow label="Motion" hint={MOTION_HINT[u.motion]}>
+          <SmallCards
             label="Motion"
             testId="appearance-motion"
             disabled={busy}
             value={u.motion}
             options={opts(MOTIONS, (m) => MOTION_TEXT[m])}
+            sketch={(motion) => <MotionPicture motion={motion} />}
             onChange={(motion) => ui({ motion })}
           />
-        </Row>
+        </CardRow>
       </div>
     </>
   );

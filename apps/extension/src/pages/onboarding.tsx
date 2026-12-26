@@ -23,8 +23,8 @@ import {
   DashboardRows,
   MotionRows,
   NOTICE_TEXT,
-  PopupPreview,
   PopupRows,
+  ReaderRows,
   Row,
   SHAPE_TEXT,
   StyleRows,
@@ -32,6 +32,8 @@ import {
 import { mount, setAppearance } from './shared/bootstrap.tsx';
 import { CapabilityList, DnrLimitsTable } from './shared/CapabilityList.tsx';
 import { ChoiceCards, Segmented, THEME_TEXT } from './shared/look.tsx';
+import { PopupPreview } from './shared/popup-preview.tsx';
+import { LivePreviews } from './shared/previews.tsx';
 import { api, rpc } from './shared/rpc.ts';
 import {
   type PermissionId,
@@ -556,7 +558,6 @@ function Onboarding() {
   const values = config && setupValues(config);
   const rows = config && { u: config.ui, busy, ui };
   const first = config?.onboarding.completedAt === null;
-  const preview = step === 2 || step === 3;
   return (
     <div className="bg-bg grid-backdrop min-h-screen">
       <main className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
@@ -659,6 +660,19 @@ function Onboarding() {
                   <Section title="Style">
                     <StyleRows {...rows} />
                   </Section>
+                  <Section title="Reader view">
+                    <ReaderRows
+                      theme={config.reader.defaults.theme}
+                      accent={config.ui.accent}
+                      busy={busy}
+                      onChange={(theme) =>
+                        void run(async () => {
+                          await rpc.call('reader.setDefaults', { theme });
+                          await load();
+                        })
+                      }
+                    />
+                  </Section>
                   <Section title="Dashboard">
                     <DashboardRows {...rows} />
                   </Section>
@@ -684,7 +698,14 @@ function Onboarding() {
                 )
               )}
             </section>
-            {preview && config && (
+            {step === 2 && config && (
+              <LivePreviews
+                ui={config.ui}
+                reader={config.reader.defaults.theme}
+                className="top-6 hidden lg:flex"
+              />
+            )}
+            {step === 3 && config && (
               <aside
                 className="sticky top-6 hidden w-[280px] shrink-0 flex-col gap-2 lg:flex"
                 aria-label="Popup preview"

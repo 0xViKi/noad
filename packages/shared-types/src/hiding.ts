@@ -1,4 +1,4 @@
-/** Hiding elements: temporary filters (zapper), scopes and per-site annoyance kinds. */
+/** Hiding elements: temporary filters (Snooze), scopes and per-site annoyance kinds. */
 import { ACCENT_COLOURS } from './accents.ts';
 import type { MOTIONS, SHAPES, ThemePreference, UiSettings } from './config.ts';
 
@@ -64,7 +64,7 @@ export interface PopupNoticeMessage {
   look: ToolLook;
 }
 
-/** How NoAd's on-page tools (Zapper, Picker, pop-up notice) look: they follow the dashboard. */
+/** How NoAd's on-page tools (Snooze, Banish, pop-up notice) look: they follow the dashboard. */
 export interface ToolLook {
   /** `system` is resolved in the page. */
   theme: ThemePreference;

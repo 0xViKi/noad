@@ -1,0 +1,1600 @@
+/*
+ * The big power switch (PowerButton): six animated looks. The markup is in
+ * power-art.tsx, the phases in power.tsx:
+ *   (none)     off
+ *   .lit       on: the start sequence, then the movement that runs
+ *   .lit.dn    the power-down (850 ms), then off
+ * The state is also a text (ON / OFF), never colour or movement alone.
+ *
+ * Colours: the accent (--pa), white light (--pw) and one partner colour on
+ * small parts (--pb). Colour blends use oklch, so they stay clear of grey.
+ * Do not animate between a mixed colour and a plain one: Chromium passes
+ * through wrong hues. Overlays with opacity do that job here.
+ */
+.noad-power {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.noad-power:disabled {
+  cursor: progress;
+}
+.noad-power-face {
+  --pa: var(--noad-accent);
+  --pb: var(--noad-partner);
+  --pw: #ffffff;
+  --p-light: color-mix(in srgb, var(--pa) 35%, #ffffff);
+  --p-blend: color-mix(in oklch, var(--pa) 50%, var(--pb));
+  /* The parts that are off. */
+  --p-dark: var(--noad-surface2);
+  --p-dim: color-mix(in srgb, var(--noad-line) 70%, var(--noad-muted));
+  --p-ground: var(--noad-surface);
+  --p-kick: 0s;
+  /* The text on a bright picture. */
+  --p-ink: #0b0e17;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+}
+[data-theme='light'] .noad-power-face {
+  --pw: color-mix(in srgb, var(--pa) 45%, #07080d);
+  /* The accent is dark here: white text on it, and no pale spots under the text. */
+  --p-light: color-mix(in srgb, var(--pa) 85%, #ffffff);
+  --p-ink: #ffffff;
+}
+[data-theme='light'] .noad-power-face :is(.pw-g-white, .pw-g-light) {
+  stop-color: var(--p-light);
+}
+/* High contrast: one colour. */
+[data-theme='contrast'] .noad-power-face {
+  --pb: var(--pa);
+  --p-dim: var(--noad-line);
+}
+.noad-power-face :is(.pw-art, svg, i) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.noad-power-face svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Not where an attribute already turns the part: the origin would move it. */
+.noad-power-face :is(path, polygon, circle, g):not([transform]) {
+  transform-origin: 66px 66px;
+}
+.noad-power-face :is(.pw-art *) {
+  transition:
+    transform 0.55s cubic-bezier(0.3, 1.2, 0.4, 1),
+    opacity 0.4s,
+    fill 0.35s,
+    stroke 0.35s;
+}
+.noad-power-text {
+  position: relative;
+  font-family: var(--noad-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--noad-muted);
+}
+.noad-power-face.lit .noad-power-text {
+  color: var(--pw);
+}
+.noad-power:is(:hover, :focus-visible):not(:disabled) .noad-power-face {
+  filter: brightness(1.12);
+}
+.noad-power-face.lit {
+  animation: pw-kick 0.5s ease-out var(--p-kick);
+}
+.noad-power-face.lit.dn {
+  animation: none;
+}
+.pw-g-white {
+  stop-color: #ffffff;
+}
+.pw-g-light {
+  stop-color: var(--p-light);
+}
+.pw-g-accent {
+  stop-color: var(--pa);
+}
+.pw-g-blend {
+  stop-color: var(--p-blend);
+}
+.pw-g-partner {
+  stop-color: var(--pb);
+}
+/* Not on the screen: wait. */
+.noad-power-face.pw-wait,
+.noad-power-face.pw-wait * {
+  animation-play-state: paused !important;
+}
+/* Motion Reduced or Off, and the small samples until the pointer is on their card: a still picture. */
+:root:not([data-motion='full']) .noad-power-face,
+:root:not([data-motion='full']) .noad-power-face *,
+.noad-power-sample:not(:is(button, label):is(:hover, :focus-visible) *),
+.noad-power-sample:not(:is(button, label):is(:hover, :focus-visible) *) * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .noad-power-face,
+  .noad-power-face * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.noad-power-sample {
+  width: 64px;
+  height: 64px;
+}
+
+@keyframes pw-kick {
+  30% {
+    scale: 1.045;
+  }
+}
+@keyframes pw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pw-spin-back {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+/* A light that runs once round a closed line (pathLength 100). */
+@keyframes pw-lap {
+  from {
+    stroke-dashoffset: var(--p-from, 0);
+  }
+  to {
+    stroke-dashoffset: calc(var(--p-from, 0) - 100);
+  }
+}
+@keyframes pw-shock {
+  from {
+    opacity: 1;
+    transform: none;
+    stroke-width: 6;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.33);
+    stroke-width: 0.5;
+  }
+}
+
+/* 1 · Hex ring: two sparks draw the neon tube; a tunnel of hexagons and a comet run. */
+.noad-power-face[data-look='hex'] {
+  --p-kick: 0.68s;
+
+  polygon,
+  path {
+    fill: none;
+    stroke-linejoin: round;
+  }
+  .pw-corners {
+    stroke: var(--p-dim);
+    stroke-width: 2;
+    transform: scale(1.05);
+  }
+  .pw-glow {
+    stroke: var(--pa);
+    stroke-width: 12;
+    opacity: 0;
+    filter: blur(5px);
+  }
+  .pw-base {
+    stroke: var(--p-dim);
+    stroke-width: 3;
+  }
+  .pw-inner {
+    stroke: var(--p-dim);
+    stroke-width: 1;
+    opacity: 0.7;
+  }
+  .pw-tube {
+    stroke: var(--pw-1);
+    stroke-width: 4;
+    stroke-dasharray: 100 200;
+    stroke-dashoffset: 100.5;
+    opacity: 0;
+  }
+  .pw-tunnel {
+    stroke: var(--pa);
+    stroke-width: 1.8;
+    opacity: 0;
+    vector-effect: non-scaling-stroke;
+  }
+  .pw-tunnel:nth-child(even) {
+    stroke: var(--pb);
+  }
+  .pw-spokes {
+    stroke: var(--pa);
+    stroke-width: 1;
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  .pw-run {
+    stroke-linecap: round;
+    opacity: 0;
+  }
+  .pw-run-long {
+    stroke: var(--pa);
+    stroke-width: 5;
+    stroke-dasharray: 36 64;
+    --p-from: 36;
+  }
+  .pw-run-tail {
+    stroke: var(--pa);
+    stroke-width: 7;
+    stroke-dasharray: 20 80;
+    --p-from: 20;
+  }
+  .pw-run-head {
+    stroke: var(--pw);
+    stroke-width: 3.5;
+    stroke-dasharray: 7 93;
+    --p-from: 7;
+  }
+  .pw-run-back {
+    stroke: var(--pb);
+    stroke-width: 2;
+    stroke-dasharray: 14 86;
+  }
+  .pw-spark {
+    stroke: var(--pw);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 5 300;
+    stroke-dashoffset: 5;
+    opacity: 0;
+  }
+  .pw-shock {
+    stroke: var(--pw);
+    opacity: 0;
+  }
+  .pw-line {
+    stroke: var(--pw);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+
+  &.lit .pw-corners {
+    stroke: var(--pa);
+    transform: none;
+    transition:
+      transform 0.4s cubic-bezier(0.2, 2, 0.4, 1) 0.72s,
+      stroke 0.1s 0.7s;
+  }
+  &.lit .pw-glow {
+    opacity: 0.7;
+    transition: opacity 0.25s 0.68s;
+    animation: pw-hum 3.2s ease-in-out 1.2s infinite;
+  }
+  &.lit .pw-inner {
+    stroke: var(--pa);
+    opacity: 0.55;
+  }
+  &.lit .pw-tube {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transition: none;
+    animation: pw-draw 0.7s cubic-bezier(0.55, 0, 0.85, 0.7) backwards;
+  }
+  &.lit .pw-spark {
+    animation: pw-spark 0.7s cubic-bezier(0.55, 0, 0.85, 0.7);
+  }
+  &.lit .pw-shock {
+    animation: pw-shock 0.75s ease-out 0.68s;
+  }
+  &.lit .pw-tunnel {
+    animation: pw-tunnel 5.2s linear calc(0.78s + var(--i) * 1.3s) infinite;
+  }
+  &.lit .pw-spokes {
+    opacity: 0.3;
+    transform: none;
+    transition:
+      transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 0.72s,
+      opacity 0.3s 0.72s;
+  }
+  &.lit .pw-run {
+    transition: opacity 0.4s 0.95s;
+    animation: pw-lap 3s linear infinite;
+  }
+  &.lit .pw-run-long {
+    opacity: 0.3;
+  }
+  &.lit .pw-run-tail {
+    opacity: 0.65;
+  }
+  &.lit .pw-run-head {
+    opacity: 1;
+  }
+  &.lit .pw-run-back {
+    opacity: 1;
+    animation-duration: 4.2s;
+    animation-direction: reverse;
+  }
+
+  &.dn .pw-tube {
+    animation: pw-undraw 0.5s cubic-bezier(0.4, 0, 0.7, 0.4) 0.08s forwards;
+  }
+  &.dn .pw-glow {
+    opacity: 0;
+    transition: opacity 0.4s 0.1s;
+    animation: none;
+  }
+  &.dn .pw-run {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  &.dn .pw-tunnel {
+    animation: pw-shut 0.42s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+  }
+  &.dn .pw-spokes {
+    transform: scale(1, 0.02);
+    transition: transform 0.4s;
+  }
+  &.dn .pw-line {
+    animation: pw-line 0.4s ease-in 0.4s forwards;
+  }
+}
+@keyframes pw-hum {
+  50% {
+    opacity: 0.42;
+  }
+}
+@keyframes pw-draw {
+  from {
+    stroke-dashoffset: 100.5;
+  }
+}
+@keyframes pw-undraw {
+  to {
+    stroke-dashoffset: 100.5;
+  }
+}
+@keyframes pw-spark {
+  from {
+    opacity: 1;
+    stroke-dashoffset: 5;
+  }
+  96% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    stroke-dashoffset: -97;
+  }
+}
+@keyframes pw-tunnel {
+  from {
+    opacity: 0;
+    transform: scale(0.36);
+  }
+  12% {
+    opacity: 0.75;
+  }
+  75% {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(60deg);
+  }
+}
+@keyframes pw-shut {
+  from {
+    opacity: 0.7;
+    transform: scale(calc(1 - var(--i) * 0.2));
+  }
+  to {
+    opacity: 0.8;
+    transform: scale(calc(1 - var(--i) * 0.2), 0.02);
+  }
+}
+@keyframes pw-line {
+  from,
+  55% {
+    opacity: 1;
+  }
+  from {
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(0.02);
+  }
+}
+
+/* 2 · Reactor core: the gauge fills, the turbine speeds up, the core ignites and beats. */
+.noad-power-face[data-look='reactor'] {
+  --p-kick: 0.85s;
+
+  .pw-gauge {
+    fill: var(--p-dark);
+  }
+  .pw-gauge-light {
+    fill: var(--pw);
+    opacity: 0;
+  }
+  .pw-turbine {
+    fill: var(--p-dark);
+  }
+  .pw-coil {
+    fill: none;
+    stroke: var(--p-dark);
+    stroke-width: 2.5;
+  }
+  .pw-pull {
+    fill: none;
+    stroke: var(--pa);
+    stroke-width: 1.5;
+    opacity: 0;
+    vector-effect: non-scaling-stroke;
+  }
+  .pw-halo {
+    fill: var(--pa);
+    opacity: 0;
+    filter: blur(8px);
+  }
+  .pw-shell {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    stroke-width: 2;
+  }
+  .pw-core {
+    fill: var(--pw-2);
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  .pw-plasma {
+    inset: 31.3%;
+    overflow: hidden;
+    border-radius: 50%;
+    opacity: 0;
+    mix-blend-mode: soft-light;
+  }
+  .pw-plasma i {
+    inset: -28%;
+    background:
+      radial-gradient(at 30% 32%, #fff 0 14%, transparent 36%),
+      radial-gradient(at 70% 70%, #000 0 14%, transparent 40%);
+  }
+
+  &.lit .noad-power-text {
+    color: var(--p-ink);
+    transition: color 0.15s 0.95s;
+  }
+  &.lit .pw-gauge {
+    fill: var(--pa);
+    transition: fill 0.08s calc(var(--i) * 24ms);
+  }
+  &.lit .pw-gauge-end {
+    fill: var(--pb);
+  }
+  &.lit .pw-gauge-light {
+    animation: pw-gauge-run 2.4s linear calc(1.2s + var(--i) * 66.6ms) infinite;
+  }
+  &.lit .pw-turbine {
+    fill: var(--pw-1);
+    opacity: 0.55;
+    transition: fill 0.7s 0.2s;
+    animation:
+      pw-spin 1.3s cubic-bezier(0.6, 0, 0.9, 0.6),
+      pw-spin 3.4s linear 1.3s infinite;
+  }
+  &.lit .pw-coil {
+    stroke: color-mix(in srgb, var(--pa) 60%, #ffffff);
+    transition: stroke 0.4s 0.7s;
+    animation: pw-spin-back 2.6s linear infinite;
+  }
+  &.lit .pw-pull {
+    animation: pw-pull 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) 1.2s infinite;
+  }
+  &.lit .pw-pull-2 {
+    animation-delay: 2.4s;
+  }
+  &.lit .pw-halo {
+    opacity: 0.6;
+    transition: opacity 0.5s 0.9s;
+  }
+  &.lit .pw-core {
+    opacity: 1;
+    transform: none;
+    transition:
+      transform 0.5s cubic-bezier(0.3, 1.9, 0.5, 1) 0.85s,
+      opacity 0.2s 0.85s;
+    animation: pw-beat 1.2s ease-out 2.4s infinite;
+  }
+  &.lit .pw-plasma {
+    opacity: 0.9;
+    transition: opacity 0.3s 1.2s;
+  }
+  &.lit .pw-plasma i {
+    animation: pw-spin 3.2s linear infinite;
+  }
+  &.lit .pw-plasma i + i {
+    animation: pw-spin-back 5s linear infinite;
+  }
+
+  &.dn .noad-power-text {
+    color: var(--pw);
+    transition: color 0.1s 0.55s;
+  }
+  &.dn .pw-gauge {
+    fill: var(--p-dark);
+    transition: fill 0.12s calc((35 - var(--i)) * 15ms);
+  }
+  &.dn :is(.pw-gauge-light, .pw-pull) {
+    opacity: 0;
+    animation: none;
+  }
+  &.dn .pw-turbine {
+    opacity: 0;
+    transition: opacity 0.35s 0.45s;
+  }
+  &.dn .pw-coil {
+    opacity: 0;
+    transition: opacity 0.3s 0.4s;
+  }
+  &.dn .pw-plasma {
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  &.dn .pw-core {
+    animation: pw-core-off 0.7s ease-in 0.1s forwards;
+  }
+  &.dn .pw-halo {
+    opacity: 0;
+    transition: opacity 0.3s 0.5s;
+  }
+}
+@keyframes pw-gauge-run {
+  from {
+    opacity: 0.95;
+  }
+  22%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pw-pull {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0.2;
+    transform: scale(0.46);
+  }
+}
+@keyframes pw-beat {
+  from {
+    transform: scale(1.09);
+  }
+  60%,
+  to {
+    transform: none;
+  }
+}
+@keyframes pw-core-off {
+  45% {
+    transform: scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+/* 3 · Hex swarm: power spreads cell by cell; two data packets run round the grid. */
+.noad-power-face[data-look='swarm'] {
+  --p-kick: 0.7s;
+
+  .noad-power-text {
+    font-size: 14px;
+  }
+  .pw-cell {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    stroke-width: 1;
+  }
+  .pw-cell-flash {
+    fill: var(--pa);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .pw-packet {
+    fill: var(--pb);
+    opacity: 0;
+  }
+  .pw-cell-in .pw-packet {
+    fill: var(--p-light);
+  }
+  .pw-plate {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    stroke-width: 2;
+  }
+  .pw-plate-glow {
+    fill: var(--pa);
+    opacity: 0;
+    filter: blur(7px);
+  }
+  .pw-plate-run {
+    fill: none;
+    stroke: var(--pw);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 10 90;
+    opacity: 0;
+  }
+  .pw-wave {
+    fill: none;
+    stroke: var(--pa);
+    stroke-width: 2;
+    opacity: 0;
+  }
+
+  &.lit .pw-cell {
+    --p-tone: color-mix(in oklch, var(--pa) calc(100% - (var(--d) - 0.5) * 70%), var(--pb));
+    fill: color-mix(in srgb, var(--p-tone) 20%, var(--p-ground));
+    stroke: var(--p-tone);
+    transition:
+      stroke 0.15s calc(var(--d) * 0.8s),
+      fill 0.15s calc(var(--d) * 0.8s);
+  }
+  &.lit .pw-cell-flash {
+    animation:
+      pw-cell-on 0.6s ease-out calc(var(--d) * 0.8s) backwards,
+      pw-pulse 4.8s ease-out calc(1.8s + var(--d) * 1.1s) infinite;
+  }
+  &.lit .pw-packet {
+    animation: pw-packet 2.88s linear calc(1.5s + var(--n) * 2.88s) infinite;
+  }
+  &.lit .pw-cell-in .pw-packet {
+    animation-duration: 2.4s;
+    animation-delay: calc(3.9s + var(--n) * 2.4s);
+  }
+  &.lit .pw-plate {
+    fill: color-mix(in srgb, var(--pa) 22%, var(--p-ground));
+    stroke: var(--pa);
+  }
+  &.lit .pw-plate-glow {
+    opacity: 0.55;
+  }
+  &.lit .pw-plate-run {
+    opacity: 0.95;
+    transition: opacity 0.3s 1s;
+    animation: pw-lap 2.6s linear infinite;
+  }
+  &.lit .pw-wave {
+    animation: pw-wave-out 0.8s ease-out;
+  }
+
+  &.dn .pw-cell {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    transition:
+      fill 0.22s calc((1.05 - var(--d)) * 0.9s),
+      stroke 0.22s calc((1.05 - var(--d)) * 0.9s);
+  }
+  &.dn .pw-cell-flash {
+    animation: pw-cell-off 0.28s linear calc((1.05 - var(--d)) * 0.9s - 0.06s) backwards;
+  }
+  &.dn .pw-packet,
+  &.dn .pw-cell-in .pw-packet {
+    opacity: 0;
+    animation: none;
+  }
+  &.dn .pw-plate-run {
+    opacity: 0;
+    transition: opacity 0.12s;
+    animation: none;
+  }
+  &.dn .pw-wave {
+    animation: pw-wave-in 0.7s ease-in;
+  }
+  &.dn .pw-plate {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    transition:
+      fill 0.25s 0.6s,
+      stroke 0.25s 0.6s;
+  }
+  &.dn .pw-plate-glow {
+    opacity: 0;
+    transition: opacity 0.2s 0.65s;
+  }
+}
+@keyframes pw-cell-on {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes pw-cell-off {
+  from,
+  to {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.85;
+  }
+}
+@keyframes pw-pulse {
+  from,
+  20%,
+  to {
+    opacity: 0;
+  }
+  5% {
+    opacity: 0.6;
+  }
+}
+@keyframes pw-packet {
+  from {
+    opacity: 1;
+  }
+  30%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pw-wave-out {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@keyframes pw-wave-in {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  25% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* 4 · Shield lock: the halves slam shut, energy fills the shield, trackers break on its edge (decoration). */
+.noad-power-face[data-look='shield'] {
+  --p-kick: 0.42s;
+
+  .pw-glow {
+    fill: none;
+    stroke: var(--pa);
+    stroke-width: 9;
+    opacity: 0;
+    filter: blur(6px);
+  }
+  .pw-half {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    transition:
+      transform 0.32s cubic-bezier(0.7, 0, 1, 0.6),
+      stroke 0.35s;
+  }
+  .pw-half-l {
+    transform: translate(-10px, 2px) rotate(-6deg);
+    transform-origin: 64px 122px;
+  }
+  .pw-half-r {
+    transform: translate(10px, 2px) rotate(6deg);
+    transform-origin: 68px 122px;
+  }
+  .pw-fill {
+    opacity: 0;
+    transform: translateY(122px);
+  }
+  .pw-liquid {
+    fill: var(--pw-2);
+    opacity: 0.62;
+  }
+  .pw-liquid-back {
+    opacity: 0.3;
+    transform: translateY(-6px);
+  }
+  .pw-bubble {
+    fill: var(--pw);
+    opacity: 0;
+  }
+  .pw-mesh {
+    fill: none;
+    stroke: var(--pw);
+    stroke-width: 0.8;
+    opacity: 0;
+  }
+  .pw-sheen {
+    fill: #ffffff;
+    opacity: 0;
+  }
+  .pw-shock,
+  .pw-seam {
+    fill: none;
+    stroke: var(--pw);
+    opacity: 0;
+  }
+  .pw-seam {
+    stroke-width: 5;
+  }
+  .pw-edge {
+    fill: none;
+    stroke: var(--pw-1);
+    stroke-width: 4;
+    opacity: 0;
+  }
+  .pw-edge-run {
+    fill: none;
+    stroke: var(--pw);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-dasharray: 7 93;
+    opacity: 0;
+    --p-from: 7;
+  }
+  :is(.pw-burst, .pw-ripple, .pw-tracker, .pw-tracker *) {
+    transform-origin: 0 0;
+  }
+  .pw-burst {
+    stroke: color-mix(in srgb, var(--pb) 50%, var(--pw));
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+  .pw-burst path {
+    transform-origin: 0 0;
+  }
+  .pw-ripple {
+    fill: none;
+    stroke: var(--pb);
+    stroke-width: 1.5;
+    opacity: 0;
+  }
+  .pw-tracker {
+    opacity: 0;
+  }
+  .pw-tracker circle {
+    fill: var(--pw);
+  }
+  .pw-tracker path {
+    stroke: var(--pb);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+
+  &.lit .pw-half {
+    stroke: color-mix(in srgb, var(--pa) 45%, var(--p-ground));
+    transform: none;
+    transition: stroke 0.1s 0.3s;
+  }
+  &.lit .pw-half-l {
+    animation: pw-slam-l 0.42s cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  &.lit .pw-half-r {
+    animation: pw-slam-r 0.42s cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  &.lit .pw-seam {
+    animation: pw-fade 0.55s ease-out 0.4s;
+  }
+  &.lit .pw-shock {
+    animation: pw-shock 0.7s ease-out 0.42s;
+  }
+  &.lit .pw-glow {
+    opacity: 0.6;
+    transition: opacity 0.3s 0.4s;
+  }
+  &.lit .pw-fill {
+    opacity: 1;
+    transform: none;
+    transition:
+      transform 1.1s cubic-bezier(0.3, 0.7, 0.4, 1) 0.5s,
+      opacity 0.1s 0.5s;
+  }
+  &.lit .pw-liquid {
+    animation: pw-flow 2.4s linear infinite;
+  }
+  &.lit .pw-liquid-back {
+    animation: pw-flow-back 3.7s linear infinite;
+  }
+  &.lit .pw-bubble {
+    animation: pw-bubble 3.5s ease-in calc(1.2s + var(--t)) infinite;
+  }
+  &.lit .pw-mesh {
+    opacity: 0.13;
+    transition: opacity 0.6s 0.9s;
+  }
+  &.lit .pw-sheen {
+    opacity: 0.16;
+    animation: pw-sheen 4.5s ease-in-out 1.5s infinite;
+  }
+  &.lit .pw-edge {
+    opacity: 1;
+    transition: opacity 0.2s 0.42s;
+  }
+  &.lit .pw-edge-run {
+    opacity: 0.95;
+    transition: opacity 0.3s 1.2s;
+    animation: pw-lap 4.2s linear infinite;
+  }
+  &.lit .pw-tracker {
+    animation: pw-tracker 3.6s linear calc(1.6s + var(--t)) infinite;
+  }
+  &.lit .pw-burst {
+    animation: pw-burst 3.6s ease-out calc(1.6s + var(--t)) infinite;
+  }
+  &.lit .pw-ripple {
+    animation: pw-ripple 3.6s ease-out calc(1.6s + var(--t)) infinite;
+  }
+
+  &.dn .pw-half {
+    animation: none;
+  }
+  &.dn .pw-fill {
+    transform: translateY(122px);
+    transition: transform 0.55s cubic-bezier(0.5, 0, 0.8, 0.6);
+  }
+  &.dn :is(.pw-burst, .pw-tracker, .pw-ripple, .pw-bubble, .pw-sheen) {
+    opacity: 0;
+    animation: none;
+  }
+  &.dn .pw-edge-run {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  &.dn .pw-mesh {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  &.dn .pw-edge {
+    opacity: 0;
+    transition: opacity 0.25s 0.5s;
+  }
+  &.dn .pw-glow {
+    opacity: 0;
+    transition: opacity 0.4s 0.2s;
+  }
+  &.dn .pw-seam {
+    animation: pw-seam-open 0.3s ease-out 0.55s;
+  }
+}
+@keyframes pw-slam-l {
+  from {
+    transform: translate(-10px, 2px) rotate(-6deg);
+  }
+  45% {
+    transform: translate(-14px, 2px) rotate(-9deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes pw-slam-r {
+  from {
+    transform: translate(10px, 2px) rotate(6deg);
+  }
+  45% {
+    transform: translate(14px, 2px) rotate(9deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes pw-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pw-seam-open {
+  40% {
+    opacity: 0.9;
+  }
+}
+@keyframes pw-flow {
+  to {
+    transform: translateX(60px);
+  }
+}
+@keyframes pw-flow-back {
+  from {
+    transform: translate(60px, -6px);
+  }
+  to {
+    transform: translate(0, -6px);
+  }
+}
+@keyframes pw-bubble {
+  20% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-74px);
+  }
+}
+@keyframes pw-sheen {
+  35%,
+  to {
+    transform: translateX(230px);
+  }
+}
+@keyframes pw-tracker {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), var(--y));
+  }
+  5% {
+    opacity: 1;
+  }
+  16% {
+    opacity: 1;
+    transform: none;
+  }
+  17%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pw-burst {
+  from,
+  16% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  17% {
+    opacity: 1;
+  }
+  30%,
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes pw-ripple {
+  from,
+  16% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  17% {
+    opacity: 1;
+  }
+  34%,
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* 5 · Stargate: the ring dials, nine locks light, the wormhole opens and pulls stars in. */
+.noad-power-face[data-look='stargate'] {
+  --p-kick: 1.35s;
+
+  .pw-void {
+    inset: 14.4%;
+    border-radius: 50%;
+    background: radial-gradient(circle, #070a11 0 40%, color-mix(in srgb, var(--pa) 28%, #070a11) 100%);
+    opacity: 0;
+  }
+  .pw-void-eye {
+    background: radial-gradient(circle, #070a11 0 24%, #070a1199 38%, transparent 56%);
+  }
+  .pw-arms {
+    fill: none;
+    stroke: var(--pw-1);
+    stroke-width: 5;
+    stroke-linecap: round;
+    opacity: 0;
+    transform: scale(0.1) rotate(-120deg);
+  }
+  .pw-arms-thin {
+    stroke: #ffffff;
+    stroke-width: 1.2;
+  }
+  .pw-rim,
+  .pw-gate,
+  .pw-gate-glow {
+    fill: none;
+    stroke: var(--p-dim);
+    stroke-width: 1.5;
+  }
+  .pw-gate-glow {
+    stroke: var(--pa);
+    stroke-width: 7;
+    opacity: 0;
+    filter: blur(3px);
+  }
+  .pw-glyphs {
+    fill: none;
+    stroke: var(--p-dim);
+    stroke-width: 1.4;
+  }
+  .pw-lock {
+    fill: none;
+    stroke: var(--p-dim);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    transform: translateY(-3px);
+  }
+  .pw-star {
+    stroke: #ffffff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+  .pw-open {
+    fill: #ffffff;
+    opacity: 0;
+  }
+  .pw-ring-in {
+    fill: none;
+    stroke: var(--pb);
+    stroke-width: 0.8;
+    opacity: 0;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &.lit .noad-power-text {
+    color: #ffffff;
+    transition: color 0.15s 1.35s;
+  }
+  &.lit .pw-void {
+    opacity: 1;
+    transition-delay: 1.35s;
+  }
+  &.lit .pw-arms {
+    opacity: 0.9;
+    transform: none;
+    transition:
+      transform 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) 1.35s,
+      opacity 0.15s 1.35s;
+    animation: pw-whirl 5s linear infinite;
+  }
+  &.lit .pw-arms-thin {
+    opacity: 0.4;
+    animation-duration: 3.3s;
+  }
+  &.lit .pw-rim {
+    stroke: color-mix(in srgb, var(--pa) 60%, var(--p-ground));
+  }
+  &.lit .pw-gate {
+    stroke: color-mix(in srgb, var(--pa) 80%, var(--pw));
+    transition: stroke 0.2s 1.3s;
+  }
+  &.lit .pw-gate-glow {
+    opacity: 0.8;
+    transition-delay: 1.3s;
+  }
+  &.lit .pw-glyphs {
+    stroke: color-mix(in srgb, var(--pa) 75%, var(--pw));
+    animation:
+      pw-dial 1.35s ease-in-out,
+      pw-spin 40s linear 1.35s infinite;
+  }
+  &.lit .pw-lock {
+    stroke: var(--pa);
+    transform: none;
+    transition:
+      stroke 0.1s calc(var(--i) * 140ms + 0.1s),
+      transform 0.2s cubic-bezier(0.3, 2, 0.5, 1) calc(var(--i) * 140ms + 0.1s);
+  }
+  &.lit .pw-lock-top {
+    stroke: var(--pb);
+  }
+  &.lit .pw-star {
+    animation: pw-star 2.4s cubic-bezier(0.5, 0, 0.9, 0.5) calc(1.7s + var(--t)) infinite;
+  }
+  &.lit .pw-open {
+    animation: pw-open 0.65s ease-out 1.35s;
+  }
+  &.lit .pw-ring-in {
+    animation: pw-ring-in 3s cubic-bezier(0.4, 0, 0.8, 0.7) calc(1.5s + var(--i) * 1s) infinite;
+  }
+
+  &.dn .noad-power-text {
+    transition: none;
+  }
+  &.dn .pw-arms {
+    animation:
+      pw-whirl 5s linear infinite,
+      pw-collapse 0.5s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+  }
+  &.dn .pw-void {
+    opacity: 0;
+    transition: opacity 0.2s 0.5s;
+  }
+  &.dn :is(.pw-star, .pw-ring-in) {
+    opacity: 0;
+    animation: none;
+  }
+  &.dn .pw-open {
+    animation: pw-last 0.35s ease-out 0.42s;
+  }
+  &.dn .pw-lock {
+    --p-wait: calc(0.25s + (8 - var(--i)) * 62ms);
+    stroke: var(--p-dim);
+    transform: translateY(-3px);
+    transition:
+      stroke 0.12s var(--p-wait),
+      transform 0.12s var(--p-wait);
+  }
+  &.dn .pw-glyphs {
+    animation:
+      pw-spin 40s linear infinite,
+      pw-dial-back 0.8s ease-in-out;
+  }
+  &.dn .pw-gate-glow {
+    opacity: 0;
+    transition: opacity 0.3s 0.45s;
+  }
+}
+@keyframes pw-dial {
+  from,
+  to {
+    transform: rotate(0);
+  }
+  30%,
+  36% {
+    transform: rotate(130deg);
+  }
+  62%,
+  68% {
+    transform: rotate(-70deg);
+  }
+}
+@keyframes pw-dial-back {
+  55% {
+    rotate: -120deg;
+  }
+}
+@keyframes pw-whirl {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes pw-collapse {
+  to {
+    opacity: 0;
+    transform: scale(0.03) rotate(-240deg);
+  }
+}
+@keyframes pw-star {
+  25% {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes pw-open {
+  from {
+    opacity: 0;
+    transform: scale(0.05);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes pw-last {
+  from {
+    opacity: 0;
+    transform: scale(0.22);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.02);
+  }
+}
+@keyframes pw-ring-in {
+  20% {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+/* 6 · Sunrise: a prism flash, the dark disc slides away, two rows of flames move against each other. */
+.noad-power-face[data-look='sunrise'] {
+  --p-kick: 0.3s;
+  --p-cyan: #4fe3ff;
+  --p-gold: #ffd45e;
+  --p-violet: #b98cff;
+
+  .pw-rim {
+    fill: var(--pa);
+    opacity: 0.18;
+    filter: blur(9px);
+  }
+  .pw-corona {
+    transform: scale(0.62);
+  }
+  .pw-flame {
+    fill: var(--pw-1);
+    opacity: 0;
+    transform-origin: 66px 36px;
+  }
+  .pw-disc {
+    fill: var(--p-dark);
+    stroke: var(--p-dim);
+  }
+  .pw-sun {
+    fill: var(--pw-2);
+    opacity: 0;
+  }
+  .pw-moon {
+    inset: 23.4%;
+    overflow: hidden;
+    border-radius: 50%;
+  }
+  .pw-moon i {
+    inset: -1px;
+    border: 2px solid var(--p-dim);
+    border-radius: 50%;
+    background: var(--p-dark);
+  }
+  .pw-flash > * {
+    opacity: 0;
+    transform-origin: 92px 40px;
+  }
+  .pw-flash > :is(:nth-child(1), :nth-child(4)) {
+    fill: #ffffff;
+  }
+  .pw-flash > :nth-child(2) {
+    fill: var(--p-cyan);
+  }
+  .pw-flash > :nth-child(3) {
+    fill: var(--p-gold);
+  }
+  .pw-flash > :nth-child(5) {
+    fill: none;
+    stroke: var(--p-violet);
+    stroke-width: 2;
+  }
+  .pw-flare circle {
+    fill: var(--p-cyan);
+    opacity: 0;
+  }
+  .pw-flare circle:nth-child(2) {
+    fill: var(--p-violet);
+  }
+  .pw-flare circle:nth-child(3) {
+    fill: var(--p-gold);
+  }
+
+  &.lit .noad-power-text {
+    color: var(--p-ink);
+    transition: color 0.15s 0.8s;
+  }
+  &.lit .pw-rim {
+    opacity: 0.85;
+    transition: opacity 0.5s 0.4s;
+  }
+  &.lit .pw-corona {
+    transform: none;
+    transition: transform 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) 0.7s;
+    animation: pw-spin 40s linear 1.6s infinite;
+  }
+  &.lit .pw-corona-back {
+    animation: pw-spin-back 55s linear 1.6s infinite;
+  }
+  &.lit .pw-flame {
+    opacity: 0.95;
+    transition: opacity 0.5s 0.8s;
+    animation: pw-flame 2.1s ease-in-out calc(var(--k) * -0.3s) infinite;
+  }
+  &.lit .pw-corona-back .pw-flame {
+    opacity: 0.38;
+  }
+  &.lit .pw-sun {
+    opacity: 1;
+    transition: opacity 0.1s 0.2s;
+  }
+  &.lit .pw-moon i {
+    transform: translate(-115%, 62%);
+    transition: transform 1.1s cubic-bezier(0.5, 0, 0.3, 1) 0.4s;
+  }
+  &.lit .pw-flash > :nth-child(1) {
+    animation:
+      pw-flash 1.3s ease-out 0.15s,
+      pw-glint 6s ease-in-out 3s infinite;
+  }
+  &.lit .pw-flash > :nth-child(2) {
+    --p-turn: 45deg;
+    animation: pw-flash 1.3s ease-out 0.22s;
+  }
+  &.lit .pw-flash > :nth-child(3) {
+    --p-turn: 22deg;
+    animation: pw-flash 1.4s ease-out 0.3s;
+  }
+  &.lit .pw-flash > :nth-child(4) {
+    animation: pw-flash 1s ease-out 0.12s;
+  }
+  &.lit .pw-flash > :nth-child(5) {
+    animation: pw-halo-out 1s ease-out 0.3s;
+  }
+  &.lit .pw-flare circle {
+    animation: pw-flare 1.3s ease-out 0.35s;
+  }
+
+  &.dn .noad-power-text {
+    color: var(--pw);
+    transition: color 0.1s 0.4s;
+  }
+  &.dn .pw-moon i {
+    transform: none;
+    transition: transform 0.62s cubic-bezier(0.4, 0, 0.3, 1) 0.08s;
+  }
+  &.dn .pw-corona {
+    opacity: 0;
+    transform: scale(0.55);
+    transition:
+      transform 0.5s cubic-bezier(0.5, 0, 0.8, 0.5),
+      opacity 0.3s 0.22s;
+  }
+  &.dn .pw-rim {
+    opacity: 0.18;
+    transition: opacity 0.4s 0.3s;
+  }
+  &.dn .pw-sun {
+    opacity: 0;
+    transition: opacity 0.1s 0.7s;
+  }
+  &.dn .pw-flash > :nth-child(n) {
+    animation: none;
+  }
+  &.dn .pw-flash > :nth-child(1) {
+    animation: pw-flash-last 0.5s ease-out 0.3s;
+  }
+  &.dn .pw-flash > :nth-child(2) {
+    animation: pw-flash-last 0.5s ease-out 0.32s;
+  }
+  &.dn .pw-flare circle {
+    animation: none;
+  }
+}
+/* Shield: dark text on the yellow energy, white on the dark accent of the light theme. */
+:is([data-theme='light'], [data-theme='contrast']) .noad-power-face[data-look='shield'] {
+  &.lit .noad-power-text {
+    color: var(--p-ink);
+    transition: color 0.15s 0.95s;
+  }
+  &.dn .noad-power-text {
+    color: var(--pw);
+    transition: color 0.1s 0.25s;
+  }
+}
+[data-theme='contrast'] .noad-power-face[data-look='sunrise'] {
+  --p-cyan: #ffffff;
+  --p-gold: #ffffff;
+  --p-violet: #ffffff;
+}
+@keyframes pw-flame {
+  50% {
+    transform: scaleY(0.62) skewX(7deg);
+  }
+}
+@keyframes pw-flash {
+  from {
+    opacity: 0;
+    transform: rotate(var(--p-turn, 0deg)) scale(0);
+  }
+  33% {
+    opacity: 1;
+    transform: rotate(var(--p-turn, 0deg)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--p-turn, 0deg) + 30deg)) scale(0.2);
+  }
+}
+/* Its own name: an animation that is already on the element does not start again. */
+@keyframes pw-flash-last {
+  from {
+    opacity: 0;
+    transform: rotate(var(--p-turn, 0deg)) scale(0);
+  }
+  35% {
+    opacity: 1;
+    transform: rotate(var(--p-turn, 0deg)) scale(0.75);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--p-turn, 0deg) + 30deg)) scale(0.1);
+  }
+}
+@keyframes pw-glint {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  4% {
+    opacity: 0.9;
+    transform: scale(0.55);
+  }
+  10%,
+  to {
+    opacity: 0;
+    transform: scale(0.1) rotate(30deg);
+  }
+}
+@keyframes pw-halo-out {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes pw-flare {
+  from {
+    opacity: 0;
+    transform: translate(10px, -10px);
+  }
+  35% {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-12px, 12px);
+  }
+}

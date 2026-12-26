@@ -1,5 +1,5 @@
 /**
- * The look of NoAd's on-page tools (Zapper, Picker, pop-up notice): the
+ * The look of NoAd's on-page tools (Snooze, Banish, pop-up notice): the
  * dashboard's theme, accent and panel shape. The values come from the
  * background; each one is checked all the same, because they end up in styles.
  *

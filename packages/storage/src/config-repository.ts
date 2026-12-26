@@ -258,6 +258,19 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    from: 20,
+    describe:
+      'The new power button looks: Keycap, Slide bolt and Rotary dial are gone and become the Hex ring; Hex ring and Reactor core stay.',
+    migrate: (input) => {
+      const ui =
+        typeof input['ui'] === 'object' && input['ui'] !== null
+          ? (input['ui'] as Record<string, unknown>)
+          : {};
+      const gone = ['keycap', 'slide', 'dial'].includes(String(ui['powerStyle']));
+      return { ...input, schemaVersion: 21, ui: { ...ui, ...(gone ? { powerStyle: 'hex' } : {}) } };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 

@@ -1,7 +1,7 @@
 /**
- * Zapper page script (isolated world, top frame). Hover shows what a click
+ * Snooze (`zapper` in the code), the page script (isolated world, top frame). Hover shows what a click
  * hides; a click hides it at once and reports a selector to the background,
- * which keeps it as a temporary filter for this site until the tab closes.
+ * which keeps it as a temporary filter until the page loads again.
  *
  * The bar and the highlight are in the browser's top layer, and a glass over
  * the window takes the pointer (page-tool.ts): full-window covers at the
@@ -131,16 +131,16 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
     'Give scrolling back and remove the blur and empty backdrops',
   );
   const undoBtn = button('Undo', 'undo', 'Bring the last element back (Ctrl+Z)');
-  const closeBtn = escButton(doc, 'Zapper');
+  const closeBtn = escButton(doc, 'Snooze');
   const status = el(doc, 'span', { className: 'mu', attrs: { role: 'status', 'data-k': 'status' } });
   const bar = el(doc, 'div', { className: 'nw' }, [
-    el(doc, 'div', { className: 'pn bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd zapper' } }, [
-      icon(doc, ['M13 3L5 14h6l-1 7 8-11h-6z']),
+    el(doc, 'div', { className: 'pn bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd Snooze' } }, [
+      icon(doc, ['M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z']),
       el(doc, 'div', { className: 'tt', title: '↑ bigger, ↓ smaller, Enter hides, Ctrl+Z brings back' }, [
-        el(doc, 'b', { text: 'Zapper' }),
+        el(doc, 'b', { text: 'Snooze' }),
         status,
       ]),
-      el(doc, 'span', { className: 'sg', attrs: { role: 'group', 'aria-label': 'How to zap' } }, [
+      el(doc, 'span', { className: 'sg', attrs: { role: 'group', 'aria-label': 'How to hide' } }, [
         hideBtn,
         removeBtn,
       ]),
@@ -157,7 +157,11 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
   let pointer = { x: 0, y: 0 };
   let note = '';
   const render = () => {
-    status.textContent = note || (zapped.length === 0 ? 'Click an element' : `${zapped.length} hidden`);
+    status.textContent =
+      note ||
+      (zapped.length === 0
+        ? 'Click an element. It comes back on reload'
+        : `${zapped.length} hidden until reload`);
     undoBtn.disabled = zapped.length === 0;
     hideBtn.setAttribute('aria-pressed', String(mode === 'hide'));
     removeBtn.setAttribute('aria-pressed', String(mode === 'remove'));

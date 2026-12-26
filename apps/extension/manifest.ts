@@ -154,7 +154,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
       },
       'start-picker': {
         suggested_key: { default: 'Alt+Shift+E' },
-        description: 'Hide an element on this page',
+        description: 'Banish: hide an element for good',
       },
       'open-logger': { description: 'Open the request logger' },
       'toggle-protection': { description: 'Turn NoAd on or off everywhere' },

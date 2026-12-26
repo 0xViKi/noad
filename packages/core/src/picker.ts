@@ -1,5 +1,5 @@
 /**
- * Element picker, background side (ARCHITECTURE §4, item 3).
+ * Element picker (Banish in the UI), background side (ARCHITECTURE §4, item 3).
  *
  * The popup starts a session for its tab: NoAd injects `picker.js` into the
  * top frame (isolated world; `activeTab` gives access even without site
@@ -103,7 +103,7 @@ export class PickerService {
   async start(tabId: number): Promise<{ started: true }> {
     const tab = await this.#d.api.tabs.get?.(tabId);
     const host = hostOf(tab?.url);
-    if (host === null) throw new Error('The picker works on web pages (http and https) only.');
+    if (host === null) throw new Error('Banish works on web pages (http and https) only.');
     const token = newToken();
     this.#sessions.set(tabId, { token, host, expires: this.#now() + PICKER_SESSION_MS });
     const target = { tabId, frameIds: [0] };
@@ -129,11 +129,11 @@ export class PickerService {
       s.token !== token ||
       s.expires < this.#now()
     ) {
-      throw new Error('This picker session has ended. Start the picker again from the NoAd button.');
+      throw new Error('This Banish session has ended. Start it again from the NoAd button.');
     }
     // The page may have navigated since the session started.
     const now = hostOf(ctx.tabUrl);
-    if (now !== null && now !== s.host) throw new Error('The page changed. Start the picker again.');
+    if (now !== null && now !== s.host) throw new Error('The page changed. Start Banish again.');
     return { tabId, host: s.host };
   }
 

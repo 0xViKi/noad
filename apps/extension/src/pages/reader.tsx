@@ -20,19 +20,13 @@ import {
   type ReaderSitePatch,
 } from '@noad/shared-types';
 import { Button, Panel, PowerSwitch } from '@noad/ui-components';
+import { READER_THEME_TEXT } from './shared/look.tsx';
 import { rpc } from './shared/rpc.ts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const LABELS: Record<string, string> = {
-  auto: 'Follow the system',
-  light: 'Light',
-  dark: 'Dark',
-  paper: 'Paper',
-  sepia: 'Sepia',
-  oled: 'OLED black',
-  contrast: 'High contrast',
-  cyberpunk: 'Cyberpunk',
+  ...READER_THEME_TEXT,
   serif: 'Serif (Literata)',
   sans: 'Sans-serif (Atkinson Hyperlegible)',
   mono: 'Monospace (JetBrains Mono)',

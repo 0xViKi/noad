@@ -280,7 +280,9 @@ export function captureEvents(
  * Keeps the keyboard on the page while a tool runs. Keys go to the frame that
  * has the focus: with the focus in an embedded frame (a player, an ad), Esc
  * would never reach the tool. So the focus comes back to the page at the
- * start and each time a frame takes it.
+ * start and each time a frame takes it. When the popup closes, some browsers
+ * (Vivaldi) leave the keyboard in their own controls: until the page has it,
+ * the tool asks for it again for a moment.
  */
 function keepKeys(win: Window): () => void {
   const doc = win.document;
@@ -296,11 +298,16 @@ function keepKeys(win: Window): () => void {
     clearTimeout(timer);
     timer = setTimeout(take, 60);
   };
+  const claim = () => {
+    if (!doc.hasFocus()) win.focus();
+  };
   take();
+  win.focus();
+  const claims = [80, 250, 600].map((ms) => setTimeout(claim, ms));
   win.addEventListener('blur', later);
   win.addEventListener('mousemove', later, { capture: true, passive: true });
   return () => {
-    clearTimeout(timer);
+    for (const t of [timer, ...claims]) clearTimeout(t);
     win.removeEventListener('blur', later);
     win.removeEventListener('mousemove', later, { capture: true });
   };
@@ -326,7 +333,7 @@ export function escButton(doc: Document, what: string): HTMLButtonElement {
   return el(
     doc,
     'button',
-    { className: 'esc', title: `Close the ${what} (Esc)`, attrs: { type: 'button', 'data-k': 'close' } },
+    { className: 'esc', title: `Close ${what} (Esc)`, attrs: { type: 'button', 'data-k': 'close' } },
     [el(doc, 'kbd', { text: 'Esc' }), 'Close'],
   );
 }

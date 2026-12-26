@@ -1,6 +1,6 @@
 /** The choice controls of Dashboard → Appearance and the first setup. */
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Accent, ModePickerStyle, UiSettings } from '@noad/shared-types';
+import type { Accent, ModePickerStyle, ReaderPrefs, UiSettings } from '@noad/shared-types';
 import { ACCENTS, FONT_CHOICES } from '@noad/shared-types';
 import { ACCENT_COLOURS, DISPLAY_FONTS, cx } from '@noad/ui-components';
 
@@ -20,6 +20,26 @@ function arrowStep(e: KeyboardEvent<HTMLElement>): number {
       : 0;
 }
 
+/** Two or three small cards, each a picture and a name. */
+export function SmallCards<T extends string>(props: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  disabled?: boolean;
+  testId?: string;
+  sketch: (v: T) => ReactNode;
+}) {
+  const three = props.options.length === 3;
+  return (
+    <ChoiceCards
+      {...props}
+      columns={three ? 3 : 2}
+      className={cx('shrink-0', three ? 'max-w-[340px] grid-cols-3' : 'w-[224px] grid-cols-2')}
+    />
+  );
+}
+
 /** A radio group of cards, each with a label, a hint and an optional sketch. */
 export function ChoiceCards<T extends string>({
   label,
@@ -30,15 +50,17 @@ export function ChoiceCards<T extends string>({
   testId,
   sketch,
   columns = 3,
+  className,
 }: {
   label: string;
-  options: readonly { value: T; label: string; hint: string }[];
+  options: readonly { value: T; label: string; hint?: string }[];
   value: T;
   onChange: (v: T) => void;
   disabled?: boolean;
   testId?: string;
   sketch?: (v: T) => ReactNode;
-  columns?: 2 | 3;
+  columns?: 2 | 3 | 4;
+  className?: string;
 }) {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = arrowStep(e);
@@ -54,7 +76,15 @@ export function ChoiceCards<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cx('grid grid-cols-1 gap-2', columns === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}
+      className={cx(
+        'grid gap-2',
+        columns === 4
+          ? 'grid-cols-2 sm:grid-cols-4'
+          : columns === 2
+            ? 'grid-cols-1 sm:grid-cols-2'
+            : 'grid-cols-1 sm:grid-cols-3',
+        className,
+      )}
       onKeyDown={onKey}
       data-testid={testId}
     >
@@ -78,7 +108,7 @@ export function ChoiceCards<T extends string>({
           >
             {sketch?.(o.value)}
             <span className="text-text text-sm font-semibold">{o.label}</span>
-            <span className="text-muted text-xs leading-snug">{o.hint}</span>
+            {o.hint && <span className="text-muted text-xs leading-snug">{o.hint}</span>}
           </button>
         );
       })}
@@ -152,6 +182,16 @@ export const THEME_TEXT: Record<UiSettings['theme'], string> = {
   light: 'Light',
   dark: 'Dark',
   contrast: 'High contrast',
+};
+export const READER_THEME_TEXT: Record<ReaderPrefs['theme'], string> = {
+  auto: 'Follow system',
+  light: 'Light',
+  paper: 'Paper',
+  sepia: 'Sepia',
+  dark: 'Dark',
+  oled: 'OLED black',
+  contrast: 'High contrast',
+  cyberpunk: 'Cyberpunk',
 };
 export const FONT_TEXT: Record<UiSettings['font'], string> = {
   grotesk: 'Space Grotesk',

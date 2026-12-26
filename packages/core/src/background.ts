@@ -258,7 +258,7 @@ export function createRpcHandlers(
     return extra.hiding;
   };
   const P = (): PickerService => {
-    if (!picker) throw new Error('The element picker is not available.');
+    if (!picker) throw new Error('Banish is not available.');
     return picker;
   };
   const U = (): PopupService => {

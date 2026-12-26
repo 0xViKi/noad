@@ -19,6 +19,8 @@ test.describe('Dashboard: filter lists', () => {
     context,
     openExtensionPage,
   }) => {
+    // It builds the engine several times; a busy CI machine needs more than 30 s.
+    test.setTimeout(90_000);
     await context.route(EASYLIST_URL, (route) =>
       route.fulfill({
         status: 200,
