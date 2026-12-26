@@ -254,7 +254,7 @@ in this browser; Colour is open the first time. Most choices have a small pictur
 - **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
   marker trail, the background sweep (a beam crosses the dashboard once when you open a section and
   lights the grid lines), charts that grow, counting numbers, the panel hover
-  glow and the surge (a ring of light from the power button) when NoAd turns on or off. The
+  glow and, in the popup, the surge (a ring of light from the switch) when NoAd turns on or off. The
   comet around the hex and the power button play for 6 seconds and then rest, to save the
   processor; they wake when the pointer is on them, a count goes up or you open a section. Reduced
   and Off play none: things change at once. If your system asks for reduced motion, Full acts as

@@ -121,6 +121,9 @@ test('popup Simple view: three switches, six tools, the all-sites card; S rememb
   // Protect this site off: paused until resumed; Undo turns it on again.
   const protect = popup.getByTestId('simple-protect').getByRole('switch');
   await protect.click();
+  // The surge runs over the popup (the dashboard has none).
+  await expect(popup.locator('html')).toHaveAttribute('data-power-run', 'off');
+  await expect(popup.locator('.noad-power-fx')).toHaveCount(1);
   await expect(popup.getByTestId('protection-status')).toHaveText('Paused');
   await expect(popup.getByTestId('state-line')).toHaveAttribute('data-state', 'off-here');
   await expect(popup.getByTestId('simple-zapper')).toBeDisabled();

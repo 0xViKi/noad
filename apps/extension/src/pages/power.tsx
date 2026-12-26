@@ -3,7 +3,7 @@
  * a time to stay off (15 minutes, 1 hour, until the browser restarts, until
  * you turn it on) and the keyboard shortcut.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PowerStyle, ProtectionState } from '@noad/shared-types';
 import { Panel, PowerButton, cx } from '@noad/ui-components';
 import { offText, useNow } from './shared/off-time.ts';
@@ -17,11 +17,11 @@ export function setOffLook(off: boolean): void {
 }
 
 /**
- * Starts the Motion → Turning on or off effect: `data-power-run` on the root
+ * Starts the popup's surge (theme.css): `data-power-run` on the root
  * for 1.2 s, with the centre of the switch (`origin`) as the effect's origin. The CSS
  * moves only transform and opacity; Reduced and Off motion skip it.
  */
-export function playPowerEffect(on: boolean, origin = '[data-testid="power-button"]'): () => void {
+export function playPowerEffect(on: boolean, origin: string): () => void {
   const root = document.documentElement;
   const button = document.querySelector(origin)?.getBoundingClientRect();
   if (button) {
@@ -84,14 +84,7 @@ export function PowerPanel({
       ),
     );
   const firefox = api.runtime.getURL('').startsWith('moz-extension:');
-  // Motion → Turning on or off: the effect plays over the whole dashboard, from the button.
-  const before = useRef(on);
-  useEffect(() => {
-    setOffLook(!on);
-    if (before.current === on) return;
-    before.current = on;
-    return playPowerEffect(on);
-  }, [on]);
+  useEffect(() => setOffLook(!on), [on]);
   return (
     <Panel title="Power" accent={on ? 'line' : 'magenta'} className="noad-power-panel">
       <div className="flex flex-wrap items-center gap-6" data-testid="noad-all-sites">

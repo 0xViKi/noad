@@ -132,7 +132,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 - Dark, Light, System or **High contrast**; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
 - Three heading fonts, four panel shapes (also on the popup, Snooze, Banish and the pop-up notice), three switch styles, four mode pickers
 - Six animated **power buttons**: Hex ring, Reactor core, Hex swarm, Shield lock, Stargate and Sunrise
-- Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a power surge
+- Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a surge in the popup
   (no animations? turn on your system's animations, see [Install](#-install))
 - Popup: Simple or Advanced, the view it opens on, text size, Card or Slim notice
 - **Reader theme**: eight, from Paper to Cyberpunk

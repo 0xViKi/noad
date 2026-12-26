@@ -816,8 +816,6 @@ function Dashboard() {
     }`;
   return (
     <div className="noad-ambient bg-bg grid-backdrop min-h-screen">
-      {/* Motion → Turning on or off: the effect's layer over the whole dashboard. */}
-      <div aria-hidden="true" className="noad-power-fx" />
       {/* The background sweep (theme.css): once per opened section. */}
       <div key={current} aria-hidden="true" className="noad-sweep">
         <div className="noad-sweep-beam" />

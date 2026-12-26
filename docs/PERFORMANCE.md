@@ -114,7 +114,7 @@ warm-up fall inside timed calls. The best of 3 runs is within it in Light and Me
   - The sidebar marker moves with `transform` (before: `top` and `height`, a layout per frame).
   - Counting numbers change their text node directly: React draws the number once, not on
     every frame.
-  - The effects for turning NoAd on or off use overlay layers with `transform` and `opacity`.
+  - The effects for turning NoAd on or off use overlay layers with `transform` and `opacity` (since 4.0.1 only in the popup).
   - Endless animations stop while the dashboard tab is hidden.
   - Main thread over 3 s on Overview with the pointer moving over panels (Chromium, headless,
     two runs each; `Performance.getMetrics`): still + glow 149–187 ms (3.1.1: 142–177 ms);
