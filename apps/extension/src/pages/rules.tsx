@@ -113,7 +113,7 @@ export function RulesPage() {
     };
   }, [analyse, explainCursor]);
 
-  // Rules added elsewhere (picker, logger) while the page is open: reload if nothing is unsaved.
+  // Rules added elsewhere (Banish, logger) while the page is open: reload if nothing is unsaved.
   useEffect(() => {
     const reload = () => {
       if (document.visibilityState !== 'visible' || !view.current || !saved) return;
@@ -299,8 +299,8 @@ export function RulesPage() {
       <Panel title="Version history">
         {saved === null || saved.versions.length === 0 ? (
           <p className="text-muted text-sm">
-            No earlier versions yet. Each save, and each rule added from the picker or the logger, keeps the
-            text it replaced (the last 20).
+            No earlier versions yet. Each save, and each rule added from Banish or the Logger, keeps the text
+            it replaced (the last 20).
           </p>
         ) : (
           <ul className="flex flex-col" data-testid="rule-versions">

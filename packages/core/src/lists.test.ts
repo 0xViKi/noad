@@ -600,7 +600,7 @@ describe('list management (background)', () => {
     expect(await h.call('myFilters.add', { filter: '@@||cdn.example^$domain=news.example' })).toEqual({
       filters: ['@@||cdn.example^$domain=news.example'],
     });
-    await expect(h.call('myFilters.add', { filter: 'news.example##.ad' })).rejects.toThrow(/element picker/);
+    await expect(h.call('myFilters.add', { filter: 'news.example##.ad' })).rejects.toThrow(/Banish/);
     // Only NoAd's own pages may add rules.
     await expect(
       h.call(

@@ -186,7 +186,7 @@ describe('checkLoggerFilter', () => {
     ['', /empty/],
     ['||a.example^\n||b.example^', /one rule/],
     ['! note', /comment/],
-    ['news.example##.ad', /element picker/],
+    ['news.example##.ad', /Banish/],
     ['||a.example^$redirect=', /cannot read/],
   ])('refuses %j', (text, error) => {
     const r = checkLoggerFilter(text);

@@ -39,11 +39,11 @@ export function checkPickerFilter(
   if (cosmetic !== null) {
     const r = cosmetic.rule;
     if (r === null) return { ok: false, error: 'NoAd cannot read this cosmetic filter.' };
-    if (r.exception) return { ok: false, error: 'The picker saves hiding filters, not exceptions.' };
+    if (r.exception) return { ok: false, error: 'Banish saves hiding filters, not exceptions.' };
     if (r.kind !== 'hide' && r.kind !== 'procedural') {
       return {
         ok: false,
-        error: 'The picker saves hiding filters only (no scriptlets, styles or HTML filters).',
+        error: 'Banish saves hiding filters only (no scriptlets, styles or HTML filters).',
       };
     }
     if (r.domains.include.length === 0 && options.allowGeneric !== true) {
@@ -63,8 +63,7 @@ export function checkPickerFilter(
 
   const network = parseNetworkFilter(filter, ORIGIN);
   if (network.rule === null) return { ok: false, error: 'NoAd cannot read this filter.' };
-  if (network.rule.exception)
-    return { ok: false, error: 'The picker saves blocking filters, not exceptions.' };
+  if (network.rule.exception) return { ok: false, error: 'Banish saves blocking filters, not exceptions.' };
   return { ok: true, kind: 'network', filter };
 }
 

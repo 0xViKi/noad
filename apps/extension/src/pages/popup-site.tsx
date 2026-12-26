@@ -429,20 +429,18 @@ function SettingsHead({ props }: { props: SiteControlsProps }) {
   );
 }
 
-/** A bottom sheet over the popup: Escape or Close shuts it; focus moves into it. */
+/** A bottom sheet over the popup: Escape or × shuts it; focus moves into it. */
 export function Sheet({
   title,
   aside,
   onClose,
   testId,
-  accent,
   children,
 }: {
   title: ReactNode;
   aside?: ReactNode;
   onClose: () => void;
   testId: string;
-  accent: 'accent' | 'amber';
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -475,7 +473,7 @@ export function Sheet({
         aria-labelledby={`${testId}-title`}
         tabIndex={-1}
         data-testid={testId}
-        className={`noad-sheet bg-surface noad-raised relative flex max-h-[90%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3 ${accent === 'accent' ? 'border-accent' : 'border-amber'}`}
+        className="noad-sheet bg-surface noad-raised border-accent relative flex max-h-[90%] flex-col gap-2 overflow-y-auto border-t-2 px-4 pt-2 pb-3"
       >
         <span aria-hidden="true" className="bg-line mx-auto h-1 w-9 rounded-full" />
         <div className="flex items-center justify-between gap-2">
@@ -485,17 +483,29 @@ export function Sheet({
           >
             {title}
           </h2>
-          {aside}
+          <span className="flex items-center gap-2">
+            {aside}
+            <button
+              type="button"
+              aria-label="Close"
+              title="Close (Esc)"
+              className="text-muted hover:text-accent -mr-1.5 grid size-6 shrink-0 place-items-center"
+              data-testid={`${testId}-close`}
+              onClick={onClose}
+            >
+              <svg
+                viewBox="0 0 10 10"
+                className="size-2.5"
+                fill="none"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M1 1l8 8M9 1l-8 8" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          </span>
         </div>
         {children}
-        <button
-          type="button"
-          className="text-muted hover:text-text self-end text-xs"
-          data-testid={`${testId}-close`}
-          onClick={onClose}
-        >
-          Close ✕
-        </button>
       </div>
     </div>
   );
@@ -505,13 +515,11 @@ export function Sheet({
 function OpenTile({
   title,
   sub,
-  tone,
   testId,
   onOpen,
 }: {
   title: string;
   sub: string;
-  tone: 'accent' | 'amber';
   testId: string;
   onOpen: () => void;
 }) {
@@ -529,10 +537,7 @@ function OpenTile({
           {sub}
         </span>
       </span>
-      <Glyph
-        d={ICON.chevron}
-        className={`${tone === 'accent' ? 'text-accent' : 'text-amber'} size-3 shrink-0`}
-      />
+      <Glyph d={ICON.chevron} className="text-accent size-3 shrink-0" />
     </button>
   );
 }
@@ -548,7 +553,7 @@ export function FixList({ fixes }: { fixes: Fix[] }) {
             disabled={f.disabled}
             data-testid={`report-${f.id}`}
             onClick={f.run}
-            className="hover:bg-volt/10 flex w-full items-center gap-2.5 px-1 py-2 text-left disabled:opacity-50"
+            className="hover:bg-accent/10 flex w-full items-center gap-2.5 px-1 py-2 text-left disabled:opacity-50"
           >
             <span className="bg-volt text-on-volt grid size-5 shrink-0 place-items-center text-[11px] font-bold">
               {i + 1}
@@ -583,7 +588,6 @@ export function BrokenSheet({
         </>
       }
       aside={<span className="text-muted text-xs">Try in order</span>}
-      accent="amber"
       testId="broken-sheet"
       onClose={onClose}
     >
@@ -629,21 +633,18 @@ export function SiteControls(props: SiteControlsProps) {
         <OpenTile
           title="Site settings"
           sub={settingsSummary(policy, profile)}
-          tone="accent"
           testId="site-settings"
           onOpen={() => setSheet('settings')}
         />
         <OpenTile
           title="Pop-ups"
           sub={popupsSub(popups)}
-          tone="accent"
           testId="site-popups-tile"
           onOpen={() => setSheet('popups')}
         />
         <OpenTile
           title="Site broken?"
           sub={`${fixes.length} ${fixes.length === 1 ? 'fix' : 'fixes'} to try`}
-          tone="amber"
           testId="report-broken"
           onOpen={() => setSheet('broken')}
         />
@@ -656,7 +657,6 @@ export function SiteControls(props: SiteControlsProps) {
               <span className="normal-case tracking-normal">{own ? policy.host : hostname}</span>
             </>
           }
-          accent="accent"
           testId="settings-sheet"
           onClose={() => setSheet(null)}
         >
@@ -676,7 +676,6 @@ export function SiteControls(props: SiteControlsProps) {
               Pop-ups · <span className="normal-case tracking-normal">{hostname}</span>
             </>
           }
-          accent="accent"
           testId="popups-sheet"
           onClose={() => setSheet(null)}
         >

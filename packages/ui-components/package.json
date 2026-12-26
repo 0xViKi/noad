@@ -14,6 +14,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./power.css": "./src/power.css"
   }
 }

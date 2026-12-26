@@ -85,7 +85,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 ### 🛡️ Blocking
 - Network filtering with EasyList / ABP syntax, uBlock Origin extensions and an AdGuard subset
 - **Pop-up guard**: closes ad tabs that open when you click a player or an empty part of the page, and stops pages that send their own tab to an ad; a short notice says what was closed and why
-- Cosmetic filtering, procedural selectors, the **element picker** and the **zapper**
+- Cosmetic filtering, procedural selectors, **Banish** (hide an element for good) and **Snooze** (hide it until the page reloads)
 - uBlock Origin's **99 scriptlets and 48 redirect resources** (uBO 1.77.4, hash-locked); run before the page's own scripts when user scripts are allowed
 - **Per-site mode**, pause, script block and site settings
 - **Filter list manager**: safe updates, version history, rollback, custom lists, uBO and AdGuard backup import
@@ -253,7 +253,7 @@ node dist/cli/noad.mjs test-url https://www.google-analytics.com/analytics.js --
 
 | Path | Holds |
 |---|---|
-| `apps/extension` | The extension: background, content scripts, popup, dashboard, picker, Reader view |
+| `apps/extension` | The extension: background, content scripts, popup, dashboard, page tools, Reader view |
 | `apps/cli` | The `noad` command-line tool |
 | `packages/*` | One responsibility each: parser, engine, compiler, cosmetics, scriptlets, lists, security, storage… ([Architecture §3.1](docs/ARCHITECTURE.md#31-package-responsibilities)) |
 | `tests/` | Browser (Chromium, Firefox), differential and parity suites |

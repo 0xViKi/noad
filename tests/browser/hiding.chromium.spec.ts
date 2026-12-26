@@ -5,8 +5,8 @@ import { expect, pageErrors, test } from './fixtures.ts';
 import { clickTool, rpc, toolPart, waitReady } from './helpers.ts';
 
 /**
- * Hiding elements: the zapper (temporary, per tab, with scroll unlock), the
- * picker's Preview button and "All sites" scope, the popup Hide tab, the
+ * Hiding elements: Snooze (`zapper`: until the page loads again, with
+ * scroll unlock), Banish (`picker`): its Preview button and "All sites" scope, the popup Hide tab, the
  * Dashboard Hiding section, and per-site annoyance kinds.
  */
 
@@ -83,6 +83,8 @@ async function tabIdOf(ui: Page, url: string): Promise<number> {
 }
 
 async function clickAt(page: Page, selector: string) {
+  // A reload can restore a scroll position with the element out of view.
+  await page.locator(selector).scrollIntoViewIfNeeded();
   const box = (await page.locator(selector).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -91,7 +93,7 @@ async function clickAt(page: Page, selector: string) {
 test.describe('with all-sites access', () => {
   test.use({ allSites: true });
 
-  test('zapper hides until the tab closes, survives reloads, undoes and keeps', async ({
+  test('Snooze hides until the page loads again, undoes and keeps', async ({
     context,
     openExtensionPage,
   }) => {
@@ -133,10 +135,6 @@ test.describe('with all-sites access', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('noad-zapper')).toHaveCount(0);
 
-    // After a reload, in the same tab.
-    await page.reload();
-    await expect(page.locator('#promo')).toBeHidden();
-    await expect(page.locator('article')).toBeVisible();
     // Not in another tab.
     const other = await context.newPage();
     await other.goto(url);
@@ -151,8 +149,17 @@ test.describe('with all-sites access', () => {
     expect(((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors).toEqual([]);
     await rpc(ui, 'myFilters.remove', { filter: '###promo' });
 
+    // A new page load brings the element back.
+    await rpc(ui, 'zapper.start', { tabId });
+    await clickAt(page, '#side');
+    await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(1);
+    await page.reload();
+    await expect(page.locator('#side')).toBeVisible();
+    await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(0);
+
     // Closing the tab forgets its filters.
     await rpc(ui, 'zapper.start', { tabId });
+    await expect(page.locator('noad-zapper')).toHaveCount(1);
     await clickAt(page, '#side');
     await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(1);
     await page.close();
@@ -375,7 +382,7 @@ test.describe('with all-sites access', () => {
     await expect(hide.getByTestId('hide-saved')).toContainText('tab.test##.promo');
     await expect(hide.getByTestId('hide-saved')).not.toContainText('other.test');
     await hide.getByTestId('hide-remove').click();
-    await expect(hide.getByTestId('hide-temp')).toContainText('Nothing zapped');
+    await expect(hide.getByTestId('hide-temp')).toContainText('Nothing snoozed');
     await expect(page.locator('#side')).toBeVisible();
     await hide.getByRole('button', { name: 'Chat widgets' }).click();
     await expect(hide.getByRole('button', { name: 'Chat widgets' })).toHaveAttribute('aria-pressed', 'true');

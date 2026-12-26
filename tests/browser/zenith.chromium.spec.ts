@@ -170,7 +170,7 @@ test.describe('page tools', () => {
   });
   test.afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
-  test('Esc closes the Zapper and the Picker, also when an embedded frame had the keyboard', async ({
+  test('Esc closes Snooze and Banish, also when an embedded frame had the keyboard', async ({
     context,
     openExtensionPage,
   }) => {

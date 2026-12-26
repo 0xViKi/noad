@@ -80,7 +80,7 @@ Legend: ✅ full · 🟡 partial / mitigated · 🔌 needs an optional permissio
 | Scriptlets without user scripts | 🔌 🟡 `executeScript` at `webNavigation.onCommitted` | 🔌 🟡 same | Can run after a page's first inline scripts (measured on Chromium 158). Also used for entity rules (`example.*`) |
 | Redirect resources (`$redirect`) | 🟡 DNR `redirect` only with host access; NoAd enables redirect rulesets only with all-sites access, else the request is blocked | ✅ webRequest | Chromium neither redirects nor falls back to a lower-priority block without host access (measured on Chromium 158) |
 | HTML filtering `##^` | ❌ | ✅ `filterResponseData` | |
-| Element picker | ✅ (`activeTab` on demand) | ✅ | |
+| Banish (element picker) | ✅ (`activeTab` on demand) | ✅ | |
 | Shadow DOM (open roots) | 🟡 | 🟡 | Closed shadow roots are not reachable |
 
 ### DNS, privacy, security

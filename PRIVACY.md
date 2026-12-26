@@ -55,7 +55,7 @@ Optional features that you start yourself:
 | Password warning: the names of sites (registrable domains) where you typed a password | `storage.local` | at most 2,000; **Clear the list** in Dashboard → Privacy; never the passwords or page addresses |
 | HTTPS upgrade: sites where https did not load | `storage.local` | at most 500; only while the upgrade is on; one-click clear |
 | Forget sites: the origins of pages open in each tab | `storage.session` | until the browser closes; only while "Forget sites" has its permission |
-| Zapper: the CSS selectors you zapped, with the tab and the site's host name | `storage.session` | until the tab closes (or the browser closes) |
+| Snooze: the CSS selectors of what you hid, with the tab and the site's host name | `storage.session` | until the page loads again or the tab closes |
 | Annoyances by site: host names and the kinds you turned on | `storage.local` | until you clear them (Dashboard → Hiding) |
 | Pop-up policy by site (Block all or Allow): host names | `storage.local` | until you change them (Popup → Site → Pop-ups on this site) |
 | Blocked pop-ups: address, time and reason, per tab (the last 20) | memory only | forgotten when the tab closes or the browser restarts |
@@ -82,8 +82,8 @@ passwords (the password warning keeps site names only, as above). Statistics kee
   NoAd's package and are added to the page's font list only while the view is open (the page could
   see them there, as it can see that Reader view is open). Read aloud uses only speech voices
   installed on your computer, so the text is not sent to an online speech service.
-- The zapper and the picker run in the top frame only when you start them. The zapper sends the
-  selector of each element you hide to NoAd's background; the picker sends the filter you save.
+- Snooze and Banish run in the top frame only when you start them. Snooze sends the
+  selector of each element you hide to NoAd's background; Banish sends the filter you save.
   **Unlock page** and the annoyance checks change only the page's styles; they send nothing.
 - The content script keeps the address of the link you last clicked (or "not a link") and how long
   ago, in memory. NoAd's background asks for it only when the page opens a new tab, to decide on

@@ -107,7 +107,7 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
   },
 };
 
-export { ACCENT_COLOURS, PAUSED_ACCENT, type Accent } from '@noad/shared-types';
+export { ACCENT_COLOURS, PARTNER_ACCENT, PAUSED_ACCENT, type Accent } from '@noad/shared-types';
 
 /** Display fonts (Dashboard → Appearance → Font); body text stays Inter. */
 export type DisplayFont = 'grotesk' | 'rajdhani' | 'exo';

@@ -8,20 +8,49 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [4.0.1] - 2026-12-26 · ZENITH
 
+### Added
+
+- **Six power buttons** (Dashboard → Overview → Power): Hex ring (new look), Reactor core (new look),
+  Hex swarm, Shield lock, Stargate and Sunrise. Each has its own start, movement and power-down, in
+  your accent and one second colour. The movement stops while the button is not on the screen, and with
+  Motion **Reduced** or **Off**. The dots that hit the Shield lock are decoration, not real trackers.
+- Appearance and the setup: a small picture on every choice, and live previews of the popup, the
+  dashboard and Reader view.
+- Appearance and the setup: the **Reader theme**. It is the same setting as in Dashboard → Reader view.
+  **Reset to defaults** and **Undo** include it.
+
 ### Changed
 
+- The Zapper is now **Snooze**, and the Picker is now **Banish**. The keys (`Z`, `E`, `Alt+Shift+E`)
+  are the same.
+- **Snooze** is temporary: the element comes back each time the page loads. Before, it stayed hidden
+  until the tab closed. **Keep** makes it permanent. **Banish** is always permanent.
+- Popup: Site broken, Pop-ups and Site settings have a × button at the top right, as the pop-up notice
+  has. Site broken follows your accent colour.
+- Dashboard → Hiding follows your accent colour. About → Promises shows the three promises in the
+  opposite colour.
 - The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a
   fading tail in your accent runs around it. It is hidden with Motion **Reduced** or **Off**.
 
+### Removed
+
+- Power buttons Keycap, Slide bolt and Rotary dial.
+
 ### Fixed
 
-- Picker: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
+- Snooze and Banish: Esc did not work before the first click on the page when they started from the
+  popup. The page now gets the keyboard at the start.
+- Banish: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
   mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
 - Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning
   "Multiple readback operations using getImageData…" under NoAd. From the second read the guard now reads
   its own copy of the canvas. The page gets the same pixels, with the same noise as before.
+
+### Migration
+
+- Config v21: Keycap, Slide bolt and Rotary dial change to Hex ring.
 
 ## [4.0.0] - 2026-12-26 · ZENITH
 

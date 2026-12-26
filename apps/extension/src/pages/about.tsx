@@ -260,11 +260,12 @@ export function AboutPage() {
           </div>
         </Panel>
       </div>
+      {/* The colour opposite to the accent, so the promises stand out in every theme. */}
       <Panel title="Promises">
         <ul className="grid gap-2 sm:grid-cols-3">
           {PROMISES.map(([title, text]) => (
-            <li key={title} className="border-lime bg-surface2 border-l-2 px-3 py-2">
-              <p className="font-display text-lime text-xs font-semibold tracking-[0.12em] uppercase">
+            <li key={title} className="border-paused bg-surface2 border-l-2 px-3 py-2">
+              <p className="font-display text-paused text-xs font-semibold tracking-[0.12em] uppercase">
                 {title}
               </p>
               <p className="text-muted text-sm">{text}</p>

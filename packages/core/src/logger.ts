@@ -366,7 +366,7 @@ export function checkLoggerFilter(text: string): { ok: true; filter: string } | 
     return { ok: false, error: 'This is a comment, not a rule.' };
   const origin = { listId: 'custom-myfilters', line: 1, layer: 'user' } as const;
   if (parseCosmeticFilter(filter, origin) !== null) {
-    return { ok: false, error: 'The logger makes network rules. Use the element picker to hide elements.' };
+    return { ok: false, error: 'The logger makes network rules. Use Banish to hide elements.' };
   }
   const parsed = parseNetworkFilter(filter, origin);
   if (parsed.rule === null) return { ok: false, error: 'NoAd cannot read this rule.' };

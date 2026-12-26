@@ -83,14 +83,30 @@ test.describe('Dashboard', () => {
   test('Appearance and Settings: theme, styles, statistics retention and per-site data', async ({
     openExtensionPage,
   }) => {
+    test.setTimeout(60_000);
     const ui = await openExtensionPage('dashboard.html#appearance');
     const theme = ui.getByRole('radiogroup', { name: 'Theme', exact: true });
     await theme.getByRole('radio', { name: 'Light' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
     await theme.getByRole('radio', { name: 'Dark' }).click();
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'dark');
-    // The preview shows a dashboard panel until the Popup group opens.
-    await expect(ui.getByTestId('dashboard-preview')).toBeVisible();
+    // Live previews of the popup, the dashboard and Reader view beside the choices.
+    for (const id of ['look-preview', 'dashboard-preview', 'reader-preview'])
+      await expect(ui.getByTestId(id)).toBeVisible();
+    // The Reader theme is the same setting as in the Reader view section.
+    await ui.getByTestId('appearance-toggle-reader').click();
+    await ui.getByTestId('appearance-reader-theme').getByRole('radio', { name: 'Sepia' }).click();
+    await expect(ui.getByTestId('reader-preview')).toHaveAttribute('data-theme-shown', 'sepia');
+    await expect(ui.getByTestId('appearance-summary-reader')).toHaveText('Sepia');
+    const readerTheme = async () =>
+      ((await rpc(ui, 'config.get')) as { config: { reader: { defaults: { theme: string } } } }).config.reader
+        .defaults.theme;
+    await expect.poll(readerTheme).toBe('sepia');
+    // Reset covers it too, and Undo brings it back.
+    await ui.getByRole('button', { name: 'Reset to defaults' }).click();
+    await expect.poll(readerTheme).toBe('auto');
+    await ui.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(readerTheme).toBe('sepia');
     await ui.getByTestId('appearance-toggle-popup').click();
     await expect(ui.getByTestId('appearance-size')).toContainText('460 × 480 px');
     // Appearance → Popup: where it opens, and the mode picker style, with a live preview.

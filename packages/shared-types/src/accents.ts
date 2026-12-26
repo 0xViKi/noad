@@ -33,3 +33,14 @@ export const PAUSED_ACCENT: Record<Accent, Accent> = {
   solar: 'violet',
   plasma: 'lime',
 };
+
+/** The one other neon colour on small parts of the power button, next to each accent. */
+export const PARTNER_ACCENT: Record<Accent, Accent> = {
+  lime: 'cyan',
+  cyan: 'magenta',
+  magenta: 'cyan',
+  violet: 'cyan',
+  solar: 'magenta',
+  plasma: 'cyan',
+  ember: 'cyan',
+};

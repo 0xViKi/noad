@@ -95,15 +95,22 @@ describe('TempCosmetics (zapper)', () => {
     expect(t.css).toEqual([]);
   });
 
-  it("applies the tab's filters again when the same site loads, not on other sites", async () => {
+  it('forgets the filters and the session at each new page load, not when a frame loads', async () => {
     const t = setup();
-    await t.svc.zap(t.ctx(), await t.token(), '#banner');
+    const token = await t.token();
+    await t.svc.zap(t.ctx(), token, '#banner');
     t.css.length = 0;
-    t.commits[0]!({ tabId: 7, frameId: 0, url: 'https://www.example.com/b' });
-    t.commits[0]!({ tabId: 7, frameId: 0, url: 'https://other.test/' });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
     t.commits[0]!({ tabId: 7, frameId: 3, url: 'https://www.example.com/frame' });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(t.css).toEqual([{ op: 'insert', tabId: 7, css: '#banner{display:none!important}' }]);
+    t.commits[0]!({ tabId: 8, frameId: 0, url: 'https://www.example.com/a' });
+    await settle();
+    expect((await t.svc.view(7)).selectors).toEqual(['#banner']);
+    t.commits[0]!({ tabId: 7, frameId: 0, url: 'https://www.example.com/a' }); // a reload
+    await settle();
+    expect(t.css).toEqual([]);
+    expect((await t.svc.view(7)).selectors).toEqual([]);
+    expect(t.session.get('noad.tempCosmetic')).toEqual({});
+    await expect(t.svc.zap(t.ctx(), token, '#banner')).rejects.toThrow(/session has ended/);
   });
 
   it('undoes, removes, clears, and forgets a closed tab', async () => {

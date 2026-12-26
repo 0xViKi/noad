@@ -108,7 +108,10 @@ test('popup Simple view: three switches, six tools, the all-sites card; S rememb
     'Copied. The address had no tracking parameters.',
   );
 
-  // Broken? opens the fixes; Escape closes.
+  // Broken? opens the fixes; × or Escape closes.
+  await popup.getByTestId('simple-broken').click();
+  await popup.getByTestId('broken-sheet-close').click();
+  await expect(popup.getByTestId('broken-sheet')).toHaveCount(0);
   await popup.getByTestId('simple-broken').click();
   await expect(popup.getByTestId('broken-sheet').getByRole('heading')).toContainText('Site broken?');
   await popup.keyboard.press('Escape');

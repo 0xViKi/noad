@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -161,7 +162,7 @@ test.describe('Pop-up blocking', () => {
         '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',
         `http://news.test:${port}/opener?n=1`,
       ],
-      { stdio: 'ignore' },
+      { stdio: 'ignore', detached: true },
     );
     try {
       await expect.poll(() => reports.length, { timeout: 45_000 }).toBe(4);
@@ -175,7 +176,13 @@ test.describe('Pop-up blocking', () => {
       const exited = new Promise((resolve) => browser.once('exit', resolve));
       browser.kill();
       await exited;
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      // Its helper processes can still write to the profile: stop the whole group first.
+      try {
+        process.kill(-browser.pid!, 'SIGKILL');
+      } catch {
+        // none left
+      }
+      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

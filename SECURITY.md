@@ -31,9 +31,9 @@ feeds, imported files and other extensions. The full model is in
   tab), never from the message.
 - **Content scripts are treated as possibly compromised.** They can call 5 read-only, page-scoped
   methods. They cannot save rules or change settings.
-- **The element picker's UI** runs in an extension frame with a one-time token; from inside a web
-  page it can call only `picker.save` and `picker.undo`, and the background checks the token, the
-  tab's site and the filter.
+- **The page tools (Banish, Snooze)** run in the page's isolated world with a one-time token. Banish
+  can call only `picker.save` and `picker.undo`, Snooze only `zapper.zap` and `zapper.undo`, and the
+  background checks the token, the tab's site and the filter.
 - **Other extensions and web pages** cannot message NoAd (no `externally_connectable`; messages
   from another extension id are refused).
 

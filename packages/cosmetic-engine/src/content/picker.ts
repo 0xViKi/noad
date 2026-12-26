@@ -1,5 +1,5 @@
 /**
- * Element picker, page side (isolated world, top frame), on the same page
+ * Banish (`picker` in the code), page side (isolated world, top frame), on the same page
  * tool as the zapper (page-tool.ts): a small bar in the browser's top layer,
  * a glass that takes the pointer, and a closed shadow root the page cannot
  * read or restyle. Hover shows the element and its selector; a click (or
@@ -318,7 +318,7 @@ export function startPicker(
   // After saving
   const savedCode = E('code', { attrs: { 'data-k': 'saved-filter' } });
   const undoBtn = button('Undo', 'undo', undefined, 'tx');
-  const anotherBtn = button('Pick another', 'another');
+  const anotherBtn = button('Banish another', 'another');
   const doneBtn = button('Done', 'done', undefined, 'p');
   const savedError = E('div', { className: 'bad', attrs: { role: 'alert' } });
   const saved = E('div', { className: 'saved', attrs: { 'data-k': 'saved' } }, [
@@ -334,18 +334,14 @@ export function startPicker(
     { className: 'mu ky', title: 'Arrow keys: a bigger or smaller element. Enter picks it.' },
     [E('kbd', { text: '↑' }), E('kbd', { text: '↓' }), 'size'],
   );
-  const closeBtn = escButton(doc, 'Picker');
-  const bar = E(
-    'div',
-    { className: 'bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd element picker' } },
-    [
-      icon(doc, ['M6 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'M12 2v5M12 17v5M2 12h5M17 12h5']),
-      E('div', { className: 'tt' }, [E('b', { text: 'Picker' }), hint]),
-      keys,
-      space(),
-      closeBtn,
-    ],
-  );
+  const closeBtn = escButton(doc, 'Banish');
+  const bar = E('div', { className: 'bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd Banish' } }, [
+    icon(doc, ['M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 9l6 6M15 9l-6 6']),
+    E('div', { className: 'tt' }, [E('b', { text: 'Banish' }), hint]),
+    keys,
+    space(),
+    closeBtn,
+  ]);
   const panel = E('div', { className: 'nw', attrs: { 'data-k': 'panel' } }, [
     E('div', { className: 'pn' }, [bar, sheet, saved]),
   ]);

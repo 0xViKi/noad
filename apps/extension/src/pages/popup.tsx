@@ -42,6 +42,7 @@ import {
 } from './popup-views.tsx';
 import { playPowerEffect } from './power.tsx';
 import { api, rpc } from './shared/rpc.ts';
+import { startTool } from './shared/start-tool.ts';
 
 const BREAKAGE_TEXT: Record<BreakageReason, string> = {
   'first-party': 'NoAd blocked requests to this site itself.',
@@ -917,8 +918,8 @@ function Popup() {
     void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true);
   const site = state ? siteState(state, host) : 'none';
 
-  // Keys: S Simple/Advanced, 1–4 the Advanced views, P pause or resume, Z zapper,
-  // E picker, R Reader, L Logger. Not while typing, and not with Ctrl, Alt or Meta.
+  // Keys: S Simple/Advanced, 1–4 the Advanced views, P pause or resume, Z Snooze,
+  // E Banish, R Reader, L Logger. Not while typing, and not with Ctrl, Alt or Meta.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || typing(e.target) || !state) return;
@@ -926,7 +927,7 @@ function Popup() {
     const k = e.key.toLowerCase();
     const runTab = (method: 'zapper.start' | 'picker.start' | 'reader.toggle') => {
       if (tabId === null || host === null) return;
-      rpc.call(method, { tabId }).then(() => window.close(), onError);
+      startTool(method, tabId).then(() => window.close(), onError);
     };
     if (k === 's') changeView(view === 'simple' ? 'advanced' : 'simple');
     else if (k >= '1' && k <= '4') {

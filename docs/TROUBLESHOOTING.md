@@ -33,7 +33,7 @@ issue; it holds counts and codes, not your browsing.
    Dashboard → Rules → simulator (or `noad test-url <address>`) says what each build does with the
    request and why. Chromium Full or Firefox run every rule.
 5. **Try a stronger mode** (Strong adds annoyance and cookie-notice lists).
-6. **Use the element picker** to hide what is left, and report the site to the list's maintainers.
+6. **Use Banish** (popup) to hide what is left for good, and report the site to the list's maintainers.
 
 An ad that shows for a moment before it disappears: hiding rules are applied as the page starts,
 and a heavy page can paint first. This is a known limit.
