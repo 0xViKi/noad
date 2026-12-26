@@ -1187,15 +1187,13 @@
     transform: translateX(140vw);
   }
 }
-/* The lit grid lines move against the beam, so they stay on the page's grid lines. */
-@keyframes noad-sweep-grid {
+/* The lines move back as fast as their window moves, so they stay on the page's grid lines. */
+@keyframes noad-sweep-back {
   from {
-    transform: translateX(-40vw);
-    background-position-x: 40vw;
+    transform: translateX(40vw);
   }
   to {
-    transform: translateX(140vw);
-    background-position-x: -140vw;
+    transform: translateX(-140vw);
   }
 }
 
@@ -1306,26 +1304,27 @@
 
 /*
  * Background sweep: a bright beam crosses the dashboard every 8 s and the grid
- * lines under it light up. The beam moves by transform only; the narrow grid
- * layer also shifts its lines back so they stay on the page grid.
+ * lines under it light up. Everything moves by transform only, so nothing is
+ * painted again: a soft-edged window moves with the beam, and the lit lines
+ * inside it move back by the same distance.
  */
 .noad-ambient {
   isolation: isolate;
 }
 :root[data-page='dashboard'] .noad-ambient::before,
-:root[data-page='dashboard'][data-grid='on'] .noad-ambient::after {
-  content: '';
+.noad-sweep-window {
   position: fixed;
   top: 0;
   bottom: 0;
   left: 0;
+  z-index: -1;
   width: 24vw;
   pointer-events: none;
   will-change: transform;
   animation: noad-sweep 8s linear infinite;
 }
 :root[data-page='dashboard'] .noad-ambient::before {
-  z-index: -1;
+  content: '';
   background: linear-gradient(
     90deg,
     transparent,
@@ -1333,24 +1332,31 @@
     transparent
   );
 }
-:root[data-page='dashboard'][data-grid='on'] .noad-ambient::after {
-  z-index: -1;
+.noad-sweep-window {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+}
+.noad-sweep-window > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100vw;
   background-image: linear-gradient(
     90deg,
     color-mix(in srgb, var(--noad-accent) 28%, transparent) 1px,
     transparent 1px
   );
   background-size: 28px 100%;
-  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
-  animation-name: noad-sweep-grid;
+  will-change: transform;
+  animation: noad-sweep-back 8s linear infinite;
 }
+:root[data-grid='off'] .noad-sweep-window,
 :root:is([data-motion='reduced'], [data-motion='off']) .noad-ambient::before,
-:root:is([data-motion='reduced'], [data-motion='off']) .noad-ambient::after {
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-sweep-window {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) .noad-ambient::before,
-  :root:not([data-motion='full']) .noad-ambient::after {
+  :root:not([data-motion='full']) .noad-sweep-window {
     display: none;
   }
 }
