@@ -14,8 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   Hex swarm, Shield lock, Stargate and Sunrise. Each has its own start, movement and power-down, in
   your accent and one second colour. The movement stops while the button is not on the screen, and with
   Motion **Reduced** or **Off**. The dots that hit the Shield lock are decoration, not real trackers.
-- Appearance and the setup: a small picture on every choice, and live previews of the popup, the
-  dashboard and Reader view.
+- Appearance and the setup: small pictures on the colour, style, reader, dashboard and motion choices,
+  and live previews of the popup, the dashboard and Reader view.
 - Appearance and the setup: the **Reader theme**. It is the same setting as in Dashboard → Reader view.
   **Reset to defaults** and **Undo** include it.
 

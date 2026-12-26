@@ -130,10 +130,13 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 
 ### 🎨 Your look
 - Dark, Light, System or **High contrast**; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
-- Three heading fonts, four panel shapes (also on the popup, the Zapper, the Picker and the pop-up notice), three switch styles, five power buttons, four mode pickers
+- Three heading fonts, four panel shapes (also on the popup, Snooze, Banish and the pop-up notice), three switch styles, four mode pickers
+- Six animated **power buttons**: Hex ring, Reactor core, Hex swarm, Shield lock, Stargate and Sunrise
 - Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a power surge
   (no animations? turn on your system's animations, see [Install](#-install))
-- Popup: Simple or Advanced, the view it opens on, text size, Card or Slim notice; a live preview and Reset with Undo
+- Popup: Simple or Advanced, the view it opens on, text size, Card or Slim notice
+- **Reader theme**: eight, from Paper to Cyberpunk
+- Live previews of the popup, the dashboard and Reader view; Reset with Undo
 - Every choice is also in the first setup
 
 </td>
@@ -155,7 +158,11 @@ Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md).
 
 <img src="docs/assets/dashboard.png" alt="The dashboard Overview: today's blocks by category, the Power panel with the Hex ring switch and the choice of how long NoAd stays off, protection mode and totals" width="100%">
 
-<img src="docs/assets/appearance.png" alt="Dashboard → Appearance: theme, accent colour swatches, the toolbar icon in its three states, heading fonts shown in their own face, and a live preview" width="100%">
+<img src="docs/assets/appearance.png" alt="Dashboard → Appearance: a picture for each theme, accent colour swatches, the toolbar icon in its three states, and live previews of the popup, the dashboard and Reader view" width="100%">
+
+<img src="docs/assets/power.png" alt="The six power buttons in lime: Hex ring, Reactor core, Hex swarm, Shield lock, Stargate and Sunrise" width="70%">
+
+<sub>The six power buttons. Each one has its own start, movement and power-down.</sub>
 
 <img src="docs/assets/notice.png" alt="The pop-up notice at the bottom right of a page: Pop-up blocked, the address, the reason, Open once, Allow on this site, Don't show again, and a 5-second countdown bar" width="100%">
 

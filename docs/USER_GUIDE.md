@@ -229,7 +229,7 @@ Extension Shortcuts in Firefox. The Power panel shows the key you set.
 
 Dashboard → **Appearance** has six groups that fold. A closed group shows its current values on
 one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
-in this browser; Colour is open the first time. Each choice has a small picture of what it changes.
+in this browser; Colour is open the first time. Most choices have a small picture of what they change.
 
 - **Colour**: theme (System, Light, Dark, High contrast), accent colour (lime, cyan, magenta,
   violet, solar, plasma, ember) and the toolbar icon: what it shows, in your colours. The paused
