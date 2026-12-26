@@ -1,5 +1,5 @@
 /**
- * Licence verification (RISK_REGISTER R4): every bundled list's header must
+ * Licence verification (docs/LICENSE_AUDIT.md): every bundled list's header must
  * state the licence the catalogue records, and every third-party component
  * shipped in the extension must be listed in THIRD_PARTY_NOTICES.md.
  */

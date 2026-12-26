@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit, the documentation set and the final report (`docs/FINAL_REPORT.md`)._
+_Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit and the documentation set._
 
 ## What works today (verified)
 
@@ -87,7 +87,7 @@ _Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.m
 | Security suite (Phase 10): message boundaries for all 89 RPC methods and 3 sender kinds, hostile lists, imports and configs, unsafe URLs, manifest least privilege, DOM-sink scan | `tests/security`, 35 tests |
 | Regression suite (Phase 10): 11 fixed bugs, each with a test that fails without its fix | `tests/regression/README.md` |
 | Performance (Phase 10): engine gates in every CI run; report with browser measurements | `tests/performance`; `docs/PERFORMANCE.md` |
-| Documentation set (Phase 10): README, CONTRIBUTING, LICENSE, SECURITY, PRIVACY, CHANGELOG, ARCHITECTURE, DEVELOPMENT (with releasing), TESTING, BROWSER_COMPATIBILITY, FILTER_SYNTAX, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT, FINAL_REPORT | API.md method table checked against the RPC contract by a test |
+| Documentation set (Phase 10): README, CONTRIBUTING, LICENSE, SECURITY, PRIVACY, CHANGELOG, ARCHITECTURE, DEVELOPMENT (with releasing), TESTING, BROWSER_COMPATIBILITY, FILTER_SYNTAX, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT | API.md method table checked against the RPC contract by a test |
 | Licence audit (Phase 10): every shipped package and list, licences compatible with GPL-3.0-or-later; the test computes shipped packages from the dependency graph | `docs/LICENSE_AUDIT.md`, `tests/integration/licenses.test.ts` |
 
 ## Partially done

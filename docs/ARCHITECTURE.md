@@ -1,18 +1,13 @@
 # NoAd: Architecture
 
-> **Status:** Phase 1 (Research and Architecture). This document describes the
-> *designed* architecture. Nothing described here is implemented yet unless
-> [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) says so.
+> How NoAd is built. It started as the design from before 1.0.0, and some parts keep that wording.
+> [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) says what is implemented and tested.
 
 Related documents:
 
 | Document | Purpose |
 |---|---|
-| [`RESEARCH.md`](RESEARCH.md) | Browser API research, uBO capability analysis, library and licence evaluation |
 | [`BROWSER_COMPATIBILITY.md`](BROWSER_COMPATIBILITY.md) | Capability matrix per browser |
-| [`FEATURE_MATRIX.md`](FEATURE_MATRIX.md) | Every requested feature: support level, mechanism, phase |
-| [`RISK_REGISTER.md`](RISK_REGISTER.md) | Risks, likelihood, impact, mitigations |
-| [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) | Phased plan with exit criteria |
 | [`adr/`](adr/) | Architecture decision records |
 
 ---

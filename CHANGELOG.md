@@ -43,6 +43,11 @@ tools that look like the rest of NoAd. For the main changes since 2.0, read the
   Ghostery's engine look about 4 times slower than it is; `docs/BENCHMARKS.md` and
   `docs/PERFORMANCE.md` are corrected.
 
+### Removed
+
+- Planning documents from before 1.0.0: implementation plan, research notes, risk register, feature
+  matrix and the 1.0.0 final report. `docs/FEATURES.md` and `PROJECT_STATUS.md` hold the current facts.
+
 ### Migration
 
 - Config v20: `ui.notice` (Card), `tours` (seen, for existing users), and "Advanced opens on" changes
