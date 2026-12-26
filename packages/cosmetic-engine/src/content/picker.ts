@@ -192,7 +192,8 @@ const PICKER_CSS = `
   background: var(--bg); border: 1px solid var(--ln); border-radius: 0; padding: 6px 9px; margin: 0; resize: none; word-break: break-all; }
 .filter:not([readonly]) { border-color: var(--ink); }
 .lb { width: 46px; }
-.ft { border-top: 1px solid var(--ln); padding-top: 10px; gap: 5px; }
+.ft { border-top: 1px solid var(--ln); padding-top: 10px; gap: 5px; flex-wrap: wrap; }
+.ft .p { margin-left: auto; }
 label.confirm { display: flex; gap: 6px; align-items: flex-start; }
 label.confirm input { accent-color: var(--fill); }
 `;
@@ -421,7 +422,7 @@ export function startPicker(
     const filter = current();
     if (!editing) filterBox.value = filter;
     filterBox.readOnly = !editing;
-    editBtn.textContent = editing ? 'Done editing' : 'Edit';
+    editBtn.textContent = editing ? 'Done' : 'Edit';
     range.max = String(Math.max(0, candidates.length - 1));
     range.value = String(index);
     range.disabled = editing || netIndex >= 0 || candidates.length < 2;

@@ -74,7 +74,15 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-26, release 4.0.0)
+## Current results (2026-12-26, release 4.0.1)
+
+- Unit (Vitest): 965 tests, all pass.
+- Chromium (Playwright), only the files this change touches (brand, smoke, zenith, a11y, chameleon, budgets, picker): all pass. New: the comet runs and is hidden with Motion Reduced; the Picker's Save stays inside the panel while a filter is edited. That Picker test also passes with a wide system font, the case in which 4.0.0 failed on GitHub.
+- Firefox: 26 tests, all pass.
+- Not run here for 4.0.1: the other Chromium files (CI runs them all).
+- Not checked: Vivaldi and Firefox by eye.
+
+## Results (2026-12-26, release 4.0.0)
 
 - Unit (Vitest): 965 tests, all pass. New: config v20 migration, the setup presets, the tour card's place, the notice (countdown, styles, sample), and that the page tools' colours equal the dashboard's.
 - Chromium (Playwright): 107 tests, all pass, run as three shards at the same time. New (`zenith.chromium.spec.ts`): the setup's presets, single lines and Skip; all five steps and Finish; the dashboard and popup tours, once, and "Show the tour again"; the notice styles and "Show it"; Esc closes the Zapper and the Picker while an embedded frame has the keyboard. The axe scan also covers the five setup steps and a tour.
