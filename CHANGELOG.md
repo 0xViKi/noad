@@ -39,6 +39,15 @@ tools that look like the rest of NoAd. For the main changes since 2.0, read the
 
 - Esc did not close the Zapper or the Picker when the keyboard focus was in an embedded frame.
 
+- The engine benchmark (`scripts/bench.ts`) runs each engine in its own process. Before, it made
+  Ghostery's engine look about 4 times slower than it is; `docs/BENCHMARKS.md` and
+  `docs/PERFORMANCE.md` are corrected.
+
+### Removed
+
+- Planning documents from before 1.0.0: implementation plan, research notes, risk register, feature
+  matrix and the 1.0.0 final report. `docs/FEATURES.md` and `PROJECT_STATUS.md` hold the current facts.
+
 ### Migration
 
 - Config v20: `ui.notice` (Card), `tours` (seen, for existing users), and "Advanced opens on" changes

@@ -149,7 +149,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 </tr>
 </table>
 
-Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md) · [FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
+Every feature and its support per browser: [FEATURES.md](docs/FEATURES.md).
 
 <br>
 
@@ -231,8 +231,7 @@ NoAd does not claim full uBlock Origin parity. Its engine agrees with an indepen
 - [Testing](docs/TESTING.md) · [Performance](docs/PERFORMANCE.md) · [Benchmarks](docs/BENCHMARKS.md)
 - [Differential test](docs/DIFFERENTIAL.md)
 - [Licence audit](docs/LICENSE_AUDIT.md)
-- [Project status](PROJECT_STATUS.md) · [Final report](docs/FINAL_REPORT.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md) · [Risk register](docs/RISK_REGISTER.md) · [Decision records](docs/adr/README.md)
+- [Project status](PROJECT_STATUS.md) · [Decision records](docs/adr/README.md)
 
 </td>
 </tr>

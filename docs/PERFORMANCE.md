@@ -4,6 +4,8 @@ Release 1.0.0, measured 2026-12-22 on the build machine: a Linux x64 container, 
 Chrome for Testing 158, Edge 155, Firefox 162. Shared containers vary: the same engine code
 measured 1.3–1.6× faster here in Phase 4. Compare figures only within one table.
 
+The Summary and Browser sections are from 1.0.0. The Engine section was measured again for 4.0.0.
+
 Budgets come from [ARCHITECTURE §10](ARCHITECTURE.md#10-performance-budgets-to-be-enforced-in-ci-from-phase-3).
 How each figure is measured, and older results, are in [BENCHMARKS.md](BENCHMARKS.md).
 
@@ -28,26 +30,34 @@ does not report the cost. The engine figures apply to Firefox and Chromium Full.
 
 ## Engine (Node, `node --expose-gc scripts/bench.ts <mode>`)
 
-Single runs; the "best of 3" column repeats each request three times and keeps the fastest.
-Ghostery's adblocker is measured on the same lists and requests for comparison.
+Release 4.0.0, measured 2026-12-26 (Node 22.23, Linux x64 container). Single runs; "best of 3" repeats
+each request three times and keeps the fastest. Each engine runs alone in its own process, on the same
+lists and requests: about one request aimed at each rule, which is harder than ordinary browsing.
 
-| Mode (lists) | Network rules | NoAd parse + build | Ghostery parse + build | Snapshot | NoAd restore | NoAd memory | Ghostery memory | NoAd match mean / p99 / p99 best of 3 | Ghostery match mean / p99 |
+| Mode (lists) | Network rules | NoAd parse + build | Ghostery parse + build | Snapshot | NoAd restore | NoAd memory | Ghostery memory | NoAd match mean / p99 / p99 best of 3 | Ghostery match mean / p99 / p99 best of 3 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Light | 80,161 | 609 ms | 423 ms | 6.3 MiB | 25 ms | 7.5 MiB | 3.8 MiB | 21 / 65 / 39 µs | 24 / 79 µs |
-| Medium (default) | 138,735 | 1,088 ms | 615 ms | 10.6 MiB | 41 ms | 12.6 MiB | 6.3 MiB | 27 / 84 / 37 µs | 130 / 465 µs |
-| Strong | 147,843 | 1,443 ms | 666 ms | 11.4 MiB | 35 ms | 13.6 MiB | 6.7 MiB | 29 / 92 / 54 µs | 128 / 474 µs |
-| Aggressive | 238,597 | 1,677 ms | 796 ms | 18.0 MiB | 48 ms | 21.3 MiB | 7.4 MiB | 27 / 80 / 45 µs | 95 / 415 µs |
-| EasyList + EasyPrivacy | 110,996 | 714 ms | 466 ms | — | — | 9.2 MiB | 4.5 MiB | 14 / 48 / 25 µs | 7 / 30 µs |
+| Light | 83,101 | 562 ms | 304 ms | 6.6 MiB | 18 ms | 7.8 MiB | 3.8 MiB | 16 / 52 / 32 µs | 21 / 71 / 50 µs |
+| Medium (default) | 157,059 | 877 ms | 470 ms | 11.9 MiB | 27 ms | 14.2 MiB | 6.8 MiB | 22 / 68 / 43 µs | 23 / 70 / 57 µs |
+| Strong | 164,485 | 1,043 ms | 488 ms | 12.7 MiB | 31 ms | 15.1 MiB | 7.1 MiB | 24 / 87 / 73 µs | 23 / 72 / 57 µs |
+| Aggressive | 255,239 | 1,293 ms | 679 ms | 19.2 MiB | 38 ms | 22.8 MiB | 7.9 MiB | 23 / 80 / 70 µs | 20 / 62 / 51 µs |
+| EasyList + EasyPrivacy | 113,763 | 576 ms | 368 ms | 8.0 MiB | 19 ms | 9.4 MiB | 4.5 MiB | 12 / 46 / 22 µs | 5 / 24 / 9 µs |
 
-The lists grew since Phase 4 (Medium 120k → 139k rules: the threat lists and the December
-snapshots). DNR compile at build time: 0.4 s (Light) to 1.1 s (Aggressive); it does not run on
-users' machines except for list updates and custom rules on Chromium Standard.
+DNR compile at build time: 0.5 s (Light) to 1.3 s (Aggressive); it does not run on users' machines
+except for list updates and custom rules on Chromium Standard.
 
-**p99.** With uBlock's lists NoAd's p99 is about 5× lower than Ghostery's; on EasyList and
-EasyPrivacy alone Ghostery is faster. A single cold run is over the 50 µs p99 budget because
-garbage collection and JIT warm-up fall inside timed calls; steady state is within it except in
-Strong (54 µs on this machine). The budget is therefore met in steady state for three modes of four,
-and not in a cold run.
+**Correction (2026-12-26).** Earlier versions of this page said that NoAd's p99 is about 5× lower than
+Ghostery's with uBlock's lists. That was wrong. The benchmark ran both engines in one process, Ghostery
+second, and that made Ghostery about 4 times slower than it is alone (104 µs instead of 23 µs mean in
+Strong). NoAd's own figures were not affected.
+
+**What the figures say.** With the default lists the two engines need about the same time for one
+request. NoAd is a little faster in Light; Ghostery is a little faster in Strong and Aggressive, more
+than twice as fast on EasyList and EasyPrivacy alone, builds faster, and uses about half the memory or
+less. Comparison with more engines: [BENCHMARKS.md](BENCHMARKS.md#other-engines).
+
+**p99.** A single run is over the 50 µs p99 budget in every mode, because garbage collection and JIT
+warm-up fall inside timed calls. The best of 3 runs is within it in Light and Medium, and not in Strong
+(73 µs) and Aggressive (70 µs).
 
 ## Browser
 

@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit, the documentation set and the final report (`docs/FINAL_REPORT.md`)._
+_Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.md`). All ten phases are complete; Phase 10 (production hardening) added the security and regression suites, performance gates and report, the Edge 155 run, the release pipeline with reproducible packages, the licence audit and the documentation set._
 
 ## What works today (verified)
 
@@ -14,7 +14,7 @@ _Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.m
 | `ui-components`: design tokens (dark and light, cyberpunk-inspired), theme application with OS-follow, Panel / Button / LevelBadge / StatusDot / Wordmark | WCAG AA contrast tests for every text/background pair |
 | Extension builds for `chromium` and `firefox` from one manifest generator | `pnpm build` |
 | `rule-parser`: uBO/ABP/AdGuard network and cosmetic syntax, hosts and domain lists, `!#if`/`!#include`, diagnostics; parses every bundled list (`docs/FILTER_SYNTAX.md`) | unit tests + real lists + differential test |
-| `filter-engine`: indexed matcher with precedence tiers, `$important`, `$badfilter`, `$document`, `$removeparam`, `$csp`, explanations | unit tests; differential test against Ghostery: 99.964% agreement over 213,171 requests, every difference explained (`docs/DIFFERENTIAL.md`); benchmarks in `docs/BENCHMARKS.md` (Medium: 17 µs mean, 34 µs p99 in steady state, 11 MiB) |
+| `filter-engine`: indexed matcher with precedence tiers, `$important`, `$badfilter`, `$document`, `$removeparam`, `$csp`, explanations | unit tests; differential test against Ghostery: 99.964% agreement over 213,171 requests, every difference explained (`docs/DIFFERENTIAL.md`); benchmarks in `docs/BENCHMARKS.md` (4.0.0, Medium: 22 µs mean, 43 µs p99 in steady state, 14 MiB) |
 | Compact engine: one segment per list in typed arrays, serialised to a snapshot and cached in IndexedDB per list version and engine build; restored in 14–37 ms without parsing, rebuilt per list in the background when a list or the engine changes | unit tests (round trip, cache reuse, version change, corrupt entry); Firefox end-to-end tests run on the cached path |
 | `rule-compiler`: DNR static rulesets with hostname packing, budgets and regex acceptance checked against Chromium | unit tests + Chromium acceptance |
 | Bundled lists (19 open lists, snapshots + lock file; HaGeZi's Multi PRO optional, off by default) and four modes: Light, Medium (default), Strong, Aggressive. AdGuard URL Tracking and uBO LAN from Strong (measured with `scripts/list-impact.ts` before they were added) | Chromium browser test; unit tests for the new lists, the default-off rule and the v15 migration |
@@ -87,7 +87,7 @@ _Last updated: 2026-12-26. Version **4.0.0** (codename ZENITH) (see `CHANGELOG.m
 | Security suite (Phase 10): message boundaries for all 89 RPC methods and 3 sender kinds, hostile lists, imports and configs, unsafe URLs, manifest least privilege, DOM-sink scan | `tests/security`, 35 tests |
 | Regression suite (Phase 10): 11 fixed bugs, each with a test that fails without its fix | `tests/regression/README.md` |
 | Performance (Phase 10): engine gates in every CI run; report with browser measurements | `tests/performance`; `docs/PERFORMANCE.md` |
-| Documentation set (Phase 10): README, CONTRIBUTING, LICENSE, SECURITY, PRIVACY, CHANGELOG, ARCHITECTURE, DEVELOPMENT (with releasing), TESTING, BROWSER_COMPATIBILITY, FILTER_SYNTAX, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT, FINAL_REPORT | API.md method table checked against the RPC contract by a test |
+| Documentation set (Phase 10): README, CONTRIBUTING, LICENSE, SECURITY, PRIVACY, CHANGELOG, ARCHITECTURE, DEVELOPMENT (with releasing), TESTING, BROWSER_COMPATIBILITY, FILTER_SYNTAX, USER_GUIDE, API, TROUBLESHOOTING, PERFORMANCE, LICENSE_AUDIT | API.md method table checked against the RPC contract by a test |
 | Licence audit (Phase 10): every shipped package and list, licences compatible with GPL-3.0-or-later; the test computes shipped packages from the dependency graph | `docs/LICENSE_AUDIT.md`, `tests/integration/licenses.test.ts` |
 
 ## Partially done
