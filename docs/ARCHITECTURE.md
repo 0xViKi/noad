@@ -463,8 +463,8 @@ No first-party page URLs or browsing history are persisted by default. A per-sit
 |---|---|---|---|
 | Parse + compile EasyList + EasyPrivacy (~100k lines) | < 1.5 s on CI runner (Node) | `scripts/bench.ts` | 0.46 s ✅ |
 | Snapshot restore (background cold start) | < 50 ms | `scripts/bench.ts`; Firefox suite (Phase 10) | Node (1.0.0): 41 ms (Medium), 48 ms (Aggressive) ✅. Firefox 162: 278 ms ✗ (528 ms before the cached lists were read in parallel); see PERFORMANCE.md |
-| Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | steady state (best of 3): 0.034 ms (Medium) ✅; single cold run 0.06 ms ⚠ |
-| Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 11 MiB (Medium), 20 MiB (Aggressive) ✅ |
+| Engine match, p99 per request | < 0.05 ms | `scripts/bench.ts` over the differential corpus | 4.0.0, best of 3: 0.043 ms (Medium) ✅, 0.073 ms (Strong) ✗; single run 0.068 ms (Medium) ⚠ |
+| Engine memory, default lists | < 40 MB heap | `scripts/bench.ts` | 4.0.0: 14 MiB (Medium), 23 MiB (Aggressive) ✅ |
 | Popup first render | < 150 ms | `budgets.chromium.spec.ts` (`noad-ready` mark: tab and state on screen) | Phase 8: 29 ms median ✅ |
 | Dashboard first meaningful render | < 600 ms (lazy panels) | `budgets.chromium.spec.ts` (Overview with state and statistics) | Phase 8: 40 ms median ✅; Statistics section content < 390 ms ✅ |
 | Content-script cost, idle page | Chromium: < 2 ms at load, < 3 ms in total with the top-frame checks after load; Firefox: < 5 ms at load (Phase 5), < 7 ms in total (Phase 10) | browser fixture tests (`page.report`) | Phase 10 (1.0.0): Chrome 1.9–2.2 ms in total, of which 1.2–1.4 ms at load ✅; Edge 2.2–2.3 ms in total ✅; Firefox: see PERFORMANCE.md |
