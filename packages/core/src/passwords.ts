@@ -5,15 +5,33 @@
  * of sites where you used a password stays in this browser's extension
  * storage (site names only, never passwords or addresses), and can be cleared
  * in Dashboard → Privacy.
+ *
+ * The warning shows on the main page, also for a field in a frame. Its buttons
+ * call `password.notice` with a random token; the background accepts it only
+ * from the frame that shows the notice, on the same page host. A compromised
+ * page can at most put its own site on the list, go back or close its own tab.
  */
-import type { ExtensionApi } from '@noad/browser-adapters';
+import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { analyzeHostname, editDistance, hostnameToUnicode, skeleton } from '@noad/security-engine';
-import type { Config, PasswordCheck } from '@noad/shared-types';
+import { toolLook, type Config, type PasswordCheck, type PasswordNoticeMessage } from '@noad/shared-types';
 import { isSitePaused } from '@noad/browser-adapters';
+import { newToken } from './picker.ts';
 
 const KEY = 'noad.passwordSites';
 export const MAX_PASSWORD_SITES = 2000;
+/** `storage.session`: a risk stays on screen after the service worker stopped. */
+const NOTICES_KEY = 'noad.passwordNotices';
+const MAX_NOTICES = 50;
 const LOCAL = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/;
+
+/** A warning on screen: who shows it and the site it is about. */
+interface Notice {
+  tabId: number;
+  frameId: number;
+  /** The host of the page that shows it. */
+  host: string;
+  site: string;
+}
 
 export interface PasswordDeps {
   api: ExtensionApi;
@@ -26,6 +44,7 @@ const labelOf = (domain: string) => domain.split('.')[0] ?? domain;
 export class PasswordSites {
   readonly #d: PasswordDeps;
   #sites: string[] | null = null;
+  #notices: Record<string, Notice> | null = null;
 
   constructor(deps: PasswordDeps) {
     this.#d = deps;
@@ -81,13 +100,95 @@ export class PasswordSites {
     return null;
   }
 
+  /**
+   * `password.check`: the warning for the frame that asks. The main page shows
+   * it; when it cannot (no content script there), the frame gets it back.
+   */
+  async warn(ctx: RpcCallContext): Promise<PasswordNoticeMessage | null> {
+    const c = await this.check(ctx.url);
+    const u = safeUrl(ctx.url);
+    if (!c || !u || ctx.tabId === undefined || ctx.frameId === undefined) return null;
+    const { ui } = await this.#d.config();
+    const token = newToken();
+    const message: PasswordNoticeMessage = {
+      noad: 'password-notice',
+      token,
+      kind: c.kind,
+      site: c.site,
+      imitates: c.imitates,
+      style: ui.notice,
+      look: toolLook(ui),
+    };
+    const { tabId, frameId } = ctx;
+    const site = analyzeHostname(u.hostname).registrable;
+    const top = safeUrl(ctx.tabUrl)?.hostname;
+    if (frameId !== 0 && top !== undefined && this.#d.api.tabs.sendMessage) {
+      await this.#remember(token, { tabId, frameId: 0, host: top, site });
+      const sent = await this.#d.api.tabs.sendMessage(tabId, message, { frameId: 0 }).then(
+        () => true,
+        () => false,
+      );
+      if (sent) return null;
+    }
+    await this.#remember(token, { tabId, frameId, host: u.hostname, site });
+    return message;
+  }
+
+  async #open(): Promise<Record<string, Notice>> {
+    if (this.#notices) return this.#notices;
+    const got = await this.#d.api.storage.session?.get(NOTICES_KEY).catch(() => undefined);
+    this.#notices ??= { ...(got?.[NOTICES_KEY] as Record<string, Notice> | undefined) };
+    return this.#notices;
+  }
+
+  async #remember(token: string, notice: Notice): Promise<void> {
+    const all = await this.#open();
+    all[token] = notice;
+    for (const old of Object.keys(all).slice(0, -MAX_NOTICES)) delete all[old];
+    await this.#d.api.storage.session?.set({ [NOTICES_KEY]: all }).catch(() => undefined);
+  }
+
+  /** `password.notice`: a button of the warning. */
+  async notice(
+    ctx: RpcCallContext,
+    token: string,
+    action: 'known' | 'leave' | 'close',
+  ): Promise<{ done: boolean }> {
+    const all = await this.#open();
+    const n = Object.hasOwn(all, token) ? all[token] : undefined;
+    const page = safeUrl(ctx.frameId === 0 ? (ctx.tabUrl ?? ctx.url) : ctx.url);
+    if (!n || ctx.tabId !== n.tabId || ctx.frameId !== n.frameId || page?.hostname !== n.host)
+      throw new Error('This notice has expired.');
+    if (action === 'known') {
+      await this.#add(n.site);
+      return { done: true };
+    }
+    const { tabs } = this.#d.api;
+    if (action === 'leave' && tabs.goBack) {
+      const back = await tabs.goBack(n.tabId).then(
+        () => true,
+        () => false,
+      );
+      if (back) return { done: true };
+    }
+    if (!tabs.remove) return { done: false };
+    // Closing the last tab would close the browser: open an empty one first.
+    const open = (await tabs.query?.({}).catch(() => null)) ?? null;
+    if (open?.length === 1) await tabs.create({});
+    await tabs.remove(n.tabId);
+    return { done: true };
+  }
+
   /** The user typed a password on `url`: remember the site (not after a look-alike warning). */
   async used(url: string | undefined): Promise<void> {
     const u = safeUrl(url);
     if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:') || LOCAL.test(u.hostname)) return;
     const check = await this.check(url);
     if (check?.kind === 'lookalike') return;
-    const site = analyzeHostname(u.hostname).registrable;
+    await this.#add(analyzeHostname(u.hostname).registrable);
+  }
+
+  async #add(site: string): Promise<void> {
     const sites = await this.#load();
     if (sites.includes(site)) return;
     this.#sites = [...sites, site].slice(-MAX_PASSWORD_SITES);

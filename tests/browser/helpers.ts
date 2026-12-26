@@ -85,7 +85,11 @@ export async function toolPart(
     if (!shadow) return null;
     const { nodeId } = await cdp.send('DOM.querySelector', {
       nodeId: shadow.nodeId,
-      selector: `[data-k="${key}"]`,
+      // `password:title`: the part of one notice in the stack.
+      selector: key.replace(
+        /^(?:(\w+):)?(\w[\w-]*)$/,
+        (_, n?: string, k?: string) => `${n ? `[data-notice="${n}"] ` : ''}[data-k="${k}"]`,
+      ),
     });
     if (nodeId === 0) return null;
     const { object } = (await cdp.send('DOM.resolveNode', { nodeId })) as { object: { objectId: string } };

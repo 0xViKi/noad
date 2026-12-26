@@ -31,6 +31,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   opposite colour.
 - The version and its codename are under the logo on the dashboard (a click opens About) and in the
   setup header.
+- The **password warning** has the style of the pop-up notice (Card or Slim, your theme, accent and
+  panel shape), at the bottom right. A new site closes after 10 seconds. The two risks, no encryption
+  (amber) and a look-alike (red), stay until you close them. **I know this site** ends the warning for
+  a site, also for a wrong look-alike warning. **Leave this page** goes back, or closes the tab. For a
+  field in a frame, the notice is on the main page.
+- Several notices on a page stack, the newest on top. All countdowns wait while the pointer is on one.
 - The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a

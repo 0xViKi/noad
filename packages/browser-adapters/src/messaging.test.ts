@@ -43,6 +43,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'page.recorders': notInTest,
     'password.check': notInTest,
     'password.used': notInTest,
+    'password.notice': notInTest,
     'password.clear': notInTest,
     'https.get': notInTest,
     'zapper.start': notInTest,

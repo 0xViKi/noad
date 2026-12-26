@@ -1,4 +1,5 @@
 import type { PrivacySettingsV12 } from './config.ts';
+import type { ToolLook } from './hiding.ts';
 
 /** Browser privacy settings NoAd can show and change (`privacy` API). */
 export const BROWSER_PRIVACY_IDS = [
@@ -82,6 +83,16 @@ export interface PasswordCheck {
   /** What it seems to imitate (a brand name or a site), for `lookalike`. */
   imitates: string | null;
   insecure: boolean;
+}
+
+/** The password warning for a page's content script, with what its notice needs. */
+export interface PasswordNoticeMessage extends Pick<PasswordCheck, 'kind' | 'site' | 'imitates'> {
+  noad: 'password-notice';
+  /** Proves the notice's buttons come from this notice (`password.notice`). */
+  token: string;
+  /** Card or Slim (Appearance → Popup → Pop-up notice). */
+  style: string;
+  look: ToolLook;
 }
 
 /** HTTPS upgrade (S4) state, for Dashboard → Privacy. */

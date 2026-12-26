@@ -115,7 +115,7 @@ describe('keyboard commands', () => {
     const reloaded: number[] = [];
     const picked: number[] = [];
     api.tabs.create = (p) => {
-      opened.push(p.url);
+      opened.push(p.url!);
       return Promise.resolve({});
     };
     api.tabs.reload = (id) => {

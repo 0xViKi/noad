@@ -78,8 +78,8 @@ export interface ExtensionApi {
   };
   storage: { local: StorageAreaLike; session?: StorageAreaLike };
   tabs: {
-    create(props: { url: string }): Promise<unknown>;
-    query?(q: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    create(props: { url?: string }): Promise<unknown>;
+    query?(q: { active?: boolean; currentWindow?: boolean }): Promise<{ id?: number; url?: string }[]>;
     onUpdated?: EventLike<
       (tabId: number, change: { status?: string; url?: string }, tab?: { url?: string }) => void
     >;
@@ -89,6 +89,8 @@ export interface ExtensionApi {
     update?(tabId: number, props: { url: string }): Promise<unknown>;
     /** Closes a tab (blocked pop-ups). Needs no permission. */
     remove?(tabId: number): Promise<void>;
+    /** Back in the tab's history; rejects (Chromium) when there is no page before. */
+    goBack?(tabId: number): Promise<void>;
     /** A message to a tab's content script (one frame with `frameId`). */
     sendMessage?(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
   };

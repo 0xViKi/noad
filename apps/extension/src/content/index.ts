@@ -9,6 +9,7 @@ import { collectSecurityFacts } from './security.ts';
 import { recordersIn } from '@noad/shared-types/recorders';
 import { watchPasswordFields } from './password-warning.ts';
 import { installToolHub } from '@noad/cosmetic-engine/tool-hub';
+import { passwordNoticeData, showPasswordNotice } from '@noad/cosmetic-engine/password-notice';
 import { noticeStyle, safeLook, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
 import { answerClicks } from './last-click.ts';
 
@@ -46,6 +47,14 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
   // tells the top frame to stop a navigation to an ad (tab-under) and when it
   // closed a pop-up (the notice).
   answerClicks(window, runtime);
+  const showPassword = (message: unknown) => {
+    const data = passwordNoticeData(message);
+    if (!data) return;
+    showPasswordNotice(document, data, async (token, action) => {
+      const r = await send<{ done: boolean }>('password.notice', { token, action });
+      return r?.done === true;
+    });
+  };
   runtime.onMessage?.addListener((message) => {
     const m = message as {
       noad?: unknown;
@@ -58,6 +67,8 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
     } | null;
     if (m?.noad === 'stop-navigation' && top) {
       window.stop();
+    } else if (m?.noad === 'password-notice' && top) {
+      showPassword(m);
     } else if (
       m?.noad === 'popup-notice' &&
       top &&
@@ -81,7 +92,8 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
     }
   });
   // Password-field warning (S6): checks only when a password field gets focus.
-  if (location.protocol === 'https:' || location.protocol === 'http:') watchPasswordFields(document, send);
+  if (location.protocol === 'https:' || location.protocol === 'http:')
+    watchPasswordFields(document, send, showPassword);
   meter.ms += performance.now() - begin;
 
   const web = location.protocol === 'https:' || location.protocol === 'http:';

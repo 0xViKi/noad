@@ -49,6 +49,7 @@ const CONTENT_SCRIPT = [
   'page.recorders',
   'page.report',
   'password.check',
+  'password.notice',
   'password.used',
   'picker.save',
   'picker.undo',
