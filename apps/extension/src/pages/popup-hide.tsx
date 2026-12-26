@@ -17,7 +17,6 @@ import { registrableDomain } from '@noad/filter-engine';
 import { PowerSwitch } from '@noad/ui-components';
 import { effectivePolicy } from './shared/site-settings.tsx';
 import { rpc } from './shared/rpc.ts';
-import { startTool } from './shared/start-tool.ts';
 
 const actionClass =
   'noad-tool text-text flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] uppercase';
@@ -115,7 +114,7 @@ export function HideTab({
           disabled={off}
           data-testid="start-zapper"
           title="Click elements to hide them until the page reloads (Z)"
-          onClick={() => void startTool('zapper.start', tabId).then(() => window.close(), onError)}
+          onClick={() => void rpc.call('zapper.start', { tabId }).then(() => window.close(), onError)}
         >
           Snooze
           <span className={ACTION_SUB}>until reload</span>
@@ -126,7 +125,7 @@ export function HideTab({
           disabled={off}
           data-testid="hide-start-picker"
           title="Pick an element and save a filter that always hides it (E)"
-          onClick={() => void startTool('picker.start', tabId).then(() => window.close(), onError)}
+          onClick={() => void rpc.call('picker.start', { tabId }).then(() => window.close(), onError)}
         >
           Banish
           <span className={ACTION_SUB}>for good</span>

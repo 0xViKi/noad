@@ -17,6 +17,7 @@ import {
   type Counts,
 } from '@noad/shared-types';
 import { cx } from './components.tsx';
+import { wakeMotion } from './rest.ts';
 import { formatCount, SERIES } from './charts.tsx';
 
 /** The author's handle and profile (credit in the dashboard and setup footers). */
@@ -210,6 +211,7 @@ export function CategoryShield({
   const [hover, setHover] = useState<BlockCategory | null>(null);
   const newest = useNewest(counts);
   const total = sumCounts(counts);
+  useEffect(() => wakeMotion(), [total]);
   const segments = shieldSegments(counts);
   const enter = (k: BlockCategory | null) => {
     if (k === hover) return;
@@ -235,6 +237,7 @@ export function CategoryShield({
   return (
     <figure
       className="relative m-0 grid shrink-0 place-items-center"
+      data-wakes=""
       style={{ width: size, height }}
       data-testid={testId}
       onMouseLeave={() => enter(null)}

@@ -23,7 +23,14 @@ import {
   hideCss,
 } from '@noad/cosmetic-engine';
 import type { AnnoyanceKind } from '@noad/shared-types';
-import { WAR_DIR, buildUserScripts, resolveScriptlet, runScriptlets } from '@noad/scriptlets';
+import {
+  type UserScriptPlan,
+  WAR_DIR,
+  resolveScriptlet,
+  runScriptlets,
+  userScriptSteps,
+} from '@noad/scriptlets';
+import { inSlices } from './slices.ts';
 import {
   type BackendStatus,
   type EnginePerf,
@@ -163,13 +170,19 @@ export class CosmeticService {
     void index
       .then((ix) => {
         if (this.#userScriptsFor?.index !== index) return; // superseded
-        const plan = buildUserScripts(ix.scriptletPlan(), {
-          key,
-          globals: { warOrigin: this.#deps.api.runtime.getURL(WAR_DIR) },
-          paused: off,
-          idPrefix: USER_SCRIPT_PREFIX,
-        });
-        return this.#userScripts.sync(plan);
+        // Built only when the browser allows user scripts, and once.
+        let plan: Promise<UserScriptPlan> | null = null;
+        return this.#userScripts.sync(
+          () =>
+            (plan ??= inSlices(
+              userScriptSteps(ix.scriptletPlan(), {
+                key,
+                globals: { warOrigin: this.#deps.api.runtime.getURL(WAR_DIR) },
+                paused: off,
+                idPrefix: USER_SCRIPT_PREFIX,
+              }),
+            )),
+        );
       })
       .catch(() => undefined);
   }
@@ -221,7 +234,9 @@ export class CosmeticService {
         const results = await Promise.allSettled(ids.map((id) => this.#bundle(id)));
         const failed = ids.filter((_, i) => results[i]?.status === 'rejected');
         this.#error = failed.length > 0 ? `Cosmetic rules not loaded for: ${failed.join(', ')}` : null;
-        return new CosmeticIndex(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
+        return inSlices(
+          CosmeticIndex.build(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))),
+        );
       })();
       this.#index = built;
       built.catch(() => {
@@ -241,8 +256,8 @@ export class CosmeticService {
     let p = this.#modeIndexes.get(mode);
     if (p === undefined) {
       const ids = engineListIds(mode, this.#lists);
-      p = Promise.allSettled(ids.map((id) => this.#bundle(id))).then(
-        (results) => new CosmeticIndex(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))),
+      p = Promise.allSettled(ids.map((id) => this.#bundle(id))).then((results) =>
+        inSlices(CosmeticIndex.build(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))),
       );
       this.#modeIndexes.set(mode, p);
       p.catch(() => this.#modeIndexes.delete(mode));

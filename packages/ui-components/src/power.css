@@ -113,6 +113,11 @@
 .pw-g-partner {
   stop-color: var(--pb);
 }
+/* At rest (rest.ts): the picture stays lit and still. */
+:root[data-rest] .noad-power .noad-power-face,
+:root[data-rest] .noad-power .noad-power-face * {
+  animation-play-state: paused !important;
+}
 /* Not on the screen: wait. */
 .noad-power-face.pw-wait,
 .noad-power-face.pw-wait * {

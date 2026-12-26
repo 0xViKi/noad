@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { PowerStyle } from '@noad/shared-types';
 import { PowerArt } from './power-art.tsx';
+import { wakeMotion } from './rest.ts';
 
 /** The power-down: the movement slows for this long, then the picture is off (ms). */
 const SLOW_MS = 700;
@@ -94,6 +95,7 @@ export function PowerButton({
   testId?: string;
 }) {
   const face = usePicture(on, look);
+  useEffect(() => wakeMotion(), [on, look]);
   return (
     <button
       type="button"
@@ -105,6 +107,7 @@ export function PowerButton({
       data-testid={testId}
       onClick={() => onChange(!on)}
       className="noad-power"
+      data-wakes=""
     >
       <span ref={face} aria-hidden="true" data-look={look} className="noad-power-face">
         <PowerArt key={look} look={look} />

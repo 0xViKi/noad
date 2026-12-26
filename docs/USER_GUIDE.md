@@ -87,7 +87,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 
 - **Top** (the same header in Advanced): the number blocked on this page inside a hexagon shield
   with "Blocked" under it (its edge is split by kind, with small gaps; point at a part to see that
-  kind; a comet in your accent runs around it, and the centre glows once for each new block; with
+  kind; a comet in your accent runs around it for 6 seconds, then rests until a new block or the pointer, and the centre glows once for each new block; with
   Motion "Reduced" or "Off", or your system's reduced-motion setting, the comet is hidden), the site, the status and mode, a bar by kind and one line
   with the counts (for example "Ads 31 · Trackers 14 · Threats 2").
 - **Use Strong / Use Medium / Use Light** (on the status line): for a site that does not work.
@@ -150,7 +150,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   - **Snooze**: click things on the page to hide them until the page loads again (a reload or a
     link). ↑/↓ choose a larger or smaller element, Enter hides it. **Hide** or **Remove** sets how
     it goes. **Unlock page** gives scrolling back and removes blur and empty backdrops. `Ctrl+Z`
-    undoes, Esc stops. Scrolling is unlocked after each click.
+    undoes. **Right-click** anywhere to close it. Scrolling is unlocked after each click.
   - **Banish**: hides an element for good, with a bar and a sheet on the page; the filter it saves
     stays.
   - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
@@ -252,9 +252,11 @@ in this browser; Colour is open the first time. Most choices have a small pictur
   power-down. The dots that hit the Shield lock are decoration; they do not show real trackers. The
   movement stops while the button is not on the screen, and with Motion Reduced or Off.
 - **Motion**: one choice, **Full**, **Reduced** or **Off**. Full plays six effects: the sidebar
-  marker trail, the background sweep (a beam crosses the dashboard every 8 s and lights the grid
-  lines; it waits while the tab is hidden), charts that grow, counting numbers, the panel hover
-  glow and the surge (a ring of light from the power button) when NoAd turns on or off. Reduced
+  marker trail, the background sweep (a beam crosses the dashboard once when you open a section and
+  lights the grid lines), charts that grow, counting numbers, the panel hover
+  glow and the surge (a ring of light from the power button) when NoAd turns on or off. The
+  comet around the hex and the power button play for 6 seconds and then rest, to save the
+  processor; they wake when the pointer is on them, a count goes up or you open a section. Reduced
   and Off play none: things change at once. If your system asks for reduced motion, Full acts as
   Reduced. While NoAd is off on all sites, the dashboard's panels stay dimmed; the Power panel
   does not.
@@ -294,7 +296,9 @@ Popup → **Banish** (in Advanced: the Hide view), or `Alt+Shift+E`. A bar opens
    frame, **Block its request** blocks its address instead.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
-Esc closes Banish and Snooze. They follow your theme, accent and panel shape, and they sit above
+**Right-click** anywhere on the page to close Banish or Snooze; nothing is hidden. Esc closes them too, when
+the page has the keyboard (the bar then shows **Esc**). After a start from the popup, some browsers
+(Vivaldi) give the page the keyboard only when you click it. They follow your theme, accent and panel shape, and they sit above
 everything on the page, so they also pick full-page covers such as age-verification overlays.
 
 For a quick clean-up that ends when the page loads again, use Popup → **Snooze** and click each

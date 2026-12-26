@@ -232,6 +232,33 @@ test("Popup: the window keeps its size and stays under the browsers' 600 px", as
   expect(pageErrors(popup)).toEqual([]);
 });
 
+test('Motion: the endless pictures rest after a moment and wake again', async ({ openExtensionPage }) => {
+  const ui = await openExtensionPage('dashboard.html#about');
+  await ui.emulateMedia({ reducedMotion: 'no-preference' });
+  await rpc(ui, 'config.update', { ui: { motion: 'full' } });
+  const running = () =>
+    ui.evaluate(
+      () =>
+        document.getAnimations().filter((a) => {
+          const t = a.effect?.getComputedTiming();
+          return a.playState === 'running' && t?.iterations === Infinity;
+        }).length,
+    );
+  const html = ui.locator('html');
+  await ui.evaluate(() => (location.hash = '#overview'));
+  await expect(ui.getByTestId('power-button')).toBeVisible();
+  await expect.poll(running).toBeGreaterThan(5);
+  // Nothing happens for 6 s: the comet is gone, the button stays lit, and nothing runs.
+  await expect(html).toHaveAttribute('data-rest', '', { timeout: 9000 });
+  await expect(ui.locator('.noad-shield-comet').first()).toHaveCSS('opacity', '0');
+  expect(await running()).toBe(0);
+  // The pointer on the button wakes both.
+  await ui.getByTestId('power-button').hover();
+  await expect(html).not.toHaveAttribute('data-rest', /.*/);
+  await expect.poll(running).toBeGreaterThan(5);
+  expect(pageErrors(ui)).toEqual([]);
+});
+
 test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the off look', async ({
   openExtensionPage,
 }) => {
@@ -243,7 +270,7 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
   // The background sweep: a beam and lit grid lines that move with transform; the page background does not animate.
   const ambient = ui.locator('.noad-ambient');
   expect(await ambient.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe('noad-sweep');
+  await expect(ui.locator('.noad-sweep-beam')).toHaveCSS('animation-name', 'noad-sweep');
   const sweep = ui.locator('.noad-sweep-window');
   await expect(sweep).toHaveCSS('animation-name', 'noad-sweep');
   // Only `transform` moves (nothing is painted again), and the lines stay on the page's grid.
@@ -288,8 +315,7 @@ test('Motion: Full plays the sweep and the surge, Reduced and Off play none; the
     await rpc(ui, 'config.update', { ui: { motion } });
     await ui.reload();
     await expect(html).toHaveAttribute('data-motion', motion);
-    expect(await ambient.evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
-    await expect(ui.locator('.noad-sweep-window')).toBeHidden();
+    await expect(ui.locator('.noad-sweep')).toHaveCSS('display', 'none');
   }
 
   // Appearance remembers which groups are open; Motion is one choice.

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, pageErrors, test } from './fixtures.ts';
 import { clickTool, rpc, toolPart, waitReady } from './helpers.ts';
 
-/** 4.0.0 ZENITH: the first setup, the tours, the pop-up notice styles, and Esc in the page tools. */
+/** 4.0.0 ZENITH: the first setup, the tours, the pop-up notice styles, and the ways out of the page tools. */
 
 interface Config {
   onboarding: { completedAt: number | null };
@@ -195,5 +195,44 @@ test.describe('page tools', () => {
       await page.keyboard.press('Escape');
       await expect(page.locator(tag)).toHaveCount(0);
     }
+  });
+
+  test('a right-click closes Snooze and Banish: nothing is hidden, and the page does not see it', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://news.test:${port}/`;
+    await page.goto(url);
+    await page.evaluate(() => {
+      const w = window as unknown as { menus: number };
+      w.menus = 0;
+      document.addEventListener('contextmenu', () => w.menus++);
+    });
+    const shown = () => page.evaluate(() => document.body.innerText);
+    const before = await shown();
+    const tabId = await ui.evaluate(
+      async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)!.id!,
+      url,
+    );
+    await page.bringToFront();
+    for (const [method, tag] of [
+      ['zapper.start', 'noad-zapper'],
+      ['picker.start', 'noad-picker'],
+    ] as const) {
+      await rpc(ui, method, { tabId });
+      await expect(page.locator(tag)).toHaveCount(1);
+      await page.mouse.move(60, 40);
+      await page.mouse.click(60, 40, { button: 'right' });
+      await expect(page.locator(tag)).toHaveCount(0);
+    }
+    expect(await shown()).toBe(before);
+    const menus = () => page.evaluate(() => (window as unknown as { menus: number }).menus);
+    expect(await menus()).toBe(0);
+    // After the tool, the page has its right-click back.
+    await page.mouse.click(60, 40, { button: 'right' });
+    expect(await menus()).toBe(1);
   });
 });

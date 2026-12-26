@@ -42,11 +42,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Fixed
 
-- Dashboard, Motion **Full**: the grid lines that light up in the background sweep were painted again in
-  every frame. Now they only move, which lowers the processor load (about 54 % to 29 % of one core on
-  Filter lists, measured without a graphics card). The look is the same.
-- Snooze and Banish: Esc did not work before the first click on the page when they started from the
-  popup. The page now gets the keyboard at the start.
+- The popup opened slowly (about 0.5 s) when the browser had put NoAd's background to sleep: the
+  background prepared all hiding rules in one long step. Now it works in small slices, answers the
+  popup in between, and prepares scriptlet registrations only if the browser allows user scripts
+  (about 0.18 s). Hiding on a page also starts sooner after a sleep.
+- Motion **Full** used the processor for as long as the popup or the dashboard was open. Now the comet
+  and the power button play for 6 seconds and then rest, until the pointer is on them, a count goes
+  up, NoAd turns on or off, or another section opens. The background sweep crosses the dashboard once
+  per opened section, and its grid lines are no longer painted again in every frame.
+- Snooze and Banish: a **right-click** anywhere on the page closes them, and the bar says so. After a start
+  from the popup, some browsers (Vivaldi) keep the keyboard until you click the page, so Esc did not
+  work there. The bar shows **Esc** only when the page has the keyboard.
 - Banish: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
   mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
 - Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning

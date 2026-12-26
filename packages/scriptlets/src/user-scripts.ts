@@ -78,10 +78,7 @@ const SHARD_BYTES = 32 * 1024;
  * Shard of a domain: from its last two labels, which every domain key that
  * can match a host shares with that host, so a page needs one shard only.
  */
-const shardOf = (d: string, shards: number) => {
-  const tail = d.split('.').slice(-2).join('.');
-  return parseInt(digest(tail), 36) % shards;
-};
+const shardHash = (d: string) => parseInt(digest(d.split('.').slice(-2).join('.')), 36);
 
 /** Runs in the page (MAIN world): must stay self-contained. */
 export function dispatchScriptlets(
@@ -196,15 +193,35 @@ function applies(inc: readonly string[], exc: readonly string[], keys: readonly 
   return inc.length === 0;
 }
 
-export function buildUserScripts(
+type PlanInput = Parameters<typeof userScriptSteps>;
+
+export function buildUserScripts(...input: PlanInput): UserScriptPlan {
+  const steps = userScriptSteps(...input);
+  for (;;) {
+    const r = steps.next();
+    if (r.done === true) return r.value;
+  }
+}
+
+/** {@link buildUserScripts} in small steps: the caller may do other work between them. */
+export function* userScriptSteps(
   plan: { rules: readonly PlanRule[]; exceptions: readonly PlanException[] },
   opts: UserScriptOptions,
-): UserScriptPlan {
+): Generator<void, UserScriptPlan> {
+  // Each domain is asked for once per rule and shard: hash it once.
+  const hashes = new Map<string, number>();
+  const shardOf = (d: string, shards: number) => {
+    let h = hashes.get(d);
+    if (h === undefined) hashes.set(d, (h = shardHash(d)));
+    return h % shards;
+  };
+  let n = 0;
   // Exceptions per scriptlet (`[]`: all of them).
   const exceptionsOf = (name: string) =>
     plan.exceptions.filter((x) => x.key === '[]' || x.key.startsWith(`[${JSON.stringify(name)}`));
   const groups = new Map<string, { rules: Rule[]; domains: Set<string> }>();
   for (const r of plan.rules) {
+    if (++n % 256 === 0) yield;
     const name = r.s[0];
     if (name === undefined) continue;
     const t = resolveScriptlet(name);
@@ -231,6 +248,7 @@ export function buildUserScripts(
     const exceptions: Exception[] = ownExceptions.map((x) => [x.key, x.i, x.x]);
     const shards = Math.max(1, Math.ceil(JSON.stringify(g.rules).length / SHARD_BYTES));
     for (let shard = 0; shard < shards; shard++) {
+      yield;
       const domains = [...g.domains].filter((d) => shardOf(d, shards) === shard);
       // A rule naming domains in several shards goes in each, with only that
       // shard's domains: no other can match a page of the shard. Single-label

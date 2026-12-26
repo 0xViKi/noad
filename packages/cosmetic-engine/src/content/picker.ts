@@ -19,7 +19,7 @@ import {
   DepthWalker,
   describeElement,
   el,
-  escButton,
+  closeButton,
   icon,
 } from './page-tool.ts';
 import type { ToolLook } from './tool-look.ts';
@@ -177,6 +177,7 @@ const PICKER_CSS = `
 .pn { display: flex; flex-direction: column; gap: 10px; padding: 9px 11px; }
 .wide > .pn { padding: 11px 12px; }
 .bar, .row { display: flex; align-items: center; gap: 9px; }
+.bar { flex-wrap: wrap; }
 .tt { min-width: 96px; }
 .tt .mu { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ky { display: inline-flex; align-items: center; gap: 4px; }
@@ -334,7 +335,7 @@ export function startPicker(
     { className: 'mu ky', title: 'Arrow keys: a bigger or smaller element. Enter picks it.' },
     [E('kbd', { text: '↑' }), E('kbd', { text: '↓' }), 'size'],
   );
-  const closeBtn = escButton(doc, 'Banish');
+  const { button: closeBtn, keys: showKeys } = closeButton(doc, 'Banish');
   const bar = E('div', { className: 'bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd Banish' } }, [
     icon(doc, ['M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 9l6 6M15 9l-6 6']),
     E('div', { className: 'tt' }, [E('b', { text: 'Banish' }), hint]),
@@ -533,6 +534,8 @@ export function startPicker(
   };
 
   const stopEvents = captureEvents(win, tool, {
+    close: () => stop(),
+    keys: showKeys,
     move(x, y) {
       pointer = { x, y };
       tool.keepOnTop(x, y);

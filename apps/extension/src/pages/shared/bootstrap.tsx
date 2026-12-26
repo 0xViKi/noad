@@ -1,7 +1,7 @@
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ThemePreference, UiSettings } from '@noad/shared-types';
-import { applyTheme, setNumberStyle } from '@noad/ui-components';
+import { applyTheme, setNumberStyle, watchMotion } from '@noad/ui-components';
 import { rpc } from './rpc.ts';
 import '../styles.css';
 
@@ -61,6 +61,7 @@ export async function mount(node: ReactNode, kind: 'dashboard' | 'popup' | 'othe
   };
   hidden();
   document.addEventListener('visibilitychange', hidden);
+  watchMotion();
   setTheme('dark'); // the default, until the stored preference arrives
   try {
     const { config } = await rpc.call('config.get');

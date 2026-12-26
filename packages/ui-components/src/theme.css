@@ -959,6 +959,12 @@
 .noad-shield-comet {
   stroke-dashoffset: var(--comet-lag);
   animation: noad-shield-comet 4s linear infinite;
+  transition: opacity 0.8s ease-out;
+}
+/* At rest (rest.ts): the comet fades out where it is. */
+:root[data-rest] .noad-shield-comet {
+  opacity: 0;
+  animation-play-state: paused;
 }
 @keyframes noad-shield-comet {
   from {
@@ -1303,16 +1309,15 @@
 }
 
 /*
- * Background sweep: a bright beam crosses the dashboard every 8 s and the grid
- * lines under it light up. Everything moves by transform only, so nothing is
- * painted again: a soft-edged window moves with the beam, and the lit lines
- * inside it move back by the same distance.
+ * Background sweep: a bright beam crosses the dashboard once when a section
+ * opens, and the grid lines under it light up. Everything moves by transform
+ * only, so nothing is painted again: a soft-edged window moves with the beam,
+ * and the lit lines inside it move back by the same distance.
  */
 .noad-ambient {
   isolation: isolate;
 }
-:root[data-page='dashboard'] .noad-ambient::before,
-.noad-sweep-window {
+.noad-sweep > * {
   position: fixed;
   top: 0;
   bottom: 0;
@@ -1320,11 +1325,9 @@
   z-index: -1;
   width: 24vw;
   pointer-events: none;
-  will-change: transform;
-  animation: noad-sweep 8s linear infinite;
+  animation: noad-sweep 8s linear both;
 }
-:root[data-page='dashboard'] .noad-ambient::before {
-  content: '';
+.noad-sweep-beam {
   background: linear-gradient(
     90deg,
     transparent,
@@ -1346,17 +1349,14 @@
     transparent 1px
   );
   background-size: 28px 100%;
-  will-change: transform;
-  animation: noad-sweep-back 8s linear infinite;
+  animation: noad-sweep-back 8s linear both;
 }
 :root[data-grid='off'] .noad-sweep-window,
-:root:is([data-motion='reduced'], [data-motion='off']) .noad-ambient::before,
-:root:is([data-motion='reduced'], [data-motion='off']) .noad-sweep-window {
+:root:is([data-motion='reduced'], [data-motion='off']) .noad-sweep {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) .noad-ambient::before,
-  :root:not([data-motion='full']) .noad-sweep-window {
+  :root:not([data-motion='full']) .noad-sweep {
     display: none;
   }
 }
