@@ -43,10 +43,11 @@ test.describe('Dashboard', () => {
     await expect(nav.getByRole('link', { name: 'Diagnostics' })).toHaveCount(0);
 
     await nav.getByRole('switch', { name: 'Show all sections (Advanced)' }).click();
-    await expect(nav.getByRole('link')).toHaveCount(ALL.length);
+    const sections = nav.getByRole('list').getByRole('link'); // not the version link under the logo
+    await expect(sections).toHaveCount(ALL.length);
     // Most-used sections first, then groups with a label each.
     await expect(nav.getByTestId('nav-group')).toHaveText(['Protection', 'Customize', 'Tools', 'Help']);
-    await expect(nav.getByRole('link').first()).toHaveText(/Overview/);
+    await expect(sections.first()).toHaveText(/Overview/);
     // The selected item's fade follows the accent colour, not a fixed yellow.
     const fade = await nav
       .locator('[aria-current="page"]')
@@ -159,6 +160,18 @@ test.describe('Dashboard', () => {
     await ui.getByLabel('Dashboard sections').selectOption('advanced');
     await expect(ui.getByRole('navigation').getByRole('link', { name: 'Logger' })).toBeVisible();
     expect(pageErrors(ui)).toEqual([]);
+  });
+
+  test('the version and codename are under the logo and in the setup header', async ({
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#overview');
+    const link = ui.getByTestId('release-link');
+    await expect(link).toHaveText(/^v\d+\.\d+\.\d+ · ZENITH$/);
+    await link.click();
+    await expect(ui.getByTestId('about-version')).toBeVisible();
+    await ui.goto(ui.url().replace(/dashboard.*$/, 'onboarding.html'));
+    await expect(ui.getByTestId('setup-release')).toHaveText(/^Setup · v\d+\.\d+\.\d+ · ZENITH$/);
   });
 
   test('About: the author, this build, and credits; nothing loads from the internet', async ({

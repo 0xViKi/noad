@@ -212,6 +212,8 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Settings | Dashboard view, statistics retention, notifications, list recommendations |
 | Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
 
+The version and its codename are under the logo. A click opens About.
+
 ### Turn NoAd off for a while
 
 Dashboard → Overview → **Power**. Under "When turned off, stay off", choose **15 min**, **1 hour**,
@@ -229,7 +231,7 @@ Extension Shortcuts in Firefox. The Power panel shows the key you set.
 
 Dashboard → **Appearance** has six groups that fold. A closed group shows its current values on
 one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
-in this browser; Colour is open the first time. Each choice has a small picture of what it changes.
+in this browser; Colour is open the first time. Most choices have a small picture of what they change.
 
 - **Colour**: theme (System, Light, Dark, High contrast), accent colour (lime, cyan, magenta,
   violet, solar, plasma, ember) and the toolbar icon: what it shows, in your colours. The paused

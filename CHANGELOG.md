@@ -14,8 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   Hex swarm, Shield lock, Stargate and Sunrise. Each has its own start, movement and power-down, in
   your accent and one second colour. The movement stops while the button is not on the screen, and with
   Motion **Reduced** or **Off**. The dots that hit the Shield lock are decoration, not real trackers.
-- Appearance and the setup: a small picture on every choice, and live previews of the popup, the
-  dashboard and Reader view.
+- Appearance and the setup: small pictures on the colour, style, reader, dashboard and motion choices,
+  and live previews of the popup, the dashboard and Reader view.
 - Appearance and the setup: the **Reader theme**. It is the same setting as in Dashboard → Reader view.
   **Reset to defaults** and **Undo** include it.
 
@@ -29,6 +29,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   has. Site broken follows your accent colour.
 - Dashboard → Hiding follows your accent colour. About → Promises shows the three promises in the
   opposite colour.
+- The version and its codename are under the logo on the dashboard (a click opens About) and in the
+  setup header.
 - The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a

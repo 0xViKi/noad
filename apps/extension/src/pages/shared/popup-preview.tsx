@@ -4,6 +4,8 @@ import { POPUP_SIZE, POPUP_STARTS } from '@noad/shared-types';
 import { ModeSelector, cx, formatCount } from '@noad/ui-components';
 
 const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
+/** The six tools of the Simple view, as in popup-views.tsx. */
+const SIMPLE_TOOLS = ['Snooze', 'Reader', 'Banish', 'Unlock page', 'Clean link', 'Broken?'] as const;
 /** Popup view names: the stored value `stats` is the Page view since 3.1.1. */
 export const tabName = (t: string) =>
   t === 'stats' ? 'Page' : t === 'last' ? 'Last used' : t[0]!.toUpperCase() + t.slice(1);
@@ -87,9 +89,14 @@ export function PopupPreview({ ui }: { ui: UiSettings }) {
                     <span className="bg-lime h-3 w-6" />
                   </span>
                 ))}
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={`${cell} h-10`} />
+                <div className="grid grid-cols-3 gap-1.5">
+                  {SIMPLE_TOOLS.map((t) => (
+                    <span
+                      key={t}
+                      className={`${cell} text-text grid h-10 place-items-center text-[10px] font-semibold uppercase`}
+                    >
+                      {t}
+                    </span>
                   ))}
                 </div>
               </>
