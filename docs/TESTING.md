@@ -77,8 +77,8 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ## Current results (2026-12-26, release 4.0.1)
 
 - Unit (Vitest): 965 tests, all pass.
-- Chromium (Playwright), only the files this change touches (brand, smoke, zenith, a11y, chameleon, budgets, picker): all pass. New: the comet runs and is hidden with Motion Reduced; the Picker's Save stays inside the panel while a filter is edited. That Picker test also passes with a wide system font, the case in which 4.0.0 failed on GitHub.
-- Firefox: 26 tests, all pass.
+- Chromium (Playwright), only the files this change touches (brand, smoke, zenith, a11y, chameleon, budgets, picker, privacy): all pass. New: the comet runs and is hidden with Motion Reduced; the Picker's Save stays inside the panel while a filter is edited. That Picker test also passes with a wide system font, the case in which 4.0.0 failed on GitHub. Fingerprint guard: many reads of a canvas give the same pixels as a first read and no browser warning (the test failed before the repair), and a canvas with another site's image stays unreadable.
+- Firefox: 26 tests, all pass. One earlier run of the suite had one failure that did not come back in the later runs; its test name was not kept.
 - Not run here for 4.0.1: the other Chromium files (CI runs them all).
 - Not checked: Vivaldi and Firefox by eye.
 

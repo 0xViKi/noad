@@ -879,7 +879,7 @@ void test('Phase 6: page guards and the browser privacy settings', async () => {
   const view = await rpc<{ guardStatus: { state: string } }>('privacy.get');
   assert.equal(view.guardStatus.state, 'active');
   const probe = () =>
-    ff.run<{ permission: string; cores: number; canvas: string[]; native: string }>(`
+    ff.run<{ permission: string; cores: number; canvas: string[]; reads: string[]; native: string }>(`
       const w = window.wrappedJSObject ?? window;
       const wc = w.document.createElement('canvas');
       wc.width = 120; wc.height = 40;
@@ -890,6 +890,7 @@ void test('Phase 6: page guards and the browser privacy settings', async () => {
         permission: w.Notification.permission,
         cores: w.navigator.hardwareConcurrency,
         canvas: [wc.toDataURL(), wc.toDataURL()],
+        reads: [1, 2, 3].map(() => Array.from(wctx.getImageData(4, 6, 60, 24).data).join()),
         native: w.Function.prototype.toString.call(w.HTMLCanvasElement.prototype.toDataURL),
       };`);
   let p = await (async () => {
@@ -903,6 +904,9 @@ void test('Phase 6: page guards and the browser privacy settings', async () => {
   })();
   assert.equal(p.permission, 'denied');
   assert.equal(p.canvas[0], p.canvas[1]);
+  // From the second read the guard reads its own copy: the same pixels.
+  assert.equal(new Set(p.reads).size, 1);
+  assert.ok(p.reads[0]!.length > 0);
   assert.match(p.native, /\[native code\]/);
   const first = p.canvas[0];
   await site('/guard?next');

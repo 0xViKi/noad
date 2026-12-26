@@ -19,6 +19,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 - Picker: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
   mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
+- Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning
+  "Multiple readback operations using getImageData…" under NoAd. From the second read the guard now reads
+  its own copy of the canvas. The page gets the same pixels, with the same noise as before.
 
 ## [4.0.0] - 2026-12-26 · ZENITH
 

@@ -34,32 +34,66 @@ import { replaceGetter, replaceMethod } from './native.ts';
     }
   };
 
+  type Context2d = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  type Read = (...args: unknown[]) => unknown;
+  // Kept unbound on purpose: always called with .call on a context. Taken now, so that a page
+  // that replaces them later does not see or change the guard's own work.
+  /* eslint-disable @typescript-eslint/unbound-method */
   const ctx2d = window.CanvasRenderingContext2D?.prototype;
-  // Kept unbound on purpose: always called with .call on a context.
-  // eslint-disable-next-line @typescript-eslint/unbound-method
   const getImageData = ctx2d?.getImageData;
-  replaceMethod(
-    ctx2d,
-    'getImageData',
-    (original) =>
-      function (this: unknown, ...args: unknown[]) {
-        const img = original.apply(this, args) as ImageData;
-        perturb(img.data);
-        return img;
-      },
-  );
-  const offscreen2d = (window as { OffscreenCanvasRenderingContext2D?: { prototype: object } })
-    .OffscreenCanvasRenderingContext2D?.prototype;
-  replaceMethod(
-    offscreen2d,
-    'getImageData',
-    (original) =>
-      function (this: unknown, ...args: unknown[]) {
-        const img = original.apply(this, args) as ImageData;
-        perturb(img.data);
-        return img;
-      },
-  );
+  const Offscreen = window.OffscreenCanvas;
+  const offscreen2d = window.OffscreenCanvasRenderingContext2D?.prototype;
+  const offscreenContext = Offscreen?.prototype.getContext;
+  const offscreenDraw = offscreen2d?.drawImage;
+  const offscreenRead = offscreen2d?.getImageData;
+  /* eslint-enable @typescript-eslint/unbound-method */
+
+  /**
+   * Chromium warns when a page reads a canvas again that is not made for many
+   * reads, and lists the warning under NoAd, because the call goes through this
+   * guard. From the second read, the guard copies the area to its own canvas,
+   * made for many reads, and reads that one: the pixels are the same.
+   */
+  const readBefore = new WeakSet<object>();
+  let scratch: OffscreenCanvasRenderingContext2D | null = null;
+  const readCopy = (ctx: Context2d, args: unknown[]): ImageData | null => {
+    if (!offscreenContext || !offscreenDraw || !offscreenRead) return null;
+    // Anything unusual (a format, an area over the edge, wrong values) is the browser's to answer.
+    if (args.length !== 4 || !args.every((n) => Number.isInteger(n))) return null;
+    const [x, y, w, h] = args as [number, number, number, number];
+    const { canvas } = ctx;
+    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > canvas.width || y + h > canvas.height) return null;
+    const made = (
+      ctx as { getContextAttributes?: () => CanvasRenderingContext2DSettings & { colorType?: string } }
+    ).getContextAttributes?.();
+    if (!made || made.willReadFrequently || (made.colorSpace ?? 'srgb') !== 'srgb') return null;
+    if ((made.colorType ?? 'unorm8') !== 'unorm8') return null;
+    try {
+      scratch ??= offscreenContext.call(new Offscreen(w, h), '2d', {
+        willReadFrequently: true,
+      }) as OffscreenCanvasRenderingContext2D | null;
+      if (!scratch) return null;
+      if (scratch.canvas.width !== w) scratch.canvas.width = w;
+      if (scratch.canvas.height !== h) scratch.canvas.height = h;
+      scratch.globalCompositeOperation = 'copy'; // a new size resets it
+      offscreenDraw.call(scratch, canvas, x, y, w, h, 0, 0, w, h);
+      return offscreenRead.call(scratch, 0, 0, w, h);
+    } catch {
+      // A canvas with another site's image: the copy may not be read either, now or later.
+      scratch = null;
+      return null;
+    }
+  };
+  const guardedRead = (original: Read) =>
+    function (this: unknown, ...args: unknown[]) {
+      const again = readBefore.has(this as object);
+      const img = ((again && readCopy(this as Context2d, args)) || original.apply(this, args)) as ImageData;
+      readBefore.add(this as object);
+      perturb(img.data);
+      return img;
+    };
+  replaceMethod(ctx2d, 'getImageData', guardedRead);
+  replaceMethod(offscreen2d, 'getImageData', guardedRead);
 
   /** A copy of the canvas with the noise drawn in; the canvas itself is left alone. */
   const noisyCopy = (canvas: HTMLCanvasElement): HTMLCanvasElement => {

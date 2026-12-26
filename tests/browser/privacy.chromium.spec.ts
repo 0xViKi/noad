@@ -140,6 +140,101 @@ test.describe('page guards and browser settings', () => {
     expect((await probe(page)).canvas[0]).toBe(before.canvas[0]);
   });
 
+  test('the fingerprint guard reads a canvas many times with the same result and no browser warning', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#privacy');
+    await waitReady(ui);
+    await rpc(ui, 'privacy.update', { fingerprintGuard: true });
+    await ui.reload();
+    await expect(ui.getByTestId('privacy-guard-status')).toBeVisible();
+    const page = await context.newPage();
+    const warnings: string[] = [];
+    page.on('console', (m) => {
+      if (m.text().includes('getImageData')) warnings.push(m.text());
+    });
+    // An image from another site, without permission to read it.
+    await page.route('http://other.test/dot.png', (route) =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          'base64',
+        ),
+      }),
+    );
+    await page.goto(`http://guard.test:${port}/reads`);
+    const r = await page.evaluate(async () => {
+      type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+      const draw = (ctx: Ctx) => {
+        for (let i = 0; i < 300; i++) {
+          ctx.fillStyle = `rgba(${i % 256},${(i * 7) % 256},${(i * 13) % 256},${(i % 11) / 10})`;
+          ctx.fillRect((i * 37) % 200, (i * 53) % 100, 30, 20);
+        }
+        return ctx;
+      };
+      const element = (options?: CanvasRenderingContext2DSettings): Ctx => {
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [200, 100];
+        return draw(c.getContext('2d', options)!);
+      };
+      const offscreen = (): Ctx => draw(new OffscreenCanvas(200, 100).getContext('2d')!);
+      const read = (ctx: Ctx, ...a: [number, number, number, number]) =>
+        [...ctx.getImageData(...a).data].join();
+      const area = [10, 20, 90, 60] as const;
+      const same = [element, offscreen].map((make) => {
+        const ctx = make();
+        const reads = [1, 2, 3, 4].map(() => read(ctx, ...area));
+        // A smaller area, then all of it: each equals a first read of a new canvas.
+        const small = read(ctx, 3, 4, 5, 6) === read(make(), 3, 4, 5, 6);
+        const all = read(ctx, 0, 0, 200, 100) === read(make(), 0, 0, 200, 100);
+        // Later drawing is seen.
+        ctx.fillStyle = '#123456';
+        ctx.fillRect(0, 0, 200, 100);
+        const later = ctx.getImageData(50, 50, 1, 1).data;
+        const seen = [0x12, 0x34, 0x56, 255].every((v, i) => Math.abs(v - later[i]!) <= 1);
+        return [new Set(reads).size, small, all, seen];
+      });
+      console.log('getImageData: special reads start');
+      // A page that asks for frequent reads, a wide-colour canvas, and an area over the edge.
+      const special = [element({ willReadFrequently: true }), element({ colorSpace: 'display-p3' })].map(
+        (ctx) => new Set([1, 2, 3].map(() => read(ctx, ...area))).size,
+      );
+      const wide = element({ colorSpace: 'display-p3' });
+      const spaces = [1, 2].map(() => wide.getImageData(0, 0, 2, 2).colorSpace);
+      const edge = element();
+      const over = [1, 2].map(() => read(edge, -5, 90, 20, 30));
+      // A canvas that the page may not read stays unreadable, also after reads that were allowed.
+      const tainted = element();
+      read(tainted, ...area);
+      read(tainted, ...area);
+      const img = new Image();
+      img.src = 'http://other.test/dot.png';
+      await img.decode();
+      tainted.drawImage(img, 0, 0);
+      const errors = [1, 2].map(() => {
+        try {
+          read(tainted, ...area);
+          return 'read';
+        } catch (e) {
+          return (e as Error).name;
+        }
+      });
+      return { same, special, spaces, over: over[0] === over[1], errors };
+    });
+    expect(r.same).toEqual([
+      [1, true, true, true],
+      [1, true, true, true],
+    ]);
+    expect(r.special).toEqual([1, 1]);
+    expect(r.spaces).toEqual(['display-p3', 'display-p3']);
+    expect(r.over).toBe(true);
+    expect(r.errors).toEqual(['SecurityError', 'SecurityError']);
+    // Ordinary repeated reads (before the marker) give no warning; a direct read of a special canvas may.
+    expect(warnings[0]).toBe('getImageData: special reads start');
+  });
+
   test('scam-page, clipboard and stronger fingerprint guards', async ({ context, openExtensionPage }) => {
     const ui = await openExtensionPage('dashboard.html#privacy');
     await waitReady(ui);
