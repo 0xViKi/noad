@@ -150,7 +150,7 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   - **Snooze**: click things on the page to hide them until the page loads again (a reload or a
     link). ↑/↓ choose a larger or smaller element, Enter hides it. **Hide** or **Remove** sets how
     it goes. **Unlock page** gives scrolling back and removes blur and empty backdrops. `Ctrl+Z`
-    undoes, Esc stops. Scrolling is unlocked after each click.
+    undoes. **Right-click** anywhere to close it. Scrolling is unlocked after each click.
   - **Banish**: hides an element for good, with a bar and a sheet on the page; the filter it saves
     stays.
   - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
@@ -296,7 +296,9 @@ Popup → **Banish** (in Advanced: the Hide view), or `Alt+Shift+E`. A bar opens
    frame, **Block its request** blocks its address instead.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
-Esc closes Banish and Snooze. They follow your theme, accent and panel shape, and they sit above
+**Right-click** anywhere on the page to close Banish or Snooze; nothing is hidden. Esc closes them too, when
+the page has the keyboard (the bar then shows **Esc**). After a start from the popup, some browsers
+(Vivaldi) give the page the keyboard only when you click it. They follow your theme, accent and panel shape, and they sit above
 everything on the page, so they also pick full-page covers such as age-verification overlays.
 
 For a quick clean-up that ends when the page loads again, use Popup → **Snooze** and click each

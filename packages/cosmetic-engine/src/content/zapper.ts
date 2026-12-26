@@ -10,8 +10,8 @@
  * element out of the page and keeps taking it out if the page adds it again;
  * "Hide" leaves it in the page, hidden by NoAd's stylesheet (a user
  * stylesheet: the page's own styles cannot show it again). After each zap,
- * the page is unlocked (scrolling back, blur off). Esc stops; Ctrl+Z (or
- * Undo) brings the last element back.
+ * the page is unlocked (scrolling back, blur off). A right-click or Esc
+ * stops; Ctrl+Z (or Undo) brings the last element back.
  */
 import { candidatesFor } from './picker.ts';
 import {
@@ -21,7 +21,7 @@ import {
   DepthWalker,
   describeElement,
   el,
-  escButton,
+  closeButton,
   icon,
 } from './page-tool.ts';
 import type { ToolLook } from './tool-look.ts';
@@ -131,7 +131,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
     'Give scrolling back and remove the blur and empty backdrops',
   );
   const undoBtn = button('Undo', 'undo', 'Bring the last element back (Ctrl+Z)');
-  const closeBtn = escButton(doc, 'Snooze');
+  const { button: closeBtn, keys: showKeys } = closeButton(doc, 'Snooze');
   const status = el(doc, 'span', { className: 'mu', attrs: { role: 'status', 'data-k': 'status' } });
   const bar = el(doc, 'div', { className: 'nw' }, [
     el(doc, 'div', { className: 'pn bar', attrs: { role: 'toolbar', 'aria-label': 'NoAd Snooze' } }, [
@@ -244,6 +244,8 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
   };
 
   const stopEvents = captureEvents(win, tool, {
+    close: () => stop(),
+    keys: showKeys,
     move(x, y) {
       pointer = { x, y };
       tool.keepOnTop(x, y);

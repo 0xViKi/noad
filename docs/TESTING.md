@@ -77,12 +77,12 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ## Current results (2026-12-26, release 4.0.1)
 
 - Unit (Vitest): 969 tests, all pass. New: long background work gives other tasks their turn; config v21 migration, snoozed elements forgotten at each new page load, and the preview colours equal the Reader themes.
-- Chromium (Playwright), only the files this change touches (activity, a11y, brand, budgets, chameleon, cosmetic, dashboard, hiding, lists-ui, overlays, parity, picker, popups, reader, scriptlets, smoke, urlskip, zenith): all pass. New: each of the six power buttons turns on and off and then stops moving, also with fast clicks, and is still with Motion Reduced; the previews and the Reader theme with Reset and Undo; the version and codename under the logo and in the setup header; the sweep's grid lines move by `transform` only and stay on the page's grid; with Motion Full nothing runs 6 s after the last action, and the pointer wakes it; a snoozed element is back after a reload; the × of a popup sheet.
+- Chromium (Playwright), only the files this change touches (activity, a11y, brand, budgets, chameleon, cosmetic, dashboard, hiding, lists-ui, overlays, parity, picker, popups, reader, scriptlets, smoke, urlskip, zenith): all pass. New: each of the six power buttons turns on and off and then stops moving, also with fast clicks, and is still with Motion Reduced; the previews and the Reader theme with Reset and Undo; the version and codename under the logo and in the setup header; the sweep's grid lines move by `transform` only and stay on the page's grid; with Motion Full nothing runs 6 s after the last action, and the pointer wakes it; a snoozed element is back after a reload; a right-click closes Snooze and Banish, hides nothing and does not reach the page; the × of a popup sheet.
 - Firefox: 26 tests, all pass.
 - Repaired tests: the "every section opens" test clicked the version link instead of Overview; the `$popup` test could not delete its browser profile while helper processes still wrote to it; the first Filter lists test has 90 s.
 - Processor load of the power buttons in headless Chromium with software drawing, on Overview: the page's main thread goes from 5 % (picture still) to between 7 and 11 %. That is the main thread only; the load with drawing is higher ([PERFORMANCE.md](PERFORMANCE.md)).
 - Not run here for 4.0.1: the other Chromium files (CI runs them all).
-- Not checked: Esc directly after a start from the popup in Vivaldi (the repair gives the page the keyboard; Playwright cannot open the real popup window); Vivaldi and Firefox by eye.
+- Not checked: a right-click directly after a start from the popup in Vivaldi (Playwright cannot open the real popup window); Vivaldi and Firefox by eye.
 
 ## Results (2026-12-26, release 4.0.0)
 

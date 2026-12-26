@@ -22,7 +22,6 @@ import { BrokenSheet, Glyph, MODE_ORDER, WeekBars, useFixes } from './popup-site
 import { cleanLink } from './popup-logic.ts';
 import { useNow } from './shared/off-time.ts';
 import { api, rpc } from './shared/rpc.ts';
-import { startTool } from './shared/start-tool.ts';
 
 export type PopupTab = 'site' | 'hide' | 'stats' | 'security';
 export const TAB_ORDER: readonly PopupTab[] = ['site', 'hide', 'stats', 'security'];
@@ -694,7 +693,7 @@ export function SimpleView({
   const until = pauseEntry === undefined ? undefined : state.settings.pauseUntil?.[pauseEntry];
   const run = (method: 'zapper.start' | 'picker.start' | 'reader.toggle') => {
     if (tabId === null) return;
-    startTool(method, tabId).then(() => window.close(), onError);
+    rpc.call(method, { tabId }).then(() => window.close(), onError);
   };
   const popupsOn = popups?.policy !== 'allow';
   const setPopupsOn = (on: boolean) => {

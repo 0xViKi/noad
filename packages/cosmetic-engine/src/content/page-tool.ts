@@ -98,6 +98,8 @@ export interface PageTool {
   run(type: 'click' | 'input', at: { x: number; y: number } | 'focus'): void;
   /** Focus is in the tool (a text field). */
   focused(): boolean;
+  /** Whether the point is on the tool's text field. */
+  onTextField(x: number, y: number): boolean;
   /** The page element at (x, y) under the tool, or null. */
   elementAt(x: number, y: number): Element | null;
   /** Draws boxes (one labelled) around elements. */
@@ -177,6 +179,7 @@ export function createPageTool(
       }
     },
     focused: () => doc.activeElement === host,
+    onTextField: (x, y) => onUi(x, y) && shadow.elementFromPoint(x, y)?.localName === 'textarea',
     elementAt(x, y) {
       for (const e of doc.elementsFromPoint(x, y)) {
         if (e === host || e === doc.documentElement || e === doc.body) continue;
@@ -231,6 +234,10 @@ export function captureEvents(
     move(x: number, y: number): void;
     click(x: number, y: number): void;
     key(e: KeyboardEvent): void;
+    /** A right-click: the way out that needs no keyboard. */
+    close(): void;
+    /** Whether the page has the keyboard (Esc works). */
+    keys(has: boolean): void;
   },
 ): () => void {
   const on = (e: Event) => {
@@ -250,6 +257,13 @@ export function captureEvents(
     const t = (e as TouchEvent).touches?.[0];
     const x = t ? t.clientX : m.clientX;
     const y = t ? t.clientY : m.clientY;
+    if (e.type === 'contextmenu') {
+      e.stopImmediatePropagation();
+      if (tool.onTextField(x, y)) return; // the browser's menu: copy and paste
+      e.preventDefault();
+      if (e.isTrusted) handlers.close();
+      return;
+    }
     // A click from the keyboard (Enter or Space on a focused button) has no position.
     const byKey = e.type === 'click' && m.detail === 0 && tool.focused();
     if (byKey || tool.onUi(x, y)) {
@@ -265,7 +279,7 @@ export function captureEvents(
     if (e.type === 'mousemove') handlers.move(x, y);
     else if (e.type === 'click') handlers.click(x, y);
   };
-  const releaseFocus = keepKeys(win);
+  const releaseFocus = keepKeys(win, (has) => handlers.keys(has));
   const hub = toolHub();
   if (hub) hub.set(on);
   else for (const t of TOOL_EVENTS) win.addEventListener(t, on, { capture: true, passive: false });
@@ -280,11 +294,11 @@ export function captureEvents(
  * Keeps the keyboard on the page while a tool runs. Keys go to the frame that
  * has the focus: with the focus in an embedded frame (a player, an ad), Esc
  * would never reach the tool. So the focus comes back to the page at the
- * start and each time a frame takes it. When the popup closes, some browsers
- * (Vivaldi) leave the keyboard in their own controls: until the page has it,
- * the tool asks for it again for a moment.
+ * start and each time a frame takes it. `onKeys` hears whether the page has the
+ * keyboard: when the popup closes, some browsers (Vivaldi) leave it in their
+ * own controls until the user clicks the page, and a script cannot take it.
  */
-function keepKeys(win: Window): () => void {
+function keepKeys(win: Window, onKeys: (has: boolean) => void): () => void {
   const doc = win.document;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const take = () => {
@@ -296,18 +310,20 @@ function keepKeys(win: Window): () => void {
   // The short wait: the frame has the focus only after this event, and a frame that fights for it cannot spin.
   const later = () => {
     clearTimeout(timer);
-    timer = setTimeout(take, 60);
+    timer = setTimeout(() => {
+      take();
+      tell();
+    }, 60);
   };
-  const claim = () => {
-    if (!doc.hasFocus()) win.focus();
-  };
+  const tell = () => onKeys(doc.hasFocus());
   take();
-  win.focus();
-  const claims = [80, 250, 600].map((ms) => setTimeout(claim, ms));
+  tell();
+  win.addEventListener('focus', tell);
   win.addEventListener('blur', later);
   win.addEventListener('mousemove', later, { capture: true, passive: true });
   return () => {
-    for (const t of [timer, ...claims]) clearTimeout(t);
+    clearTimeout(timer);
+    win.removeEventListener('focus', tell);
     win.removeEventListener('blur', later);
     win.removeEventListener('mousemove', later, { capture: true });
   };
@@ -328,14 +344,31 @@ export function icon(doc: Document, paths: string[], className = 'ic', box = 24)
   return svg;
 }
 
-/** The visible way out, the same in every tool: Esc Close. */
-export function escButton(doc: Document, what: string): HTMLButtonElement {
-  return el(
+/**
+ * The visible way out, the same in every tool. It names what works now: a
+ * right-click always, Esc once the page has the keyboard (`keys`).
+ */
+export function closeButton(
+  doc: Document,
+  what: string,
+): { button: HTMLButtonElement; keys: (has: boolean) => void } {
+  const esc = el(doc, 'kbd', { text: 'Esc' });
+  const button = el(
     doc,
     'button',
-    { className: 'esc', title: `Close ${what} (Esc)`, attrs: { type: 'button', 'data-k': 'close' } },
-    [el(doc, 'kbd', { text: 'Esc' }), 'Close'],
+    {
+      className: 'esc',
+      title: `Right-click anywhere to close ${what}`,
+      attrs: { type: 'button', 'data-k': 'close' },
+    },
+    [esc, el(doc, 'kbd', { text: 'Right-click' }), 'Close'],
   );
+  return {
+    button,
+    keys: (has) => {
+      esc.hidden = !has;
+    },
+  };
 }
 
 /** The bigger / smaller element under the pointer (↑ / ↓ keys). */

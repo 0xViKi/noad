@@ -42,7 +42,6 @@ import {
 } from './popup-views.tsx';
 import { playPowerEffect } from './power.tsx';
 import { api, rpc } from './shared/rpc.ts';
-import { startTool } from './shared/start-tool.ts';
 
 const BREAKAGE_TEXT: Record<BreakageReason, string> = {
   'first-party': 'NoAd blocked requests to this site itself.',
@@ -927,7 +926,7 @@ function Popup() {
     const k = e.key.toLowerCase();
     const runTab = (method: 'zapper.start' | 'picker.start' | 'reader.toggle') => {
       if (tabId === null || host === null) return;
-      startTool(method, tabId).then(() => window.close(), onError);
+      rpc.call(method, { tabId }).then(() => window.close(), onError);
     };
     if (k === 's') changeView(view === 'simple' ? 'advanced' : 'simple');
     else if (k >= '1' && k <= '4') {
