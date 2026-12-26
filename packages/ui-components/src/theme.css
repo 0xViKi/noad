@@ -121,6 +121,20 @@
 :root[data-shape='neon'] .noad-shape.bg-line:hover > .noad-shape-in > h2 {
   color: var(--noad-accent);
 }
+/* On light surfaces white light only pales the edge: it stays dark, and the halo is the bright accent. */
+:root[data-shape='neon'][data-theme='light'] .noad-shape.bg-line:hover {
+  background-color: var(--noad-accent);
+  box-shadow:
+    0 0 0 1px var(--noad-accent),
+    0 0 8px 2px var(--noad-volt),
+    0 0 24px 4px color-mix(in srgb, var(--noad-volt) 60%, transparent);
+}
+:root[data-shape='neon'][data-theme='light'] .noad-shape.bg-line:hover > .noad-shape-in {
+  box-shadow: inset 0 0 26px color-mix(in srgb, var(--noad-volt) 30%, transparent);
+}
+:root[data-shape='neon'][data-theme='light'] .noad-shape.bg-line::before {
+  content: none;
+}
 /* Popup rail: the button of the Simple/Advanced slider has the cut corners of the logo. */
 .noad-view-knob {
   clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
@@ -340,13 +354,21 @@
 :root[data-shape='frame'] .noad-tool.noad-paused-btn::after {
   --b: var(--noad-paused);
 }
-/* The light theme and high contrast: no glow, the edge only. */
+/* The light theme and high contrast: no glow at rest, the edge only. */
 :root:is([data-theme='light'], [data-theme='contrast'])
   :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
   filter: none;
 }
 :root:is([data-theme='light'], [data-theme='contrast'])[data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 30%, transparent);
+}
+:root[data-theme='light'][data-shape='neon']
+  :is(.noad-tool:not(.noad-paused-btn):hover:not(:disabled), .noad-box:hover) {
+  border-color: var(--noad-accent);
+  box-shadow:
+    0 0 5px 1px var(--noad-volt),
+    0 0 12px color-mix(in srgb, var(--noad-volt) 55%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--noad-volt) 22%, transparent);
 }
 
 /* Subtle static grid for dashboard backdrops (no animation). */

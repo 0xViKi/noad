@@ -61,6 +61,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Snooze and Banish: a **right-click** anywhere on the page closes them, and the bar says so. After a start
   from the popup, some browsers (Vivaldi) keep the keyboard until you click the page, so Esc did not
   work there. The bar shows **Esc** only when the page has the keyboard.
+- Light theme with the Neon shape: the edge of a panel got paler under the pointer. Now it stays dark and
+  gets a halo in your bright accent, also on the popup's tools and boxes.
 - Banish: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
   mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
 - Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning

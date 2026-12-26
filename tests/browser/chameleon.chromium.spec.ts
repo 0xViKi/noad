@@ -259,6 +259,19 @@ test('Motion: the endless pictures rest after a moment and wake again', async ({
   expect(pageErrors(ui)).toEqual([]);
 });
 
+test('Neon in the light theme: a panel under the pointer keeps its dark edge and gets a bright halo', async ({
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html#overview');
+  await ui.emulateMedia({ reducedMotion: 'reduce' });
+  await rpc(ui, 'config.update', { ui: { theme: 'light', shape: 'neon', accent: 'lime' } });
+  await ui.reload();
+  const panel = ui.locator('main .noad-shape.bg-line').first();
+  await panel.hover();
+  await expect(panel).toHaveCSS('background-color', 'rgb(13, 110, 60)'); // the accent on light, not paler
+  await expect(panel).toHaveCSS('box-shadow', /rgb\(61, 255, 154\) 0px 0px 8px 2px/); // the bright accent
+});
+
 test('Motion: Full plays the sweep, Reduced and Off play none; the off look', async ({
   openExtensionPage,
 }) => {
