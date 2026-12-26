@@ -14,6 +14,7 @@ import {
   Panel,
   PowerSwitch,
   StatusDot,
+  ReleaseName,
   Wordmark,
   cx,
 } from '@noad/ui-components';
@@ -562,7 +563,13 @@ function Onboarding() {
     <div className="bg-bg grid-backdrop min-h-screen">
       <main className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Wordmark subtitle={`Setup · v${api.runtime.getManifest().version}`} />
+          <Wordmark
+            subtitle={
+              <span data-testid="setup-release">
+                Setup · <ReleaseName version={api.runtime.getManifest().version} />
+              </span>
+            }
+          />
           <p className="font-display text-muted text-sm" data-testid="tagline">
             {BRAND.tagline}
           </p>

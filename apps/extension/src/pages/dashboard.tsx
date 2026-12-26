@@ -37,6 +37,7 @@ import {
   SERIES,
   Sparkline,
   StatusDot,
+  ReleaseName,
   Wordmark,
   formatCount,
 } from '@noad/ui-components';
@@ -818,10 +819,18 @@ function Dashboard() {
       {/* Motion → Turning on or off: the effect's layer over the whole dashboard. */}
       <div aria-hidden="true" className="noad-power-fx" />
       <div className="relative mx-auto flex max-w-6xl gap-8 px-6 py-8">
-        <nav aria-label="Dashboard" className="sticky top-8 flex w-52 shrink-0 flex-col gap-6 self-start">
+        <nav aria-label="Dashboard" className="sticky top-8 flex w-52 shrink-0 flex-col gap-4 self-start">
           <div className="flex flex-col gap-1">
             <Wordmark />
             <FullName />
+            <a
+              href="#about"
+              title="About this version"
+              data-testid="release-link"
+              className="text-muted hover:text-text -my-1 self-start py-1 font-mono text-[11px]"
+            >
+              <ReleaseName version={api.runtime.getManifest().version} />
+            </a>
           </div>
           <button
             type="button"

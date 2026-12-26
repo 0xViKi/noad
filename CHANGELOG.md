@@ -29,6 +29,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   has. Site broken follows your accent colour.
 - Dashboard → Hiding follows your accent colour. About → Promises shows the three promises in the
   opposite colour.
+- The version and its codename are under the logo on the dashboard (a click opens About) and in the
+  setup header.
 - The hex in the popup header is bigger (92 px, it was 68 px), and so is its number. Long numbers get
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a

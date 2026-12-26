@@ -353,6 +353,15 @@ export function CategoryShield({
   );
 }
 
+/** "v4.0.1 · ZENITH", the codename in the accent colour: under the dashboard's logo and in the setup header. */
+export function ReleaseName({ version }: { version: string }) {
+  return (
+    <>
+      v{version} · <span className="text-accent font-semibold">{RELEASE_CODENAME}</span>
+    </>
+  );
+}
+
 /** "NoAd v1.0.0 · by 0xViKi" with the brand line: the dashboard and setup footer. */
 export function BrandFooter({ version, className }: { version?: string | undefined; className?: string }) {
   return (

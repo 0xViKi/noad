@@ -212,6 +212,8 @@ sites and activity, or to run an action such as "Set protection mode: Strong".
 | Settings | Dashboard view, statistics retention, notifications, list recommendations |
 | Diagnostics | Health, capabilities, rule limits, debug report, the debug log and a settings inspector |
 
+The version and its codename are under the logo. A click opens About.
+
 ### Turn NoAd off for a while
 
 Dashboard → Overview → **Power**. Under "When turned off, stay off", choose **15 min**, **1 hour**,
