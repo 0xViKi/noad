@@ -49,6 +49,38 @@ test.describe('with all-sites access', () => {
     expect(hits).toContain(`news.test:${port}/story?id=7`);
   });
 
+  // Instagram opens some links from a button: to the pop-up guard that is a click on no link.
+  test("a button that opens the site's own tracking redirect gets the clean target in a new tab", async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const go = (to: string) => `https://l.instagram.com/?u=${encodeURIComponent(to)}&e=AUBo`;
+    const html = (body: string) => ({ contentType: 'text/html', body: `<!doctype html>${body}` });
+    const page1 = html(
+      `<button id="link" onclick="window.open('${go('https://www.youtube.com/@noad?fbclid=PAZX')}')">link</button>
+       <button id="ad" onclick="window.open('https://cheap-deals.test/')">ad</button>`,
+    );
+    await context.route('https://www.instagram.com/**', (r) => r.fulfill(page1));
+    await context.route('https://www.youtube.com/**', (r) => r.fulfill(html('<title>landed</title>')));
+    const ui = await openExtensionPage('dashboard.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    await page.goto('https://www.instagram.com/noad/');
+    const opened = context.waitForEvent('page');
+    await page.click('#link');
+    const tab = await opened;
+    await expect(tab).toHaveURL('https://www.youtube.com/@noad');
+    await expect(tab).toHaveTitle('landed');
+    await page.waitForTimeout(1000);
+    expect(tab.isClosed()).toBe(false);
+    await expect(page.locator('noad-notice')).toHaveCount(0);
+
+    // Any other tab from a button is still a pop-up.
+    await page.bringToFront();
+    await page.click('#ad');
+    await expect(page.locator('noad-notice')).toHaveCount(1);
+  });
+
   test('a wrapper with no target opens the link itself once, not a loop', async ({
     context,
     openExtensionPage,

@@ -20,7 +20,10 @@
  * tab's next navigations are checked too, for a few seconds after it opened.
  * A tab that starts on the opener's own site and then goes to another one is
  * closed by the guard, unless the user clicked the link that opened it (sites
- * use their own redirect links) or clicked in the new tab.
+ * use their own redirect links) or clicked in the new tab. A tab that starts
+ * with a tracking redirect of the opener's own site which NoAd skips (a button
+ * on Instagram that opens l.instagram.com/?u=…) goes where the user wanted;
+ * another site's redirect does not count, so an ad cannot hide behind one.
  *
  * Tab-under: a page opens a new tab and sends its own tab to an ad. For a few
  * seconds after a pop-up the guard watches the opener too: it stops such a
@@ -116,6 +119,8 @@ export interface PopupGuardDeps {
   api: ExtensionApi;
   /** The `$popup` rule blocking `url` for a page at `opener`, or null. */
   popupRule(url: string, opener: string): Promise<NetworkRule | null>;
+  /** NoAd skips this address: a tracking redirect whose target it can read (`$urlskip`). */
+  isRedirect?(url: string): Promise<boolean>;
   /** The top page address of a tab, or null when unknown. */
   tabUrl(tabId: number): Promise<string | null>;
   /** The opener site's policy and whether the guard is on there. */
@@ -188,6 +193,8 @@ interface Watch {
   click: Promise<ClickInfo | null>;
   /** The first web address, or null while the tab is blank. */
   first: string | null;
+  /** It started with a tracking redirect of the opener's own site. */
+  ownRedirect: Promise<boolean>;
   /** `allow` policy: nothing is checked. */
   allowed: boolean;
 }
@@ -307,6 +314,7 @@ export class PopupGuard {
       guard: s.guard && s.site === null,
       click,
       first: null,
+      ownRedirect: Promise.resolve(false),
       allowed: s.site === 'allow',
     };
     if (w.allowed) return false;
@@ -333,6 +341,8 @@ export class PopupGuard {
     if (!isWeb(url)) return false; // about:blank first, then the real address
     const isFirst = w.first === null;
     w.first ??= url;
+    if (isFirst && w.guard && siteOf(url) === siteOf(w.opener))
+      w.ownRedirect = this.#deps.isRedirect?.(url).catch(() => false) ?? w.ownRedirect;
     const first = w.first;
     // The user clicked in the new tab: what it opens next is their choice.
     if (!isFirst && !committed && w.guard) {
@@ -346,6 +356,7 @@ export class PopupGuard {
     if (!w.guard || (!isFirst && (!committed || url === first))) return false;
     const click = await w.click;
     const verdict = guardVerdict(url, w.opener, click);
+    if (await w.ownRedirect) w.guard = false;
     if (!this.#watched.has(tabId)) return false;
     if (verdict !== null && w.guard) return this.#close(tabId, w, url, verdict);
     // Done when the tab went somewhere the user chose; a tab that starts on the

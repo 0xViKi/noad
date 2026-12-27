@@ -63,6 +63,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   work there. The bar shows **Esc** only when the page has the keyboard.
 - Light theme with the Neon shape: the edge of a panel got paler under the pointer. Now it stays dark and
   gets a halo in your bright accent, also on the popup's tools and boxes.
+- Links from a button, for example on Instagram: the pop-up guard closed the new tab, because a button is
+  not a link. Now a tab that starts with the site's own tracking link (`l.instagram.com/?u=…`) stays open,
+  and goes directly to the real page without tracking parameters. Ad filters still check that page.
 - Banish: while you edited a filter by hand, **Save** went out of the panel, and with a wide system font
   mostly out of the window. **Done editing** is now **Done**, and the buttons wrap when there is no room.
 - Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning

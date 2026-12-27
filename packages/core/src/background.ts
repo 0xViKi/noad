@@ -746,6 +746,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
           api: deps.api,
           config: deps.config,
           popupRule: (url, opener) => cosmeticsForPopups.popupRule(url, opener),
+          isRedirect: async (url) => (await cosmeticsForPopups.urlSkipTarget(url)) !== null,
           tabUrl: (tabId) => cosmeticsForPopups.tabUrl(tabId),
           state: (opener) => cosmeticsForPopups.popupState(opener),
           ...(deps.now ? { now: deps.now } : {}),
