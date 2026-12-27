@@ -20,7 +20,10 @@
  * tab's next navigations are checked too, for a few seconds after it opened.
  * A tab that starts on the opener's own site and then goes to another one is
  * closed by the guard, unless the user clicked the link that opened it (sites
- * use their own redirect links) or clicked in the new tab.
+ * use their own redirect links) or clicked in the new tab. A tab that starts
+ * with a tracking redirect of the opener's own site which NoAd skips (a button
+ * on Instagram that opens l.instagram.com/?u=…) goes where the user wanted;
+ * another site's redirect does not count, so an ad cannot hide behind one.
  *
  * Tab-under: a page opens a new tab and sends its own tab to an ad. For a few
  * seconds after a pop-up the guard watches the opener too: it stops such a
@@ -116,6 +119,8 @@ export interface PopupGuardDeps {
   api: ExtensionApi;
   /** The `$popup` rule blocking `url` for a page at `opener`, or null. */
   popupRule(url: string, opener: string): Promise<NetworkRule | null>;
+  /** NoAd skips this address: a tracking redirect whose target it can read (`$urlskip`). */
+  isRedirect?(url: string): Promise<boolean>;
   /** The top page address of a tab, or null when unknown. */
   tabUrl(tabId: number): Promise<string | null>;
   /** The opener site's policy and whether the guard is on there. */
@@ -177,6 +182,13 @@ export function byBrowserControls(d: NavigationCommit): boolean {
   );
 }
 
+interface OpenedTab {
+  sourceTabId: number;
+  sourceFrameId?: number;
+  tabId: number;
+  url: string;
+}
+
 interface Watch {
   openerTabId: number;
   opener: string;
@@ -188,6 +200,8 @@ interface Watch {
   click: Promise<ClickInfo | null>;
   /** The first web address, or null while the tab is blank. */
   first: string | null;
+  /** It started with a tracking redirect of the opener's own site. */
+  ownRedirect: Promise<boolean>;
   /** `allow` policy: nothing is checked. */
   allowed: boolean;
 }
@@ -206,6 +220,8 @@ export class PopupGuard {
   readonly #deps: PopupGuardDeps;
   /** New tabs still watched. */
   readonly #watched = new Map<number, Watch>();
+  /** New tabs NoAd still asks about (slow while the background wakes): the addresses they went to meanwhile. */
+  readonly #opening = new Map<number, { url: string; committed: boolean }[]>();
   /** Tabs whose page just opened a pop-up. */
   readonly #under = new Map<number, Under>();
   /** Blocked pop-ups per opener tab, newest last. */
@@ -231,6 +247,7 @@ export class PopupGuard {
       if (d.frameId !== 0) return;
       if (byBrowserControls(d)) {
         this.#watched.delete(d.tabId);
+        this.#opening.delete(d.tabId);
         this.#under.delete(d.tabId);
         return;
       }
@@ -242,6 +259,7 @@ export class PopupGuard {
   }
 
   forgetTab(tabId: number): void {
+    this.#opening.delete(tabId);
     this.#watched.delete(tabId);
     this.#under.delete(tabId);
     this.#recent.delete(tabId);
@@ -267,12 +285,17 @@ export class PopupGuard {
   }
 
   /** A page opened a new tab. Returns true when it was closed. */
-  async opened(d: {
-    sourceTabId: number;
-    sourceFrameId?: number;
-    tabId: number;
-    url: string;
-  }): Promise<boolean> {
+  async opened(d: OpenedTab): Promise<boolean> {
+    const hops: { url: string; committed: boolean }[] = [];
+    this.#opening.set(d.tabId, hops);
+    try {
+      return await this.#opened(d, hops);
+    } finally {
+      if (this.#opening.get(d.tabId) === hops) this.#opening.delete(d.tabId);
+    }
+  }
+
+  async #opened(d: OpenedTab, hops: { url: string; committed: boolean }[]): Promise<boolean> {
     const since = this.#now();
     const frameId = d.sourceFrameId ?? 0;
     // The opener can leave at once: watch it before anything is awaited.
@@ -307,12 +330,18 @@ export class PopupGuard {
       guard: s.guard && s.site === null,
       click,
       first: null,
+      ownRedirect: Promise.resolve(false),
       allowed: s.site === 'allow',
     };
-    if (w.allowed) return false;
+    // Not there any more: the user took the tab elsewhere, or closed it.
+    if (w.allowed || this.#opening.get(d.tabId) !== hops) return false;
+    this.#opening.delete(d.tabId);
     this.#watched.set(d.tabId, w);
     if (s.site === 'block') return this.#close(d.tabId, w, d.url, { kind: 'site' });
-    return this.navigated(d.tabId, d.url);
+    // In order: the first address, then where the tab went while NoAd asked.
+    if (await this.navigated(d.tabId, d.url)) return true;
+    for (const h of hops) if (await this.navigated(d.tabId, h.url, h.committed)) return true;
+    return false;
   }
 
   async #click(tabId: number, frameId: number): Promise<ClickInfo | null> {
@@ -325,7 +354,10 @@ export class PopupGuard {
    */
   async navigated(tabId: number, url: string, committed = false): Promise<boolean> {
     const w = this.#watched.get(tabId);
-    if (w === undefined) return false;
+    if (w === undefined) {
+      this.#opening.get(tabId)?.push({ url, committed });
+      return false;
+    }
     if (this.#now() > w.until) {
       this.#watched.delete(tabId);
       return false;
@@ -333,6 +365,8 @@ export class PopupGuard {
     if (!isWeb(url)) return false; // about:blank first, then the real address
     const isFirst = w.first === null;
     w.first ??= url;
+    if (isFirst && w.guard && siteOf(url) === siteOf(w.opener))
+      w.ownRedirect = this.#deps.isRedirect?.(url).catch(() => false) ?? w.ownRedirect;
     const first = w.first;
     // The user clicked in the new tab: what it opens next is their choice.
     if (!isFirst && !committed && w.guard) {
@@ -346,6 +380,7 @@ export class PopupGuard {
     if (!w.guard || (!isFirst && (!committed || url === first))) return false;
     const click = await w.click;
     const verdict = guardVerdict(url, w.opener, click);
+    if (await w.ownRedirect) w.guard = false;
     if (!this.#watched.has(tabId)) return false;
     if (verdict !== null && w.guard) return this.#close(tabId, w, url, verdict);
     // Done when the tab went somewhere the user chose; a tab that starts on the

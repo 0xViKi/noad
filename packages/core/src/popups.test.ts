@@ -1,5 +1,6 @@
 import type { ExtensionApi } from '@noad/browser-adapters';
 import { CosmeticIndex, compileListCosmetics } from '@noad/cosmetic-engine';
+import type { NetworkRule } from '@noad/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type ClickInfo,
@@ -166,18 +167,60 @@ describe('pop-up guard: later addresses and tab-under', () => {
     const remove = vi.fn(() => Promise.resolve());
     const update = vi.fn(() => Promise.resolve());
     const stop = vi.fn(() => Promise.resolve());
+    const onlyFilter = { url: '' };
     const guard = new PopupGuard({
       api: { tabs: { create: vi.fn(), remove, update } } as unknown as ExtensionApi,
-      popupRule: () => Promise.resolve(null),
+      popupRule: (url) =>
+        Promise.resolve(url === onlyFilter.url ? ({ raw: '||popads.example^$popup' } as NetworkRule) : null),
+      isRedirect: async (url) => {
+        await new Promise((r) => setTimeout(r, 5));
+        return url.includes('/?u=');
+      },
       tabUrl: () => Promise.resolve(OPENER),
       settings: () => Promise.resolve({ site, guard: guardOn }),
       lastClick: (tabId) => Promise.resolve(clicks[tabId] ?? null),
       stopNavigation: stop,
       now: () => now.t,
     });
-    return { guard, remove, update, stop, now, clicks };
+    return { guard, remove, update, stop, now, clicks, onlyFilter };
   }
   const noLink = { href: null, age: 50 };
+
+  it("keeps a tab a button opened through the site's own tracking redirect", async () => {
+    const { guard, remove, onlyFilter } = setup({ 1: noLink });
+    // A blank tab first, then the redirect; the target can arrive before NoAd knows about it.
+    await guard.opened({ sourceTabId: 1, tabId: 9, url: 'about:blank' });
+    const hops = [
+      guard.navigated(9, 'https://l.video.example/?u=https%3A%2F%2Fshop.example%2F'),
+      guard.navigated(9, 'https://shop.example/', true),
+    ];
+    expect(await Promise.all(hops)).toEqual([false, false]);
+    expect(remove).not.toHaveBeenCalled();
+    // Filters still check where it goes.
+    onlyFilter.url = 'https://popads.example/';
+    await guard.opened({ sourceTabId: 1, tabId: 8, url: 'https://l.video.example/?u=x' });
+    expect(await guard.navigated(8, 'https://popads.example/', true)).toBe(true);
+  });
+
+  it('judges the addresses a tab went to while NoAd still asked about its page', async () => {
+    const { guard } = setup({ 1: noLink });
+    const own = guard.opened({ sourceTabId: 1, tabId: 9, url: 'about:blank' });
+    void guard.navigated(9, 'https://l.video.example/?u=x');
+    void guard.navigated(9, 'https://shop.example/', true);
+    expect(await own).toBe(false);
+    const ad = guard.opened({ sourceTabId: 1, tabId: 8, url: 'about:blank' });
+    void guard.navigated(8, 'https://ads.example/');
+    expect(await ad).toBe(true);
+    const gone = guard.opened({ sourceTabId: 1, tabId: 7, url: 'https://ads.example/' });
+    guard.forgetTab(7);
+    expect(await gone).toBe(false);
+  });
+
+  it("closes an ad that uses another site's tracking redirect", async () => {
+    const { guard } = setup({ 1: noLink });
+    const url = 'https://l.other.example/?u=https%3A%2F%2Fads.example%2F';
+    expect(await guard.opened({ sourceTabId: 1, tabId: 9, url })).toBe(true);
+  });
 
   it('closes a tab that starts on the same site and then goes to an ad', async () => {
     const { guard, remove } = setup({ 1: noLink });

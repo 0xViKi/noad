@@ -38,6 +38,7 @@ export interface PopupServiceDeps {
   api: ExtensionApi;
   config: ConfigRepository;
   popupRule: ConstructorParameters<typeof PopupGuard>[0]['popupRule'];
+  isRedirect?: ConstructorParameters<typeof PopupGuard>[0]['isRedirect'];
   tabUrl(tabId: number): Promise<string | null>;
   /** NoAd on at the opener's site, and the guard with it (Medium mode and up). */
   state(opener: string): Promise<{ on: boolean; guard: boolean }>;
@@ -100,6 +101,7 @@ export class PopupService {
     this.guard = new PopupGuard({
       api: d.api,
       popupRule: (url, opener) => d.popupRule(url, opener),
+      ...(d.isRedirect ? { isRedirect: d.isRedirect } : {}),
       tabUrl: (tabId) => d.tabUrl(tabId),
       settings: (opener) => this.#settings(opener),
       lastClick: (tabId, frameId) => this.#lastClick(tabId, frameId),
