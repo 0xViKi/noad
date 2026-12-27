@@ -10,6 +10,7 @@ import { recordersIn } from '@noad/shared-types/recorders';
 import { watchPasswordFields } from './password-warning.ts';
 import { installToolHub } from '@noad/cosmetic-engine/tool-hub';
 import { passwordNoticeData, showPasswordNotice } from '@noad/cosmetic-engine/password-notice';
+import { pageNoticeData, showPageNotice } from '@noad/cosmetic-engine/page-notice';
 import { noticeStyle, safeLook, showPopupNotice } from '@noad/cosmetic-engine/popup-notice';
 import { answerClicks } from './last-click.ts';
 
@@ -55,7 +56,7 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
       return r?.done === true;
     });
   };
-  runtime.onMessage?.addListener((message) => {
+  runtime.onMessage?.addListener((message, _sender, respond) => {
     const m = message as {
       noad?: unknown;
       token?: unknown;
@@ -67,6 +68,15 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
     } | null;
     if (m?.noad === 'stop-navigation' && top) {
       window.stop();
+    } else if (m?.noad === 'page-notice' && top) {
+      // Private windows: this is the page before a blocked one. The answer says that the notice shows.
+      const data = pageNoticeData(m);
+      if (!data || document.documentElement === null) return;
+      showPageNotice(document, data, async (token, action) => {
+        const r = await send<{ done: boolean }>('messages.notice', { token, action });
+        return r?.done === true;
+      });
+      respond(true);
     } else if (m?.noad === 'password-notice' && top) {
       showPassword(m);
     } else if (

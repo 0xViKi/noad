@@ -62,18 +62,16 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
 
 - **Side rail** (left, 48 px):
   - Top: the NoAd logo in your accent colour (grey while NoAd is off on all sites), then the
-    **Simple / Advanced** switch (a slider: **S** is Simple, **A** is Advanced;
-    key `S`).
-  - In Advanced only: the views **Site**, **Hide**, **Page** and **Sec.** (Security; the rail shows
-    the site's grade letter on it). Keys `1` to `4`; ↑/↓ move along the rail.
+    **Simple / Advanced** switch (a slider: **S** is Simple, **A** is Advanced).
+  - In Simple: a bell, **Msg.**, under the switch. It opens **Messages** (below).
+  - In Advanced only: the views **Site**, **Hide**, **Page**, **Sec.** (Security; the rail shows
+    the site's grade letter on it) and **Msg.** (Messages). ↑/↓ move along the rail.
   - Bottom: **Log** (the Logger, filtered to this tab), **Set** (Settings) and **Dash** (the
     dashboard).
 - **Where it opens** (Dashboard → Appearance → Popup): **Opens in** Last view used (default),
   Always Simple or Always Advanced; **Advanced opens on** Last used (default), Site, Hide, Page or
   Security. New installs open in Simple; after an update from 3.4 or earlier the popup opens in
   Advanced on your old start tab, with a one-time tip about the rail.
-- **Keys** (not while you type in a field): `S` Simple or Advanced, `1`–`4` the Advanced views,
-  `P` pause the site for 1 hour (or resume it), `Z` Snooze, `E` Banish, `R` Reader, `L` Logger.
 - **State line**: the 2 px line at the top is your accent colour while NoAd protects the site,
   amber while a timed pause runs, and grey when NoAd is off on the site or everywhere.
 - **NoAd on all sites** is in Dashboard → Overview → Power, not in the popup (pause a site
@@ -81,7 +79,8 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   turns on again and a **Turn on** button; the view under it is dimmed.
 - **Toolbar icon**: the number blocked on the page, in your accent colour. On a paused site: the
   same NoAd logo with a pause dot (two bars in a circle) in the opposite colour at the bottom
-  right, and no number. While NoAd is off on all sites: a grey icon, no number. In NoAd's light theme
+  right, and no number. While NoAd is off on all sites: a grey icon, no number. A red **!**: a private
+  tab shows a blocked page; click the icon to see why. In NoAd's light theme
   the icon is white with a black ring. With the theme System it changes when you open the popup or
   the dashboard.
 
@@ -334,6 +333,35 @@ Choose **Card** or **Slim** in Dashboard → Appearance → Popup.
 In Popup → Advanced → Site → **Pop-ups** choose **Filters** (default), **Block all** (every new
 tab from this site, links too) or **Allow**. The list below shows the last 20 blocked pop-ups;
 **Why?** shows the reason, **Open** opens one.
+
+### See what NoAd told you (Messages)
+
+Popup → the bell (Simple) or **Msg.** (Advanced). It lists the blocked pop-ups, blocked pages and
+password warnings of this browser session, newest first. A red number on the bell counts the new
+ones. Click a message for the reason and its buttons:
+
+- blocked pop-up: **Open once**, **Allow pop-ups on** the site;
+- blocked page: the address, the list and the rule, and **Proceed once** (that site, in that tab,
+  until the tab closes);
+- password warning: **I know this site**.
+
+NoAd keeps at most 50 messages, in memory only, until the browser closes. **Clear all** deletes them
+sooner. Messages of a private window show only in private windows, and NoAd deletes them when their
+tab closes.
+
+### Blocked pages in a private window
+
+NoAd works in private windows only if you allow it: the browser's extensions page → NoAd →
+**Allow in Incognito** (or **Allow in Private**). A Chromium browser does not open NoAd's blocked page
+there. NoAd does this instead:
+
+- You clicked a link: NoAd goes back to the page before, or closes the new tab, and a notice there
+  says **Page blocked** with the reason. **Details** opens the message in the popup, **Proceed once**
+  opens the page. The notice closes after 5 seconds and waits while the pointer is on it.
+- You typed the address in a new tab: the popup opens by itself with the message, and the tab closes
+  after 5 seconds. The countdown waits while the pointer is on the message. Click in the menu at the
+  left to stop it. If you click the page, only the popup closes; the icon shows a red **!**.
+- It is the only tab of the window: the popup opens, with no countdown.
 
 ### Find out why something was blocked
 

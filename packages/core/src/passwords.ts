@@ -13,6 +13,7 @@
  */
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
 import { analyzeHostname, editDistance, hostnameToUnicode, skeleton } from '@noad/security-engine';
+import { closeTab } from './tabs.ts';
 import { toolLook, type Config, type PasswordCheck, type PasswordNoticeMessage } from '@noad/shared-types';
 import { isSitePaused } from '@noad/browser-adapters';
 import { newToken } from './picker.ts';
@@ -45,6 +46,8 @@ export class PasswordSites {
   readonly #d: PasswordDeps;
   #sites: string[] | null = null;
   #notices: Record<string, Notice> | null = null;
+  /** Called for each warning shown (the popup's messages). */
+  onWarn: ((tabId: number, check: PasswordCheck) => void) | null = null;
 
   constructor(deps: PasswordDeps) {
     this.#d = deps;
@@ -108,6 +111,7 @@ export class PasswordSites {
     const c = await this.check(ctx.url);
     const u = safeUrl(ctx.url);
     if (!c || !u || ctx.tabId === undefined || ctx.frameId === undefined) return null;
+    this.onWarn?.(ctx.tabId, c);
     const { ui } = await this.#d.config();
     const token = newToken();
     const message: PasswordNoticeMessage = {
@@ -171,12 +175,7 @@ export class PasswordSites {
       );
       if (back) return { done: true };
     }
-    if (!tabs.remove) return { done: false };
-    // Closing the last tab would close the browser: open an empty one first.
-    const open = (await tabs.query?.({}).catch(() => null)) ?? null;
-    if (open?.length === 1) await tabs.create({});
-    await tabs.remove(n.tabId);
-    return { done: true };
+    return { done: await closeTab(this.#d.api, n.tabId) };
   }
 
   /** The user typed a password on `url`: remember the site (not after a look-alike warning). */
@@ -186,6 +185,12 @@ export class PasswordSites {
     const check = await this.check(url);
     if (check?.kind === 'lookalike') return;
     await this.#add(analyzeHostname(u.hostname).registrable);
+  }
+
+  /** The user knows this site (Popup → Messages); `site` as the warning shows it. */
+  async know(site: string): Promise<void> {
+    const u = safeUrl(`https://${site}`);
+    if (u) await this.#add(analyzeHostname(u.hostname).registrable);
   }
 
   async #add(site: string): Promise<void> {

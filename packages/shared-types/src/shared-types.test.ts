@@ -95,6 +95,8 @@ describe('rpc contract', () => {
     // (top frame, same tab and site) and changes only that site's pop-ups or
     // turns the notice off. password.notice needs the warning's token (same frame
     // and page) and only remembers the site's name, goes back or closes the tab.
+    // messages.notice needs the blocked-page notice's token (top frame, same tab and
+    // site): it opens NoAd's popup, or that one blocked page in that tab.
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
@@ -114,6 +116,7 @@ describe('rpc contract', () => {
       'zapper.undo',
       'picker.undo',
       'popups.notice',
+      'messages.notice',
     ]);
   });
 

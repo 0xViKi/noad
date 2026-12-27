@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type {
   BreakageReason,
   CapabilityReport,
+  MessageFocus,
   ModePickerStyle,
+  NoadMessage,
   PageInfo,
   PopupView,
   ProtectionMode,
@@ -16,13 +18,14 @@ import type {
 } from '@noad/shared-types';
 import { POPUP_SIZE, defaultUiSettings, recorderName, sumCounts, zeroCounts } from '@noad/shared-types';
 import type { LoadedDomain } from '@noad/shared-types';
-import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
+import { isSitePaused } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import { Button, MODE_INFO, ModeSelector, SERIES, ScopeChip, formatCount } from '@noad/ui-components';
 import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
 import { useLogo } from './shared/logo.ts';
 import { offText, useNow } from './shared/off-time.ts';
 import { HideTab } from './popup-hide.tsx';
+import { MessagesView } from './popup-messages.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
 import { ActionRow, SiteControls, pauseSuffix } from './popup-site.tsx';
 import { Tour, type TourStep } from './shared/tour.tsx';
@@ -131,6 +134,8 @@ interface ActiveTab {
   hostname: string | null;
   /** The page address (http(s) only), for Clean link. */
   url: string | null;
+  /** In a private window. */
+  incognito: boolean;
 }
 
 async function activeTab(): Promise<ActiveTab> {
@@ -146,7 +151,7 @@ async function activeTab(): Promise<ActiveTab> {
   } catch {
     // No URL: a browser page, or no access to this tab.
   }
-  return { id: tab?.id ?? null, hostname, url: href };
+  return { id: tab?.id ?? null, hostname, url: href, incognito: tab?.incognito === true };
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -642,7 +647,7 @@ function PauseUntil({
 }
 
 /** The popup tour (a new user, once): the Simple view, then the Advanced views behind their icons. */
-const TOUR: readonly (Omit<TourStep, 'show'> & { tab: PopupTab | null })[] = [
+const TOUR: readonly (Omit<TourStep, 'show'> & { tab: PopupTab | 'messages' | null })[] = [
   {
     tab: null,
     targets: ['[data-testid="popup-hero"]'],
@@ -673,6 +678,12 @@ const TOUR: readonly (Omit<TourStep, 'show'> & { tab: PopupTab | null })[] = [
     title: 'Security and privacy',
     text: 'A grade for this site, the reason, and the guards that are on. More privacy settings are in the dashboard.',
   },
+  {
+    tab: 'messages',
+    targets: ['#popup-tab-messages'],
+    title: 'Messages',
+    text: 'Blocked pop-ups, blocked pages and password warnings of this session, with the reasons.',
+  },
 ];
 
 const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
@@ -692,17 +703,6 @@ function startTab(ui: UiSettings): PopupTab {
   if (ui.popupStart !== 'last') return ui.popupStart;
   const saved = localStorage.getItem(LAST_TAB_KEY);
   return isTab(saved) ? saved : 'site';
-}
-
-/** A key typed into a field is text, not a shortcut. */
-function typing(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
 }
 
 function Popup() {
@@ -739,6 +739,10 @@ function Popup() {
   const logo = useLogo(ui.accent, 48);
   const [view, setView] = useState<PopupView>(() => startView(ui));
   const [section, setSection] = useState<PopupTab>(() => startTab(ui));
+  // Messages opens over either view; the view under it stays as it was.
+  const [inMessages, setInMessages] = useState(false);
+  const [focus, setFocus] = useState<MessageFocus | null>(null);
+  const [messages, setMessages] = useState<NoadMessage[] | null>(null);
   // The user's own choice wins over settings that arrive later.
   const chosen = useRef(false);
   const [tip, setTip] = useState(() => localStorage.getItem(TIP_KEY) === null);
@@ -752,13 +756,15 @@ function Popup() {
         ...s,
         show: () => {
           setView(t === null ? 'simple' : 'advanced');
-          if (t !== null) setSection(t);
+          setInMessages(t === 'messages');
+          if (t !== null && t !== 'messages') setSection(t);
         },
       })),
     [],
   );
   const endTour = () => {
     setTour(false);
+    setInMessages(false);
     if (before.current) {
       setView(before.current.view);
       setSection(before.current.section);
@@ -767,7 +773,20 @@ function Popup() {
   };
 
   useEffect(() => {
-    void activeTab().then(setTab, () => setTab({ id: null, hostname: null, url: null }));
+    const none: ActiveTab = { id: null, hostname: null, url: null, incognito: false };
+    void activeTab()
+      .catch(() => none)
+      .then(async (t) => {
+        // A message NoAd opened the popup for, or the blocked page this tab still shows.
+        const f = t.id === null ? null : await rpc.call('messages.focus', { tabId: t.id }).catch(() => null);
+        if (f !== null) {
+          chosen.current = true;
+          setTour(false);
+          setFocus(f);
+          setInMessages(true);
+        }
+        setTab(t);
+      });
     rpc.call('protection.get').then(setState, (e: unknown) => setError(errorText(e)));
     rpc.call('profiles.get').then(setProfiles, () => undefined);
     rpc.call('capabilities.get').then(setCaps, () => undefined);
@@ -788,14 +807,22 @@ function Popup() {
     );
   }, []);
 
+  const leaveMessages = useCallback(() => {
+    setInMessages(false);
+    setFocus(null);
+  }, []);
   const changeView = useCallback((v: PopupView) => {
     chosen.current = true;
+    setInMessages(false);
+    setFocus(null);
     setView(v);
     // The last view used is kept for "Opens in: Last view used".
     rpc.call('config.update', { ui: { popupView: v } }).catch(() => undefined);
   }, []);
   const changeSection = useCallback((t: PopupTab) => {
     chosen.current = true;
+    setInMessages(false);
+    setFocus(null);
     setSection(t);
     localStorage.setItem(LAST_TAB_KEY, t);
   }, []);
@@ -863,6 +890,26 @@ function Popup() {
     return () => clearInterval(timer);
   }, [tab]);
 
+  // Messages: the list, and the number of new ones on the rail.
+  const isPrivate = tab?.incognito === true;
+  const loadMessages = useCallback(
+    () =>
+      void rpc.call('messages.list', { private: isPrivate }).then(keepIfSame(setMessages), () => undefined),
+    [isPrivate],
+  );
+  const tabKnown = tab !== null;
+  useEffect(() => {
+    if (!tabKnown) return;
+    loadMessages();
+    const timer = setInterval(loadMessages, 1000);
+    return () => clearInterval(timer);
+  }, [tabKnown, loadMessages]);
+  // "Proceed once": this tab loads the page now, so the popup follows it.
+  const followTab = () => {
+    leaveMessages();
+    for (const ms of [300, 1000, 2500]) setTimeout(() => void activeTab().then(setTab, () => undefined), ms);
+  };
+
   const mutate = useCallback(async (run: () => Promise<unknown>, reload: boolean) => {
     setBusy(true);
     try {
@@ -919,44 +966,6 @@ function Popup() {
     void mutate(() => rpc.call('sites.set', { host: h, patch: { mode } }), true);
   const site = state ? siteState(state, host) : 'none';
 
-  // Keys: S Simple/Advanced, 1–4 the Advanced views, P pause or resume, Z Snooze,
-  // E Banish, R Reader, L Logger. Not while typing, and not with Ctrl, Alt or Meta.
-  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  const onKey = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || typing(e.target) || !state) return;
-    if (document.querySelector('[role="dialog"], [role="menu"], [role="alertdialog"]')) return;
-    const k = e.key.toLowerCase();
-    const runTab = (method: 'zapper.start' | 'picker.start' | 'reader.toggle') => {
-      if (tabId === null || host === null) return;
-      rpc.call(method, { tabId }).then(() => window.close(), onError);
-    };
-    if (k === 's') changeView(view === 'simple' ? 'advanced' : 'simple');
-    else if (k >= '1' && k <= '4') {
-      if (view === 'simple') changeView('advanced');
-      changeSection(TAB_ORDER[Number(k) - 1] ?? 'site');
-    } else if (k === 'p') {
-      if (host === null || busy || !state.settings.enabled) return;
-      pauseSite(site === 'on', site === 'on' ? 60 : undefined);
-    } else if (k === 'z' && site === 'on') runTab('zapper.start');
-    else if (k === 'e' && site === 'on') runTab('picker.start');
-    else if (k === 'r') runTab('reader.toggle');
-    else if (k === 'l')
-      void openExtensionPage(
-        api,
-        tabId === null ? 'dashboard.html#logger' : `dashboard.html?tab=${tabId}#logger`,
-      ).then(() => window.close());
-    else return;
-    e.preventDefault();
-  };
-  useEffect(() => {
-    keys.current = onKey;
-  });
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e);
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, []);
-
   const pageCounts = stats?.page ?? zeroCounts();
   const status = state
     ? protectionStatus(state, host !== null && isSitePaused(state.settings.pausedSites, host))
@@ -981,6 +990,15 @@ function Popup() {
         grade={security?.score.grade ?? null}
         dimSite={host === null}
         tabId={tabId}
+        messages={inMessages}
+        fresh={(messages ?? []).filter((m) => m.fresh).length}
+        onMessages={() => {
+          // The bell in the Simple view also goes back.
+          if (inMessages && view === 'simple') return leaveMessages();
+          chosen.current = true;
+          setInMessages(true);
+          closeTip();
+        }}
         logo={state !== null && !state.settings.enabled ? '/icons/off-48.png' : logo}
         onView={(v) => {
           changeView(v);
@@ -993,8 +1011,23 @@ function Popup() {
       />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <StateLine state={site} />
+        {inMessages && tab && (
+          <MessagesView
+            // Not a bare number: the undo bar below has one.
+            key={`messages-${focus?.id ?? 0}`}
+            items={messages ?? []}
+            isPrivate={isPrivate}
+            openId={focus?.id ?? null}
+            countdown={focus?.countdown === true}
+            onBack={view === 'simple' ? leaveMessages : null}
+            onStay={() => setFocus((f) => f && { ...f, countdown: false })}
+            onProceed={followTab}
+            onChanged={loadMessages}
+          />
+        )}
         {state &&
           tab &&
+          !inMessages &&
           status &&
           (view === 'simple' ? (
             <SimpleHeader
@@ -1042,7 +1075,7 @@ function Popup() {
           </div>
         )}
         {!state && !error && <p className="text-muted px-3.5 py-3 text-sm">Loading…</p>}
-        {state && tab && (
+        {state && tab && !inMessages && (
           <div
             id="popup-panel"
             role={view === 'advanced' ? 'tabpanel' : undefined}
@@ -1254,7 +1287,7 @@ function Popup() {
           className="bg-surface2 border-volt pointer-events-none absolute top-[96px] left-[52px] z-40 w-[220px] border px-2.5 py-2 text-[11.5px] shadow-lg"
         >
           <b className="text-text block">The views are now on the left.</b>
-          <span className="text-muted">Press 1 to 4 to open them, S for the Simple view.</span>
+          <span className="text-muted">Click an icon to open its view, or S for the Simple view.</span>
           <button
             type="button"
             className="text-accent pointer-events-auto mt-1 block text-[11px] font-semibold hover:underline"

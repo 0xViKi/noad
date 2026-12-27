@@ -40,6 +40,7 @@ const ICON = {
   stats: 'M5 20v-7M12 20V4M19 20v-11M3 20h18',
   security:
     'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 9a1.7 1.7 0 1 0 0 3.4A1.7 1.7 0 0 0 12 9zM12 12.4V16',
+  messages: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
   logger: 'M5 6h14M5 12h14M5 18h9',
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
@@ -77,7 +78,7 @@ function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupVi
         role="switch"
         aria-checked={advanced}
         aria-label="Advanced view"
-        title={`${advanced ? 'Simple' : 'Advanced'} view (S)`}
+        title={`${advanced ? 'Simple' : 'Advanced'} view`}
         data-testid="view-toggle"
         onClick={() => onChange(advanced ? 'simple' : 'advanced')}
         className="bg-surface2 border-line text-muted hover:border-accent font-display relative grid h-[46px] w-7 shrink-0 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold"
@@ -102,6 +103,9 @@ function ViewToggle({ view, onChange }: { view: PopupView; onChange: (v: PopupVi
     </div>
   );
 }
+
+const RAIL_ITEM =
+  'noad-rail-item relative grid h-[37px] w-11 place-items-center content-center gap-0.5 text-[7.5px] font-semibold tracking-[0.06em] uppercase';
 
 const SHORT: Record<string, string> = { Logger: 'Log', Settings: 'Set', Dashboard: 'Dash' };
 
@@ -132,7 +136,7 @@ function RailLink({
 }
 
 /**
- * The 48 px side rail: the Simple/Advanced switch, the four Advanced views
+ * The 48 px side rail: the Simple/Advanced switch, the four Advanced views and Messages
  * (arrow keys move between them) and links to the Logger, Settings and the
  * Dashboard.
  */
@@ -143,8 +147,11 @@ export function Rail({
   dimSite,
   tabId,
   logo,
+  messages,
+  fresh,
   onView,
   onSection,
+  onMessages,
 }: {
   /** The NoAd mark in the accent colour (grey while NoAd is off on all sites). */
   logo: string;
@@ -154,11 +161,35 @@ export function Rail({
   /** A browser page: the site views have nothing to show. */
   dimSite: boolean;
   tabId: number | null;
+  /** Messages is open (in either view). */
+  messages: boolean;
+  /** Messages not opened yet. */
+  fresh: number;
   onView: (v: PopupView) => void;
   onSection: (t: PopupTab) => void;
+  onMessages: () => void;
 }) {
   const open = (path: string) => void openExtensionPage(api, path).then(() => window.close());
-  const n = TAB_ORDER.length;
+  const all = [...TAB_ORDER, 'messages'] as const;
+  const n = all.length;
+  const current = messages ? 'messages' : section;
+  const go = (t: PopupTab | 'messages') => (t === 'messages' ? onMessages() : onSection(t));
+  const bell = (
+    <>
+      <Glyph d={ICON.messages} className="size-[15px]" />
+      Msg.
+      {fresh > 0 && (
+        <span
+          aria-hidden="true"
+          className="bg-crimson text-bg absolute top-0.5 right-0.5 min-w-3 px-0.5 text-center font-mono text-[8.5px] leading-[12px] font-bold"
+          data-testid="rail-fresh"
+        >
+          {fresh > 9 ? '9+' : fresh}
+        </span>
+      )}
+      {fresh > 0 && <span className="sr-only">, {fresh} new</span>}
+    </>
+  );
   return (
     <nav
       aria-label="Popup"
@@ -184,34 +215,30 @@ export function Rail({
             aria-label="Popup views"
             className="flex flex-col gap-px"
             onKeyDown={(e) => {
-              const i = TAB_ORDER.indexOf(section);
+              const i = all.indexOf(current);
               const next =
-                e.key === 'ArrowDown'
-                  ? TAB_ORDER[(i + 1) % n]
-                  : e.key === 'ArrowUp'
-                    ? TAB_ORDER[(i + n - 1) % n]
-                    : null;
+                e.key === 'ArrowDown' ? all[(i + 1) % n] : e.key === 'ArrowUp' ? all[(i + n - 1) % n] : null;
               if (!next) return;
               e.preventDefault();
-              onSection(next);
+              go(next);
               document.getElementById(`popup-tab-${next}`)?.focus();
             }}
           >
-            {TAB_ORDER.map((t, i) => (
+            {TAB_ORDER.map((t) => (
               <button
                 key={t}
                 id={`popup-tab-${t}`}
                 type="button"
                 role="tab"
-                aria-selected={section === t}
+                aria-selected={current === t}
                 aria-controls="popup-panel"
                 aria-label={TAB_NAME[t]}
-                title={`${TAB_NAME[t]} (${i + 1})`}
-                tabIndex={section === t ? 0 : -1}
+                title={TAB_NAME[t]}
+                tabIndex={current === t ? 0 : -1}
                 data-testid={`popup-tab-${t}`}
                 onClick={() => onSection(t)}
-                className={`noad-rail-item relative grid h-[37px] w-11 place-items-center content-center gap-0.5 text-[7.5px] font-semibold tracking-[0.06em] uppercase ${
-                  section === t ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'
+                className={`${RAIL_ITEM} ${
+                  current === t ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'
                 } ${dimSite && t !== 'stats' ? 'opacity-45' : ''}`}
               >
                 <Glyph d={ICON[t]} className="size-[15px]" />
@@ -227,7 +254,36 @@ export function Rail({
                 )}
               </button>
             ))}
+            <button
+              id="popup-tab-messages"
+              type="button"
+              role="tab"
+              aria-selected={messages}
+              aria-controls="popup-panel"
+              title="Messages"
+              tabIndex={messages ? 0 : -1}
+              data-testid="popup-tab-messages"
+              onClick={onMessages}
+              className={`${RAIL_ITEM} ${messages ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'}`}
+            >
+              {bell}
+            </button>
           </div>
+        </>
+      )}
+      {view === 'simple' && (
+        <>
+          <hr className="border-line my-1 w-[26px] border-t" />
+          <button
+            type="button"
+            aria-pressed={messages}
+            title="Messages"
+            data-testid="popup-bell"
+            onClick={onMessages}
+            className={`${RAIL_ITEM} ${messages ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'}`}
+          >
+            {bell}
+          </button>
         </>
       )}
       <span className="flex-1" />

@@ -130,8 +130,8 @@ test('popup Simple view: three switches, six tools, the all-sites card; S rememb
   await popup.getByTestId('undo').click();
   await expect(protect).toHaveAttribute('aria-checked', 'true');
 
-  // S switches to Advanced; the popup opens there next time (Opens in: Last view used).
-  await popup.keyboard.press('s');
+  // The switch goes to Advanced; the popup opens there next time (Opens in: Last view used).
+  await popup.getByTestId('view-toggle').click();
   await expect(popup.getByTestId('popup-main')).toHaveAttribute('data-view', 'advanced');
   await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
   await expect
@@ -319,7 +319,7 @@ test('popup Advanced: Page view, site sheets, Forget and the Pause split button'
   await rpc(ui, 'config.update', { ui: { popupView: 'simple' } });
 });
 
-test('popup Advanced: the rail, keys 1 to 4, the mode picker looks, the rail tip', async ({
+test('popup Advanced: the rail, the mode picker looks, the rail tip', async ({
   context,
   extensionId,
   openExtensionPage,
@@ -345,13 +345,15 @@ test('popup Advanced: the rail, keys 1 to 4, the mode picker looks, the rail tip
   await popup.getByTestId('rail-tip-close').click();
   await expect(popup.getByTestId('rail-tip')).toHaveCount(0);
 
-  // Keys 1 to 4 open the views; arrow keys move along the rail.
-  await popup.keyboard.press('2');
+  // A letter or a number is no shortcut (4.0.5); arrow keys move along the rail.
+  for (const k of ['2', 's', 'p']) await popup.keyboard.press(k);
+  await expect(popup.getByTestId('popup-tab-site')).toHaveAttribute('aria-selected', 'true');
+  await popup.getByTestId('popup-tab-hide').click();
   await expect(popup.getByTestId('popup-hide')).toBeVisible();
   await expect(popup.getByTestId('hide-annoyances').getByRole('button')).toHaveCount(4);
-  await popup.keyboard.press('3');
+  await popup.getByTestId('popup-tab-stats').click();
   await expect(popup.getByTestId('page-summary')).toBeVisible();
-  await popup.keyboard.press('4');
+  await popup.getByTestId('popup-tab-security').click();
   await expect(popup.getByTestId('grade-why').locator('li').first()).toBeVisible({ timeout: 10_000 });
   await expect(popup.getByTestId('popup-guards')).toContainText('Scam page');
   await popup.getByTestId('popup-tab-security').focus();
@@ -364,8 +366,8 @@ test('popup Advanced: the rail, keys 1 to 4, the mode picker looks, the rail tip
   await expect(popup.getByTestId('popup-tab-stats')).toHaveAttribute('aria-selected', 'true');
   await expect(popup.getByTestId('rail-tip')).toHaveCount(0);
 
-  // Arrow keys move the mode in the picker; typing a key there is not a shortcut.
-  await popup.keyboard.press('1');
+  // Arrow keys move the mode in the picker.
+  await popup.getByTestId('popup-tab-site').click();
   await popup.getByRole('radio', { name: 'Medium' }).focus();
   await popup.keyboard.press('ArrowRight');
   await expect(popup.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');

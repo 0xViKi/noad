@@ -74,7 +74,17 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-27, release 4.0.1)
+## Current results (2026-12-27, release 4.0.5)
+
+- Unit (Vitest): 990 tests, all pass. New: the list of messages (same pop-up counted once, private messages kept apart and deleted with their tab, only the buttons of that kind), the three ways out of a blocked page in a private window, the notice's token, and the red "!" on the icon.
+- Chromium (Playwright), only the files this change touches (activity, a11y, blocked, brand, budgets, chameleon, hiding, messages, overlays, passwords, popups, security, smoke, urlskip, zenith): all pass. New (`messages.chromium.spec.ts`): a real private window and the real popup: a link in the same tab, a link in a new tab, a typed address with the popup that opens by itself and closes the tab, a click in the rail that keeps the tab, Proceed once, and nothing left when the window closes; the bell, the fifth tab, the reason and Clear all. The accessibility check now also covers Messages, empty and full.
+- Firefox: 26 tests, all pass.
+- Checked by eye in Chromium screenshots: Messages in the dark, light and High contrast themes with four accents and all four panel shapes; the "Page blocked" notice in Card and Slim.
+- Repaired test: "a slow link shows where it goes" could look for the skip page after the slow page had already loaded.
+- Not run here for 4.0.5: the other Chromium files (CI runs them all).
+- Not checked: Vivaldi (whether it lets the popup open by itself), the private-window flow in Chromium Full, a click on the notice's own buttons in a private window (the unit tests cover what they call), and Messages in Firefox by eye.
+
+## Results (2026-12-26, release 4.0.1)
 
 - Unit (Vitest): 978 tests, all pass. New: the pop-up guard with the site's own and another site's tracking redirect, and the addresses a tab went to while the background woke; the password notice's buttons and tokens; long background work gives other tasks their turn; config v21 migration, snoozed elements forgotten at each new page load, the light toolbar icons and the theme System, the private window's skip, and the preview colours equal the Reader themes.
 - Chromium (Playwright), only the files this change touches (activity, a11y, brand, budgets, chameleon, cosmetic, dashboard, hiding, lists-ui, overlays, parity, passwords, picker, popups, reader, scriptlets, security, smoke, urlskip, zenith): all pass. New: each of the six power buttons turns on and off and then stops moving, also with fast clicks, and is still with Motion Reduced; the previews and the Reader theme with Reset and Undo; the version and codename under the logo and in the setup header; the sweep's grid lines move by `transform` only and stay on the page's grid; with Motion Full nothing runs 6 s after the last action, and the pointer wakes it; a snoozed element is back after a reload; a right-click closes Snooze and Banish, hides nothing and does not reach the page; the × of a popup sheet; the password notice, its buttons and stacked notices with their countdowns; the light theme's hover; a link that a page opens from a button through its own tracking redirect stays open and arrives clean, and an ad button on the same page is still closed; the same link in a private window; the slow skip page's text and colours.

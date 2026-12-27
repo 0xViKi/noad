@@ -19,7 +19,7 @@ test.beforeAll(async () => {
       res
         .writeHead(200, { 'content-type': 'text/html' })
         .end('<!doctype html><title>landed</title><p>landed');
-    if (req.url === '/slow') setTimeout(answer, 5000);
+    if (req.url === '/slow') setTimeout(answer, 20_000).unref();
     else answer();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -123,15 +123,6 @@ test.describe('with all-sites access', () => {
     await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
     const page = await context.newPage();
     const target = `http://news.test:${port}/slow`;
-    await expect
-      .poll(
-        async () => {
-          await page.goto(`http://gate.sc:${port}/?url=${encodeURIComponent(target)}`).catch(() => undefined);
-          return page.url();
-        },
-        { timeout: 20_000 },
-      )
-      .toMatch(/skip\.html$/);
     // Playwright cannot ask a page that is loading the next one: read it from NoAd's own page.
     const read = () =>
       ui.evaluate(() => {
@@ -145,7 +136,19 @@ test.describe('with all-sites access', () => {
           themed: skip.getComputedStyle(skip.document.body).backgroundColor,
         };
       });
-    await expect.poll(read).toEqual({
+    const shown = async () => {
+      const now = await read();
+      if (now !== null) return now;
+      await page
+        .goto(`http://gate.sc:${port}/?url=${encodeURIComponent(target)}`, {
+          waitUntil: 'commit',
+          timeout: 5000,
+        })
+        .catch(() => undefined);
+      await page.waitForTimeout(700);
+      return read();
+    };
+    await expect.poll(shown, { timeout: 20_000 }).toEqual({
       text: ['Opening news.test', 'Tracking link skipped'],
       logo: '/icons/cyan/light-48.png',
       themed: await ui.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),

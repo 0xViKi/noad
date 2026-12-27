@@ -23,6 +23,7 @@ import {
   type PopupsView,
 } from '@noad/shared-types';
 import { newToken } from './picker.ts';
+import { openNear } from './tabs.ts';
 import { type ClickInfo, PopupGuard, type RecentPopup } from './popups.ts';
 
 /** Pop-ups closed within this time of the last one share one notice (its count goes up). */
@@ -211,7 +212,7 @@ export class PopupService {
   async open(tabId: number, id: number): Promise<{ opened: boolean }> {
     const p = this.guard.find(tabId, id);
     if (!p || p.url === '') return { opened: false };
-    await this.#d.api.tabs.create({ url: p.url });
+    await openNear(this.#d.api, tabId, p.url);
     return { opened: true };
   }
 

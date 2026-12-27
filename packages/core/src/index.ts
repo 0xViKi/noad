@@ -19,6 +19,8 @@ export * from './my-domains.ts';
 export * from './url-skip.ts';
 export * from './forget.ts';
 export * from './passwords.ts';
+export * from './messages.ts';
+export * from './private-pages.ts';
 export * from './https-upgrade.ts';
 export * from './temp-cosmetics.ts';
 export * from './toolbar.ts';

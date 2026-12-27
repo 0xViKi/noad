@@ -6,7 +6,43 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ## [Unreleased]
 
+## [4.0.5] - 2026-12-27 · ZENITH
+
+### Added
+
+- **Messages** in the popup: the pop-ups and pages NoAd blocked and its password warnings, each with the
+  reason and its buttons (**Open once**, **Allow pop-ups on** the site, **Proceed once**, **I know this
+  site**). In Advanced it is the fifth view (**Msg.**); in Simple it is a bell under the S / A switch. A
+  red number counts the new ones. **Clear all** deletes them. Messages follows your theme, accent, panel
+  shape, font, text size and motion; a danger is always red.
+- Messages are kept in memory for this browser session only, never on disk. Messages of a private window
+  show only in private windows and are deleted when their tab closes.
+- **Blocked pages in private windows** (Chromium browsers). The browser cannot open NoAd's blocked page
+  there and showed only its own error page. Now NoAd goes back to the page before, or closes the new tab,
+  and shows a notice there: **Page blocked**, the site, the reason, **Details** and **Proceed once**. It
+  closes after 5 seconds and waits under the pointer.
+- For an address you typed, with no page before, the popup opens by itself on the message, and the tab
+  closes after 5 seconds. A click in the menu at the left keeps the tab. The toolbar icon shows a red
+  **!** while the tab still has the blocked page. If the browser does not let the popup open, a click on
+  the icon shows the same message.
+- The popup tour has a sixth step: Messages.
+
+### Changed
+
+- A pop-up you open again from a private window opens in that private window.
+
+### Removed
+
+- The keyboard shortcuts inside the popup (`S`, `1` to `4`, `P`, `Z`, `E`, `R`, `L`). The browser
+  shortcuts (`Alt+Shift+…`) and Tab, Enter, Esc and the arrow keys stay.
+
+### Fixed
+
+- The activity log no longer records a dangerous page that NoAd blocked in a private window.
+
 ## [4.0.1] - 2026-12-26 · ZENITH
+
+Not published on its own: these changes are part of 4.0.5.
 
 ### Added
 

@@ -649,6 +649,8 @@ if (target !== 'firefox') {
   api.webNavigation?.onErrorOccurred?.addListener((nav) => {
     if (nav.frameId !== 0 || nav.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
     void (async () => {
+      // Chromium Full sent a private tab to NoAd's page, which cannot open there.
+      if (blocked.isPage(nav.url)) return blocked.show(nav.tabId);
       let reason: BlockReason | null = null;
       if (engine) {
         const v = engineVerdict(engine.explain({ url: nav.url, type: 'main_frame' }));
@@ -662,9 +664,7 @@ if (target !== 'firefox') {
       }
       lastPageMatch.delete(nav.tabId);
       if (!reason) return; // not NoAd's block (another extension), or unknown
-      if (blocked.record(nav.tabId, nav.url, reason, true)) {
-        await api.tabs.update?.(nav.tabId, { url: blocked.pageUrl() });
-      }
+      if (blocked.record(nav.tabId, nav.url, reason, true)) await blocked.show(nav.tabId);
     })().catch(() => undefined);
   });
 }

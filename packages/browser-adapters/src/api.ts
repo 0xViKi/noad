@@ -54,6 +54,16 @@ export interface ManifestLike {
   optional_host_permissions?: string[];
 }
 
+/** The parts of a browser tab NoAd reads; the address needs access to the site. */
+export interface TabLike {
+  id?: number;
+  url?: string;
+  windowId?: number;
+  active?: boolean;
+  /** In a private (incognito) window. */
+  incognito?: boolean;
+}
+
 export interface ExtensionApi {
   runtime: {
     id: string;
@@ -78,14 +88,14 @@ export interface ExtensionApi {
   };
   storage: { local: StorageAreaLike; session?: StorageAreaLike };
   tabs: {
-    create(props: { url?: string }): Promise<unknown>;
-    query?(q: { active?: boolean; currentWindow?: boolean }): Promise<{ id?: number; url?: string }[]>;
+    create(props: { url?: string; windowId?: number }): Promise<unknown>;
+    query?(q: { active?: boolean; currentWindow?: boolean; windowId?: number }): Promise<TabLike[]>;
     onUpdated?: EventLike<
       (tabId: number, change: { status?: string; url?: string }, tab?: { url?: string }) => void
     >;
     onRemoved?: EventLike<(tabId: number) => void>;
     reload?(tabId: number): Promise<void>;
-    get?(tabId: number): Promise<{ id?: number; url?: string }>;
+    get?(tabId: number): Promise<TabLike>;
     update?(tabId: number, props: { url: string }): Promise<unknown>;
     /** Closes a tab (blocked pop-ups). Needs no permission. */
     remove?(tabId: number): Promise<void>;
@@ -124,6 +134,8 @@ export interface ExtensionApi {
     setBadgeBackgroundColor(details: { tabId?: number; color: string }): Promise<void>;
     setBadgeTextColor?(details: { tabId?: number; color: string }): Promise<void>;
     setIcon?(details: { tabId?: number; path: Record<string, string> }): Promise<void>;
+    /** Opens the popup by itself (Chromium 127+ without a click); rejects when the browser does not let it. */
+    openPopup?(options?: { windowId?: number }): Promise<void>;
   };
   /** Scheduled list updates and pause expiry (`alarms` permission). */
   alarms?: {

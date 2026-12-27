@@ -48,6 +48,7 @@ import type { Diagnostic, DiagnosticCode } from './diagnostics.ts';
 import type { LoggerRead } from './logger.ts';
 import type { ProfilesView } from './profiles.ts';
 import type { BlockedInfo } from './blocked.ts';
+import type { MessageFocus, NoadMessage } from './messages.ts';
 import type { DnsCheck } from './dns.ts';
 import type { LoadedDomain, PageInfo } from './page.ts';
 import type { RecommendationsView } from './recommendations.ts';
@@ -90,6 +91,7 @@ const PickerToken = v.pipe(v.string(), v.regex(/^[a-z0-9]{32}$/));
 const PickerFilter = v.pipe(v.string(), v.minLength(1), v.maxLength(2048));
 const Selector = v.pipe(v.string(), v.minLength(1), v.maxLength(2000));
 const TabId = v.pipe(v.number(), v.integer(), v.minValue(0));
+const MessageId = v.pipe(v.number(), v.integer(), v.minValue(1));
 const Scope = v.picklist(COSMETIC_SCOPES);
 /** Classes and ids one `cosmetic.generic` call may report. */
 export const MAX_GENERIC_KEYS = 1000;
@@ -415,6 +417,24 @@ export const RPC_METHODS = {
     params: v.strictObject({ token: PickerToken, action: v.picklist(['open', 'allow', 'mute']) }),
     allowedFrom: ['content-script'],
   },
+  // Popup → Messages: this session's notices, with their buttons. `private`: the popup is in a private window.
+  'messages.list': { params: v.strictObject({ private: v.boolean() }), allowedFrom: ['extension-page'] },
+  'messages.clear': { params: v.strictObject({ private: v.boolean() }), allowedFrom: ['extension-page'] },
+  'messages.read': { params: v.strictObject({ id: MessageId }), allowedFrom: ['extension-page'] },
+  // The message the popup opens on, if there is one for its tab.
+  'messages.focus': { params: v.strictObject({ tabId: TabId }), allowedFrom: ['extension-page'] },
+  'messages.act': {
+    params: v.strictObject({
+      id: MessageId,
+      action: v.picklist(['open', 'allow', 'known', 'proceed', 'close']),
+    }),
+    allowedFrom: ['extension-page'],
+  },
+  // The blocked-page notice's buttons (private windows, top frame), with the notice's token.
+  'messages.notice': {
+    params: v.strictObject({ token: PickerToken, action: v.picklist(['details', 'proceed']) }),
+    allowedFrom: ['content-script'],
+  },
   'myFilters.get': { params: NoParams, allowedFrom: ['extension-page'] },
   // Rule editor (P9.3): the whole text, saved versions.
   'myFilters.view': { params: NoParams, allowedFrom: ['extension-page'] },
@@ -564,6 +584,12 @@ export interface RpcResults {
   'popups.setPolicy': { sites: PopupSite[] };
   'popups.open': { opened: boolean };
   'popups.notice': { done: boolean };
+  'messages.list': NoadMessage[];
+  'messages.clear': null;
+  'messages.read': null;
+  'messages.focus': MessageFocus | null;
+  'messages.act': { done: boolean };
+  'messages.notice': { done: boolean };
   'zapper.start': { started: true };
   'zapper.zap': { count: number };
   'zapper.undo': { removed: boolean };
