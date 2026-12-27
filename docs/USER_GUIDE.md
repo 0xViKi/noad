@@ -358,9 +358,15 @@ These are on by default (Dashboard → Privacy):
   right after you leave it, lock the keyboard or open a flood of pop-ups.
 - **Clipboard guard.** Pages may copy to your clipboard only right after you click or press a key.
   If a page swaps a crypto-wallet address you copied, NoAd puts yours back.
-- **Password warning.** When you click into a password field, a banner warns if the site looks
-  like a well-known one or like a site where you used a password, or if the page is not
-  encrypted. Read the address before you type.
+- **Password warning.** When you click into a password field, a notice at the bottom right warns if
+  the site looks like a well-known one or like a site where you used a password (red), if the page
+  is not encrypted (amber), or if you have not used a password on the site before (your accent). It
+  has the style of the pop-up notice, Card or Slim. Red and amber stay until you close them; a new
+  site closes after 10 seconds, and waits while the pointer is on it.
+  - **I know this site** puts the site on your list, so that NoAd does not ask about it again.
+  - **Leave this page** goes back to the page before. If there is none, it closes the tab.
+
+  Different notices stack, the newest on top. In a low window the older ones make room.
 
 From Medium mode, NoAd also blocks known scam and fake-shop sites (HaGeZi's Fake, DurableNapkin's
 Scam Blocklist). From Strong mode, it removes more tracking parameters from addresses (AdGuard URL

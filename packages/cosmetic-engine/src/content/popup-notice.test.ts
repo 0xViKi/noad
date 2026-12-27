@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig, toolLook } from '@noad/shared-types';
+import { passwordNoticeData } from './password-notice.ts';
 import { noticeStyle } from './popup-notice.ts';
 import { safeLook } from './tool-look.ts';
 
@@ -16,6 +17,26 @@ describe('the look of the on-page tools', () => {
     expect(safeLook({ fill: 'red;}', onFill: 7, inkDark: 'url(x)', shape: 'round', theme: '1' })).toEqual(
       fallback,
     );
+  });
+
+  it('takes only a complete password warning, with safe values', () => {
+    const m = {
+      noad: 'password-notice',
+      token: 't',
+      kind: 'lookalike',
+      site: 'paypa1.com',
+      imitates: 'PayPal',
+    };
+    expect(passwordNoticeData({ ...m, style: 'x' })).toEqual({
+      token: 't',
+      kind: 'lookalike',
+      site: 'paypa1.com',
+      imitates: 'PayPal',
+      style: 'card',
+      look: safeLook(null),
+    });
+    for (const bad of [null, {}, { ...m, kind: 'other' }, { ...m, site: 1 }, { ...m, noad: 'popup-notice' }])
+      expect(passwordNoticeData(bad)).toBeNull();
   });
 
   it('knows two notice styles', () => {

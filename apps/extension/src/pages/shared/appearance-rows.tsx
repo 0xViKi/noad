@@ -502,7 +502,8 @@ export function NoticeRow({ u, busy, ui }: RowsProps) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-text text-sm">Pop-up notice</span>
           <span className="text-muted text-xs">
-            The message in the page when NoAd blocks a pop-up. It closes after 5 seconds.
+            The message in the page when NoAd blocks a pop-up. It closes after 5 seconds. The password warning
+            has the same style.
           </span>
         </div>
         <Button

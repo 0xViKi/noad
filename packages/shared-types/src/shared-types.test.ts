@@ -93,7 +93,8 @@ describe('rpc contract', () => {
     // zapper's and picker's methods need the session's secret token and the
     // top frame of the session's tab. popups.notice needs the notice's token
     // (top frame, same tab and site) and changes only that site's pop-ups or
-    // turns the notice off.
+    // turns the notice off. password.notice needs the warning's token (same frame
+    // and page) and only remembers the site's name, goes back or closes the tab.
     const csMethods = Object.entries(RPC_METHODS)
       .filter(([, m]) => (m.allowedFrom as readonly string[]).includes('content-script'))
       .map(([name]) => name);
@@ -103,6 +104,7 @@ describe('rpc contract', () => {
       'page.report',
       'password.check',
       'password.used',
+      'password.notice',
       'page.recorders',
       'cosmetic.generic',
       'reader.savePrefs',

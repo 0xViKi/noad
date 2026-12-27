@@ -268,10 +268,14 @@ export function createRpcHandlers(
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
     'cosmetic.page': (_p, ctx) => deps.cosmetics?.frame(ctx) ?? null,
-    'password.check': (_p, ctx) => deps.passwords?.check(ctx.url) ?? null,
+    'password.check': (_p, ctx) => deps.passwords?.warn(ctx) ?? null,
     'password.used': async (_p, ctx) => {
       await deps.passwords?.used(ctx.url);
       return null;
+    },
+    'password.notice': async ({ token, action }, ctx) => {
+      if (!deps.passwords) throw new Error('The password warning is not available in this build.');
+      return deps.passwords.notice(ctx, token, action);
     },
     'https.get': () => {
       if (!deps.https) throw new Error('HTTPS upgrade is not available in this build.');

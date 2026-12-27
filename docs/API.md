@@ -176,6 +176,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `page.recorders` | C | ids |
 | `password.check` | C | — |
 | `password.used` | C | — |
+| `password.notice` | C | token, action |
 | `password.clear` | E | — |
 | `https.get` | E | — |
 | `zapper.start` | E | tabId |

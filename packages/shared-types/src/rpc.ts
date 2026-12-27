@@ -56,7 +56,7 @@ import {
   BROWSER_PRIVACY_IDS,
   type ForgetResult,
   type HttpsView,
-  type PasswordCheck,
+  type PasswordNoticeMessage,
   type PrivacyView,
 } from './privacy.ts';
 import { READER_FONT_FILES, ReaderSitePatchSchema, type ReaderTabState } from './reader.ts';
@@ -120,6 +120,12 @@ export const RPC_METHODS = {
   'password.check': { params: NoParams, allowedFrom: ['content-script'] },
   // A password was typed in this frame: remember the site (name only).
   'password.used': { params: NoParams, allowedFrom: ['content-script'] },
+  // The warning's buttons, with its token, from the frame that shows it: the
+  // user knows the site (name only), go back, or close the tab.
+  'password.notice': {
+    params: v.strictObject({ token: PickerToken, action: v.picklist(['known', 'leave', 'close']) }),
+    allowedFrom: ['content-script'],
+  },
   'password.clear': { params: NoParams, allowedFrom: ['extension-page'] },
   // HTTPS upgrade (S4): state and the list of sites that fell back to http.
   'https.get': { params: NoParams, allowedFrom: ['extension-page'] },
@@ -591,8 +597,10 @@ export interface RpcResults {
   'page.info': PageInfo;
   'page.loaded': { available: boolean; domains: LoadedDomain[] };
   'page.recorders': null;
-  'password.check': PasswordCheck | null;
+  /** The warning for this frame to show; null: nothing to show, or the main page shows it. */
+  'password.check': PasswordNoticeMessage | null;
   'password.used': null;
+  'password.notice': { done: boolean };
   'password.clear': { cleared: true };
   'https.get': HttpsView;
   'https.clear': HttpsView;
