@@ -2,15 +2,23 @@ import { isSitePaused, type ExtensionApi } from '@noad/browser-adapters';
 import { ACCENT_COLOURS, PAUSED_ACCENT, type Config } from '@noad/shared-types';
 
 const SIZES = ['16', '32', '48', '128'] as const;
-/** The toolbar icon in the accent colour (scripts/render-icons.mjs renders one set per accent). */
-export const iconFor = (accent: Config['ui']['accent']): Record<string, string> =>
-  Object.fromEntries(SIZES.map((s) => [s, `icons/${accent}/${s}.png`]));
+type Accent = Config['ui']['accent'];
+const iconSet = (accent: Accent, prefix: string): Record<string, string> =>
+  Object.fromEntries(SIZES.map((s) => [s, `icons/${accent}/${prefix}${s}.png`]));
+/**
+ * The toolbar icon in the accent colour (scripts/render-icons.mjs renders one
+ * set per accent): a black tile, or a white one in NoAd's light theme.
+ */
+export const iconFor = (accent: Accent, light = false): Record<string, string> =>
+  iconSet(accent, light ? 'light-' : '');
 /**
  * The icon on a tab where NoAd is paused: the same logo with a pause dot in
  * the paused colour (the accent's opposite) at the bottom right.
  */
-export const pausedIconFor = (accent: Config['ui']['accent']): Record<string, string> =>
-  Object.fromEntries(SIZES.map((s) => [s, `icons/${accent}/paused-${s}.png`]));
+export const pausedIconFor = (accent: Accent, light = false): Record<string, string> =>
+  iconSet(accent, light ? 'light-paused-' : 'paused-');
+/** Whether the system is in dark mode, as a NoAd page last saw it (a service worker cannot). */
+const SYSTEM_DARK_KEY = 'noad.systemDark';
 const ICON_OFF = Object.fromEntries(SIZES.map((s) => [s, `icons/off-${s}.png`]));
 
 /** The badge text for a number of blocked requests. */
@@ -29,13 +37,38 @@ export class Toolbar {
   #config: Pick<Config, 'ui' | 'protection'> | null = null;
   readonly #hosts = new Map<number, string>();
   readonly #counts = new Map<number, number>();
-  /** The icon set now shown: an accent name, or 'off'. */
+  /** The system's dark mode, for the theme System; dark until a page reports it. */
+  #systemDark = true;
+  /** The icon set now shown: its 16 px path. */
   #icon: string | null = null;
-  /** The tab icon set on each tab that has its own icon (a paused tab): its accent. */
+  /** The tab icon set on each tab that has its own icon (a paused tab): its 16 px path. */
   readonly #tabIcons = new Map<number, string>();
 
   constructor(api: ExtensionApi) {
     this.#api = api;
+    void api.storage.local
+      .get(SYSTEM_DARK_KEY)
+      .then((r) => {
+        if (r[SYSTEM_DARK_KEY] === false) this.#useSystemDark(false);
+      })
+      .catch(() => undefined);
+  }
+
+  /** A NoAd page reports the system's dark mode (sent only with the theme System). */
+  async setSystemDark(dark: boolean): Promise<void> {
+    this.#useSystemDark(dark);
+    await this.#api.storage.local.set({ [SYSTEM_DARK_KEY]: dark });
+  }
+
+  #useSystemDark(dark: boolean): void {
+    if (this.#systemDark === dark) return;
+    this.#systemDark = dark;
+    if (this.#config !== null) this.setConfig(this.#config);
+  }
+
+  /** The icon follows NoAd's theme, not the browser's. */
+  #light(ui: Config['ui']): boolean {
+    return ui.theme === 'light' || (ui.theme === 'system' && !this.#systemDark);
   }
 
   /** New settings: repaint the icon and every known tab. */
@@ -44,10 +77,10 @@ export class Toolbar {
     const action = this.#api.action;
     if (!action) return;
     const on = config.protection.enabled;
-    const icon = on ? config.ui.accent : 'off';
-    if (this.#icon !== icon) {
-      this.#icon = icon;
-      void action.setIcon?.({ path: on ? iconFor(config.ui.accent) : ICON_OFF }).catch(() => undefined);
+    const path = on ? iconFor(config.ui.accent, this.#light(config.ui)) : ICON_OFF;
+    if (this.#icon !== path['16']) {
+      this.#icon = path['16']!;
+      void action.setIcon?.({ path }).catch(() => undefined);
     }
     const accent = ACCENT_COLOURS[config.ui.accent];
     void action.setBadgeBackgroundColor({ color: accent.fill }).catch(() => undefined);
@@ -122,18 +155,18 @@ export class Toolbar {
     if (b.textColor !== '')
       void action.setBadgeTextColor?.({ tabId, color: b.textColor }).catch(() => undefined);
     // The tab's own icon: the paused icon where paused; back to the shared icon after.
-    const accent = this.#config?.ui.accent;
-    if (accent === undefined || !action.setIcon) return;
-    const want = this.pausedOn(tabId) ? accent : null;
-    const has = this.#tabIcons.get(tabId) ?? null;
-    if (want === has) return;
+    const c = this.#config;
+    if (c === null || !action.setIcon) return;
+    const light = this.#light(c.ui);
+    const want = this.pausedOn(tabId) ? pausedIconFor(c.ui.accent, light) : null;
+    if ((want?.['16'] ?? null) === (this.#tabIcons.get(tabId) ?? null)) return;
     if (want === null) {
       this.#tabIcons.delete(tabId);
-      const path = this.#config?.protection.enabled ? iconFor(accent) : ICON_OFF;
+      const path = c.protection.enabled ? iconFor(c.ui.accent, light) : ICON_OFF;
       void action.setIcon({ tabId, path }).catch(() => undefined);
     } else {
-      this.#tabIcons.set(tabId, want);
-      void action.setIcon({ tabId, path: pausedIconFor(want) }).catch(() => undefined);
+      this.#tabIcons.set(tabId, want['16']!);
+      void action.setIcon({ tabId, path: want }).catch(() => undefined);
     }
   }
 }

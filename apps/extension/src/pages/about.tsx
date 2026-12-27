@@ -184,15 +184,15 @@ export function AboutPage() {
                   d="M50 3 L93 27 L93 77 L50 101 L7 77 L7 27 Z"
                   fill="none"
                   className="stroke-volt"
-                  strokeWidth="4"
+                  strokeWidth="6"
                   pathLength={100}
                   strokeDasharray="60 100"
                 />
                 <path
                   d="M50 3 L93 27 L93 77 L50 101 L7 77 L7 27 Z"
                   fill="none"
-                  className="stroke-cyan"
-                  strokeWidth="4"
+                  className="stroke-opposite"
+                  strokeWidth="6"
                   pathLength={100}
                   strokeDasharray="38 100"
                   strokeDashoffset={-61}
@@ -203,7 +203,7 @@ export function AboutPage() {
                   className="font-display text-text text-3xl font-bold tracking-wide"
                   data-testid="about-handle"
                 >
-                  0x<span className="text-volt light:text-text">ViKi</span>
+                  0x<span className="text-accent">ViKi</span>
                 </p>
                 <p className="text-muted font-mono text-xs">Author and maintainer of NoAd</p>
               </div>
@@ -223,7 +223,7 @@ export function AboutPage() {
           <div className="flex flex-col gap-4">
             <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm" data-testid="about-build">
               <dt className="text-muted">Version</dt>
-              <dd className="text-text font-semibold" data-testid="about-version">
+              <dd className="text-text light:text-accent font-semibold" data-testid="about-version">
                 {version} · {RELEASE_CODENAME}
               </dd>
               <dt className="text-muted">Build</dt>
@@ -277,7 +277,7 @@ export function AboutPage() {
         <div className="grid gap-x-8 gap-y-6 md:grid-cols-2" data-testid="about-credits">
           {CREDITS.map((g) => (
             <section key={g.group} className="flex flex-col gap-2">
-              <h3 className="font-display text-volt light:text-text text-[11px] font-semibold tracking-[0.16em] uppercase">
+              <h3 className="font-display text-accent text-[11px] font-semibold tracking-[0.16em] uppercase">
                 {g.group}
               </h3>
               <ul className="flex flex-col gap-2">

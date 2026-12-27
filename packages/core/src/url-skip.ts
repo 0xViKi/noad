@@ -4,12 +4,17 @@
  * go. The address it replaced is the tab's last page load: from DNR's match
  * report when the browser gives one (unpacked installs), else from
  * `webNavigation.onBeforeNavigate`.
+ *
+ * A private window cannot open the skip page (the extension has one profile for
+ * both): the browser blocks it, and NoAd opens the target in the tab itself.
  */
 import type { ExtensionApi } from '@noad/browser-adapters';
 import type { NetworkRule } from '@noad/shared-types';
 
 /** How long a page-load address stays usable for the skip page. */
 const NAV_TTL_MS = 30_000;
+/** Where DNR sends a tracking redirect (rule-compiler, `URLSKIP_PAGE`). */
+const SKIP_PAGE = 'skip.html';
 /** A second fallback for the same tab within this time is a loop: stop. */
 const FALLBACK_GAP_MS = 10_000;
 
@@ -49,10 +54,23 @@ export class UrlSkipService {
     this.#d.api.webNavigation?.onBeforeNavigate?.addListener((n) => {
       if (n.frameId === 0) this.navigated(n.tabId, n.url);
     });
+    this.#d.api.webNavigation?.onErrorOccurred?.addListener((n) => {
+      if (n.frameId !== 0 || n.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
+      if (!this.#isSkipPage(n.url)) return;
+      void this.resolve(n.tabId)
+        .then(({ go }) => (go === null ? undefined : this.#d.api.tabs.update?.(n.tabId, { url: go })))
+        .catch(() => undefined); // the tab was closed
+    });
     this.#d.api.tabs.onRemoved?.addListener((tabId) => {
       this.#navs.delete(tabId);
       this.#fallbacks.delete(tabId);
     });
+  }
+
+  /** The page has two addresses: `getURL` gives one that changes (`use_dynamic_url`), errors name the fixed one. */
+  #isSkipPage(url: string): boolean {
+    const { runtime } = this.#d.api;
+    return url === runtime.getURL(SKIP_PAGE) || url === `chrome-extension://${runtime.id}/${SKIP_PAGE}`;
   }
 
   /** A page load starts in a tab (or DNR matched one: the more exact address). */

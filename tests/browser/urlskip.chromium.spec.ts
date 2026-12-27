@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from './fixtures.ts';
-import { waitReady } from './helpers.ts';
+import { rpc, waitReady } from './helpers.ts';
 
 /**
  * Skip tracking redirects ($urlskip) on Chromium Standard: DNR sends the
@@ -15,7 +15,12 @@ const hits: string[] = [];
 test.beforeAll(async () => {
   server = createServer((req, res) => {
     hits.push(`${req.headers.host}${req.url}`);
-    res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>landed</title><p>landed');
+    const answer = () =>
+      res
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end('<!doctype html><title>landed</title><p>landed');
+    if (req.url === '/slow') setTimeout(answer, 5000);
+    else answer();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;
@@ -79,6 +84,72 @@ test.describe('with all-sites access', () => {
     await page.bringToFront();
     await page.click('#ad');
     await expect(page.locator('noad-notice')).toHaveCount(1);
+  });
+
+  test('a private window goes to the target too', async ({ context, extensionId, openExtensionPage }) => {
+    const settings = await context.newPage();
+    await settings.goto(`chrome://extensions/?id=${extensionId}`);
+    await settings.locator('#devMode').click();
+    // Allowing it restarts the extension.
+    const worker = context.waitForEvent('serviceworker', { timeout: 20_000 }).catch(() => undefined);
+    await settings.locator('#allow-incognito').click();
+    await worker;
+    await settings.waitForTimeout(1000);
+    const ui = await openExtensionPage('dashboard.html');
+    await waitReady(ui);
+    const target = `http://news.test:${port}/story`;
+    const wrapper = `http://gate.sc:${port}/?url=${encodeURIComponent(target)}`;
+    await expect
+      .poll(
+        () =>
+          ui.evaluate(async (url) => {
+            const w = await chrome.windows.create({ incognito: true, url });
+            await new Promise((r) => setTimeout(r, 1500));
+            const [tab] = await chrome.tabs.query({ windowId: w!.id! });
+            await chrome.windows.remove(w!.id!);
+            return `${tab?.incognito} ${tab?.url}`;
+          }, wrapper),
+        { timeout: 25_000 },
+      )
+      .toBe(`true ${target}`);
+    expect(hits.some((h) => h.startsWith('gate.sc'))).toBe(false);
+  });
+
+  test('a slow link shows where it goes, in the theme NoAd uses', async ({ context, openExtensionPage }) => {
+    const ui = await openExtensionPage('dashboard.html');
+    await waitReady(ui);
+    await rpc(ui, 'config.update', { ui: { theme: 'light', accent: 'cyan' } });
+    await ui.reload();
+    await expect(ui.locator('html')).toHaveAttribute('data-theme', 'light');
+    const page = await context.newPage();
+    const target = `http://news.test:${port}/slow`;
+    await expect
+      .poll(
+        async () => {
+          await page.goto(`http://gate.sc:${port}/?url=${encodeURIComponent(target)}`).catch(() => undefined);
+          return page.url();
+        },
+        { timeout: 20_000 },
+      )
+      .toMatch(/skip\.html$/);
+    // Playwright cannot ask a page that is loading the next one: read it from NoAd's own page.
+    const read = () =>
+      ui.evaluate(() => {
+        const views = chrome.extension.getViews({ type: 'tab' });
+        const skip = views.find((w) => w.location.pathname === '/skip.html');
+        const status = skip?.document.getElementById('status');
+        if (!skip || !status || status.hidden) return null;
+        return {
+          text: status.innerText.trim().split(/\n+/),
+          logo: skip.document.getElementById('logo')?.getAttribute('src'),
+          themed: skip.getComputedStyle(skip.document.body).backgroundColor,
+        };
+      });
+    await expect.poll(read).toEqual({
+      text: ['Opening news.test', 'Tracking link skipped'],
+      logo: '/icons/cyan/light-48.png',
+      themed: await ui.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+    });
   });
 
   test('a wrapper with no target opens the link itself once, not a loop', async ({

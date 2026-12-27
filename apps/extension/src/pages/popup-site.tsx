@@ -307,7 +307,7 @@ export function WeekBars({
       {days.map((d, i) => (
         <div key={d.date} className="flex flex-1 flex-col items-center gap-0.5">
           <span
-            className={`w-full ${i === days.length - 1 ? 'bg-volt' : 'bg-volt/55'} light:bg-text/70`}
+            className={`noad-week-bar w-full ${i === days.length - 1 ? 'bg-volt' : 'bg-volt/55'}`}
             style={{ height: Math.max(2, Math.round((d.blocked / max) * height)) }}
           />
           {labels && <span className="text-muted text-[9px]">{dayName(d.date).slice(0, 2)}</span>}

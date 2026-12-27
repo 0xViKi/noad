@@ -24,7 +24,7 @@ export function safeLook(value: unknown): ToolLook {
     fill: colour(m['fill'], '#3dff9a'),
     onFill: colour(m['onFill'], '#07080d'),
     inkDark: colour(m['inkDark'], '#3dff9a'),
-    inkLight: colour(m['inkLight'], '#0d6e3c'),
+    inkLight: colour(m['inkLight'], '#007941'),
     shape: SHAPES.find((s) => s === m['shape']) ?? 'neon',
     motion: MOTIONS.find((s) => s === m['motion']) ?? 'full',
   };

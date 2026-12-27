@@ -77,10 +77,10 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     lime: '#0d6e3c',
     amber: '#8a5200',
     crimson: '#b5112c',
-    seriesAds: '#c2185b',
-    seriesTrackers: '#00809a',
-    seriesThreats: '#a35f00',
-    seriesOther: '#9aa0ab',
+    seriesAds: '#f0145f',
+    seriesTrackers: '#0094f0',
+    seriesThreats: '#d97a00',
+    seriesOther: '#7a8398',
   },
   /** High contrast: black, white lines, the brightest status hues. */
   contrast: {

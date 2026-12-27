@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { Config, StatsDetails, TrackerGraph } from '@noad/shared-types';
-import { generatedList, catalogEntry } from '@noad/catalog';
+import { blockCategory, generatedList, catalogEntry } from '@noad/catalog';
 import {
   DailyBars,
   ForceGraph,
@@ -23,6 +23,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A readable name for a list id the stats recorded. */
 export function listName(id: string, config: Config | null): string {
   if (id === 'site-settings') return 'Your site settings';
+  if (id === 'noad-popup-guard') return 'Pop-up guard';
   if (id === 'custom-myfilters') return 'My filters';
   const known = catalogEntry(id)?.title ?? generatedList(id)?.title;
   if (known) return known;
@@ -167,7 +168,11 @@ export function StatisticsPage() {
                 the count.
               </p>
               <RankBars
-                rows={details.lists.map((l) => ({ name: listName(l.list, config), value: l.count }))}
+                rows={details.lists.map((l) => ({
+                  name: listName(l.list, config),
+                  value: l.count,
+                  kind: blockCategory(l.list),
+                }))}
                 barClass="bg-muted"
                 label="Blocks per filter list"
                 empty="No list has blocked anything yet."

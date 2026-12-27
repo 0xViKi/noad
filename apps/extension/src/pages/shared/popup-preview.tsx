@@ -2,6 +2,7 @@
 import type { UiSettings } from '@noad/shared-types';
 import { POPUP_SIZE, POPUP_STARTS } from '@noad/shared-types';
 import { ModeSelector, cx, formatCount } from '@noad/ui-components';
+import { useLogo } from './logo.ts';
 
 const POPUP_ZOOM = { small: 0.92, medium: 1, large: 1.1 } as const;
 /** The six tools of the Simple view, as in popup-views.tsx. */
@@ -12,6 +13,7 @@ export const tabName = (t: string) =>
 
 /** A picture of the popup with the chosen settings (not a control): the rail and the view it opens in. */
 export function PopupPreview({ ui }: { ui: UiSettings }) {
+  const logo = useLogo(ui.accent, 48);
   const zoom = POPUP_ZOOM[ui.popupText];
   const scale = 280 / (POPUP_SIZE.width * zoom);
   const advanced = ui.popupOpens === 'advanced' || (ui.popupOpens === 'last' && ui.popupView === 'advanced');
@@ -30,7 +32,7 @@ export function PopupPreview({ ui }: { ui: UiSettings }) {
         className="flex text-[13px]"
       >
         <div className="bg-surface border-line flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
-          <img src={`/icons/${ui.accent}/48.png`} alt="" className="size-7" />
+          <img src={logo} alt="" className="size-7" />
           <span className="bg-surface2 border-line text-muted font-display relative grid h-[46px] w-7 grid-rows-2 place-items-center border p-[2px] text-[11px] leading-none font-bold">
             <span>S</span>
             <span>A</span>

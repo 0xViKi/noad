@@ -96,7 +96,7 @@ export interface BackgroundDeps {
   /** When the background script started: `performance.now()` and epoch ms (Performance section). */
   startedAt?: { perf: number; epoch: number };
   /** The toolbar button: it follows the accent, pauses and the global switch. */
-  toolbar?: { setConfig(config: Config): void };
+  toolbar?: { setConfig(config: Config): void; setSystemDark(dark: boolean): Promise<void> };
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -292,6 +292,10 @@ export function createRpcHandlers(
     'forget.site': ({ host }) => {
       if (!deps.forget) throw new Error('Forgetting sites is not available.');
       return deps.forget.forget(host);
+    },
+    'ui.systemDark': async ({ dark }) => {
+      await deps.toolbar?.setSystemDark(dark);
+      return { done: true as const };
     },
     'urlskip.resolve': (_p, ctx) =>
       deps.urlSkip?.resolve(ctx.tabId) ?? { go: null, original: null, skipped: false },

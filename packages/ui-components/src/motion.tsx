@@ -113,13 +113,20 @@ const HEX_BAND = 5.25;
  * the glow, the head and its bright centre. `lag` is where the part starts
  * (of 100), so that all parts end near the front of the head.
  */
-const COMET: readonly { dash: number; width: number; opacity: number; lag: number; spark?: true }[] = [
+const COMET: readonly {
+  dash: number;
+  width: number;
+  opacity: number;
+  lag: number;
+  spark?: true;
+  part?: 'halo' | 'head';
+}[] = [
   { dash: 24, width: 2, opacity: 0.22, lag: 0 },
   { dash: 18, width: 2.4, opacity: 0.3, lag: 6 },
   { dash: 12, width: 3, opacity: 0.5, lag: 12 },
-  { dash: 7, width: 11, opacity: 0.13, lag: 17 },
-  { dash: 7, width: 7.5, opacity: 0.26, lag: 17 },
-  { dash: 7, width: 4.4, opacity: 0.95, lag: 17 },
+  { dash: 7, width: 11, opacity: 0.13, lag: 17, part: 'halo' },
+  { dash: 7, width: 7.5, opacity: 0.26, lag: 17, part: 'halo' },
+  { dash: 7, width: 4.4, opacity: 0.95, lag: 17, part: 'head' },
   { dash: 5, width: 1.6, opacity: 0.95, lag: 18, spark: true },
 ];
 
@@ -266,7 +273,13 @@ export function CategoryShield({
         </defs>
         {/* The core glows in the site's tone; it pulses once when a block arrives (key = total). */}
         <path key={total} d={HEX_CORE} fill={`url(#${core})`} className="noad-shield-core" />
-        <path d={HEX_EDGE} fill="none" stroke="var(--noad-line)" strokeWidth={1} />
+        <path
+          d={HEX_EDGE}
+          fill="none"
+          stroke="var(--noad-line)"
+          strokeWidth={1}
+          className="noad-shield-edge"
+        />
         <path
           d={HEX_PATH}
           pathLength={100}
@@ -280,6 +293,7 @@ export function CategoryShield({
             <path
               key={s.k}
               className="noad-ring-seg noad-shield-seg"
+              data-hot={hover === s.k || undefined}
               d={HEX_PATH}
               pathLength={100}
               fill="none"
@@ -304,6 +318,7 @@ export function CategoryShield({
               strokeOpacity={c.opacity}
               strokeLinecap="round"
               strokeDasharray={`${c.dash} ${100 - c.dash}`}
+              data-part={c.part}
               className={cx('noad-shield-comet', c.spark && 'noad-shield-spark')}
               style={{ '--comet-lag': `${-c.lag}px` } as CSSProperties}
             />

@@ -113,7 +113,7 @@ describe('PopupService', () => {
     await flush();
     expect(sent.find((s) => s.message['noad'] === 'popup-notice')!.message).toMatchObject({
       style: 'slim',
-      look: { theme: 'light', fill: '#ff4fd8', onFill: '#07080d', inkLight: '#c20097', shape: 'frame' },
+      look: { theme: 'light', fill: '#ff4fd8', onFill: '#07080d', inkLight: '#c40098', shape: 'frame' },
     });
   });
 

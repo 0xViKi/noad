@@ -242,7 +242,8 @@ export function RankBars({
   empty,
   testId,
 }: {
-  rows: { name: string; value: number; hint?: string }[];
+  /** `kind`: what the row blocks; it colours the bar in the light theme. */
+  rows: { name: string; value: number; hint?: string; kind?: BlockCategory }[];
   barClass: string;
   /** What the numbers are, for screen readers and the table caption. */
   label: string;
@@ -272,6 +273,7 @@ export function RankBars({
                 'noad-bar-h block h-full rounded-[4px] transition-[filter] group-hover:brightness-125',
                 barClass,
               )}
+              data-kind={r.kind}
               style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }}
             />
           </span>

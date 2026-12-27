@@ -41,6 +41,19 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   smaller text, so that they stay inside.
 - The hex in the popup and on the dashboard Overview has a thinner band, and a bright comet with a
   fading tail in your accent runs around it. It is hidden with Motion **Reduced** or **Off**.
+- The **light theme** has the bright colours of the dark theme: accent fills on bars, buttons and the
+  chosen mode; brighter chart colours; a thicker hex with a plain inside, and the comet outside it.
+  Text, icons and headings use a dark shade of your accent. The open section has a tint and a dark bar.
+  A mode under the pointer gets a neon line around it.
+- Light theme: a filter list's bar in Statistics has the colour of what the list blocks (ads or
+  trackers; your accent for the others).
+- The **toolbar icon** and the logo in the popup follow NoAd's theme: in the light theme a white tile
+  with a black ring, and the slash in your accent. With the theme **System**, the toolbar icon changes when you open
+  the popup or the dashboard.
+- The page that skips a tracking link is empty, in your theme's colour. Only after 0.4 seconds it shows
+  the logo, the site it opens and "Tracking link skipped".
+- About: the ring of the author's picture has your accent and its opposite, in every theme.
+- Statistics: the pop-up guard has its name in the filter lists, not `noad-popup-guard`.
 
 ### Removed
 
@@ -71,6 +84,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Fingerprint guard (Chromium): on pages that read a canvas many times, the browser listed the warning
   "Multiple readback operations using getImageData…" under NoAd. From the second read the guard now reads
   its own copy of the canvas. The page gets the same pixels, with the same noise as before.
+
+- Tracking links in a private window (Chromium): the tab stayed on a blocked page, because a private
+  window cannot open NoAd's skip page. Now NoAd opens the real address in the tab.
 
 ### Migration
 
