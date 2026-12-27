@@ -50,6 +50,11 @@ and a heavy page can paint first. This is a known limit.
 5. The popup's **This site may be broken** hint is a guess from signs (an anti-adblock message,
    blocked first-party requests, quick reloads); it can be wrong both ways.
 
+**A new tab that you wanted closes at once.** The pop-up guard cannot see what a button is for: a
+button that opens a different site looks the same as an ad. Click **Open once** in the notice, or
+**Allow on this site** if the site does it often. If you turned the notice off: Popup → Advanced →
+Site → **Pop-ups** lists the closed tabs with the reason.
+
 ## Vivaldi and other Chromium browsers
 
 - **"Scriptlets at document start: Needs version 120 or later"** (NoAd before this fix). Vivaldi

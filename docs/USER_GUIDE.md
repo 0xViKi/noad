@@ -312,7 +312,9 @@ NoAd closes a new tab when:
 - the **pop-up guard** finds it (Medium, Strong, Aggressive): you clicked a part of the page that
   is not a link (for example a video player), or a link to a different site, and the page opened
   a tab on another site. A link to the site that opens is let through, and so are sign-in and
-  payment sites (Google, Microsoft, Apple, GitHub, PayPal, Stripe and others).
+  payment sites (Google, Microsoft, Apple, GitHub, PayPal, Stripe and others). A button that opens
+  the site's own tracking link (for example Instagram's `l.instagram.com/?u=…`) is let through too:
+  the new tab goes directly to the real page. Filter lists still check that page.
 
 The guard also stops two tricks. A new tab that starts on the same site and goes to another site
 within 5 seconds is closed, unless you opened it with a link or clicked in it. A page that opens a
@@ -344,7 +346,7 @@ have not saved yet, and per browser build.
 ### Skip tracking redirects
 
 Many sites send a click through a tracker first (for example `google.com/url?q=…`,
-`l.facebook.com/l.php?u=…`, Outlook Safe Links). NoAd opens the real address directly, so the
+`l.facebook.com/l.php?u=…`, `l.instagram.com/?u=…`, Outlook Safe Links). NoAd opens the real address directly, so the
 tracker never sees the click. On Chromium Standard this needs all-sites access; you see NoAd's
 skip page for a moment. If NoAd cannot find the real address, it opens the link as is (once).
 The Logger shows each skip as "Tracking redirect skipped". To keep one wrapper, add an exception

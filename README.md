@@ -84,7 +84,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 
 ### 🛡️ Blocking
 - Network filtering with EasyList / ABP syntax, uBlock Origin extensions and an AdGuard subset
-- **Pop-up guard**: closes ad tabs that open when you click a player or an empty part of the page, and stops pages that send their own tab to an ad; a short notice says what was closed and why
+- **Pop-up guard**: closes ad tabs that open when you click a player or an empty part of the page, and stops pages that send their own tab to an ad; a short notice says what was closed and why. Links that a site opens from a button through its own tracking link still work
 - Cosmetic filtering, procedural selectors, **Banish** (hide an element for good) and **Snooze** (hide it until the page reloads)
 - uBlock Origin's **99 scriptlets and 48 redirect resources** (uBO 1.77.4, hash-locked); run before the page's own scripts when user scripts are allowed
 - **Per-site mode**, pause, script block and site settings
@@ -95,8 +95,10 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 <td width="50%" valign="top">
 
 ### 🔒 Privacy and security
-- Tracking-parameter removal and browser privacy settings
-- Page guards: scam pages, clipboard, password fields, canvas fingerprint noise, common WebGL and hardware values, notification prompts
+- **Clean links**: tracking parameters removed, and tracking links from Google, Facebook, Instagram, YouTube and Outlook go straight to the real page
+- Browser privacy settings (WebRTC, third-party cookies and more), changed from NoAd
+- **Password warning** before you type on a look-alike, unencrypted or new site
+- Page guards: scam pages, clipboard, canvas fingerprint noise, common WebGL and hardware values, notification prompts
 - Session-recorder warning or block, HTTPS upgrade, download checks
 - **Site security report** and privacy score, look-alike domain warnings, threat lists
 - CNAME uncloaking and HTML filtering (Firefox)
