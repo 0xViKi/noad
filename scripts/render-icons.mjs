@@ -3,6 +3,7 @@
 // `paused-` set: the same logo with a pause dot in the paused colour (the
 // accent's opposite, PAUSED_ACCENT) at the bottom right, 68 % of the width.
 // The default set (icons/<size>.png) is the volt brand mark, for the manifest.
+// The `light-` copies of both sets are for NoAd's light theme.
 // Run once after changing the SVG or the accent colours: node scripts/render-icons.mjs
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
@@ -40,6 +41,13 @@ function pauseDot(fill) {
   );
 }
 const BRAND = '#f5e60a';
+/** The light theme's logo: a white tile with a black edge and ring; only the slash has the accent. */
+const lightSvg = (svg, fill) =>
+  svg
+    .replace('fill="#07080d"', 'fill="#ffffff"')
+    .replace('stroke="#e8ecf4"', 'stroke="#07080d"')
+    .replace(/(<path d="M8 0[^>]*stroke=")#f5e60a"/, '$1#07080d"')
+    .replaceAll(BRAND, fill);
 const source = await readFile(new URL('../apps/extension/assets/icon.svg', import.meta.url), 'utf8');
 const outDir = new URL('../apps/extension/public/icons/', import.meta.url);
 const browser = await chromium.launch();
@@ -65,8 +73,12 @@ await render(source, outDir, true);
 for (const [name, fill] of Object.entries(ACCENTS)) {
   const svg = source.replaceAll(BRAND, fill);
   const dir = new URL(`${name}/`, outDir);
+  const dot = `${pauseDot(ACCENTS[PAUSED[name]])}</svg>`;
+  const light = lightSvg(source, fill);
   await render(svg, dir, false);
-  await render(svg.replace('</svg>', `${pauseDot(ACCENTS[PAUSED[name]])}</svg>`), dir, false, 'paused-');
+  await render(svg.replace('</svg>', dot), dir, false, 'paused-');
+  await render(light, dir, false, 'light-');
+  await render(light.replace('</svg>', dot), dir, false, 'light-paused-');
 }
 await browser.close();
 console.log('icons written');

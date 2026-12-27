@@ -81,7 +81,9 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
   turns on again and a **Turn on** button; the view under it is dimmed.
 - **Toolbar icon**: the number blocked on the page, in your accent colour. On a paused site: the
   same NoAd logo with a pause dot (two bars in a circle) in the opposite colour at the bottom
-  right, and no number. While NoAd is off on all sites: a grey icon, no number.
+  right, and no number. While NoAd is off on all sites: a grey icon, no number. In NoAd's light theme
+  the icon is white with a black ring. With the theme System it changes when you open the popup or
+  the dashboard.
 
 ### Simple
 
@@ -347,8 +349,9 @@ have not saved yet, and per browser build.
 
 Many sites send a click through a tracker first (for example `google.com/url?q=…`,
 `l.facebook.com/l.php?u=…`, `l.instagram.com/?u=…`, Outlook Safe Links). NoAd opens the real address directly, so the
-tracker never sees the click. On Chromium Standard this needs all-sites access; you see NoAd's
-skip page for a moment. If NoAd cannot find the real address, it opens the link as is (once).
+tracker never sees the click. On Chromium Standard this needs all-sites access; you see an
+empty page for a moment, or "Opening" and the site's name when the link is slow. It works in private windows
+too, if you allow NoAd there. If NoAd cannot find the real address, it opens the link as is (once).
 The Logger shows each skip as "Tracking redirect skipped". To keep one wrapper, add an exception
 in My rules, for example `@@||l.facebook.com^$urlskip`.
 

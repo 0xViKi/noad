@@ -20,6 +20,7 @@ import { isSitePaused, openExtensionPage } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import { Button, MODE_INFO, ModeSelector, SERIES, ScopeChip, formatCount } from '@noad/ui-components';
 import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
+import { useLogo } from './shared/logo.ts';
 import { offText, useNow } from './shared/off-time.ts';
 import { HideTab } from './popup-hide.tsx';
 import { effectivePolicy, untilText } from './shared/site-settings.tsx';
@@ -398,7 +399,7 @@ function BlockedDomains({
                 >
                   {d.domain}
                 </span>
-                <span className="text-muted font-mono tabular-nums">{formatCount(d.count)}</span>
+                <span className="noad-count text-muted font-mono tabular-nums">{formatCount(d.count)}</span>
                 {hostname !== null && (
                   <button
                     type="button"
@@ -578,7 +579,7 @@ function DomainLists({
       role="radio"
       aria-checked={view === v}
       data-testid={`domains-view-${v}`}
-      className={`px-2 py-0.5 text-[11px] tracking-wider uppercase ${
+      className={`noad-view-tab px-2 py-0.5 text-[11px] tracking-wider uppercase ${
         view === v ? 'bg-surface2 text-text' : 'text-muted hover:text-text'
       }`}
       onClick={() => setView(v)}
@@ -735,6 +736,7 @@ function Popup() {
   const [profiles, setProfiles] = useState<ProfilesView | null>(null);
   // The display settings arrive before the first render (bootstrap); Appearance → Popup.
   const [ui, setUi] = useState<UiSettings>(() => currentUi() ?? defaultUiSettings());
+  const logo = useLogo(ui.accent, 48);
   const [view, setView] = useState<PopupView>(() => startView(ui));
   const [section, setSection] = useState<PopupTab>(() => startTab(ui));
   // The user's own choice wins over settings that arrive later.
@@ -979,7 +981,7 @@ function Popup() {
         grade={security?.score.grade ?? null}
         dimSite={host === null}
         tabId={tabId}
-        logo={state !== null && !state.settings.enabled ? '/icons/off-48.png' : `/icons/${ui.accent}/48.png`}
+        logo={state !== null && !state.settings.enabled ? '/icons/off-48.png' : logo}
         onView={(v) => {
           changeView(v);
           if (v === 'simple') closeTip();

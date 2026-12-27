@@ -39,6 +39,7 @@ function handlers(overrides: Partial<RpcHandlers> = {}): RpcHandlers {
     'myFilters.add': notInTest,
     'myDomains.get': notInTest,
     'urlskip.resolve': notInTest,
+    'ui.systemDark': notInTest,
     'forget.site': notInTest,
     'page.recorders': notInTest,
     'password.check': notInTest,

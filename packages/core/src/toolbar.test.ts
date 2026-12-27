@@ -101,6 +101,30 @@ describe('Toolbar', () => {
     expect(icons).toEqual(['icons/lime/32.png', 'icons/cyan/32.png']);
   });
 
+  it('follows the theme: a white icon in the light theme, and in System when a page says so', async () => {
+    const { toolbar, calls } = setup();
+    const themed = (theme: 'light' | 'dark' | 'system') => {
+      const c = config({ pausedSites: ['news.example'] });
+      return { ...c, ui: { ...c.ui, theme } };
+    };
+    const last = (tabId?: number) =>
+      (
+        calls.filter((c) => c.fn === 'icon' && c.details['tabId'] === tabId).at(-1)?.details[
+          'path'
+        ] as Record<string, string>
+      )['16'];
+    toolbar.setConfig(themed('light'));
+    toolbar.onCommitted(1, 'https://news.example/');
+    expect([last(), last(1)]).toEqual(['icons/magenta/light-16.png', 'icons/magenta/light-paused-16.png']);
+    // System: dark until a NoAd page reports the system's setting.
+    toolbar.setConfig(themed('system'));
+    expect([last(), last(1)]).toEqual(['icons/magenta/16.png', 'icons/magenta/paused-16.png']);
+    await toolbar.setSystemDark(false);
+    expect([last(), last(1)]).toEqual(['icons/magenta/light-16.png', 'icons/magenta/light-paused-16.png']);
+    toolbar.setConfig(themed('dark'));
+    expect(last()).toBe('icons/magenta/16.png');
+  });
+
   it('has an icon set for every accent, rendered in its fill colour', () => {
     const script = readFileSync(new URL('../../../scripts/render-icons.mjs', import.meta.url), 'utf8');
     for (const [name, c] of Object.entries(ACCENT_COLOURS)) {
@@ -108,11 +132,15 @@ describe('Toolbar', () => {
       expect(script).toContain(`${name}: '${PAUSED_ACCENT[name as 'lime']}'`);
       for (const size of ['16', '32', '48', '128'])
         for (const set of [iconFor, pausedIconFor])
-          expect(
-            existsSync(
-              new URL(`../../../apps/extension/public/${set(name as 'lime')[size]}`, import.meta.url),
-            ),
-          ).toBe(true);
+          for (const light of [false, true])
+            expect(
+              existsSync(
+                new URL(
+                  `../../../apps/extension/public/${set(name as 'lime', light)[size]}`,
+                  import.meta.url,
+                ),
+              ),
+            ).toBe(true);
     }
   });
 

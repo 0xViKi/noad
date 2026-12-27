@@ -5,13 +5,13 @@ import { UrlSkipService } from './url-skip.ts';
 
 const LIST = '||r.example/out?$urlskip=?u\n';
 
-function setup(trusted = true) {
+function setup(trusted = true, api: object = { tabs: {} }) {
   const index = new CosmeticIndex([compileListCosmetics('ubo-privacy', LIST, 'chromium')]);
   const allowDocument = vi.fn(() => Promise.resolve());
   const onSkipped = vi.fn();
   const t = { now: 0 };
   const s = new UrlSkipService({
-    api: { tabs: {} } as unknown as ExtensionApi,
+    api: api as unknown as ExtensionApi,
     target: (url) => Promise.resolve(index.urlSkip(url, () => trusted)),
     allowDocument,
     onSkipped,
@@ -46,6 +46,34 @@ describe('UrlSkipService (skip page)', () => {
       original: 'https://r.example/out?u=https://a.example/',
       skipped: false,
     });
+  });
+
+  it('opens the target itself where the browser blocks the skip page (private window)', async () => {
+    const page = 'chrome-extension://id/skip.html';
+    let failed: (d: { tabId: number; frameId: number; url: string; error: string }) => void = () => undefined;
+    const update = vi.fn(() => Promise.resolve());
+    const { s } = setup(true, {
+      // `use_dynamic_url`: getURL gives another host than the errors.
+      runtime: { id: 'id', getURL: (p: string) => `chrome-extension://changes/${p}` },
+      tabs: { update },
+      webNavigation: { onErrorOccurred: { addListener: (f: typeof failed) => (failed = f) } },
+    });
+    s.start();
+    const blocked = { tabId: 7, frameId: 0, url: page, error: 'net::ERR_BLOCKED_BY_CLIENT' };
+    s.navigated(7, 'https://r.example/out?u=https://a.example/');
+    // Closed, stopped, another page or a frame: nothing.
+    failed({ ...blocked, error: 'net::ERR_ABORTED' });
+    failed({ ...blocked, frameId: 2 });
+    failed({ ...blocked, url: 'https://a.example/skip.html' });
+    failed({ ...blocked, url: 'chrome-extension://other/skip.html' });
+    await new Promise((r) => setTimeout(r));
+    expect(update).not.toHaveBeenCalled();
+    failed(blocked);
+    await vi.waitFor(() => expect(update).toHaveBeenCalledWith(7, { url: 'https://a.example/' }));
+    // Nothing is known about a second failure: the tab stays.
+    failed(blocked);
+    await new Promise((r) => setTimeout(r));
+    expect(update).toHaveBeenCalledOnce();
   });
 
   it('forgets old page loads and ignores non-web addresses', async () => {

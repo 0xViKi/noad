@@ -171,6 +171,7 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `myFilters.remove` | E | filter |
 | `myFilters.add` | E | filter |
 | `myFilters.addRule` | E | filter |
+| `ui.systemDark` | E | dark |
 | `urlskip.resolve` | E | — |
 | `forget.site` | E | host |
 | `page.recorders` | C | ids |

@@ -35,6 +35,7 @@ import {
   SmallCards,
   THEME_TEXT,
 } from './look.tsx';
+import { useLogo } from './logo.ts';
 import { tabName } from './popup-preview.tsx';
 import {
   DensityPicture,
@@ -197,6 +198,8 @@ export function ColourRows({ u, busy, ui }: RowsProps) {
 
 /** The toolbar icon in its three states. */
 export function ToolbarIcons({ accent }: { accent: UiSettings['accent'] }) {
+  const on = useLogo(accent, 32);
+  const paused = useLogo(accent, 32, 'paused-');
   return (
     <div className="border-line flex flex-col gap-2 border-t pt-3">
       <span className="text-text text-sm">Toolbar icon</span>
@@ -206,7 +209,7 @@ export function ToolbarIcons({ accent }: { accent: UiSettings['accent'] }) {
             fill={ACCENT_COLOURS[accent].fill}
             ink={ACCENT_COLOURS[accent].onFill}
             text="14"
-            src={`/icons/${accent}/32.png`}
+            src={on}
           />
           <span className="text-muted">
             <span className="text-text">Protecting:</span> the number blocked on the page, in the accent
@@ -214,7 +217,7 @@ export function ToolbarIcons({ accent }: { accent: UiSettings['accent'] }) {
           </span>
         </li>
         <li className="flex items-center gap-4">
-          <BadgeSample fill="" ink="" text="" src={`/icons/${accent}/paused-32.png`} />
+          <BadgeSample fill="" ink="" text="" src={paused} />
           <span className="text-muted">
             <span className="text-text">Paused on the site:</span> the same logo with a pause dot in{' '}
             {PAUSED_ACCENT[accent]}, the opposite of {accent}, and no number.

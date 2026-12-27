@@ -268,7 +268,7 @@ test('Neon in the light theme: a panel under the pointer keeps its dark edge and
   await ui.reload();
   const panel = ui.locator('main .noad-shape.bg-line').first();
   await panel.hover();
-  await expect(panel).toHaveCSS('background-color', 'rgb(13, 110, 60)'); // the accent on light, not paler
+  await expect(panel).toHaveCSS('background-color', 'rgb(0, 121, 65)'); // the accent on light, not paler
   await expect(panel).toHaveCSS('box-shadow', /rgb\(61, 255, 154\) 0px 0px 8px 2px/); // the bright accent
 });
 

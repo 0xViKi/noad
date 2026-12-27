@@ -14,6 +14,7 @@
   --color-accent: var(--noad-accent);
   /* The accent's opposite: paused signs, the Promises in About. */
   --color-paused: var(--noad-paused);
+  --color-opposite: var(--noad-opposite);
   --color-brand: var(--noad-brand);
   --color-on-brand: var(--noad-onBrand);
   --color-cyan: var(--noad-cyan);
@@ -139,7 +140,7 @@
 .noad-view-knob {
   clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
 }
-/* The open view's icon and text: Ignite, dimmed. Weaker on light surfaces, none in High contrast. */
+/* The open view's icon and text: Ignite, dimmed. None in High contrast; the light theme has its own (below). */
 .noad-rail-on {
   --glow: 1;
   text-shadow:
@@ -149,9 +150,6 @@
 .noad-rail-on > svg {
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--noad-accent) calc(70% * var(--glow)), transparent))
     drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) calc(40% * var(--glow)), transparent));
-}
-:root[data-theme='light'] .noad-rail-on {
-  --glow: 0.5;
 }
 :root[data-theme='contrast'] .noad-rail-on {
   --glow: 0;
@@ -1451,6 +1449,196 @@
 /* The popup window takes the page's height: nothing may hold it at its tallest. */
 [data-theme] body.noad-popup-body {
   min-height: 0;
+}
+
+/*
+ * Light theme colours. The same design as the dark theme: fills, bars and rings
+ * use the bright accent; text and icons use its darker shade (--noad-accent),
+ * outlines the shade between (--noad-edge-light), and text on an accent tint
+ * the darkest one (--noad-deep).
+ */
+[data-theme='light'] {
+  --noad-fill-end: color-mix(in srgb, var(--noad-edge-light) 45%, var(--noad-volt));
+  --noad-fill: linear-gradient(0deg, var(--noad-fill-end), var(--noad-volt));
+  --noad-ads: #ff5c93, #f0145f;
+  --noad-trackers: #23b4ff, #0094f0;
+  --noad-threats: #ffb52e, #d97a00;
+}
+[data-theme='light'] :is(.bg-volt, .noad-modes-chip) {
+  background-image: var(--noad-fill);
+}
+[data-theme='light'] .noad-shape-in > h2 {
+  color: var(--noad-accent);
+}
+[data-theme='light'][data-shape='neon'] .noad-shape.bg-line:not(.noad-quiet, :hover) {
+  background-color: var(--noad-edge-light);
+}
+/* The open page: an accent tint with a dark bar (popup rail and dashboard menu). */
+[data-theme='light'] .noad-rail-on {
+  background: color-mix(in srgb, var(--noad-volt) 30%, transparent);
+  box-shadow: inset 3px 0 0 var(--noad-accent);
+  color: var(--noad-deep);
+  font-weight: 800;
+  text-shadow: none;
+}
+[data-theme='light'] .noad-rail-on > svg {
+  filter: none;
+  stroke-width: 2.4;
+}
+[data-theme='light'] .noad-nav-list .noad-nav[aria-current='page'] {
+  background: color-mix(in srgb, var(--noad-volt) 28%, transparent);
+  box-shadow: inset 3px 0 0 var(--noad-accent);
+  color: var(--noad-deep);
+  font-weight: 700;
+}
+[data-theme='light'] .noad-nav-mark {
+  display: none;
+}
+[data-theme='light'] .noad-nav:not([aria-current='page']):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--noad-volt) 16%, transparent);
+  color: var(--noad-deep);
+}
+/* Shield: plain inside, no outer line; the comet runs around the ring with a small gap. */
+[data-theme='light'] .noad-shield-core {
+  fill: var(--noad-surface);
+}
+[data-theme='light'] :is(.noad-shield-edge, .noad-shield-comet[data-part='halo']) {
+  display: none;
+}
+[data-theme='light'] .noad-shield-seg {
+  filter: none;
+}
+[data-theme='light'] .noad-shield-seg:not([data-hot]) {
+  stroke-width: 6.6px;
+}
+[data-theme='light'] .noad-shield-comet {
+  d: path('M50 -4.35 L99.45 23.25 L99.45 80.75 L50 108.35 L0.55 80.75 L0.55 23.25 Z');
+  stroke: var(--noad-edge-light);
+}
+[data-theme='light'] .noad-shield-comet[data-part='head'] {
+  stroke-width: 3.2px;
+}
+/* Mode picker: the chosen mode has the bright fill; hover lights the outer line only. */
+[data-theme='light'] .noad-modes:is([data-look='cards'], [data-look='pips']) .noad-mode[aria-checked='true'] {
+  border-color: var(--noad-accent);
+  background: var(--noad-fill);
+  box-shadow: inset 0 0 0 1px var(--noad-accent);
+  color: var(--noad-onVolt);
+}
+[data-theme='light']
+  .noad-modes[data-look='hexchain']
+  .noad-mode[aria-checked='true']
+  .noad-chain-hex::before {
+  background: var(--noad-fill);
+}
+[data-theme='light']
+  .noad-modes:is([data-look='chip'], [data-look='pips'])
+  .noad-mode:not([aria-checked='true'], :disabled):hover {
+  z-index: 3;
+  box-shadow:
+    0 0 0 1.8px var(--noad-edge-light),
+    0 0 9px 1px var(--noad-volt);
+}
+/* Cards and hexes are cut shapes: the line and the face are drawn, so the glow follows the cut. */
+[data-theme='light'] .noad-modes[data-look='cards'] .noad-mode:not([aria-checked='true'], :disabled):hover {
+  clip-path: none;
+  border-color: transparent;
+  background: none;
+  filter: drop-shadow(0 0 1.5px var(--noad-edge-light)) drop-shadow(0 0 5px var(--noad-volt));
+}
+[data-theme='light']
+  .noad-modes[data-look='cards']
+  .noad-mode:not([aria-checked='true'], :disabled):hover::before,
+[data-theme='light']
+  .noad-modes[data-look='cards']
+  .noad-mode:not([aria-checked='true'], :disabled):hover::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  background: var(--noad-edge-light);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+[data-theme='light']
+  .noad-modes[data-look='cards']
+  .noad-mode:not([aria-checked='true'], :disabled):hover::after {
+  inset: 0.8px;
+  background: var(--noad-surface2);
+}
+[data-theme='light']
+  .noad-modes[data-look='hexchain']
+  .noad-mode:not([aria-checked='true'], :disabled):hover
+  .noad-chain-hex {
+  clip-path: none;
+  background: none;
+  filter: drop-shadow(0 0 1.5px var(--noad-edge-light)) drop-shadow(0 0 5px var(--noad-volt));
+}
+[data-theme='light']
+  .noad-modes[data-look='hexchain']
+  .noad-mode:not([aria-checked='true'], :disabled):hover
+  .noad-chain-hex::before,
+[data-theme='light']
+  .noad-modes[data-look='hexchain']
+  .noad-mode:not([aria-checked='true'], :disabled):hover
+  .noad-chain-hex::after {
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+[data-theme='light']
+  .noad-modes[data-look='hexchain']
+  .noad-mode:not([aria-checked='true'], :disabled):hover
+  .noad-chain-hex::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: var(--noad-edge-light);
+}
+/* Charts: bright bars. A filter list's bar has the colour of what the list blocks. */
+[data-theme='light'] .noad-week-bar {
+  background: var(--noad-fill);
+  border-top: 2px solid var(--noad-accent);
+}
+[data-theme='light'] .bg-series-ads {
+  background-image: linear-gradient(180deg, var(--noad-ads));
+}
+[data-theme='light'] .bg-series-trackers {
+  background-image: linear-gradient(180deg, var(--noad-trackers));
+}
+[data-theme='light'] .bg-series-threats {
+  background-image: linear-gradient(180deg, var(--noad-threats));
+}
+[data-theme='light'] li > span:has(> .noad-bar-h) {
+  height: 9px;
+}
+[data-theme='light'] .noad-bar-h {
+  background: linear-gradient(90deg, var(--noad-volt), var(--noad-fill-end));
+}
+[data-theme='light'] .noad-bar-h[data-kind='ads'] {
+  background: linear-gradient(90deg, var(--noad-ads));
+}
+[data-theme='light'] .noad-bar-h:is(.bg-series-trackers, [data-kind='trackers']) {
+  background: linear-gradient(90deg, var(--noad-trackers));
+}
+[data-theme='light'] .noad-bar-h[data-kind='threats'] {
+  background: linear-gradient(90deg, var(--noad-threats));
+}
+/* Popup, Page: the open list and the counts. */
+[data-theme='light'] .noad-view-tab[aria-checked='true'] {
+  background: var(--noad-fill);
+  color: var(--noad-onVolt);
+  font-weight: 700;
+}
+[data-theme='light'] .noad-count {
+  min-width: 24px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--row) 45%, #fff),
+    color-mix(in srgb, var(--row) 70%, #fff)
+  );
+  color: var(--noad-onVolt);
+  font-weight: 700;
+  text-align: center;
 }
 
 /* The tours (shared/tour.tsx): the lit part of the page, and the card. */

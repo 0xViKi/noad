@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>NoAd – skipping a tracking redirect</title>
+    <!-- Empty in the theme's colour: skip.ts sets the colours, and shows more only when the link is slow. -->
+    <title>NoAd</title>
     <style>
       body {
         margin: 0;
@@ -14,28 +15,47 @@
         font:
           15px/1.5 system-ui,
           sans-serif;
-        background: #0b0e14;
-        color: #e6e9ef;
+        background: var(--noad-bg);
+        color: var(--noad-text);
       }
       main {
         max-width: 34rem;
         padding: 1.5rem;
       }
+      #status {
+        display: grid;
+        justify-items: center;
+        gap: 0.25rem;
+        text-align: center;
+      }
+      #status p {
+        margin: 0;
+      }
+      #logo {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 0.5rem;
+      }
+      #note {
+        color: var(--noad-muted);
+        font-size: 13px;
+      }
       code {
         word-break: break-all;
-        color: #9aa4b2;
-      }
-      a {
-        color: #7cc4ff;
+        color: var(--noad-muted);
       }
       [hidden] {
-        display: none;
+        display: none !important;
       }
     </style>
   </head>
   <body>
     <main>
-      <p id="status" role="status">Skipping a tracking redirect…</p>
+      <div id="status" role="status" hidden>
+        <img id="logo" alt="" />
+        <p id="opening"></p>
+        <p id="note">Tracking link skipped</p>
+      </div>
       <div id="failed" hidden>
         <p>NoAd could not find where this link goes, so it did not open it.</p>
         <p id="original-row" hidden>The link: <code id="original"></code></p>

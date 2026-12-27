@@ -55,6 +55,14 @@ export function applyTheme(
       resolved === 'contrast' ? palette.volt : ACCENT_COLOURS[a].ink[resolved === 'light' ? 'light' : 'dark'];
     root.style.setProperty('--noad-paused', other(PAUSED_ACCENT[accent]));
     root.style.setProperty('--noad-partner', other(PARTNER_ACCENT[accent]));
+    // Bright fills: the accent's opposite (the author's picture), and the light theme's edge and deep shades.
+    root.style.setProperty(
+      '--noad-opposite',
+      resolved === 'contrast' ? palette.text : ACCENT_COLOURS[PAUSED_ACCENT[accent]].fill,
+    );
+    const shades = resolved === 'light' ? ACCENT_COLOURS[accent].light : null;
+    root.style.setProperty('--noad-edge-light', shades?.edge ?? palette.accent);
+    root.style.setProperty('--noad-deep', shades?.deep ?? palette.accent);
     root.style.setProperty('--noad-font-display', DISPLAY_FONTS[font]);
     root.style.setProperty('--noad-font-body', FONTS.body);
     root.style.setProperty('--noad-font-mono', FONTS.mono);

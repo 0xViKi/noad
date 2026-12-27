@@ -7,7 +7,7 @@ import { safeLook } from './tool-look.ts';
 describe('the look of the on-page tools', () => {
   it('keeps every value the dashboard can send', () => {
     const look = toolLook({ ...defaultConfig().ui, theme: 'light', accent: 'plasma', shape: 'frame' });
-    expect(look).toMatchObject({ theme: 'light', fill: '#ff4fd8', inkLight: '#c20097', shape: 'frame' });
+    expect(look).toMatchObject({ theme: 'light', fill: '#ff4fd8', inkLight: '#c40098', shape: 'frame' });
     expect(safeLook(look)).toEqual(look);
   });
 

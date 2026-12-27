@@ -533,15 +533,15 @@ export function AllSitesCard({ stats, full }: { stats: StatsSummary | null; full
             All sites
           </span>
           <span className="text-muted text-[11px]">
-            <b className="text-text" data-testid="strip-today">
+            <b className="text-text light:text-accent" data-testid="strip-today">
               {formatCount(today)}
             </b>{' '}
             today ·{' '}
-            <b className="text-text" data-testid="strip-week">
+            <b className="text-text light:text-accent" data-testid="strip-week">
               {formatCount(week)}
             </b>{' '}
             7 days ·{' '}
-            <b className="text-text" data-testid="strip-total">
+            <b className="text-text light:text-accent" data-testid="strip-total">
               {formatCount(total)}
             </b>{' '}
             all
@@ -553,7 +553,7 @@ export function AllSitesCard({ stats, full }: { stats: StatsSummary | null; full
             All sites today
           </span>
           <span>
-            <b className="font-display text-text text-lg" data-testid="strip-today">
+            <b className="font-display text-text light:text-accent text-lg" data-testid="strip-today">
               {formatCount(today)}
             </b>{' '}
             <span className="text-muted text-[11px]">
