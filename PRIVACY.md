@@ -49,6 +49,7 @@ Optional features that you start yourself:
 | Restore points (your settings before an import or a profile change) | `storage.local` | the last 5 |
 | My filters versions | `storage.local` | the last 20 |
 | Temporary rules, per-tab state, blocked-page records | `storage.session` | until the browser closes |
+| Messages in the popup: address or site, time and reason of blocked pop-ups, blocked pages and password warnings (the last 50) | `storage.session` (memory) | until the browser closes or **Clear all**; those of a private window until their tab closes, and only shown in private windows |
 | Request logger | memory only | only while a logger view is open; emptied 15 s after the last read |
 | Site security facts (password fields, form targets, resource hosts, redirect chains, TLS details on Firefox) and download checks | memory only | forgotten when the tab closes or the browser restarts |
 | Reader view preferences, per-site Reader settings | `storage.local` | until you change them |

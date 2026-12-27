@@ -10,7 +10,7 @@ import {
 } from '@noad/shared-types';
 import { COOKIE_LIST, blockCategory, listCategory, listsForMode, catalogEntry } from '@noad/catalog';
 import { registrableDomain } from '@noad/filter-engine';
-import { PopupService } from './popup-service.ts';
+import { PopupService, popupView } from './popup-service.ts';
 import type { UrlSkipService } from './url-skip.ts';
 import type { ForgetService } from './forget.ts';
 import type { PasswordSites } from './passwords.ts';
@@ -48,6 +48,8 @@ import { PickerService } from './picker.ts';
 import { TempCosmetics } from './temp-cosmetics.ts';
 import { loadedDomains } from './page-loaded.ts';
 import { ReaderService } from './reader.ts';
+import { MessageService } from './messages.ts';
+import { PrivatePages } from './private-pages.ts';
 import { ProfileService } from './profiles.ts';
 import type { StatsRecorder } from './stats.ts';
 import { ActivityLog, Notifier } from './activity.ts';
@@ -96,7 +98,11 @@ export interface BackgroundDeps {
   /** When the background script started: `performance.now()` and epoch ms (Performance section). */
   startedAt?: { perf: number; epoch: number };
   /** The toolbar button: it follows the accent, pauses and the global switch. */
-  toolbar?: { setConfig(config: Config): void; setSystemDark(dark: boolean): Promise<void> };
+  toolbar?: {
+    setConfig(config: Config): void;
+    setSystemDark(dark: boolean): Promise<void>;
+    setAlert(tabId: number, on: boolean): void;
+  };
 }
 
 export const PAUSE_EXPIRY_ALARM = 'noad.pause-expiry';
@@ -202,6 +208,8 @@ export function createRpcHandlers(
     sessionRules?: SessionRules;
     hiding?: TempCosmetics;
     popups?: PopupService;
+    messages?: MessageService;
+    privatePages?: PrivatePages;
   } = {},
 ): RpcHandlers {
   const sessionRules =
@@ -264,6 +272,10 @@ export function createRpcHandlers(
   const U = (): PopupService => {
     if (!extra.popups) throw new Error('Pop-up blocking is not available in this build.');
     return extra.popups;
+  };
+  const M = () => {
+    if (!extra.messages) throw new Error('Messages are not available in this build.');
+    return extra.messages;
   };
   return {
     'system.ping': () => ({ pong: true, time: Date.now() }),
@@ -513,6 +525,21 @@ export function createRpcHandlers(
     'popups.setPolicy': ({ host, policy }) => U().setPolicy(host, policy),
     'popups.open': ({ tabId, id }) => U().open(tabId, id),
     'popups.notice': ({ token, action }, ctx) => U().notice(ctx, token, action),
+    'messages.list': (p) => M().list(p.private),
+    'messages.clear': async (p) => {
+      await M().clear(p.private);
+      return null;
+    },
+    'messages.read': async ({ id }) => {
+      await M().read(id);
+      return null;
+    },
+    'messages.focus': ({ tabId }) => M().focus(tabId),
+    'messages.act': ({ id, action }) => M().act(id, action),
+    'messages.notice': ({ token, action }, ctx) => {
+      if (!extra.privatePages) throw new Error('This notice is not available in this build.');
+      return extra.privatePages.notice(ctx, token, action);
+    },
     'myFilters.get': async () => ({ filters: await L().myFilters() }),
     'myFilters.view': () => L().myFiltersView(),
     'myFilters.save': async ({ text }) => {
@@ -628,9 +655,41 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
           void activity.add('settings', 'warning', 'Damaged settings were reset', d.message);
     })
     .catch(() => undefined);
-  if (deps.blocked) {
-    deps.blocked.onRecord = (info) => {
+  // Popup → Messages, and blocked pages in private windows.
+  const blockedPages = deps.blocked;
+  const alert = (tabId: number, on: boolean) => deps.toolbar?.setAlert(tabId, on);
+  const messages = new MessageService({
+    api: deps.api,
+    isThreat: (id) => listCategory(id) === 'security',
+    alert,
+    allowPopups: (host) => deps.config.setPopupPolicy(host, 'allow'),
+    ...(blockedPages ? { allowPage: (tabId, host) => blockedPages.allow(tabId, host) } : {}),
+    ...(deps.passwords ? { knowSite: (site) => deps.passwords!.know(site) } : {}),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const privatePages = new PrivatePages({
+    api: deps.api,
+    messages,
+    alert,
+    look: async () => {
+      const { ui } = (await deps.config.load()).config;
+      return { style: ui.notice, look: toolLook(ui) };
+    },
+  });
+  privatePages.start();
+  if (deps.passwords)
+    deps.passwords.onWarn = (tabId, c) =>
+      void messages
+        .add(tabId, c.site, { kind: 'password', check: c.kind, site: c.site, imitates: c.imitates })
+        .catch(() => undefined);
+  if (blockedPages) {
+    if (deps.target !== 'firefox')
+      blockedPages.onPrivate = (tabId, info) => privatePages.blocked(tabId, info);
+    blockedPages.onRecord = async (info, tabId) => {
       const id = info.reason?.listId;
+      const message = await messages.page(tabId, info).catch(() => null);
+      // A private window's sites are not written to the activity log.
+      if (message?.private !== false) return;
       if (id && listCategory(id) === 'security')
         void activity.add(
           'threat-blocked',
@@ -764,6 +823,13 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
               site: domainOf(b.openerUrl),
             });
             deps.logger?.popupBlocked(b.openerTabId, b.url, b.reason, b.openerUrl);
+            const opener = hostOf(b.openerUrl);
+            if (opener !== null) {
+              const { url, why } = popupView(b);
+              void messages
+                .add(b.openerTabId, hostOf(url) ?? opener, { kind: 'popup', url, why, opener })
+                .catch(() => undefined);
+            }
           },
         })
       : null;
@@ -778,6 +844,8 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
       sessionRules,
       ...(hiding ? { hiding } : {}),
       ...(popups ? { popups } : {}),
+      messages,
+      privatePages,
     }),
   );
   // Scheduled list updates: one alarm checks which lists are due.
@@ -875,6 +943,14 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   // Enforce stored settings now (also migrates and warms the config).
   void protection.sync().catch(() => undefined);
   return protection;
+}
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname || null;
+  } catch {
+    return null;
+  }
 }
 
 /** Registrable domain of a web address, or null. */

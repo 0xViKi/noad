@@ -164,6 +164,12 @@ Parameters are the keys of each method's strict schema; `—` means none.
 | `popups.setPolicy` | E | host, policy |
 | `popups.open` | E | tabId, id |
 | `popups.notice` | C | token, action |
+| `messages.list` | E | private |
+| `messages.clear` | E | private |
+| `messages.read` | E | id |
+| `messages.focus` | E | tabId |
+| `messages.act` | E | id, action |
+| `messages.notice` | C | token, action |
 | `myFilters.get` | E | — |
 | `myFilters.view` | E | — |
 | `myFilters.save` | E | text |

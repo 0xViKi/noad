@@ -44,6 +44,17 @@ describe('Toolbar', () => {
     expect(calls.length).toBe(before);
   });
 
+  it('shows a red "!" on a tab with a blocked page, until it is dealt with', () => {
+    const { toolbar } = setup();
+    toolbar.setConfig(config({}, 'cyan'));
+    toolbar.setCount(1, 4);
+    toolbar.setAlert(1, true);
+    expect(toolbar.badgeFor(1)).toEqual({ text: '!', color: '#d10f35', textColor: '#ffffff' });
+    expect(toolbar.badgeFor(2)?.text).toBe('');
+    toolbar.setAlert(1, false);
+    expect(toolbar.badgeFor(1)?.text).toBe('4');
+  });
+
   it('shows the count in the accent colour', () => {
     const { toolbar } = setup();
     toolbar.setConfig(config({}, 'cyan'));

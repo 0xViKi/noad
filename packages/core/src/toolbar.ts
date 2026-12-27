@@ -21,6 +21,9 @@ export const pausedIconFor = (accent: Accent, light = false): Record<string, str
 const SYSTEM_DARK_KEY = 'noad.systemDark';
 const ICON_OFF = Object.fromEntries(SIZES.map((s) => [s, `icons/off-${s}.png`]));
 
+/** The "!" of a blocked page in a private tab: white on NoAd's red. */
+const ALERT_BADGE = { text: '!', color: '#d10f35', textColor: '#ffffff' };
+
 /** The badge text for a number of blocked requests. */
 export function badgeCount(n: number): string {
   return n === 0 ? '' : n > 999 ? '999+' : String(n);
@@ -37,6 +40,8 @@ export class Toolbar {
   #config: Pick<Config, 'ui' | 'protection'> | null = null;
   readonly #hosts = new Map<number, string>();
   readonly #counts = new Map<number, number>();
+  /** Tabs with a blocked page the user has not dealt with. */
+  readonly #alerts = new Set<number>();
   /** The system's dark mode, for the theme System; dark until a page reports it. */
   #systemDark = true;
   /** The icon set now shown: its 16 px path. */
@@ -116,7 +121,16 @@ export class Toolbar {
     this.#paint(tabId);
   }
 
+  /** A red "!" on a tab: NoAd's popup has a message about it. */
+  setAlert(tabId: number, on: boolean): void {
+    if (this.#alerts.has(tabId) === on) return;
+    if (on) this.#alerts.add(tabId);
+    else this.#alerts.delete(tabId);
+    this.#paint(tabId);
+  }
+
   forget(tabId: number): void {
+    this.#alerts.delete(tabId);
     this.#hosts.delete(tabId);
     this.#counts.delete(tabId);
     this.#tabIcons.delete(tabId);
@@ -134,6 +148,7 @@ export class Toolbar {
   badgeFor(tabId: number): { text: string; color: string; textColor: string } | null {
     const c = this.#config;
     if (c === null) return null;
+    if (this.#alerts.has(tabId)) return ALERT_BADGE;
     const accent = c.ui.accent;
     if (!c.protection.enabled) return { text: '', color: ACCENT_COLOURS[accent].fill, textColor: '' };
     // Paused: the pause dot on the icon says it; no badge and no count.

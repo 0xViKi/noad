@@ -29,4 +29,5 @@ export * from './my-domains.ts';
 export * from './urlskip.ts';
 export * from './recorders.ts';
 export * from './hiding.ts';
+export * from './messages.ts';
 export * from './accents.ts';

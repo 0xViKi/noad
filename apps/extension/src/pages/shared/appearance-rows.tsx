@@ -365,10 +365,8 @@ export function PopupRows({ u, busy, ui }: RowsProps) {
         </Row>
         <NoticeRow u={u} busy={busy} ui={ui} />
         <p className="text-muted border-line border-t pt-3 text-xs" data-testid="appearance-size">
-          The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. Keys in the popup:
-          S Simple or Advanced, 1 to 4 the Advanced views, P pause or resume, Z Snooze, E Banish, R Reader, L
-          Logger. The popup follows Motion too: hover glow and counting numbers with Full, none with Reduced
-          or Off.
+          The popup has one size: 460 × 480 px at medium text; a long view scrolls inside. The popup follows
+          Motion too: hover glow and counting numbers with Full, none with Reduced or Off.
         </p>
       </div>
     </>

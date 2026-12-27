@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 4.0.1 ZENITH"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/badges/version.svg" alt="Version 4.0.5 ZENITH"></a>
 <a href="LICENSE"><img src="docs/assets/badges/licence.svg" alt="Licence GPL-3.0-or-later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/chromium.svg" alt="Chromium MV3, 128 or later"></a>
 <a href="docs/BROWSER_COMPATIBILITY.md"><img src="docs/assets/badges/firefox.svg" alt="Firefox 128 or later"></a>
@@ -98,6 +98,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 - **Clean links**: tracking parameters removed, and tracking links from Google, Facebook, Instagram, YouTube and Outlook go straight to the real page
 - Browser privacy settings (WebRTC, third-party cookies and more), changed from NoAd
 - **Password warning** before you type on a look-alike, unencrypted or new site
+- **Blocked page** with the reason and **Proceed once**; in a private window NoAd takes you back and says why
 - Page guards: scam pages, clipboard, canvas fingerprint noise, common WebGL and hardware values, notification prompts
 - Session-recorder warning or block, HTTPS upgrade, download checks
 - **Site security report** and privacy score, look-alike domain warnings, threat lists
@@ -113,6 +114,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 - **Live feed** and blocked domains for each page, with a one-click site exception
 - Statistics by category (ads, trackers, threats), 30-day history
 - **Request logger** with the rule and list that decided each request, and temporary rules
+- **Messages** in the popup: blocked pop-ups, blocked pages and password warnings of this session, with the reason and the buttons
 - Activity log and notifications
 
 </td>
@@ -228,7 +230,7 @@ NoAd does not claim full uBlock Origin parity. Its engine agrees with an indepen
 - [Installing NoAd Full](docs/INSTALL_FULL.md)
 - [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Permissions](docs/PERMISSIONS.md)
 - [Privacy score](docs/PRIVACY_SCORE.md)
-- [Release notes 4.0.1](docs/releases/4.0.1.md) · [Changelog](CHANGELOG.md)
+- [Release notes 4.0.5](docs/releases/4.0.5.md) · [Changelog](CHANGELOG.md)
 
 </td>
 <td valign="top" width="50%">

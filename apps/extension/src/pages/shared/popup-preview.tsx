@@ -55,6 +55,9 @@ export function PopupPreview({ ui }: { ui: UiSettings }) {
                 {tabName(t).slice(0, 4)}
               </span>
             ))}
+          <span className="text-muted grid h-9 w-11 place-items-center text-[8px] font-semibold uppercase">
+            Msg.
+          </span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="bg-volt block h-0.5" />

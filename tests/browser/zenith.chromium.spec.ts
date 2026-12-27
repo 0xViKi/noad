@@ -102,7 +102,7 @@ test.describe('First setup', () => {
   });
 });
 
-test('popup tour: five steps, then the user’s own view; only once', async ({ openExtensionPage }) => {
+test('popup tour: six steps, then the user’s own view; only once', async ({ openExtensionPage }) => {
   const ui = await openExtensionPage('dashboard.html');
   await rpc(ui, 'onboarding.complete');
   const popup = await openExtensionPage('popup.html');
@@ -113,6 +113,7 @@ test('popup tour: five steps, then the user’s own view; only once', async ({ o
     ['Hide', 'advanced'],
     ['Page', 'advanced'],
     ['Security and privacy', 'advanced'],
+    ['Messages', 'advanced'],
   ] as const) {
     await expect(popup.getByTestId('tour-title')).toHaveText(title);
     await expect(main).toHaveAttribute('data-view', view);

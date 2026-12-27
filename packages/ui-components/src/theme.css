@@ -364,9 +364,9 @@
   :is(.noad-tool:not(.noad-paused-btn):hover:not(:disabled), .noad-box:hover) {
   border-color: var(--noad-accent);
   box-shadow:
-    0 0 5px 1px var(--noad-volt),
-    0 0 12px color-mix(in srgb, var(--noad-volt) 55%, transparent),
-    inset 0 0 14px color-mix(in srgb, var(--noad-volt) 22%, transparent);
+    0 0 5px 1px var(--noad-glow, var(--noad-volt)),
+    0 0 12px color-mix(in srgb, var(--noad-glow, var(--noad-volt)) 55%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--noad-glow, var(--noad-volt)) 22%, transparent);
 }
 
 /* Subtle static grid for dashboard backdrops (no animation). */

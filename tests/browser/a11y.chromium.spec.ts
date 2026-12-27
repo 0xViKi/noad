@@ -31,6 +31,39 @@ const SECTIONS = [
   'about',
 ] as const;
 
+const message = (id: number, host: string, fresh: boolean, detail: object) => ({
+  id,
+  at: Date.now() - id * 200_000,
+  tabId: 1,
+  host,
+  private: id === 1,
+  fresh,
+  count: 1,
+  waiting: id === 1,
+  detail,
+});
+const SAMPLE_MESSAGES = [
+  message(1, 'login-pay.example', true, {
+    kind: 'page',
+    danger: true,
+    url: 'http://login-pay.example/verify/account?id=1234567890&next=/a/long/path/to/a/page',
+    reason: { kind: 'filter', text: '||login-pay.example^', listId: 'urlhaus', line: 12, inferred: false },
+  }),
+  message(2, 'popads.example', true, {
+    kind: 'popup',
+    url: 'https://popads.example/x',
+    why: 'EasyList: ||popads.example^$popup',
+    opener: 'video.example',
+  }),
+  message(3, 'paypa1.example', false, {
+    kind: 'password',
+    check: 'lookalike',
+    site: 'paypa1.example',
+    imitates: 'paypal.com',
+  }),
+  message(4, 'shop.example', false, { kind: 'password', check: 'new', site: 'shop.example', imitates: null }),
+];
+
 type Finding = { page: string; id: string; impact: string; help: string; targets: string[] };
 
 async function scan(page: Page, name: string): Promise<Finding[]> {
@@ -76,6 +109,22 @@ for (const theme of ['dark', 'light', 'contrast'] as const) {
     const popup = await openExtensionPage('popup.html');
     await expect(popup.getByTestId('protection-status')).toBeVisible();
     findings.push(...(await scan(popup, 'popup')));
+    await popup.getByTestId('popup-bell').or(popup.getByTestId('popup-tab-messages')).click();
+    await expect(popup.getByTestId('messages-none')).toBeVisible();
+    findings.push(...(await scan(popup, 'popup messages, none')));
+    // Every kind of message, the first one open.
+    await popup.addInitScript((list) => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = ((m: { method?: string }) =>
+        m.method === 'messages.list'
+          ? Promise.resolve({ ok: true, result: list })
+          : send<unknown, unknown>(m)) as never;
+    }, SAMPLE_MESSAGES);
+    await popup.reload();
+    await popup.getByTestId('popup-bell').or(popup.getByTestId('popup-tab-messages')).click();
+    await popup.getByTestId('message').first().getByRole('button').first().click();
+    await expect(popup.getByTestId('message-more')).toBeVisible();
+    findings.push(...(await scan(popup, 'popup messages')));
 
     const onboarding = await openExtensionPage('onboarding.html');
     for (const step of [1, 2, 3, 4, 5]) {

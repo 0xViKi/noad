@@ -371,7 +371,7 @@ export function CategoryShield({
   );
 }
 
-/** "v4.0.1 · ZENITH", the codename in the accent colour: under the dashboard's logo and in the setup header. */
+/** "v4.0.5 · ZENITH", the codename in the accent colour: under the dashboard's logo and in the setup header. */
 export function ReleaseName({ version }: { version: string }) {
   return (
     <>
