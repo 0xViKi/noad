@@ -182,6 +182,13 @@ export function byBrowserControls(d: NavigationCommit): boolean {
   );
 }
 
+interface OpenedTab {
+  sourceTabId: number;
+  sourceFrameId?: number;
+  tabId: number;
+  url: string;
+}
+
 interface Watch {
   openerTabId: number;
   opener: string;
@@ -213,6 +220,8 @@ export class PopupGuard {
   readonly #deps: PopupGuardDeps;
   /** New tabs still watched. */
   readonly #watched = new Map<number, Watch>();
+  /** New tabs NoAd still asks about (slow while the background wakes): the addresses they went to meanwhile. */
+  readonly #opening = new Map<number, { url: string; committed: boolean }[]>();
   /** Tabs whose page just opened a pop-up. */
   readonly #under = new Map<number, Under>();
   /** Blocked pop-ups per opener tab, newest last. */
@@ -238,6 +247,7 @@ export class PopupGuard {
       if (d.frameId !== 0) return;
       if (byBrowserControls(d)) {
         this.#watched.delete(d.tabId);
+        this.#opening.delete(d.tabId);
         this.#under.delete(d.tabId);
         return;
       }
@@ -249,6 +259,7 @@ export class PopupGuard {
   }
 
   forgetTab(tabId: number): void {
+    this.#opening.delete(tabId);
     this.#watched.delete(tabId);
     this.#under.delete(tabId);
     this.#recent.delete(tabId);
@@ -274,12 +285,17 @@ export class PopupGuard {
   }
 
   /** A page opened a new tab. Returns true when it was closed. */
-  async opened(d: {
-    sourceTabId: number;
-    sourceFrameId?: number;
-    tabId: number;
-    url: string;
-  }): Promise<boolean> {
+  async opened(d: OpenedTab): Promise<boolean> {
+    const hops: { url: string; committed: boolean }[] = [];
+    this.#opening.set(d.tabId, hops);
+    try {
+      return await this.#opened(d, hops);
+    } finally {
+      if (this.#opening.get(d.tabId) === hops) this.#opening.delete(d.tabId);
+    }
+  }
+
+  async #opened(d: OpenedTab, hops: { url: string; committed: boolean }[]): Promise<boolean> {
     const since = this.#now();
     const frameId = d.sourceFrameId ?? 0;
     // The opener can leave at once: watch it before anything is awaited.
@@ -317,10 +333,15 @@ export class PopupGuard {
       ownRedirect: Promise.resolve(false),
       allowed: s.site === 'allow',
     };
-    if (w.allowed) return false;
+    // Not there any more: the user took the tab elsewhere, or closed it.
+    if (w.allowed || this.#opening.get(d.tabId) !== hops) return false;
+    this.#opening.delete(d.tabId);
     this.#watched.set(d.tabId, w);
     if (s.site === 'block') return this.#close(d.tabId, w, d.url, { kind: 'site' });
-    return this.navigated(d.tabId, d.url);
+    // In order: the first address, then where the tab went while NoAd asked.
+    if (await this.navigated(d.tabId, d.url)) return true;
+    for (const h of hops) if (await this.navigated(d.tabId, h.url, h.committed)) return true;
+    return false;
   }
 
   async #click(tabId: number, frameId: number): Promise<ClickInfo | null> {
@@ -333,7 +354,10 @@ export class PopupGuard {
    */
   async navigated(tabId: number, url: string, committed = false): Promise<boolean> {
     const w = this.#watched.get(tabId);
-    if (w === undefined) return false;
+    if (w === undefined) {
+      this.#opening.get(tabId)?.push({ url, committed });
+      return false;
+    }
     if (this.#now() > w.until) {
       this.#watched.delete(tabId);
       return false;

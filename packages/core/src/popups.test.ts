@@ -202,6 +202,20 @@ describe('pop-up guard: later addresses and tab-under', () => {
     expect(await guard.navigated(8, 'https://popads.example/', true)).toBe(true);
   });
 
+  it('judges the addresses a tab went to while NoAd still asked about its page', async () => {
+    const { guard } = setup({ 1: noLink });
+    const own = guard.opened({ sourceTabId: 1, tabId: 9, url: 'about:blank' });
+    void guard.navigated(9, 'https://l.video.example/?u=x');
+    void guard.navigated(9, 'https://shop.example/', true);
+    expect(await own).toBe(false);
+    const ad = guard.opened({ sourceTabId: 1, tabId: 8, url: 'about:blank' });
+    void guard.navigated(8, 'https://ads.example/');
+    expect(await ad).toBe(true);
+    const gone = guard.opened({ sourceTabId: 1, tabId: 7, url: 'https://ads.example/' });
+    guard.forgetTab(7);
+    expect(await gone).toBe(false);
+  });
+
   it("closes an ad that uses another site's tracking redirect", async () => {
     const { guard } = setup({ 1: noLink });
     const url = 'https://l.other.example/?u=https%3A%2F%2Fads.example%2F';
