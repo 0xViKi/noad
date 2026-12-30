@@ -21,7 +21,7 @@ interface Tab {
 type Nav = { tabId: number; frameId: number; url: string };
 
 /** Tabs 1 (normal), 5 and 6 (private window 2). */
-function setup(opts: { back?: boolean; popup?: boolean } = {}) {
+function setup(opts: { back?: boolean; popup?: boolean; messages?: boolean; openPopup?: boolean } = {}) {
   const tabs = new Map<number, Tab>([
     [1, { id: 1, url: 'https://news.test/', windowId: 1, active: true, incognito: false }],
     [5, { id: 5, url: 'https://start.test/', windowId: 2, active: false, incognito: true }],
@@ -71,6 +71,7 @@ function setup(opts: { back?: boolean; popup?: boolean } = {}) {
   const deps = {
     api: api as unknown as ExtensionApi,
     now: () => time,
+    prefs: () => Promise.resolve({ messages: opts.messages ?? true, openPopup: opts.openPopup ?? true }),
     isThreat: (id: string) => id === 'threat',
     allowPage,
     allowPopups,
@@ -231,6 +232,29 @@ describe('PrivatePages', () => {
     await s.pages.blocked(6, BAD);
     expect(s.alert).toHaveBeenLastCalledWith(6, true);
     expect(await s.messages.focus(6)).toMatchObject({ countdown: false });
+  });
+
+  it('Settings → Messages, "Open the popup by itself" off: the "!" leads to the message', async () => {
+    const s = setup({ openPopup: false });
+    await s.pages.blocked(6, BAD);
+    expect(s.api.action.openPopup).not.toHaveBeenCalled();
+    expect(s.alert).toHaveBeenCalledWith(6, true);
+    expect(await s.messages.focus(6)).toMatchObject({ countdown: false });
+  });
+
+  it('Messages off: keeps nothing and opens nothing; the notice still has "Proceed once"', async () => {
+    const s = setup({ messages: false });
+    await s.pages.blocked(6, BAD);
+    expect(s.api.action.openPopup).not.toHaveBeenCalled();
+    expect(s.alert).toHaveBeenCalledWith(6, true);
+    s.commit(5, 'https://start.test/');
+    await s.pages.blocked(5, BAD);
+    expect(s.sent[0]?.message).toMatchObject({ host: 'bad.test', details: false });
+    const ctx = { tabId: 5, frameId: 0, tabUrl: 'https://start.test/' } as unknown as RpcCallContext;
+    expect(await s.pages.notice(ctx, s.sent[0]!.message.token, 'proceed')).toEqual({ done: true });
+    expect(s.allowPage).toHaveBeenCalledWith(5, 'bad.test');
+    expect(await s.messages.list(true)).toEqual([]);
+    expect(JSON.stringify(await s.session.get(MESSAGES_KEY))).not.toContain('bad.test');
   });
 
   it('the notice’s buttons work only from its own page', async () => {

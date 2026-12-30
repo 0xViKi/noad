@@ -50,6 +50,8 @@ export interface PageNoticeMessage {
   why: string;
   /** On a threat list: the warning colour. */
   danger: boolean;
+  /** Messages is on: "Details" opens it in the popup. */
+  details: boolean;
   /** Card or Slim (Appearance → Popup → Pop-up notice). */
   style: string;
   look: ToolLook;

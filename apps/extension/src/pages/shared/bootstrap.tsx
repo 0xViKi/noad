@@ -17,6 +17,12 @@ export function currentUi(): UiSettings | null {
   return stored;
 }
 
+let messages = true;
+/** Popup → Messages is on (Settings → Messages), as of when the page opened. */
+export function messagesOn(): boolean {
+  return messages;
+}
+
 /** Applies a theme preference, replacing any previous OS-theme listener. */
 export function setTheme(pref: ThemePreference): void {
   disposeTheme();
@@ -87,6 +93,7 @@ export async function mount(node: ReactNode, kind: 'dashboard' | 'popup' | 'othe
   setTheme('dark'); // the default, until the stored preference arrives
   try {
     const { config } = await rpc.call('config.get');
+    messages = config.notifications.messages;
     setAppearance(config.ui);
   } catch {
     // Background unavailable: keep the default (dark) theme; the page shows its own error state.

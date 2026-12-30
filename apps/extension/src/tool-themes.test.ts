@@ -3,7 +3,7 @@ import { TOOL_THEMES } from '../../../packages/cosmetic-engine/src/content/tool-
 import { PALETTES } from '../../../packages/ui-components/src/tokens.ts';
 
 /** The page tools carry their own copy of the colours (a content script stays small): the two must match. */
-it.each(['dark', 'light', 'contrast'] as const)('the page tools have the %s dashboard colours', (theme) => {
+it.each(['dark', 'light'] as const)('the page tools have the %s dashboard colours', (theme) => {
   const p = PALETTES[theme];
   expect(TOOL_THEMES[theme]).toMatchObject({
     bg: p.bg,

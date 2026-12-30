@@ -43,9 +43,9 @@ const ACCENT = 'var(--noad-accent)';
 const DIAGONAL = 'polygon(100% 0, 100% 100%, 0 100%)';
 
 /** A page in one theme. */
-function MiniPage({ theme, accent }: { theme: 'light' | 'dark' | 'contrast'; accent: Accent }) {
+function MiniPage({ theme, accent }: { theme: 'light' | 'dark'; accent: Accent }) {
   const p = PALETTES[theme];
-  const a = theme === 'contrast' ? p.accent : ACCENT_COLOURS[accent].ink[theme];
+  const a = ACCENT_COLOURS[accent].ink[theme];
   return (
     <span className="absolute inset-0 block" style={{ background: p.bg }}>
       <span

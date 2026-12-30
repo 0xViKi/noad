@@ -32,7 +32,7 @@ function v17Ui(): Record<string, unknown> {
   };
 }
 
-/** What the v17 → v18 → … → v21 migrations make of an older ui object. */
+/** What the v17 → v18 → … → v22 migrations make of an older ui object. */
 function v18Ui(ui: Record<string, unknown>): Record<string, unknown> {
   const { popupWidth: _width, motionFx: _fx, ...v16 } = defaultUiV16Additions();
   return {
@@ -112,12 +112,12 @@ describe('ConfigRepository', () => {
   });
 
   it('backs up corrupt data before resetting', async () => {
-    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 21, ui: 'broken' } });
+    const area = memoryStorageArea({ [CONFIG_KEY]: { schemaVersion: 22, ui: 'broken' } });
     const loaded = await new ConfigRepository(area, { now: clock() }).load();
     expect(loaded.diagnostics[0]?.code).toBe('NOAD-C001');
     const dump = area.dump();
     const backupKey = Object.keys(dump).find((k) => k.startsWith(CONFIG_BACKUP_PREFIX))!;
-    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 21, ui: 'broken' } });
+    expect(dump[backupKey]).toMatchObject({ data: { schemaVersion: 22, ui: 'broken' } });
     expect(dump[CONFIG_KEY]).toEqual(defaultConfig());
   });
 
@@ -134,9 +134,9 @@ describe('ConfigRepository', () => {
     expect(loaded.diagnostics).toEqual([]);
     expect(loaded.config).toEqual({
       ...v1,
-      schemaVersion: 21,
+      schemaVersion: 22,
       ui: v18Ui({ theme: 'dark', mode: 'advanced', modePicker: 'chip' }),
-      notifications: { security: true, listFailures: true, popups: true },
+      notifications: { security: true, listFailures: true, popups: true, messages: true, openPopup: true },
       recommendations: { enabled: false },
       protection: {
         enabled: true,
@@ -382,7 +382,7 @@ describe('config v11: dark becomes the default theme', () => {
     expect(migrateConfigData(v10('system')).config.ui.theme).toBe('dark');
     expect(migrateConfigData(v10('light')).config.ui.theme).toBe('light');
     expect(migrateConfigData(v10('dark')).config).toMatchObject({
-      schemaVersion: 21,
+      schemaVersion: 22,
       ui: { theme: 'dark', modePicker: 'chip', popupView: 'advanced' },
     });
   });
@@ -396,7 +396,7 @@ describe('config v12: privacy and security additions', () => {
       privacy: { blockNotificationPrompts: true, fingerprintGuard: true },
     };
     const { config } = migrateConfigData(v11);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.privacy).toEqual({
       ...defaultPrivacySettings(),
       blockNotificationPrompts: true,
@@ -428,7 +428,7 @@ describe('config v13: per-site annoyance hiding', () => {
     const { hiding: _drop, ...rest } = defaultConfig();
     const v12 = { ...rest, schemaVersion: 12, ui: { theme: 'light', mode: 'advanced' } };
     const { config } = migrateConfigData(v12);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.hiding).toEqual({ annoyances: [], popups: [] });
     expect(config.ui).toMatchObject({ theme: 'light', mode: 'advanced' });
   });
@@ -457,7 +457,7 @@ describe('config v15: optional HaGeZi Multi PRO', () => {
       profiles: { protection: [{ id: 'p-abcd1234', name: 'Work', setup }], active: null, site: [] },
     };
     const { config } = migrateConfigData(v14);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.lists).toEqual({ autoUpdate: false, disabled: ['easyprivacy', 'hagezi-pro'], custom: [] });
     expect(config.profiles.protection[0]?.setup.disabledLists).toEqual(['easylist', 'hagezi-pro']);
     expect(defaultConfig().lists.disabled).toContain('hagezi-pro');
@@ -477,10 +477,10 @@ describe('config v16: display settings for 3.0.0 and a timed "off on all sites"'
     expect(config.ui).toMatchObject({ accent: 'lime', shape: 'neon', font: 'grotesk', popupText: 'medium' });
   });
 
-  it('accepts the contrast theme and the new mode pickers; rejects unknown values', async () => {
+  it('accepts the new mode pickers; rejects unknown values', async () => {
     const repo = new ConfigRepository(memoryStorageArea());
-    const next = await repo.update({ ui: { theme: 'contrast', modePicker: 'hexchain', accent: 'plasma' } });
-    expect(next.ui).toMatchObject({ theme: 'contrast', modePicker: 'hexchain', accent: 'plasma' });
+    const next = await repo.update({ ui: { theme: 'light', modePicker: 'hexchain', accent: 'plasma' } });
+    expect(next.ui).toMatchObject({ theme: 'light', modePicker: 'hexchain', accent: 'plasma' });
     const bad = { ...defaultConfig(), ui: { ...defaultConfig().ui, shape: 'blob' } };
     expect(() => migrateConfigData(bad)).toThrow();
   });
@@ -509,7 +509,7 @@ describe('config v16: display settings for 3.0.0 and a timed "off on all sites"'
     };
     const { switchStyle: _s, ...ui18 } = v18.ui;
     const { config } = migrateConfigData({ ...v18, ui: ui18 });
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.ui).toMatchObject({
       accent: 'solar',
       font: 'grotesk',
@@ -563,6 +563,28 @@ describe('config v16: display settings for 3.0.0 and a timed "off on all sites"'
   });
 });
 
+describe('config v22: Messages settings, no High contrast', () => {
+  it('21 → 22: High contrast becomes Dark, other themes stay; the new switches are on', () => {
+    const { messages: _m, openPopup: _o, ...notifications } = defaultConfig().notifications;
+    const v21 = (theme: string) => ({
+      ...defaultConfig(),
+      schemaVersion: 21,
+      ui: { ...defaultConfig().ui, theme },
+      notifications: { ...notifications, popups: false },
+    });
+    const { config } = migrateConfigData(v21('contrast'));
+    expect(config.ui.theme).toBe('dark');
+    expect(config.notifications).toEqual({
+      ...notifications,
+      popups: false,
+      messages: true,
+      openPopup: true,
+    });
+    expect(migrateConfigData(v21('light')).config.ui.theme).toBe('light');
+    expect(() => migrateConfigData({ ...v21('contrast'), schemaVersion: 22 })).toThrow();
+  });
+});
+
 describe('config v21: power button looks', () => {
   it('20 → 21: the removed looks become the Hex ring; the kept ones stay', () => {
     const v20 = (powerStyle: string) => ({
@@ -584,7 +606,7 @@ describe('config v20: notice style, last view, tours', () => {
     const v19 = (popupStart: string) => ({ ...rest, schemaVersion: 19, ui: { ...ui19, popupStart } });
     const { config, migratedFrom } = migrateConfigData(v19('site'));
     expect(migratedFrom).toBe(19);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.ui).toMatchObject({ popupStart: 'last', notice: 'card' });
     expect(config.tours).toEqual({ popup: true, dashboard: true, advanced: true });
     expect(migrateConfigData(v19('hide')).config.ui.popupStart).toBe('hide');
@@ -608,7 +630,7 @@ describe('config v18: one popup size and layout', () => {
     };
     const { config, migratedFrom } = migrateConfigData(v17);
     expect(migratedFrom).toBe(17);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.ui).toMatchObject({ popupStart: 'hide', popupView: 'advanced', popupOpens: 'last' });
     expect(config.ui).not.toHaveProperty('popupWidth');
     expect(config.ui).not.toHaveProperty('siteLayout');
@@ -633,9 +655,15 @@ describe('config v17: pop-ups', () => {
     v16['notifications'] = { security: false, listFailures: true };
     const { config, migratedFrom } = migrateConfigData(v16);
     expect(migratedFrom).toBe(16);
-    expect(config.schemaVersion).toBe(21);
+    expect(config.schemaVersion).toBe(22);
     expect(config.hiding).toEqual({ annoyances: [{ host: 'a.example', kinds: ['chat'] }], popups: [] });
-    expect(config.notifications).toEqual({ security: false, listFailures: true, popups: true });
+    expect(config.notifications).toEqual({
+      security: false,
+      listFailures: true,
+      popups: true,
+      messages: true,
+      openPopup: true,
+    });
   });
 
   it('keeps one policy per site', async () => {

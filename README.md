@@ -133,7 +133,7 @@ More help: [USER_GUIDE.md](docs/USER_GUIDE.md#1-install) · problems: [TROUBLESH
 <td width="50%" valign="top">
 
 ### 🎨 Your look
-- Dark, Light, System or **High contrast**; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
+- Dark, Light or System theme; seven neon **accent colours**, also on the toolbar icon, badge, logo and Reader view
 - Three heading fonts, four panel shapes (also on the popup, Snooze, Banish and the pop-up notice), three switch styles, four mode pickers
 - Six animated **power buttons**: Hex ring, Reactor core, Hex swarm, Shield lock, Stargate and Sunrise
 - Motion Full, Reduced or Off: a background sweep, a marker trail, growing charts, counting numbers, hover glow and a surge in the popup

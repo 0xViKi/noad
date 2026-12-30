@@ -27,7 +27,7 @@ const BACK = 'M15 5l-7 7 7 7';
 const small =
   'chamfer-sm h-[27px] shrink-0 px-2.5 text-[11.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 const primary = `${small} noad-btn-primary bg-volt text-on-volt`;
-const secondary = `${small} noad-tool text-text`;
+const secondary = `${small} noad-tool noad-tool-sm text-text`;
 
 interface Shown {
   title: string;
@@ -189,7 +189,9 @@ function Item({
           : undefined
       }
     >
-      {m.fresh && <span aria-hidden="true" className="bg-accent absolute inset-y-0 left-0 w-[3px]" />}
+      {m.fresh && (
+        <span aria-hidden="true" className="noad-box-new bg-accent absolute inset-y-0 left-0 w-[3px]" />
+      )}
       <button
         type="button"
         className="flex w-full items-center gap-2.5 py-1.5 pr-2.5 pl-3 text-left"
@@ -341,7 +343,7 @@ export function MessagesView({
         {onBack && (
           <button
             type="button"
-            className="noad-tool text-text grid size-7 shrink-0 place-items-center"
+            className="noad-tool noad-tool-sm text-text grid size-7 shrink-0 place-items-center"
             aria-label="Back to the Simple view"
             data-testid="messages-back"
             onClick={onBack}

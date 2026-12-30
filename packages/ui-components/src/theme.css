@@ -73,7 +73,9 @@
  * containers (`.noad-shape` / `.noad-shape-in`) draw the edge.
  *  - Neon: a lit tube edge; hover makes the core white-hot.
  *  - Notch: two cut corners; the edge fades from the accent at the top left.
- *  - Frame: glowing accent corner brackets; hover makes them longer.
+ *    Hover cuts the corners deeper, and the cut pieces fly in and stay there.
+ *  - Frame: glowing accent corner brackets; on hover two of them run along the
+ *    sides until they meet and close the frame.
  *  - Rail: an accent bar on the left side; hover lights it with a soft glow.
  */
 :root {
@@ -140,7 +142,7 @@
 .noad-view-knob {
   clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
 }
-/* The open view's icon and text: Ignite, dimmed. None in High contrast; the light theme has its own (below). */
+/* The open view's icon and text: Ignite, dimmed. The light theme has its own (below). */
 .noad-rail-on {
   --glow: 1;
   text-shadow:
@@ -151,68 +153,8 @@
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--noad-accent) calc(70% * var(--glow)), transparent))
     drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) calc(40% * var(--glow)), transparent));
 }
-:root[data-theme='contrast'] .noad-rail-on {
-  --glow: 0;
-}
 :root[data-shape='neon'] :is(.chamfer, .chamfer-sm).border-line {
   border-color: color-mix(in srgb, var(--noad-accent) 40%, var(--noad-line));
-}
-/* Quiet containers (popup): a plain edge until the pointer comes in. */
-:root[data-shape='neon'] .noad-shape.noad-quiet.bg-line:not(:hover) {
-  background-color: var(--noad-line);
-  box-shadow: none;
-}
-:root[data-shape='neon'] .noad-shape.noad-quiet.bg-line:not(:hover) > .noad-shape-in {
-  box-shadow: none;
-}
-/* Notch: the edge fades from the accent at the top left; hover lights all of it. */
-:root[data-shape='notch'] .noad-shape.bg-line {
-  background-image: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line)),
-    var(--noad-line) 45%
-  );
-}
-:root[data-shape='notch'] .noad-shape.bg-line:hover {
-  background-image: linear-gradient(
-    135deg,
-    var(--noad-accent),
-    color-mix(in srgb, var(--noad-accent) 45%, var(--noad-line)) 70%
-  );
-}
-:root[data-shape='notch'] .noad-shape.noad-quiet.bg-line:not(:hover) {
-  background-image: none;
-}
-/* Frame: a faint outline with glowing accent corner brackets. */
-:root[data-shape='frame'] .noad-shape.bg-line {
-  background-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
-}
-:root[data-shape='frame'] .noad-shape::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  --b: var(--noad-accent);
-  --l: 14px;
-  background:
-    linear-gradient(var(--b), var(--b)) top left / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) top left / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) top right / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) top right / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) bottom left / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) bottom left / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l);
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) 55%, transparent));
-}
-:root[data-shape='frame'] .noad-shape:hover::after {
-  --l: 22px;
-}
-:root[data-shape='frame'] .noad-shape.noad-quiet:not(:hover)::after {
-  --b: var(--noad-muted);
-  --l: 8px;
-  filter: none;
 }
 /* Rail: an accent bar on the left side; hover lights it with a soft glow. */
 :root[data-shape='rail'] .noad-shape.bg-line > .noad-shape-in {
@@ -222,9 +164,6 @@
   box-shadow:
     inset 3px 0 0 var(--noad-accent),
     inset 10px 0 12px -10px var(--noad-accent);
-}
-:root[data-shape='rail'] .noad-shape.noad-quiet.bg-line:not(:hover) > .noad-shape-in {
-  box-shadow: inset 2px 0 0 var(--noad-line);
 }
 /*
  * Popup tools and boxes in the panel style (one element each). A tool
@@ -267,62 +206,6 @@
     0 0 10px color-mix(in srgb, var(--noad-accent) 35%, transparent),
     inset 0 0 18px color-mix(in srgb, var(--noad-accent) 16%, transparent);
 }
-/* Notch: two cut corners; the edge fades from the accent at the top left. */
-:root[data-shape='notch'] :is(.noad-tool, .noad-box) {
-  clip-path: var(--noad-clip-sm);
-  border-color: transparent;
-  background:
-    linear-gradient(var(--noad-tool-bg), var(--noad-tool-bg)) padding-box,
-    linear-gradient(
-        135deg,
-        var(--noad-edge),
-        color-mix(in srgb, var(--noad-edge) 45%, var(--noad-line)) 45%,
-        var(--noad-line) 85%
-      )
-      border-box;
-}
-:root[data-shape='notch'] .noad-tool {
-  --noad-tool-bg: var(--noad-surface2);
-  --noad-edge: var(--noad-accent);
-}
-:root[data-shape='notch'] .noad-box {
-  --noad-tool-bg: var(--noad-surface);
-  --noad-edge: var(--noad-line);
-}
-:root[data-shape='notch'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover) {
-  --noad-edge: color-mix(in srgb, var(--noad-accent) 70%, #fff);
-}
-/* Frame: glowing accent corner brackets; a box has small grey brackets that light up on hover. */
-:root[data-shape='frame'] :is(.noad-tool, .noad-box) {
-  border-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
-}
-:root[data-shape='frame'] :is(.noad-tool, .noad-box)::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  --b: var(--noad-accent);
-  --l: 9px;
-  background:
-    linear-gradient(var(--b), var(--b)) top left / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) top left / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) top right / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) top right / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) bottom left / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) bottom left / 2px var(--l),
-    linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px,
-    linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l);
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) 55%, transparent));
-}
-:root[data-shape='frame'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover)::after {
-  --l: 14px;
-}
-:root[data-shape='frame'] .noad-box:not(:hover)::after {
-  --b: var(--noad-muted);
-  --l: 6px;
-  filter: none;
-}
 /* Rail: an accent bar on the left side; hover lights it with a soft glow. */
 :root[data-shape='rail'] .noad-tool {
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line));
@@ -335,6 +218,326 @@
     inset 3px 0 0 var(--noad-accent),
     inset 12px 0 14px -12px var(--noad-accent);
 }
+/*
+ * Notch and Frame, for panels, tools and boxes. `--noad-ink` is the line
+ * colour and `--noad-lit` the light; a panel in a status colour keeps its own.
+ */
+@property --noad-cut {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 12px;
+}
+@property --noad-tint {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@property --noad-shard {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+:is(.noad-shape, .noad-tool, .noad-box) {
+  --noad-ink: var(--noad-accent);
+  --noad-lit: var(--noad-glow, var(--noad-volt));
+}
+.noad-shape.bg-cyan {
+  --noad-ink: var(--noad-cyan);
+  --noad-lit: var(--noad-cyan);
+}
+.noad-shape.bg-magenta {
+  --noad-ink: var(--noad-magenta);
+  --noad-lit: var(--noad-magenta);
+}
+.noad-shape.bg-lime {
+  --noad-ink: var(--noad-lime);
+  --noad-lit: var(--noad-lime);
+}
+.noad-shape.bg-amber {
+  --noad-ink: var(--noad-amber);
+  --noad-lit: var(--noad-amber);
+}
+.noad-shape.bg-crimson {
+  --noad-ink: var(--noad-crimson);
+  --noad-lit: var(--noad-crimson);
+}
+/* The panel's own fill, below the corner light. */
+:root {
+  --noad-face: linear-gradient(transparent, transparent);
+  --noad-tint-notch: 34%;
+  --noad-tint-frame: 24%;
+}
+:root[data-theme='dark'] {
+  --noad-face: linear-gradient(180deg, #151b28, #10141e);
+  --noad-tint-notch: 22%;
+  --noad-tint-frame: 18%;
+}
+
+/*
+ * Notch. `::before` is the cut edge (and the fill of a tool or box). `::after`
+ * lies below it and shows on hover: the lit shape with its halo, and the two
+ * cut pieces. Nothing clips the element itself, or the halo would be cut off.
+ */
+:root[data-shape='notch'] .noad-shape.chamfer {
+  --noad-cut-hot: 27px;
+  --noad-piece: 14px;
+  --noad-tile: 44px;
+  --noad-rest: var(--noad-ink);
+  isolation: isolate;
+  clip-path: none;
+  background: none;
+}
+:root[data-shape='notch'] .noad-shape.bg-line {
+  --noad-rest: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--noad-accent) 75%, var(--noad-line)),
+    var(--noad-line) 45%
+  );
+}
+:root[data-shape='notch'] :is(.noad-tool, .noad-box) {
+  --noad-cut-hot: 16px;
+  --noad-piece: 8px;
+  --noad-tile: 26px;
+  isolation: isolate;
+  clip-path: none;
+  border-color: transparent;
+  background: none;
+}
+:root[data-shape='notch'] .noad-tool {
+  --noad-tool-bg: var(--noad-surface2);
+  --noad-edge: var(--noad-ink);
+}
+:root[data-shape='notch'] .noad-box {
+  --noad-tool-bg: var(--noad-surface);
+  --noad-edge: var(--noad-line);
+}
+/* The bar of a new message ends above the cut corner. */
+:root[data-shape='notch'] .noad-box-new {
+  bottom: 8px;
+}
+:root[data-shape='notch'] .noad-box:hover > .noad-box-new {
+  bottom: 15px;
+}
+/* Less space beside the text of a box, and much less in a small button. */
+:root[data-shape='notch'] .noad-box {
+  --noad-cut-hot: 14px;
+  --noad-piece: 7px;
+}
+:root[data-shape='notch'] .noad-tool-sm {
+  --noad-cut-hot: 9px;
+  --noad-piece: 4px;
+}
+:root[data-shape='notch'] :is(.noad-shape.chamfer, .noad-tool, .noad-box)::before,
+:root[data-shape='notch'] .noad-shape.chamfer > .noad-shape-in {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--noad-cut)) 0,
+    100% var(--noad-cut),
+    100% 100%,
+    var(--noad-cut) 100%,
+    0 calc(100% - var(--noad-cut))
+  );
+  transition:
+    --noad-cut 300ms cubic-bezier(0.2, 0.9, 0.3, 1.35),
+    --noad-tint 300ms ease-out;
+}
+:root[data-shape='notch'] .noad-shape.chamfer::before {
+  z-index: -1;
+  opacity: 1;
+  background: var(--noad-rest);
+  box-shadow: none;
+}
+:root[data-shape='notch'] .noad-shape.chamfer:hover::before {
+  background: var(--noad-ink);
+}
+:root[data-shape='notch'] .noad-shape.chamfer > .noad-shape-in {
+  background-image:
+    linear-gradient(
+      225deg,
+      color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent),
+      transparent 34% 66%,
+      color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent)
+    ),
+    var(--noad-face);
+}
+:root[data-shape='notch'] :is(.noad-tool, .noad-box)::before {
+  --noad-cut: 7px;
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(
+        225deg,
+        var(--noad-slant, transparent) calc(var(--noad-cut) * 0.7071 + 1px),
+        transparent 0 calc(100% - var(--noad-cut) * 0.7071 - 1px),
+        var(--noad-slant, transparent) 0
+      )
+      border-box,
+    linear-gradient(
+        225deg,
+        color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent),
+        transparent 34% 66%,
+        color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent)
+      )
+      padding-box,
+    linear-gradient(var(--noad-tool-bg), var(--noad-tool-bg)) padding-box,
+    linear-gradient(
+        135deg,
+        var(--noad-edge),
+        color-mix(in srgb, var(--noad-edge) 45%, var(--noad-line)) 45%,
+        var(--noad-line) 85%
+      )
+      border-box;
+}
+:root[data-shape='notch'] :is(.noad-shape.chamfer, .noad-tool, .noad-box)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0;
+  --noad-shard: var(--noad-lit);
+  --piece: var(--noad-shard) var(--noad-piece), transparent calc(var(--noad-piece) + 0.6px);
+  --half: transparent calc(var(--noad-cut) * 0.7071), var(--noad-ink) 0;
+  background:
+    linear-gradient(225deg, var(--piece)) calc(100% + 26px) -26px / var(--noad-tile) var(--noad-tile),
+    linear-gradient(45deg, var(--piece)) -26px calc(100% + 26px) / var(--noad-tile) var(--noad-tile),
+    linear-gradient(45deg, var(--half)) 0 0 / 51% 100%,
+    linear-gradient(225deg, var(--half)) 100% 0 / 51% 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 3px var(--noad-lit))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--noad-lit) 60%, transparent));
+  transition:
+    --noad-cut 300ms cubic-bezier(0.2, 0.9, 0.3, 1.35),
+    background-position 360ms cubic-bezier(0.15, 0.9, 0.25, 1.45),
+    opacity 120ms ease-out;
+}
+:root[data-shape='notch'] :is(.noad-tool, .noad-box)::after {
+  --noad-cut: 7px;
+  inset: -1px;
+}
+/* Hover: the pieces come in white, then take the light's colour. */
+@keyframes noad-shard-flash {
+  0%,
+  34% {
+    --noad-shard: #fff;
+  }
+}
+:root[data-shape='notch']
+  :is(.noad-shape.chamfer:hover, .noad-tool:hover:not(:disabled), .noad-box:hover)::after {
+  --noad-cut: var(--noad-cut-hot);
+  opacity: 1;
+  background-position:
+    100% 0,
+    0 100%,
+    0 0,
+    100% 0;
+  animation: noad-shard-flash 500ms ease-out;
+}
+:root[data-shape='notch']
+  :is(.noad-shape.chamfer:hover, .noad-tool:hover:not(:disabled), .noad-box:hover)::before,
+:root[data-shape='notch'] .noad-shape.chamfer:hover > .noad-shape-in {
+  --noad-cut: var(--noad-cut-hot);
+  --noad-tint: var(--noad-tint-notch);
+}
+:root[data-shape='notch'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover)::before {
+  --noad-edge: var(--noad-ink);
+  --noad-line: var(--noad-ink);
+  --noad-slant: var(--noad-ink);
+}
+
+/* Frame: a faint outline with glowing corner brackets (a box: small and grey until hover). */
+:root[data-shape='frame'] .noad-shape.bg-line {
+  background-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
+}
+:root[data-shape='frame'] :is(.noad-tool, .noad-box) {
+  border-color: color-mix(in srgb, var(--noad-line) 60%, transparent);
+}
+:root[data-shape='frame'] .noad-shape::before {
+  content: none;
+}
+/* --x, --y: the top left and bottom right brackets; --z: the other two; --w: the line. */
+:root[data-shape='frame'] :is(.noad-shape, .noad-tool, .noad-box)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --b: var(--noad-ink);
+  --w: 2px;
+  --x: 14px;
+  --z: 14px;
+  background-image:
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b)),
+    linear-gradient(var(--b), var(--b)), linear-gradient(var(--b), var(--b));
+  background-position:
+    0 0,
+    0 0,
+    100% 100%,
+    100% 100%,
+    100% 0,
+    100% 0,
+    0 100%,
+    0 100%;
+  background-size:
+    var(--x) var(--w),
+    var(--w) var(--x),
+    var(--x) var(--w),
+    var(--w) var(--x),
+    var(--z) var(--w),
+    var(--w) var(--z),
+    var(--z) var(--w),
+    var(--w) var(--z);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--noad-ink) 55%, transparent))
+    drop-shadow(0 0 0 color-mix(in srgb, var(--noad-lit) 60%, transparent));
+  transition:
+    background-size 500ms cubic-bezier(0.25, 0.8, 0.2, 1),
+    filter 300ms ease-out;
+}
+:root[data-shape='frame'] :is(.noad-tool, .noad-box)::after {
+  inset: -1px;
+  --x: 9px;
+  --z: 9px;
+}
+:root[data-shape='frame'] .noad-box:not(:hover)::after {
+  --b: var(--noad-muted);
+  --x: 6px;
+  --z: 6px;
+  filter: none;
+}
+:root[data-shape='frame'] :is(.noad-shape:hover, .noad-tool:hover:not(:disabled), .noad-box:hover)::after {
+  --x: 100%;
+  --z: 0px;
+  filter: drop-shadow(0 0 3px var(--noad-lit))
+    drop-shadow(0 0 8px color-mix(in srgb, var(--noad-lit) 60%, transparent));
+}
+:root[data-shape='frame'] .noad-shape:hover::after {
+  --w: 3px;
+}
+:root[data-shape='frame'] .noad-shape > .noad-shape-in,
+:root[data-shape='frame'] :is(.noad-tool, .noad-box) {
+  background-image:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent),
+      transparent 40% 60%,
+      color-mix(in srgb, var(--noad-lit) var(--noad-tint), transparent)
+    ),
+    var(--noad-frame-face, none);
+  transition: --noad-tint 400ms ease-out;
+}
+:root[data-shape='frame'] .noad-shape > .noad-shape-in {
+  --noad-frame-face: var(--noad-face);
+}
+:root[data-shape='frame'] .noad-shape:hover > .noad-shape-in,
+:root[data-shape='frame'] :is(.noad-tool:hover:not(:disabled), .noad-box:hover) {
+  --noad-tint: var(--noad-tint-frame);
+}
 /* Resume (the Pause button while NoAd is paused here): in the paused colour. */
 .noad-tool.noad-paused-btn {
   color: var(--noad-paused);
@@ -346,18 +549,15 @@
   border-color: var(--noad-paused);
   box-shadow: 0 0 6px color-mix(in srgb, var(--noad-paused) 30%, transparent);
 }
-:root[data-shape='notch'] .noad-tool.noad-paused-btn {
-  --noad-edge: var(--noad-paused);
+.noad-tool.noad-paused-btn {
+  --noad-ink: var(--noad-paused);
+  --noad-lit: var(--noad-paused);
 }
-:root[data-shape='frame'] .noad-tool.noad-paused-btn::after {
-  --b: var(--noad-paused);
-}
-/* The light theme and high contrast: no glow at rest, the edge only. */
-:root:is([data-theme='light'], [data-theme='contrast'])
-  :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
+/* The light theme: no glow at rest, the edge only. */
+:root[data-theme='light'] :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
   filter: none;
 }
-:root:is([data-theme='light'], [data-theme='contrast'])[data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
+:root[data-theme='light'][data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 30%, transparent);
 }
 :root[data-theme='light'][data-shape='neon']
@@ -1470,7 +1670,7 @@
 [data-theme='light'] .noad-shape-in > h2 {
   color: var(--noad-accent);
 }
-[data-theme='light'][data-shape='neon'] .noad-shape.bg-line:not(.noad-quiet, :hover) {
+[data-theme='light'][data-shape='neon'] .noad-shape.bg-line:not(:hover) {
   background-color: var(--noad-edge-light);
 }
 /* The open page: an accent tint with a dark bar (popup rail and dashboard menu). */

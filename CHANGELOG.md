@@ -26,19 +26,31 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   **!** while the tab still has the blocked page. If the browser does not let the popup open, a click on
   the icon shows the same message.
 - The popup tour has a sixth step: Messages.
+- Dashboard → Settings → **Messages**: turn Messages in the popup on or off (off deletes the kept ones and
+  removes the bell), and, in Chromium browsers, whether the popup may open by itself. The switch for the
+  pop-up notice moved here from Notifications.
 
 ### Changed
 
 - A pop-up you open again from a private window opens in that private window.
+- Panel shapes **Notch** and **Frame** have their own hover effect, on the dashboard panels and on the
+  tools and boxes of the popup. **Notch**: the corners cut deeper, and the two cut pieces fly in, flash
+  white and stay in your accent. **Frame**: two corner brackets run along the sides until they meet and
+  close the frame. A panel in a status colour, a paused tool and a danger light up in their own colour.
+  With Motion **Reduced** or **Off** the end state shows at once.
 
 ### Removed
 
+- The **High contrast** theme for the dashboard, the popup and the page tools. Who used it, or restores a
+  backup with it, gets Dark. Reader view keeps its own High contrast theme.
 - The keyboard shortcuts inside the popup (`S`, `1` to `4`, `P`, `Z`, `E`, `R`, `L`). The browser
   shortcuts (`Alt+Shift+…`) and Tab, Enter, Esc and the arrow keys stay.
 
 ### Fixed
 
 - The activity log no longer records a dangerous page that NoAd blocked in a private window.
+- With the shapes Notch and Frame, the hover effect was almost not visible.
+- Popup → Security: with the shape Frame, the edge of a box moved with its text when you scrolled.
 
 ## [4.0.1] - 2026-12-26 · ZENITH
 

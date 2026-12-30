@@ -8,12 +8,12 @@ import * as v from 'valibot';
  * `@noad/storage` (see `CONFIG_MIGRATIONS`). Never edit a released version's
  * schema in place.
  */
-export const CONFIG_SCHEMA_VERSION = 21;
+export const CONFIG_SCHEMA_VERSION = 22;
 
 /** Themes up to version 15. */
 export const ThemePreferenceV1 = v.picklist(['system', 'light', 'dark']);
-/** Version 16 adds a high-contrast theme. */
-export const THEMES = ['system', 'light', 'dark', 'contrast'] as const;
+/** Versions 16 to 21 also had a high-contrast theme. */
+export const THEMES = ['system', 'light', 'dark'] as const;
 export const ThemePreference = v.picklist(THEMES);
 export const UiMode = v.picklist(['simple', 'advanced']);
 /** How the popup and Overview show the protection mode (display only). */
@@ -727,10 +727,25 @@ export const ConfigV21Schema = v.strictObject({
   schemaVersion: v.literal(21),
   ui: UiSettingsSchema,
 });
-/** The current configuration schema. */
-export const ConfigSchema = ConfigV21Schema;
 
-export type Config = v.InferOutput<typeof ConfigV21Schema>;
+export const NotificationPrefsV22Schema = v.strictObject({
+  ...NotificationPrefsV17Schema.entries,
+  /** Popup → Messages. Off: no bell, and nothing is kept. */
+  messages: v.boolean(),
+  /** The popup opens by itself on a blocked page no notice can be shown for (private windows). */
+  openPopup: v.boolean(),
+});
+
+/** Version 22 (4.0.5): the Messages settings; the high-contrast theme is gone. */
+export const ConfigV22Schema = v.strictObject({
+  ...ConfigV21Schema.entries,
+  schemaVersion: v.literal(22),
+  notifications: NotificationPrefsV22Schema,
+});
+/** The current configuration schema. */
+export const ConfigSchema = ConfigV22Schema;
+
+export type Config = v.InferOutput<typeof ConfigV22Schema>;
 
 /** Version 18 → 19: each removed display choice becomes the nearest kept one. */
 export const UI_V19_REPLACEMENTS = {
@@ -875,7 +890,7 @@ export function defaultUiSettings(): UiSettings {
 
 export function defaultConfig(): Config {
   return {
-    schemaVersion: 21,
+    schemaVersion: 22,
     onboarding: { completedAt: null },
     ui: defaultUiSettings(),
     stats: { retentionDays: 30, perSiteBreakdown: false },
@@ -894,7 +909,7 @@ export function defaultConfig(): Config {
     privacy: defaultPrivacySettings(),
     hiding: { annoyances: [], popups: [] },
     reader: defaultReaderSettings(),
-    notifications: { ...defaultNotificationPrefs(), popups: true },
+    notifications: { ...defaultNotificationPrefs(), popups: true, messages: true, openPopup: true },
     recommendations: { enabled: false },
     tours: { popup: false, dashboard: false, advanced: false },
   };
@@ -916,7 +931,7 @@ export const ConfigPatchSchema = v.strictObject({
       v.strictObject({ budgetMB: v.pipe(v.number(), v.integer(), v.minValue(10), v.maxValue(4096)) }),
     ),
   ),
-  notifications: v.optional(v.partial(NotificationPrefsV17Schema)),
+  notifications: v.optional(v.partial(NotificationPrefsV22Schema)),
   recommendations: v.optional(v.partial(RecommendationPrefsSchema)),
   tours: v.optional(v.partial(ToursSchema)),
 });

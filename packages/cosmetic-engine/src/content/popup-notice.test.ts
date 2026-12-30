@@ -47,6 +47,7 @@ describe('the look of the on-page tools', () => {
       host: 'bad.test',
       why: 'On a list.',
       danger: false,
+      details: false,
       style: 'card',
       look: safeLook(null),
     });

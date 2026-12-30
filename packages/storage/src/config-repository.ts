@@ -271,6 +271,22 @@ export const CONFIG_MIGRATIONS: readonly Migration[] = [
       return { ...input, schemaVersion: 21, ui: { ...ui, ...(gone ? { powerStyle: 'hex' } : {}) } };
     },
   },
+  {
+    from: 21,
+    describe:
+      'The High contrast theme is gone and becomes Dark; Messages in the popup, and opening the popup by itself, start on.',
+    migrate: (input) => {
+      const obj = (key: string) =>
+        typeof input[key] === 'object' && input[key] !== null ? (input[key] as Record<string, unknown>) : {};
+      const ui = obj('ui');
+      return {
+        ...input,
+        schemaVersion: 22,
+        ui: { ...ui, ...(ui['theme'] === 'contrast' ? { theme: 'dark' } : {}) },
+        notifications: { ...obj('notifications'), messages: true, openPopup: true },
+      };
+    },
+  },
 ];
 assertMigrationChain(CONFIG_MIGRATIONS, CONFIG_SCHEMA_VERSION);
 

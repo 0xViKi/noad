@@ -5,8 +5,8 @@ import { rpc, waitReady } from './helpers.ts';
 
 /**
  * Phase 8 exit: axe accessibility checks (WCAG 2.x A/AA rules) on the popup,
- * onboarding, the blocked page and every dashboard section, in the dark,
- * light and high-contrast themes. No serious or critical violations are allowed.
+ * onboarding, the blocked page and every dashboard section, in the dark
+ * and light themes. No serious or critical violations are allowed.
  */
 const SECTIONS = [
   'overview',
@@ -84,7 +84,7 @@ async function scan(page: Page, name: string): Promise<Finding[]> {
     }));
 }
 
-for (const theme of ['dark', 'light', 'contrast'] as const) {
+for (const theme of ['dark', 'light'] as const) {
   test(`no serious accessibility violations (${theme} theme)`, async ({ openExtensionPage }) => {
     test.setTimeout(180_000);
     const ui = await openExtensionPage('dashboard.html');

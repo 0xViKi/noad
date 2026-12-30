@@ -329,6 +329,7 @@ export function createRpcHandlers(
       await stats.setRetention(next.stats.retentionDays);
       // Turning recommendations off deletes the counts.
       if (!next.recommendations.enabled) await extra.recommendations?.clear();
+      if (!next.notifications.messages) await extra.messages?.forgetAll();
       return next;
     },
     'onboarding.complete': () => config.markOnboardingComplete(),
@@ -660,6 +661,7 @@ export function startBackground(deps: BackgroundDeps): ProtectionController {
   const alert = (tabId: number, on: boolean) => deps.toolbar?.setAlert(tabId, on);
   const messages = new MessageService({
     api: deps.api,
+    prefs: async () => (await deps.config.load()).config.notifications,
     isThreat: (id) => listCategory(id) === 'security',
     alert,
     allowPopups: (host) => deps.config.setPopupPolicy(host, 'allow'),

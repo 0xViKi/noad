@@ -233,4 +233,52 @@ test.describe('Messages in the popup', () => {
     await expect(popup.getByTestId('popup-messages')).toHaveCount(0);
     await rpc(ui, 'config.update', { ui: { popupView: 'simple' } });
   });
+
+  test('Settings → Messages: off removes the bell and the kept messages', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('dashboard.html#settings');
+    await waitReady(ui);
+    await rpc(ui, 'sites.set', { host: 'denied.test', patch: { deny: true } });
+    const site = await context.newPage();
+    const block = () =>
+      expect
+        .poll(
+          async () => {
+            await site.goto(`http://denied.test:${port}/`).catch(() => undefined);
+            await site.waitForURL(/blocked\.html/, { timeout: 2000 }).catch(() => undefined);
+            return site.url();
+          },
+          { timeout: 15_000 },
+        )
+        .toContain('/blocked.html');
+    const kept = async () => ((await rpc(ui, 'messages.list', { private: false })) as unknown[]).length;
+    await block();
+    await expect.poll(kept).toBe(1);
+    const box = ui.getByTestId('message-settings');
+    const messages = box.getByRole('switch', { name: 'Messages in the popup' });
+    const auto = box.getByRole('switch', { name: 'Open the popup by itself' });
+    await expect(auto).toBeEnabled();
+    await messages.click();
+    await expect(messages).not.toBeChecked();
+    await expect(auto).toBeDisabled();
+    await expect.poll(kept).toBe(0);
+    await site.goto('about:blank');
+    await block();
+    await expect(site.getByTestId('blocked-stay')).toBeVisible();
+    expect(await kept()).toBe(0);
+
+    const popup = await openExtensionPage('popup.html');
+    await expect(popup.getByTestId('open-settings')).toBeVisible();
+    await expect(popup.getByTestId('popup-bell')).toHaveCount(0);
+    await popup.getByTestId('view-toggle').click();
+    await expect(popup.getByTestId('popup-tab-security')).toBeVisible();
+    await expect(popup.getByTestId('popup-tab-messages')).toHaveCount(0);
+    await messages.click();
+    await expect(auto).toBeEnabled();
+    await popup.reload();
+    await expect(popup.getByTestId('popup-tab-messages')).toBeVisible();
+    await rpc(ui, 'config.update', { ui: { popupView: 'simple' } });
+  });
 });

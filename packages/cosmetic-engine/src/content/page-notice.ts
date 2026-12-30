@@ -17,6 +17,8 @@ export interface PageNoticeData {
   host: string;
   why: string;
   danger: boolean;
+  /** Messages is on: "Details" opens it in the popup. */
+  details: boolean;
   style: NoticeStyle;
   look: ToolLook;
 }
@@ -32,6 +34,7 @@ export function pageNoticeData(message: unknown): PageNoticeData | null {
     host,
     why,
     danger: m['danger'] === true,
+    details: m['details'] === true,
     style: noticeStyle(m['style']),
     look: safeLook(m['look']),
   };
@@ -42,14 +45,12 @@ export function showPageNotice(
   d: PageNoticeData,
   act: (token: string, action: PageNoticeAction) => Promise<boolean>,
 ): void {
+  const details: [string, string, string] = ['Details', 'details', 'p'];
   const n = buildNotice(doc, d.style, {
     kind: 'page',
     label: 'NoAd blocked a page',
     icon: ['M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z', d.danger ? 'M12 8v5M12 16v.2' : 'M8.5 15.5l7-7'],
-    buttons: [
-      ['Details', 'details', 'p'],
-      ['Proceed once', 'proceed'],
-    ],
+    buttons: [...(d.details ? [details] : []), ['Proceed once', 'proceed']],
   });
   applyLook(n.wrap, d.look, doc.defaultView!);
   if (d.danger) {
@@ -69,13 +70,17 @@ export function showPageNotice(
     n.status.textContent = failed;
     handle.restart(true);
   };
+  const onDetails: [HTMLButtonElement, () => void] = [
+    n.key('details'),
+    () => void run('details', 'Click the NoAd button, then Messages, to see why.'),
+  ];
   const handle = showNotice(doc, {
     key: 'page',
     parts: n,
     ms: PAGE_NOTICE_MS,
     look: d.look,
     actions: [
-      [n.key('details'), () => void run('details', 'Click the NoAd button, then Messages, to see why.')],
+      ...(d.details ? [onDetails] : []),
       [n.key('proceed'), () => void run('proceed', 'NoAd could not open this page.')],
     ],
   });
