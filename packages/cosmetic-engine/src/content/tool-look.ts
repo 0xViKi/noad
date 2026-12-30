@@ -11,7 +11,7 @@ import type { ToolLook } from '@noad/shared-types';
 
 export type { ToolLook };
 
-const THEMES = ['dark', 'light', 'contrast', 'system'] as const;
+const THEMES = ['dark', 'light', 'system'] as const;
 const SHAPES = ['neon', 'notch', 'frame', 'rail'] as const;
 const MOTIONS = ['full', 'reduced', 'off'] as const;
 
@@ -56,18 +56,6 @@ export const TOOL_THEMES = {
     bad: '#b5112c',
     gl: '.5',
   },
-  contrast: {
-    bg: '#000000',
-    sf: '#000000',
-    sf2: '#101010',
-    ln: '#ffffff',
-    tx: '#ffffff',
-    mu: '#e6e6e6',
-    ok: '#00ff66',
-    warn: '#ffcc00',
-    bad: '#ff8080',
-    gl: '0',
-  },
 } as const;
 
 /** True when tools may move: full motion, and the system does not ask for less. */
@@ -80,11 +68,10 @@ export function applyLook(wrap: HTMLElement, look: ToolLook, win: Window): void 
   const dark = win.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
   const theme = look.theme === 'system' ? (dark ? 'dark' : 'light') : look.theme;
   for (const [k, v] of Object.entries(TOOL_THEMES[theme])) wrap.style.setProperty(`--${k}`, v);
-  const contrast = theme === 'contrast';
-  wrap.style.setProperty('--fill', contrast ? '#ffff00' : look.fill);
-  wrap.style.setProperty('--on', contrast ? '#000000' : look.onFill);
-  wrap.style.setProperty('--ink', contrast ? '#ffff00' : theme === 'light' ? look.inkLight : look.inkDark);
-  wrap.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  wrap.style.setProperty('--fill', look.fill);
+  wrap.style.setProperty('--on', look.onFill);
+  wrap.style.setProperty('--ink', theme === 'light' ? look.inkLight : look.inkDark);
+  wrap.style.colorScheme = theme;
   wrap.dataset['shape'] = look.shape;
 }
 

@@ -26,6 +26,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
   **!** while the tab still has the blocked page. If the browser does not let the popup open, a click on
   the icon shows the same message.
 - The popup tour has a sixth step: Messages.
+- Dashboard → Settings → **Messages**: turn Messages in the popup on or off (off deletes the kept ones and
+  removes the bell), and, in Chromium browsers, whether the popup may open by itself. The switch for the
+  pop-up notice moved here from Notifications.
 
 ### Changed
 
@@ -33,6 +36,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 
 ### Removed
 
+- The **High contrast** theme for the dashboard, the popup and the page tools. Who used it, or restores a
+  backup with it, gets Dark. Reader view keeps its own High contrast theme.
 - The keyboard shortcuts inside the popup (`S`, `1` to `4`, `P`, `Z`, `E`, `R`, `L`). The browser
   shortcuts (`Alt+Shift+…`) and Tab, Enter, Esc and the arrow keys stay.
 

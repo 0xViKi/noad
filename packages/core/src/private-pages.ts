@@ -8,10 +8,10 @@
  * - a link that opened a new tab: the new tab closes, the notice shows on the
  *   page with the link;
  * - no page before (a typed address in a new tab): a red "!" on NoAd's
- *   button, and the popup opens by itself on the message.
+ *   button, and the popup opens by itself on the message (Settings → Messages).
  */
 import type { ExtensionApi, RpcCallContext } from '@noad/browser-adapters';
-import type { BlockedInfo, PageNoticeMessage, ToolLook } from '@noad/shared-types';
+import type { BlockedInfo, NoadMessage, PageNoticeMessage, ToolLook } from '@noad/shared-types';
 import type { MessageService } from './messages.ts';
 import { newToken } from './picker.ts';
 
@@ -45,7 +45,7 @@ export class PrivatePages {
   #web: Set<number> | null = null;
   /** New tabs a page's link opened: the page's tab. */
   readonly #from = new Map<number, number>();
-  readonly #tokens = new Map<string, { tabId: number; id: number; host: string }>();
+  readonly #tokens = new Map<string, { tabId: number; message: NoadMessage; host: string }>();
 
   constructor(d: PrivatePagesDeps) {
     this.#d = d;
@@ -110,6 +110,8 @@ export class PrivatePages {
     if (!m) return;
     this.#d.alert?.(tabId, true);
     const tab = await api.tabs.get?.(tabId).catch(() => undefined);
+    const prefs = await messages.prefs();
+    if (!prefs.messages || !prefs.openPopup) return;
     const others =
       tab?.windowId === undefined ? [] : ((await api.tabs.query?.({ windowId: tab.windowId })) ?? []);
     // The only tab of the window: closing it would close the window, so no countdown.
@@ -129,12 +131,14 @@ export class PrivatePages {
         : 'A filter list blocks this site.';
     const wait = this.#d.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const { style, look } = await this.#d.look();
+    // "Details" opens the message in the popup.
+    const details = (await messages.prefs()).messages;
     for (let i = 0; i < TRIES; i++) {
       const page = await api.webNavigation?.getFrame?.({ tabId, frameId: 0 }).catch(() => null);
       const host = page && isWeb(page.url) && page.url !== info.url ? hostOf(page.url) : null;
       if (host !== null) {
         const token = newToken();
-        this.#tokens.set(token, { tabId, id: m.id, host });
+        this.#tokens.set(token, { tabId, message: m, host });
         while (this.#tokens.size > MAX_TOKENS) this.#tokens.delete(this.#tokens.keys().next().value!);
         const message: PageNoticeMessage = {
           noad: 'page-notice',
@@ -142,6 +146,7 @@ export class PrivatePages {
           host: info.host,
           why: `${why} ${then}`,
           danger,
+          details,
           style,
           look,
         };
@@ -168,8 +173,8 @@ export class PrivatePages {
     if (!t || ctx.tabId !== t.tabId || ctx.frameId !== 0 || hostOf(ctx.tabUrl ?? ctx.url) !== t.host)
       throw new Error('This notice has expired.');
     const { messages } = this.#d;
-    if (action === 'details') return { done: await messages.openPopup(t.tabId, t.id, false) };
+    if (action === 'details') return { done: await messages.openPopup(t.tabId, t.message.id, false) };
     this.#tokens.delete(token);
-    return messages.act(t.id, 'proceed');
+    return messages.proceed(t.message);
   }
 }

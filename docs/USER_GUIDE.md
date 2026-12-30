@@ -234,7 +234,7 @@ Dashboard → **Appearance** has six groups that fold. A closed group shows its 
 one line (for example "Dark · Lime · toolbar icon in Lime"). NoAd remembers which groups are open
 in this browser; Colour is open the first time. Most choices have a small picture of what they change.
 
-- **Colour**: theme (System, Light, Dark, High contrast), accent colour (lime, cyan, magenta,
+- **Colour**: theme (System, Light, Dark), accent colour (lime, cyan, magenta,
   violet, solar, plasma, ember) and the toolbar icon: what it shows, in your colours. The paused
   colour is the accent's opposite: lime and magenta, cyan and ember, violet and solar; plasma
   pauses in lime.
@@ -328,7 +328,7 @@ Choose **Card** or **Slim** in Dashboard → Appearance → Popup.
 - **Open once** opens the address in a new tab.
 - **Allow on this site** lets every pop-up from this site through.
 - **Don't show again** turns the notice off (turn it on again in Dashboard → Settings →
-  Notifications → **Blocked pop-ups**).
+  Messages → **Notice for a blocked pop-up**).
 
 In Popup → Advanced → Site → **Pop-ups** choose **Filters** (default), **Block all** (every new
 tab from this site, links too) or **Allow**. The list below shows the last 20 blocked pop-ups;
@@ -348,6 +348,14 @@ ones. Click a message for the reason and its buttons:
 NoAd keeps at most 50 messages, in memory only, until the browser closes. **Clear all** deletes them
 sooner. Messages of a private window show only in private windows, and NoAd deletes them when their
 tab closes.
+
+Dashboard → Settings → **Messages** has the switches:
+
+- **Messages in the popup**. Off: no bell and no **Msg.** view; NoAd deletes the messages and keeps no
+  new ones.
+- **Open the popup by itself** (Chromium browsers), for an address you typed in a private window. Off:
+  only the red **!** shows; a click on the icon opens the message.
+- **Notice for a blocked pop-up**: the small notice in the page.
 
 ### Blocked pages in a private window
 

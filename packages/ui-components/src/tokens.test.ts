@@ -38,9 +38,6 @@ describe('accent colours', () => {
       for (const bg of BACKGROUNDS) expect(contrastRatio(p.accent, p[bg])).toBeGreaterThanOrEqual(4.5);
     },
   );
-  it('the contrast theme keeps its own yellow', () => {
-    expect(paletteFor('contrast', 'magenta').volt).toBe(PALETTES.contrast.volt);
-  });
   it('the paused colour is a different accent; the pairs go both ways except plasma (to lime)', () => {
     for (const a of accents) {
       expect(PAUSED_ACCENT[a]).not.toBe(a);
@@ -63,6 +60,5 @@ describe('resolveTheme', () => {
     expect(resolveTheme('system', true)).toBe('dark');
     expect(resolveTheme('system', false)).toBe('light');
     expect(resolveTheme('light', true)).toBe('light');
-    expect(resolveTheme('contrast', false)).toBe('contrast');
   });
 });

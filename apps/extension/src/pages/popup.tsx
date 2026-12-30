@@ -21,7 +21,7 @@ import type { LoadedDomain } from '@noad/shared-types';
 import { isSitePaused } from '@noad/browser-adapters';
 import { listTitle } from './shared/reason.tsx';
 import { Button, MODE_INFO, ModeSelector, SERIES, ScopeChip, formatCount } from '@noad/ui-components';
-import { currentUi, markReady, mount } from './shared/bootstrap.tsx';
+import { currentUi, markReady, messagesOn, mount } from './shared/bootstrap.tsx';
 import { useLogo } from './shared/logo.ts';
 import { offText, useNow } from './shared/off-time.ts';
 import { HideTab } from './popup-hide.tsx';
@@ -752,7 +752,7 @@ function Popup() {
   const before = useRef<{ view: PopupView; section: PopupTab } | null>(null);
   const tourSteps = useMemo<TourStep[]>(
     () =>
-      TOUR.map(({ tab: t, ...s }) => ({
+      TOUR.filter((s) => s.tab !== 'messages' || messagesOn()).map(({ tab: t, ...s }) => ({
         ...s,
         show: () => {
           setView(t === null ? 'simple' : 'advanced');
@@ -899,7 +899,7 @@ function Popup() {
   );
   const tabKnown = tab !== null;
   useEffect(() => {
-    if (!tabKnown) return;
+    if (!tabKnown || !messagesOn()) return;
     loadMessages();
     const timer = setInterval(loadMessages, 1000);
     return () => clearInterval(timer);
@@ -990,6 +990,7 @@ function Popup() {
         grade={security?.score.grade ?? null}
         dimSite={host === null}
         tabId={tabId}
+        hasMessages={messagesOn()}
         messages={inMessages}
         fresh={(messages ?? []).filter((m) => m.fresh).length}
         onMessages={() => {

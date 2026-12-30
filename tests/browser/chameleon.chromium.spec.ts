@@ -119,16 +119,16 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
   await expect(ui.getByTestId('appearance-fx').getByRole('radiogroup')).toHaveCount(1);
   await ui
     .getByRole('radiogroup', { name: 'Theme', exact: true })
-    .getByRole('radio', { name: 'High contrast' })
+    .getByRole('radio', { name: 'Light' })
     .click();
-  await expect(html).toHaveAttribute('data-theme', 'contrast');
+  await expect(html).toHaveAttribute('data-theme', 'light');
   expect(await uiOf(ui)).toMatchObject({
     accent: 'violet',
     shape: 'frame',
     font: 'rajdhani',
     switchStyle: 'rocker',
     powerStyle: 'shield',
-    theme: 'contrast',
+    theme: 'light',
   });
   expect(await uiOf(ui)).not.toHaveProperty('motionFx');
 
@@ -137,7 +137,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
   for (const name of ['32', 'paused-32']) {
     const box = await ui
       .getByTestId('appearance-toolbar')
-      .locator(`img[src="/icons/violet/${name}.png"]`)
+      .locator(`img[src="/icons/violet/light-${name}.png"]`)
       .boundingBox();
     expect([box?.width, box?.height]).toEqual([32, 32]);
   }
@@ -145,7 +145,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
     'a pause dot in solar, the opposite of violet',
   );
   await expect(
-    ui.getByTestId('appearance-toolbar').locator('img[src="/icons/violet/paused-32.png"]'),
+    ui.getByTestId('appearance-toolbar').locator('img[src="/icons/violet/light-paused-32.png"]'),
   ).toHaveCount(1);
 
   // Overview uses the chosen power button.
@@ -166,7 +166,7 @@ test('Appearance: accent, shape, switch style, font, power button, Reset to defa
   await expect.poll(async () => (await uiOf(ui)).accent).toBe('violet');
   expect(await uiOf(ui)).toMatchObject({
     shape: 'frame',
-    theme: 'contrast',
+    theme: 'light',
     powerStyle: 'shield',
     switchStyle: 'rocker',
   });

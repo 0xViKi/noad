@@ -181,7 +181,6 @@ export const THEME_TEXT: Record<UiSettings['theme'], string> = {
   system: 'System',
   light: 'Light',
   dark: 'Dark',
-  contrast: 'High contrast',
 };
 export const READER_THEME_TEXT: Record<ReaderPrefs['theme'], string> = {
   auto: 'Follow system',

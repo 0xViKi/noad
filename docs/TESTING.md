@@ -74,12 +74,13 @@ To test another Chromium-family browser, point `NOAD_BROWSER_PATH` at its execut
 NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 ```
 
-## Current results (2026-12-27, release 4.0.5)
+## Current results (2026-12-30, release 4.0.5)
 
-- Unit (Vitest): 990 tests, all pass. New: the list of messages (same pop-up counted once, private messages kept apart and deleted with their tab, only the buttons of that kind), the three ways out of a blocked page in a private window, the notice's token, and the red "!" on the icon.
-- Chromium (Playwright), only the files this change touches (activity, a11y, blocked, brand, budgets, chameleon, hiding, messages, overlays, passwords, popups, security, smoke, urlskip, zenith): all pass. New (`messages.chromium.spec.ts`): a real private window and the real popup: a link in the same tab, a link in a new tab, a typed address with the popup that opens by itself and closes the tab, a click in the rail that keeps the tab, Proceed once, and nothing left when the window closes; the bell, the fifth tab, the reason and Clear all. The accessibility check now also covers Messages, empty and full.
+- Unit (Vitest): 967 tests, all pass (the colour tests of the removed High contrast theme are gone). New: config v21 → v22, Messages turned off (nothing kept, nothing opened, the notice still has Proceed once), the list of messages (same pop-up counted once, private messages kept apart and deleted with their tab, only the buttons of that kind), the three ways out of a blocked page in a private window, the notice's token, and the red "!" on the icon.
+- Chromium (Playwright), only the files this change touches (activity, a11y, blocked, brand, budgets, chameleon, hiding, messages, overlays, passwords, popups, security, smoke, urlskip, zenith): all pass. New (`messages.chromium.spec.ts`): a real private window and the real popup: a link in the same tab, a link in a new tab, a typed address with the popup that opens by itself and closes the tab, a click in the rail that keeps the tab, Proceed once, and nothing left when the window closes; the bell, the fifth tab, the reason and Clear all; Settings → Messages off and on. The accessibility check now also covers Messages, empty and full.
 - Firefox: 26 tests, all pass.
-- Checked by eye in Chromium screenshots: Messages in the dark, light and High contrast themes with four accents and all four panel shapes; the "Page blocked" notice in Card and Slim.
+- Checked by eye in Chromium screenshots: Messages in the dark and light themes with four accents and all four panel shapes; the "Page blocked" notice in Card and Slim.
+- After the Messages settings and the theme removal, only these Chromium files ran again: a11y, brand, chameleon, messages, passwords, popups, smoke, zenith (all pass), and Firefox (26 of 26).
 - Repaired test: "a slow link shows where it goes" could look for the skip page after the slow page had already loaded.
 - Not run here for 4.0.5: the other Chromium files (CI runs them all).
 - Not checked: Vivaldi (whether it lets the popup open by itself), the private-window flow in Chromium Full, a click on the notice's own buttons in a private window (the unit tests cover what they call), and Messages in Firefox by eye.

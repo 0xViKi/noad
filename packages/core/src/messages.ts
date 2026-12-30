@@ -23,6 +23,8 @@ export const FOCUS_MS = 5000;
 export interface MessageDeps {
   api: ExtensionApi;
   now?: () => number;
+  /** Settings → Messages: what is kept, and whether the popup may open by itself. */
+  prefs?(): Promise<{ messages: boolean; openPopup: boolean }>;
   /** The blocked page's list is a threat list. */
   isThreat(listId: string): boolean;
   /** Lets one tab load one host (the blocked page's "Proceed once"). */
@@ -79,7 +81,15 @@ export class MessageService {
     return run;
   }
 
-  /** Adds a message; null when its tab is gone (nobody knows if it was private). */
+  /** The user's settings; both are on until the settings say otherwise. */
+  async prefs(): Promise<{ messages: boolean; openPopup: boolean }> {
+    return (await this.#d.prefs?.()) ?? { messages: true, openPopup: true };
+  }
+
+  /**
+   * Adds a message; null when its tab is gone (nobody knows if it was private).
+   * With Messages off it is made (a notice needs it) but not kept.
+   */
   async add(
     tabId: number,
     host: string,
@@ -88,9 +98,10 @@ export class MessageService {
   ): Promise<NoadMessage | null> {
     const tab = await this.#d.api.tabs.get?.(tabId).catch(() => undefined);
     if (tab === undefined) return null;
+    const keep = (await this.prefs()).messages;
     return this.#run((items) => {
       const isPrivate = tab.incognito === true;
-      const old = items.find((m) => m.private === isPrivate && sameAs(m, detail, tabId));
+      const old = keep ? items.find((m) => m.private === isPrivate && sameAs(m, detail, tabId)) : undefined;
       const at = this.#now();
       const message: NoadMessage = {
         id: old?.id ?? items.reduce((n, m) => Math.max(n, m.id), 0) + 1,
@@ -103,6 +114,7 @@ export class MessageService {
         waiting: waiting || (old?.waiting === true && old.tabId === tabId),
         detail,
       };
+      if (!keep) return { result: message };
       return {
         items: [message, ...items.filter((m) => m !== old)].slice(0, MESSAGES_MAX),
         result: message,
@@ -126,6 +138,11 @@ export class MessageService {
       items: items.map((m) => (m.id === id ? { ...m, fresh: false } : m)),
       result: undefined,
     }));
+  }
+
+  /** Messages was turned off: nothing stays. */
+  forgetAll(): Promise<void> {
+    return this.#run(() => ({ items: [], result: undefined }));
   }
 
   /** Deletes the messages the asking window shows. */
@@ -195,10 +212,19 @@ export class MessageService {
     });
   }
 
+  /** "Proceed once" of a notice: works with Messages off too. */
+  proceed(m: NoadMessage): Promise<{ done: boolean }> {
+    return this.#act(m, 'proceed');
+  }
+
   /** `messages.act`: a button of a message. */
   async act(id: number, action: MessageAction): Promise<{ done: boolean }> {
     const m = await this.#run((items) => ({ result: items.find((x) => x.id === id) }));
     if (!m) throw new Error('This message is no longer there.');
+    return this.#act(m, action);
+  }
+
+  async #act(m: NoadMessage, action: MessageAction): Promise<{ done: boolean }> {
     const { api } = this.#d;
     const d = m.detail;
     if (action === 'close' && d.kind === 'page' && m.waiting) return { done: await closeTab(api, m.tabId) };
@@ -215,7 +241,7 @@ export class MessageService {
       await this.#d.allowPage(tabId, m.host);
       await api.tabs.update(tabId, { url: d.url });
     } else return { done: false };
-    await this.read(id);
+    await this.read(m.id);
     return { done: true };
   }
 }

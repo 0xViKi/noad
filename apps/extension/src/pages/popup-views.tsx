@@ -147,6 +147,7 @@ export function Rail({
   dimSite,
   tabId,
   logo,
+  hasMessages,
   messages,
   fresh,
   onView,
@@ -161,6 +162,8 @@ export function Rail({
   /** A browser page: the site views have nothing to show. */
   dimSite: boolean;
   tabId: number | null;
+  /** Messages is on (Settings → Messages). */
+  hasMessages: boolean;
   /** Messages is open (in either view). */
   messages: boolean;
   /** Messages not opened yet. */
@@ -170,7 +173,9 @@ export function Rail({
   onMessages: () => void;
 }) {
   const open = (path: string) => void openExtensionPage(api, path).then(() => window.close());
-  const all = [...TAB_ORDER, 'messages'] as const;
+  const all: readonly (PopupTab | 'messages')[] = hasMessages
+    ? ([...TAB_ORDER, 'messages'] as const)
+    : TAB_ORDER;
   const n = all.length;
   const current = messages ? 'messages' : section;
   const go = (t: PopupTab | 'messages') => (t === 'messages' ? onMessages() : onSection(t));
@@ -254,24 +259,26 @@ export function Rail({
                 )}
               </button>
             ))}
-            <button
-              id="popup-tab-messages"
-              type="button"
-              role="tab"
-              aria-selected={messages}
-              aria-controls="popup-panel"
-              title="Messages"
-              tabIndex={messages ? 0 : -1}
-              data-testid="popup-tab-messages"
-              onClick={onMessages}
-              className={`${RAIL_ITEM} ${messages ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'}`}
-            >
-              {bell}
-            </button>
+            {hasMessages && (
+              <button
+                id="popup-tab-messages"
+                type="button"
+                role="tab"
+                aria-selected={messages}
+                aria-controls="popup-panel"
+                title="Messages"
+                tabIndex={messages ? 0 : -1}
+                data-testid="popup-tab-messages"
+                onClick={onMessages}
+                className={`${RAIL_ITEM} ${messages ? 'noad-rail-on text-accent' : 'text-muted hover:text-accent'}`}
+              >
+                {bell}
+              </button>
+            )}
           </div>
         </>
       )}
-      {view === 'simple' && (
+      {view === 'simple' && hasMessages && (
         <>
           <hr className="border-line my-1 w-[26px] border-t" />
           <button

@@ -140,7 +140,7 @@
 .noad-view-knob {
   clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
 }
-/* The open view's icon and text: Ignite, dimmed. None in High contrast; the light theme has its own (below). */
+/* The open view's icon and text: Ignite, dimmed. The light theme has its own (below). */
 .noad-rail-on {
   --glow: 1;
   text-shadow:
@@ -150,9 +150,6 @@
 .noad-rail-on > svg {
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--noad-accent) calc(70% * var(--glow)), transparent))
     drop-shadow(0 0 3px color-mix(in srgb, var(--noad-accent) calc(40% * var(--glow)), transparent));
-}
-:root[data-theme='contrast'] .noad-rail-on {
-  --glow: 0;
 }
 :root[data-shape='neon'] :is(.chamfer, .chamfer-sm).border-line {
   border-color: color-mix(in srgb, var(--noad-accent) 40%, var(--noad-line));
@@ -352,12 +349,11 @@
 :root[data-shape='frame'] .noad-tool.noad-paused-btn::after {
   --b: var(--noad-paused);
 }
-/* The light theme and high contrast: no glow at rest, the edge only. */
-:root:is([data-theme='light'], [data-theme='contrast'])
-  :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
+/* The light theme: no glow at rest, the edge only. */
+:root[data-theme='light'] :is(.noad-tool, .noad-box, .noad-tool::after, .noad-box::after) {
   filter: none;
 }
-:root:is([data-theme='light'], [data-theme='contrast'])[data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
+:root[data-theme='light'][data-shape='neon'] :is(.noad-tool, .noad-box:hover) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--noad-accent) 30%, transparent);
 }
 :root[data-theme='light'][data-shape='neon']

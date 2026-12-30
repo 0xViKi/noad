@@ -177,11 +177,11 @@ function BadgeSample({
 export function ColourRows({ u, busy, ui }: RowsProps) {
   return (
     <>
-      <CardRow label="Theme" hint="High contrast: black and white with yellow, for low vision.">
+      <CardRow label="Theme" hint="System follows the theme of your device.">
         <ChoiceCards
           label="Theme"
           testId="appearance-theme"
-          columns={4}
+          columns={3}
           disabled={busy}
           value={u.theme}
           options={opts(THEMES, (t) => THEME_TEXT[t])}

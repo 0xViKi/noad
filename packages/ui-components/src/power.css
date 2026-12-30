@@ -51,11 +51,6 @@
 [data-theme='light'] .noad-power-face :is(.pw-g-white, .pw-g-light) {
   stop-color: var(--p-light);
 }
-/* High contrast: one colour. */
-[data-theme='contrast'] .noad-power-face {
-  --pb: var(--pa);
-  --p-dim: var(--noad-line);
-}
 .noad-power-face :is(.pw-art, svg, i) {
   position: absolute;
   inset: 0;
@@ -1513,7 +1508,7 @@
   }
 }
 /* Shield: dark text on the yellow energy, white on the dark accent of the light theme. */
-:is([data-theme='light'], [data-theme='contrast']) .noad-power-face[data-look='shield'] {
+[data-theme='light'] .noad-power-face[data-look='shield'] {
   &.lit .noad-power-text {
     color: var(--p-ink);
     transition: color 0.15s 0.95s;
@@ -1522,11 +1517,6 @@
     color: var(--pw);
     transition: color 0.1s 0.25s;
   }
-}
-[data-theme='contrast'] .noad-power-face[data-look='sunrise'] {
-  --p-cyan: #ffffff;
-  --p-gold: #ffffff;
-  --p-violet: #ffffff;
 }
 @keyframes pw-flame {
   50% {

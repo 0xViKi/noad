@@ -6,7 +6,7 @@
  * carry *meaning* (status), never decoration. Every text/background pair is
  * checked for WCAG AA contrast in tokens.test.ts.
  */
-export type ResolvedTheme = 'light' | 'dark' | 'contrast';
+export type ResolvedTheme = 'light' | 'dark';
 
 export interface Palette {
   bg: string;
@@ -81,29 +81,6 @@ export const PALETTES: Record<ResolvedTheme, Palette> = {
     seriesTrackers: '#0094f0',
     seriesThreats: '#d97a00',
     seriesOther: '#7a8398',
-  },
-  /** High contrast: black, white lines, the brightest status hues. */
-  contrast: {
-    bg: '#000000',
-    surface: '#000000',
-    surface2: '#101010',
-    line: '#ffffff',
-    text: '#ffffff',
-    muted: '#e6e6e6',
-    volt: '#ffff00',
-    onVolt: '#000000',
-    accent: '#ffff00',
-    brand: '#ffff00',
-    onBrand: '#000000',
-    cyan: '#00ffff',
-    magenta: '#ff7aa8',
-    lime: '#00ff66',
-    amber: '#ffcc00',
-    crimson: '#ff8080',
-    seriesAds: '#ff7aa8',
-    seriesTrackers: '#00d0ff',
-    seriesThreats: '#ffcc00',
-    seriesOther: '#a0a0a0',
   },
 };
 

@@ -1,5 +1,5 @@
 /**
- * Dashboard Settings: Simple/Advanced dashboard, notifications, and what
+ * Dashboard Settings: Simple/Advanced dashboard, messages, notifications, and what
  * NoAd keeps on this device. The theme and styles are in Appearance. Every control here changes stored configuration.
  */
 import { useEffect, useState } from 'react';
@@ -36,6 +36,8 @@ export function SettingsPage({
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Firefox shows NoAd's blocked page in private windows too, so its popup never opens by itself.
+  const [chromium, setChromium] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
 
   useEffect(() => {
@@ -44,6 +46,10 @@ export function SettingsPage({
       (e: unknown) => setError(errorText(e)),
     );
     rpc.call('notifications.state').then(setPermission, () => setPermission('unsupported'));
+    rpc.call('capabilities.get').then(
+      (c) => setChromium(c.target !== 'firefox'),
+      () => undefined,
+    );
   }, []);
 
   // Asked in the click: browsers show the permission prompt only for a user action.
@@ -134,6 +140,55 @@ export function SettingsPage({
               </p>
             </div>
           </Panel>
+          <Panel title="Messages">
+            <div className="flex flex-col" data-testid="message-settings">
+              <Row
+                label="Messages in the popup"
+                hint="The bell in Simple and Msg. in Advanced: blocked pop-ups, blocked pages and password warnings. They stay until you close the browser. Turning it off deletes them."
+              >
+                <PowerSwitch
+                  on={config.notifications.messages}
+                  disabled={busy}
+                  size="sm"
+                  label="Messages in the popup"
+                  onChange={(messages) => save({ notifications: { messages } })}
+                />
+              </Row>
+              {chromium && (
+                <Row
+                  label="Open the popup by itself"
+                  hint="Private windows only: NoAd blocks an address you typed and no page is there to show a notice. Off: the icon shows a red “!” only."
+                >
+                  <PowerSwitch
+                    on={config.notifications.messages && config.notifications.openPopup}
+                    disabled={busy || !config.notifications.messages}
+                    size="sm"
+                    label="Open the popup by itself"
+                    onChange={(openPopup) => save({ notifications: { openPopup } })}
+                  />
+                </Row>
+              )}
+              <Row
+                label="Notice for a blocked pop-up"
+                hint="The small notice in the page, with the reason. A blocked page in a private window and a password warning always show theirs."
+              >
+                <PowerSwitch
+                  on={config.notifications.popups}
+                  disabled={busy}
+                  size="sm"
+                  label="Show a notice when a pop-up is blocked"
+                  onChange={(popups) => save({ notifications: { popups } })}
+                />
+              </Row>
+              <p className="text-muted border-line border-t pt-3 text-xs">
+                The style of the notice (Card or Slim) is in{' '}
+                <a className="text-accent underline-offset-2 hover:underline" href="#appearance">
+                  Appearance
+                </a>
+                .
+              </p>
+            </div>
+          </Panel>
           <Panel title="Notifications">
             <div className="flex flex-col" data-testid="notification-settings">
               <p className="text-muted pb-3 text-xs">
@@ -174,18 +229,6 @@ export function SettingsPage({
                   size="sm"
                   label="Notify about list problems"
                   onChange={(listFailures) => save({ notifications: { listFailures } })}
-                />
-              </Row>
-              <Row
-                label="Blocked pop-ups"
-                hint="A notice in the page when NoAd blocks a pop-up, with the reason. Not a browser notification."
-              >
-                <PowerSwitch
-                  on={config.notifications.popups}
-                  disabled={busy}
-                  size="sm"
-                  label="Show a notice when a pop-up is blocked"
-                  onChange={(popups) => save({ notifications: { popups } })}
                 />
               </Row>
             </div>
