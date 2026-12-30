@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, pageErrors, test } from './fixtures.ts';
 import { rpc, waitReady } from './helpers.ts';
 
@@ -270,6 +271,59 @@ test('Neon in the light theme: a panel under the pointer keeps its dark edge and
   await panel.hover();
   await expect(panel).toHaveCSS('background-color', 'rgb(0, 121, 65)'); // the accent on light, not paler
   await expect(panel).toHaveCSS('box-shadow', /rgb\(61, 255, 154\) 0px 0px 8px 2px/); // the bright accent
+});
+
+test('Notch and Frame: a panel, a tool and a paused tool light up in their own way under the pointer', async ({
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('dashboard.html#overview');
+  await ui.emulateMedia({ reducedMotion: 'reduce' }); // the end state shows at once
+  const panel = ui.locator('main .noad-shape.bg-line').first();
+  const pseudo = (el: Locator, which: '::before' | '::after', prop: string) =>
+    el.evaluate((e, [w, p]) => getComputedStyle(e, w).getPropertyValue(p), [which, prop] as const);
+  /** The popup's tools, without a page to open them on. */
+  const tool = async (paused: boolean) => {
+    await ui.evaluate((p) => {
+      const b = document.createElement('button');
+      b.className = `noad-tool ${p ? 'noad-paused-btn' : ''}`;
+      b.textContent = 'Tool';
+      b.id = p ? 'paused-tool' : 'tool';
+      document.querySelector('main')!.prepend(b);
+    }, paused);
+    return ui.locator(paused ? '#paused-tool' : '#tool');
+  };
+  const lit = 'rgb(61, 255, 154)';
+
+  await rpc(ui, 'config.update', { ui: { theme: 'light', shape: 'notch', accent: 'lime' } });
+  await ui.reload();
+  await ui.bringToFront(); // a page in the background draws only once a second
+  await expect(panel).toHaveCSS('clip-path', 'none'); // or it would cut the halo off
+  expect(await pseudo(panel, '::before', '--noad-cut')).toBe('12px');
+  expect(await pseudo(panel, '::after', 'opacity')).toBe('0');
+  await panel.hover();
+  expect(await pseudo(panel, '::before', '--noad-cut')).toBe('27px');
+  expect(await pseudo(panel, '::after', 'opacity')).toBe('1');
+  expect(await pseudo(panel, '::after', '--noad-shard')).toBe(lit); // the white flash is over
+  expect(await pseudo(panel, '::after', 'filter')).toContain(`drop-shadow(${lit} 0px 0px 3px)`);
+  let button = await tool(false);
+  await button.hover();
+  expect(await pseudo(button, '::before', '--noad-cut')).toBe('16px');
+  expect(await pseudo(button, '::after', '--noad-shard')).toBe(lit);
+
+  await rpc(ui, 'config.update', { ui: { shape: 'frame' } });
+  await ui.reload();
+  expect(await pseudo(panel, '::after', 'background-size')).toMatch(/^14px 2px, 2px 14px,.* 2px 14px$/);
+  await panel.hover();
+  const closed = await pseudo(panel, '::after', 'background-size');
+  expect(closed).toBe('100% 3px, 3px 100%, 100% 3px, 3px 100%, 0px 3px, 3px 0px, 0px 3px, 3px 0px');
+  button = await tool(false);
+  await button.hover();
+  expect(await pseudo(button, '::after', 'background-size')).toMatch(/^100% 2px, 2px 100%/);
+  expect(await pseudo(button, '::after', 'filter')).toContain(lit);
+  // A paused tool keeps the paused colour.
+  button = await tool(true);
+  await button.hover();
+  expect(await pseudo(button, '::after', 'filter')).not.toContain(lit);
 });
 
 test('Motion: Full plays the sweep, Reduced and Off play none; the off look', async ({

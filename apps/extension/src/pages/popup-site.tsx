@@ -147,7 +147,7 @@ export function ActionRow({
           </button>
           <button
             type="button"
-            className={`${actionBtn} -ml-px w-6 shrink-0 px-0`}
+            className={`${actionBtn} noad-tool-sm -ml-px w-6 shrink-0 px-0`}
             disabled={disabled || paused}
             aria-haspopup="menu"
             aria-expanded={menu}

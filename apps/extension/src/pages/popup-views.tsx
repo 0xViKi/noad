@@ -482,7 +482,7 @@ export function SimpleHeader({
 }
 
 const smallBtn =
-  'noad-tool text-text inline-flex shrink-0 items-center justify-center gap-1 px-1.5 text-[10px] font-semibold tracking-[0.05em] whitespace-nowrap uppercase';
+  'noad-tool noad-tool-sm text-text inline-flex shrink-0 items-center justify-center gap-1 px-1.5 text-[10px] font-semibold tracking-[0.05em] whitespace-nowrap uppercase';
 
 /**
  * Simple, for a site that does not work: one mode lower on this site only
@@ -1020,6 +1020,14 @@ export const GRADE_BG: Record<SiteSecurity['score']['grade'], string> = {
 };
 
 const cardCls = 'noad-box px-2.5 py-1.5';
+/** A box whose content scrolls; its edge (drawn around the box) stays in place. */
+function ScrollCard({ testId, children }: { testId?: string; children: ReactNode }) {
+  return (
+    <div className={`${cardCls} flex min-h-0 flex-col`} data-testid={testId}>
+      <div className="min-h-0 overflow-y-auto">{children}</div>
+    </div>
+  );
+}
 const cardTitle = 'text-muted font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase';
 
 /** The four page guards that act on this page, from Settings → Privacy. */
@@ -1100,7 +1108,7 @@ export function SecurityView({ site, tabId }: { site: SiteSecurity; tabId: numbe
         )}
       </div>
       <div className="grid min-h-[96px] flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] gap-2">
-        <div className={`${cardCls} min-h-0 overflow-y-auto`}>
+        <ScrollCard>
           <p className={`${cardTitle} flex justify-between`}>
             <span>Why this grade</span>
             <button
@@ -1137,8 +1145,8 @@ export function SecurityView({ site, tabId }: { site: SiteSecurity; tabId: numbe
               </li>
             ))}
           </ul>
-        </div>
-        <div className={`${cardCls} min-h-0 overflow-y-auto`} data-testid="popup-guards">
+        </ScrollCard>
+        <ScrollCard testId="popup-guards">
           <p className={cardTitle}>Guards here</p>
           <ul>
             {GUARDS.map((g) => {
@@ -1156,7 +1164,7 @@ export function SecurityView({ site, tabId }: { site: SiteSecurity; tabId: numbe
               );
             })}
           </ul>
-        </div>
+        </ScrollCard>
       </div>
     </div>
   );

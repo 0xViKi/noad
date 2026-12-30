@@ -241,7 +241,8 @@ in this browser; Colour is open the first time. Most choices have a small pictur
 - **Style**: heading font (Space Grotesk, Rajdhani, Exo 2; body text stays Inter), panel shape
   for the dashboard, the popup, Snooze, Banish and the pop-up notice (**Neon**: a glowing outline;
   **Notch**: two cut corners, the edge fades from the accent; **Frame**: glowing corner brackets;
-  **Rail**: an accent bar on the left), switch style for every on/off switch (**Segmented**,
+  **Rail**: an accent bar on the left; a panel, tool or box under the pointer lights up in the way of
+  its shape: Notch cuts its corners deeper, Frame closes its brackets), switch style for every on/off switch (**Segmented**,
   **Glow pill**, **Rocker I/O**; on is always lime and off magenta), background grid, number
   style (1,284 or 1.3K) and density.
 - **Popup**: opens in (Last view used, Always Simple, Always Advanced), the view Advanced opens

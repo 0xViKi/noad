@@ -81,6 +81,7 @@ NOAD_BROWSER_PATH=/usr/bin/microsoft-edge pnpm test:browser
 - Firefox: 26 tests, all pass.
 - Checked by eye in Chromium screenshots: Messages in the dark and light themes with four accents and all four panel shapes; the "Page blocked" notice in Card and Slim.
 - After the Messages settings and the theme removal, only these Chromium files ran again: a11y, brand, chameleon, messages, passwords, popups, smoke, zenith (all pass), and Firefox (26 of 26).
+- After the hover effects of Notch and Frame, only these Chromium files ran again: a11y, brand, budgets, chameleon, messages, popups, smoke, zenith (all pass), and Firefox (26 of 26). New (`chameleon.chromium.spec.ts`): the end state of a panel, a tool and a paused tool under the pointer in both shapes. Checked by eye: dashboard and popup, both themes, two accents, a danger message and small buttons.
 - Repaired test: "a slow link shows where it goes" could look for the skip page after the slow page had already loaded.
 - Not run here for 4.0.5: the other Chromium files (CI runs them all).
 - Not checked: Vivaldi (whether it lets the popup open by itself), the private-window flow in Chromium Full, a click on the notice's own buttons in a private window (the unit tests cover what they call), and Messages in Firefox by eye.

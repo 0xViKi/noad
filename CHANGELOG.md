@@ -33,6 +33,11 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 ### Changed
 
 - A pop-up you open again from a private window opens in that private window.
+- Panel shapes **Notch** and **Frame** have their own hover effect, on the dashboard panels and on the
+  tools and boxes of the popup. **Notch**: the corners cut deeper, and the two cut pieces fly in, flash
+  white and stay in your accent. **Frame**: two corner brackets run along the sides until they meet and
+  close the frame. A panel in a status colour, a paused tool and a danger light up in their own colour.
+  With Motion **Reduced** or **Off** the end state shows at once.
 
 ### Removed
 
@@ -44,6 +49,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 ### Fixed
 
 - The activity log no longer records a dangerous page that NoAd blocked in a private window.
+- With the shapes Notch and Frame, the hover effect was almost not visible.
+- Popup → Security: with the shape Frame, the edge of a box moved with its text when you scrolled.
 
 ## [4.0.1] - 2026-12-26 · ZENITH
 
