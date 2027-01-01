@@ -20,9 +20,9 @@ Reader view and developer tools. Local-first, with no account, no server and no 
 
 <br>
 
-<img src="docs/assets/popup.png" alt="Three NoAd popups on the same page, 8 requests blocked: the Simple view in lime, the Advanced Page view in cyan, and the Advanced Security view in violet" width="100%">
+<img src="docs/assets/popup.png" alt="Three NoAd popups on the same page, 8 requests blocked: the Simple view in lime, the Advanced Page view in cyan, and the Advanced Messages view in violet" width="100%">
 
-<sub>The popup on a local test page with 8 blocked requests: the Simple view, and the Page and Security views of Advanced, in three accent colours and panel shapes.</sub>
+<sub>The popup on a local test page with 8 blocked requests: the Simple view, and the Page and Messages views of Advanced, in three accent colours.</sub>
 
 ## ◆ Install
 
