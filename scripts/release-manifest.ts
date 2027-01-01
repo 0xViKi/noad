@@ -52,7 +52,10 @@ writeFileSync(
 const notesPath = `${root}docs/releases/${version}.md`;
 const changelogPath = `${root}CHANGELOG.md`;
 if (existsSync(notesPath)) {
-  writeFileSync(join(dir, 'RELEASE_NOTES.md'), readFileSync(notesPath));
+  // A release page has no folder: the pictures come from the version's tag.
+  const assets = `https://raw.githubusercontent.com/0xViKi/noad/v${version}/docs/assets/`;
+  const notes = readFileSync(notesPath, 'utf8').replaceAll('src="../assets/', `src="${assets}`);
+  writeFileSync(join(dir, 'RELEASE_NOTES.md'), notes);
 } else if (existsSync(changelogPath)) {
   const text = readFileSync(changelogPath, 'utf8');
   const start = text.indexOf(`## [${version}]`);

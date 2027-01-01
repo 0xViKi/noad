@@ -80,7 +80,7 @@ Local equivalent: `SOURCE_DATE_EPOCH=315532800 pnpm release`. Chromium Full is i
 | `noad-firefox-<v>-signed.xpi` | Firefox, signed by AMO (only when the AMO secrets are set) |
 | `noad-full/` | Chromium Full: `noad-full.crx`, `updates.xml`, `policy.json`, install scripts for Linux, macOS and Windows, `extension-id.txt` ([INSTALL_FULL.md](INSTALL_FULL.md)) |
 | `noad-cli-<v>.mjs` | The `noad` CLI, one file (Node 22) |
-| `SHA256SUMS`, `release.json`, `RELEASE_NOTES.md` | Hashes, build facts (version, commit, Node), and the CHANGELOG section |
+| `SHA256SUMS`, `release.json`, `RELEASE_NOTES.md` | Hashes, build facts (version, commit, Node), and the notes: `docs/releases/<v>.md` with picture links to the tag `v<v>`, else the CHANGELOG section |
 
 ### Reproducible packages
 
