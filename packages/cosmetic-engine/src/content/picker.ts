@@ -73,16 +73,54 @@ function part(el: Element): string[] {
   return out;
 }
 
-function nthPath(el: Element, doc: Document): string {
+/**
+ * The place of `el` in the page: steps down from the nearest ancestor with a
+ * selector of its own (else from `body`). Finds `el` alone, at any depth.
+ */
+function placeOf(doc: Document, el: Element): string {
   const steps: string[] = [];
+  let from = 'body';
   for (let e: Element | null = el; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
+    if (e !== el) {
+      const own = part(e).find((p) => countMatches(doc, p) === 1);
+      if (own !== undefined) {
+        from = own;
+        break;
+      }
+    }
+    const tag = esc(e.localName);
     const same = e.parentElement
       ? [...e.parentElement.children].filter((c) => c.localName === e.localName)
       : [e];
-    steps.unshift(same.length > 1 ? `${e.localName}:nth-of-type(${same.indexOf(e) + 1})` : e.localName);
-    if (steps.length >= MAX_DEPTH) break;
+    steps.unshift(same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(e) + 1})` : tag);
   }
-  return `body > ${steps.join(' > ')}`;
+  return `${from} > ${steps.join(' > ')}`;
+}
+
+/** Does `selector` find an element by its place only? Such a place can later hold another element. */
+export function byPlace(selector: string): boolean {
+  return /:nth-of-type\(\d+\)/.test(selector);
+}
+
+/** Selectors made of the element's own names, and of its parent's with them. */
+function ownSelectors(doc: Document, el: Element): string[] {
+  const own = part(el);
+  const parent = el.parentElement;
+  // Child of a named parent: often unique where the child alone is not.
+  const named = parent && parent !== doc.body && own[0] !== undefined ? part(parent)[0] : undefined;
+  return named === undefined ? own : [...own, `${named} > ${own[0]}`];
+}
+
+/** The best selector that finds `el` and nothing else (names before its place), or null. */
+export function exactSelector(doc: Document, el: Element): string | null {
+  const only = (s: string) => {
+    const m = match(doc, s);
+    return m?.length === 1 && m[0] === el;
+  };
+  const named = ownSelectors(doc, el).find(only);
+  if (named !== undefined) return named;
+  const place = placeOf(doc, el);
+  return only(place) ? place : null;
 }
 
 /** Counts matches, or -1 for an invalid or unsafe selector. */
@@ -103,7 +141,10 @@ function match(doc: Document, selector: string): Element[] | null {
   }
 }
 
-/** Selector candidates for `el`, most specific to the element first, each with its match count. */
+/**
+ * Selector candidates for `el`, each with its match count: first the one that
+ * finds `el` alone, then broader ones of its own, then those of its ancestors.
+ */
 export function candidatesFor(doc: Document, el: Element): PickerCandidate[] {
   const seen = new Set<string>();
   const out: PickerCandidate[] = [];
@@ -113,20 +154,20 @@ export function candidatesFor(doc: Document, el: Element): PickerCandidate[] {
     const count = countMatches(doc, selector);
     if (count > 0) out.push({ selector, count });
   };
+  const exact = exactSelector(doc, el);
+  if (exact !== null) add(exact);
   let depth = 0;
   for (let e: Element | null = el; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
-    const own = part(e);
-    for (const p of own) add(p);
-    // Child of a named parent: often unique where the child alone is not.
-    const parent = e.parentElement;
-    if (parent && parent !== doc.body && own[0] !== undefined) {
-      const named = part(parent)[0];
-      if (named !== undefined) add(`${named} > ${own[0]}`);
-    }
+    for (const s of ownSelectors(doc, e)) add(s);
     if (++depth >= MAX_DEPTH) break;
   }
-  add(nthPath(el, doc));
   return out;
+}
+
+/** How many elements share `el`'s own first name (1 when it has none). */
+function alike(doc: Document, el: Element): number {
+  const own = part(el)[0];
+  return own === undefined ? 1 : Math.max(1, countMatches(doc, own));
 }
 
 /** Blocking-filter suggestions from the URLs the element and its children load. */
@@ -367,10 +408,12 @@ export function startPicker(
   let busy = false;
 
   const scopeHost = () => (scope === 'all' ? '' : scope === 'domain' ? site.domain : site.host);
+  /** "Remove" with a selector by place would take out the next element too, again and again. */
+  const canRemove = () => !byPlace(candidates[index]?.selector ?? '');
   const built = () => {
     if (netIndex >= 0) return network[netIndex] ?? '';
     const c = candidates[index];
-    return c ? `${scopeHost()}##${c.selector}${mode === 'remove' ? ':remove()' : ''}` : '';
+    return c ? `${scopeHost()}##${c.selector}${mode === 'remove' && canRemove() ? ':remove()' : ''}` : '';
   };
   const current = () => (editing ? filterBox.value.trim() : built());
 
@@ -411,8 +454,7 @@ export function startPicker(
     if (phase !== 'picked') {
       const cur = walker.current;
       if (cur && cur.isConnected) {
-        const c = candidatesFor(doc, cur)[0];
-        tool.highlight([cur], `${describeElement(cur)}${c ? ` · ${c.count} on page` : ''}`, 'hover');
+        tool.highlight([cur], `${describeElement(cur)} · ${alike(doc, cur)} on page`, 'hover');
       } else tool.highlight([], null, 'hover');
       return;
     }
@@ -425,9 +467,14 @@ export function startPicker(
     range.disabled = editing || netIndex >= 0 || candidates.length < 2;
     const body = cosmeticBody(filter);
     for (const [k, b] of Object.entries(scopeBtns)) b.setAttribute('aria-pressed', String(scope === k));
-    for (const [k, b] of Object.entries(modeBtns)) b.setAttribute('aria-pressed', String(mode === k));
+    for (const [k, b] of Object.entries(modeBtns))
+      b.setAttribute('aria-pressed', String((canRemove() ? mode : 'hide') === k));
     for (const b of [...Object.values(scopeBtns), ...Object.values(modeBtns)])
       b.disabled = editing || netIndex >= 0;
+    modeBtns.remove.disabled ||= !canRemove();
+    modeBtns.remove.title = canRemove()
+      ? 'Take matching elements out of the page (:remove())'
+      : 'This element has no name of its own, so NoAd can only hide it. A broader filter can remove.';
     allNote.hidden = body === null || scope !== 'all';
     netBtn.hidden = network.length === 0;
     netBtn.textContent = netIndex >= 0 ? 'Hide it instead' : 'Block its request';

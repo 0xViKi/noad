@@ -292,10 +292,12 @@ Popup → **Banish** (in Advanced: the Hide view), or `Alt+Shift+E`. A bar opens
 
 1. Move the pointer over the element (↑/↓ choose a larger or smaller element) and click it, or
    press Enter.
-2. In the sheet: move the slider from exact to broad and read the match count. **Preview** shows
+2. In the sheet: **Exact** is only the element you clicked. Move the slider to broad for more, and read
+   the match count. **Preview** shows
    the page without the matches. **Edit** changes the filter by hand.
 3. Choose **Hide** or **Remove**, and **This site**, **Domain** or **All sites**. For an image or
-   frame, **Block its request** blocks its address instead.
+   frame, **Block its request** blocks its address instead. **Remove** is off for an element that NoAd
+   can find only by its place in the page.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
 **Right-click** anywhere on the page to close Banish or Snooze; nothing is hidden. Esc closes them too, when

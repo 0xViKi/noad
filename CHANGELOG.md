@@ -49,6 +49,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 ### Fixed
 
 - The activity log no longer records a dangerous page that NoAd blocked in a private window.
+- **Snooze** hid a whole part of the page when you clicked one of several alike elements (for example, one
+  card in a row). It now hides only the element you click. **Banish** had the same fault: **Exact** could
+  select the parent. Exact is now always the one element you clicked.
+- Snooze and Banish did nothing for an element deep in a page without names. They now find it at any depth.
+- Snooze → **Remove** no longer changes the place of the elements that stay. In Banish, **Remove** is not
+  available for an element that NoAd can find only by its place, because the next element would go too.
 - With the shapes Notch and Frame, the hover effect was almost not visible.
 - Popup → Security: with the shape Frame, the edge of a box moved with its text when you scrolled.
 

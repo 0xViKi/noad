@@ -13,7 +13,7 @@
  * the page is unlocked (scrolling back, blur off). A right-click or Esc
  * stops; Ctrl+Z (or Undo) brings the last element back.
  */
-import { candidatesFor } from './picker.ts';
+import { byPlace, exactSelector } from './picker.ts';
 import {
   captureEvents,
   coversWindow,
@@ -39,12 +39,6 @@ const CSS = `
 .tt { min-width: 96px; }
 `;
 
-/** The selector to keep for `el`: the most specific candidate that matches it alone, else the most specific. */
-export function zapSelector(doc: Document, e: Element): string | null {
-  const c = candidatesFor(doc, e);
-  return (c.find((x) => x.count === 1) ?? c[0])?.selector ?? null;
-}
-
 /** How a zap takes the element away. */
 export type ZapMode = 'hide' | 'remove';
 
@@ -55,9 +49,8 @@ interface Zapped {
   /** Hide: the inline display before. */
   value: string;
   priority: string;
-  /** Remove: where it was. */
-  parent: Node | null;
-  next: Node | null;
+  /** Remove: what keeps its place. */
+  holder: HTMLElement | Comment | null;
 }
 
 /**
@@ -188,29 +181,43 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
   const restore = (z: Zapped) => {
     if (z.mode === 'remove') {
       guard.delete(z.selector);
-      if (z.parent?.isConnected) z.parent.insertBefore(z.el, z.next?.parentNode === z.parent ? z.next : null);
+      if (z.holder?.isConnected) z.holder.replaceWith(z.el);
     } else if (z.value === '') z.el.style.removeProperty('display');
     else z.el.style.setProperty('display', z.value, z.priority);
   };
 
   const zap = (target: Element) => {
-    const selector = zapSelector(doc, target);
-    if (selector === null || !(target instanceof HTMLElement)) return;
+    const selector = exactSelector(doc, target);
+    if (selector === null || !(target instanceof HTMLElement)) {
+      note = 'NoAd could not hide it';
+      render();
+      return;
+    }
+    // A second custom element would run the page's code for it, so a comment keeps
+    // its place; one found by its place only is hidden instead.
+    const custom = target.localName.includes('-');
     const entry: Zapped = {
       el: target,
       selector,
-      mode,
+      mode: custom && byPlace(selector) ? 'hide' : mode,
       value: target.style.getPropertyValue('display'),
       priority: target.style.getPropertyPriority('display'),
-      parent: target.parentNode,
-      next: target.nextSibling,
+      holder: null,
     };
     zapped.push(entry);
     // Gone at once; once NoAd keeps the selector (a stylesheet for this site in
     // this tab), a hidden element's inline style goes, so "Show" in the popup works.
-    if (mode === 'remove') {
-      target.remove();
-      guard.add(selector);
+    if (entry.mode === 'remove') {
+      // An empty, hidden one of the same kind keeps the place: selectors by place count
+      // elements, and the next one must not move up and be taken too.
+      if (custom) entry.holder = doc.createComment('');
+      else {
+        const stand = doc.createElement(target.localName);
+        stand.style.setProperty('display', 'none', 'important');
+        entry.holder = stand;
+      }
+      target.replaceWith(entry.holder);
+      if (!byPlace(selector)) guard.add(selector);
     } else target.style.setProperty('display', 'none', 'important');
     walker.at(null);
     note = '';

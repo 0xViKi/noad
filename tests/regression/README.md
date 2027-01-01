@@ -18,6 +18,7 @@ table names the test.
 | R-0009 | Temporary rules were refused: the cosmetics wrapper did not forward `setSessionRules` | Phase 9 (P9.4) | `regressions.test.ts` (checks every optional backend method) |
 | R-0010 | The logger's temporary-rules panel did not refresh after a rule was added elsewhere | Phase 9 (P9.4) | `tests/browser/session-rules.chromium.spec.ts` |
 | R-0011 | A second tab "loading" signal for one page load cleared the first-party block count, so the "may be broken" hint was sometimes missed (seen in Edge 155 and once in Chromium under load) | Phase 10 | `packages/core/src/page-reports.test.ts` (R-0011) |
+| R-0012 | Snooze hid an ancestor (the whole content area) for an element without a name of its own, Banish offered the ancestor as "Exact", and both found nothing more than 8 levels deep | 4.0.5 | `tests/browser/hiding.chromium.spec.ts` (R-0012) |
 
 ## Adding an entry
 

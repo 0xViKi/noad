@@ -16,6 +16,11 @@ const PAGES: Record<string, string> = {
 <div id="promo" class="promo" style="height:60px;background:#fc0">Promo</div>
 <div id="side" style="height:40px;background:#0cf">Side box</div>${STORY}
 <script src="/lib.js?from=cdn"></script></body>`,
+  // Alike cards with no name of their own, and an element 11 levels deep with no names at all.
+  '/alike': `<!doctype html><title>alike</title><body style="margin:0">
+<div id="content">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="card" style="height:40px">Card ${n}</div>`).join('')}</div>
+${'<div>'.repeat(11)}<p style="height:40px;margin:0">Deep 1</p><p style="height:40px;margin:0">Deep 2</p>${'</div>'.repeat(11)}
+${STORY}</body>`,
   // A modal that locks scrolling with a full-window backdrop.
   '/locked': `<!doctype html><title>locked</title>
 <body style="overflow:hidden">
@@ -164,6 +169,75 @@ test.describe('with all-sites access', () => {
     await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(1);
     await page.close();
     await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(0);
+  });
+
+  test('R-0012: Snooze and Banish take only the clicked element, also without a name of its own', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://alike.test:${port}/alike`;
+    await page.goto(url);
+    await page.bringToFront();
+    const tabId = await tabIdOf(ui, url);
+    const shown = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.card, p')]
+          .filter((e) => /^(Card|Deep)/.test(e.textContent ?? '') && e.offsetHeight > 0)
+          .map((e) => e.textContent),
+      );
+    const temp = async () =>
+      ((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors.length;
+    const click = async (text: string) => {
+      const b = (await page.getByText(text, { exact: true }).boundingBox())!;
+      await page.mouse.move(b.x + 20, b.y + 10);
+      await page.mouse.click(b.x + 20, b.y + 10);
+    };
+    const all = ['Card 1', 'Card 2', 'Card 3', 'Card 4', 'Card 5', 'Card 6', 'Deep 1', 'Deep 2'];
+    const without = (...gone: string[]) => all.filter((t) => !gone.includes(t));
+
+    await rpc(ui, 'zapper.start', { tabId });
+    await expect(page.locator('noad-zapper')).toHaveCount(1);
+    // Hide: one card, then an element deep in the page.
+    await click('Card 3');
+    await expect.poll(temp).toBe(1);
+    await expect.poll(shown).toEqual(without('Card 3'));
+    await click('Deep 2');
+    await expect.poll(temp).toBe(2);
+    await expect.poll(shown).toEqual(without('Card 3', 'Deep 2'));
+    // Remove: the other cards stay, and what was hidden before stays hidden.
+    await clickTool(page, 'noad-zapper', 'remove');
+    await click('Card 1');
+    await expect.poll(temp).toBe(3);
+    await page.evaluate(() => document.body.append(document.createElement('i'))); // the page changes
+    await page.waitForTimeout(200);
+    expect(await shown()).toEqual(without('Card 1', 'Card 3', 'Deep 2'));
+    // Undo brings each back in its place.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+    await expect.poll(temp).toBe(0);
+    await expect.poll(shown).toEqual(all);
+    await page.keyboard.press('Escape');
+
+    // Banish: "Exact" is the clicked card alone; the next step is every card.
+    await rpc(ui, 'picker.start', { tabId });
+    const part = (k: string) => toolPart(page, 'noad-picker', k);
+    await expect.poll(async () => (await part('hint'))?.text).toContain('Click an element');
+    await click('Card 3');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('1 element selected');
+    // A filter by position cannot remove: the next card would take the place, and go too.
+    expect((await part('mode-remove'))?.disabled).toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('6 elements selected');
+    expect((await part('mode-remove'))?.disabled).toBe(false);
+    await page.keyboard.press('ArrowLeft');
+    await clickTool(page, 'noad-picker', 'save');
+    await expect.poll(async () => (await part('saved'))?.hidden).toBe(false);
+    expect(await shown()).toEqual(without('Card 3'));
+    await page.reload();
+    await expect.poll(shown).toEqual(without('Card 3'));
+    expect(pageErrors(page)).toEqual([]);
   });
 
   test('zapper: a full-page cover at the top z-index, shown again by its script, is zapped; the page is unlocked', async ({
