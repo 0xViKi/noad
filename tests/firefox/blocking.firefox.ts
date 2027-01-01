@@ -475,6 +475,28 @@ void test('cosmetic filtering: stylesheets, generic and procedural rules', async
   assert.equal(await display('kept'), 'block');
   assert.equal(await display('normal'), 'block');
   assert.equal(await ff.run<number>('return document.styleSheets.length;'), 0);
+  // R-0013: blank frames (one written by a script, one srcdoc) get the page's rules.
+  await ff.run<null>(`
+    const ad = '<div class="spec-ad">ad</div><div class="card">Sponsored</div>';
+    for (const id of ['written', 'srcdoc']) {
+      const f = document.createElement('iframe');
+      f.id = id;
+      if (id === 'srcdoc') f.srcdoc = ad;
+      document.body.append(f);
+      if (id === 'written') { const d = f.contentDocument; d.open(); d.write(ad); d.close(); }
+    }
+    return null;`);
+  const framed = () =>
+    ff.run<string>(`return ['written', 'srcdoc'].flatMap((id) => {
+      const f = document.getElementById(id);
+      return ['.spec-ad', '.card'].map((s) => {
+        const e = f.contentDocument.querySelector(s);
+        return e ? f.contentWindow.getComputedStyle(e).display : 'missing';
+      });
+    }).join(' ');`);
+  for (let i = 0; i < 50 && (await framed()) !== 'none none none none'; i++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await framed(), 'none none none none');
   const custom = imported.overview.lists.find((l) => l.kind === 'custom')!;
   await rpc('lists.removeCustom', { id: custom.id });
 });

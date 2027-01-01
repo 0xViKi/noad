@@ -287,6 +287,25 @@ export class CosmeticService {
     return { tabId: ctx.tabId, frameId: ctx.frameId ?? 0, url: ctx.url, host, mode: modeForSite(s, top) };
   }
 
+  /**
+   * A blank, srcdoc or data frame has no site of its own: it gets the rules of
+   * the nearest frame around it that has one. The browser names the frames
+   * around it, not the page.
+   */
+  async #withSite(ctx: RpcCallContext): Promise<RpcCallContext> {
+    if (hostnameOf(ctx.url) !== null || ctx.tabId === undefined || !ctx.frameId) return ctx;
+    const nav = this.#deps.api.webNavigation;
+    let id = ctx.frameId;
+    for (let depth = 0; depth < 10; depth++) {
+      const f = await nav?.getFrame?.({ tabId: ctx.tabId, frameId: id }).catch(() => null);
+      if (!f) break;
+      if (hostnameOf(f.url) !== null) return { ...ctx, url: f.url };
+      if (f.parentFrameId === undefined || f.parentFrameId < 0) break;
+      id = f.parentFrameId;
+    }
+    return { ...ctx, url: ctx.tabUrl };
+  }
+
   #scripting(): ScriptingApi {
     const scripting = this.#deps.api.scripting as unknown as ScriptingApi | undefined;
     if (!scripting) throw new Error('The scripting API is not available.');
@@ -435,7 +454,7 @@ export class CosmeticService {
 
   /** `cosmetic.page`: injects the frame's stylesheet and returns what the content script runs. */
   async frame(ctx: RpcCallContext): Promise<FrameCosmetics | null> {
-    const c = await this.#context(ctx);
+    const c = await this.#context(await this.#withSite(ctx));
     if (c === null) return null;
     const page = (await this.#indexFor(c.mode)).page(c.url, c.host);
     const token = randomToken();
@@ -461,7 +480,7 @@ export class CosmeticService {
 
   /** `cosmetic.generic`: injects low-generic rules for the classes and ids a frame reported. */
   async generic(ctx: RpcCallContext, keys: readonly string[]): Promise<{ injected: number }> {
-    const c = await this.#context(ctx);
+    const c = await this.#context(await this.#withSite(ctx));
     if (c === null) return { injected: 0 };
     const selectors = (await this.#indexFor(c.mode)).generic(c.url, c.host, keys);
     if (!(await this.#insert(c.tabId, c.frameId, hideCss(selectors)))) return { injected: 0 };

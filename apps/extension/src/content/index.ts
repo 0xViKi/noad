@@ -38,7 +38,16 @@ const send: Send = async <T>(method: string, params?: unknown): Promise<T | null
 /** Reported once, 2 s after the page loaded: this script's own cost (content-script budget). */
 const REPORT_DELAY_MS = 2000;
 
-if (runtime !== undefined && document instanceof HTMLDocument) {
+const web = location.protocol === 'https:' || location.protocol === 'http:';
+
+// Blank, srcdoc and data frames (ads, some video players): element hiding with
+// the rules of the page around them, and the last click for the pop-up guard.
+if (runtime !== undefined && !web && document instanceof HTMLDocument) {
+  void startCosmetics(document, send);
+  answerClicks(window, runtime);
+}
+
+if (runtime !== undefined && web && document instanceof HTMLDocument) {
   const meter: CostMeter = { ms: 0, passes: 0 };
   const top = window === window.top;
   // Zapper and picker: their event hub comes before any page listener.
@@ -102,25 +111,23 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
     }
   });
   // Password-field warning (S6): checks only when a password field gets focus.
-  if (location.protocol === 'https:' || location.protocol === 'http:')
-    watchPasswordFields(document, send, showPassword);
+  watchPasswordFields(document, send, showPassword);
   meter.ms += performance.now() - begin;
 
-  const web = location.protocol === 'https:' || location.protocol === 'http:';
   const report = () =>
     setTimeout(() => {
       void (async () => {
         const t = performance.now();
         const paywall = top && marksPaywall(document);
         // Top frame: a message that asks to turn off the ad blocker ("may be broken" hint).
-        const antiAdblock = top && web && detectsAntiAdblock(document);
+        const antiAdblock = top && detectsAntiAdblock(document);
         // Top frame: facts for opt-in list recommendations (counted only when that setting is on).
-        const consent = top && web && hasConsentBanner(document);
-        const lang = top && web ? pageLanguage(document) : undefined;
+        const consent = top && hasConsentBanner(document);
+        const lang = top ? pageLanguage(document) : undefined;
         meter.ms += performance.now() - t;
         // Top frame: facts for the site security report (popup, Dashboard → Security).
         let security = null;
-        if (top && web) {
+        if (top) {
           const c = collectSecurityFacts(document, window);
           meter.ms += c.ms;
           security = await c.facts.catch(() => null);
@@ -130,7 +137,7 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
           passes: meter.passes,
           ...(paywall ? { paywall } : {}),
           ...(antiAdblock ? { antiAdblock } : {}),
-          ...(top && web ? { consent } : {}),
+          ...(top ? { consent } : {}),
           ...(lang === undefined ? {} : { lang }),
           ...(security ? { security } : {}),
         });
@@ -150,7 +157,7 @@ if (runtime !== undefined && document instanceof HTMLDocument) {
     void send('page.recorders', { ids: fresh });
   };
   const watchRecorders = () => {
-    if (!top || !web) return;
+    if (!top) return;
     setTimeout(checkRecorders, REPORT_DELAY_MS);
     setTimeout(checkRecorders, 15_000);
   };

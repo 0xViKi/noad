@@ -16,6 +16,22 @@ const PAGES: Record<string, string> = {
 <div id="promo" class="promo" style="height:60px;background:#fc0">Promo</div>
 <div id="side" style="height:40px;background:#0cf">Side box</div>${STORY}
 <script src="/lib.js?from=cdn"></script></body>`,
+  // Alike cards with no name of their own, and an element 11 levels deep with no names at all.
+  '/alike': `<!doctype html><title>alike</title><body style="margin:0">
+<div id="content">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="card" style="height:40px">Card ${n}</div>`).join('')}</div>
+${'<div>'.repeat(11)}<p style="height:40px;margin:0">Deep 1</p><p style="height:40px;margin:0">Deep 2</p>${'</div>'.repeat(11)}
+${STORY}</body>`,
+  // Scroll locks that come back: a script locks the page again all the time.
+  '/relock': `<!doctype html><title>relock</title><body style="overflow:hidden">${STORY}${STORY}
+<script>setInterval(() => { document.body.style.overflow = 'hidden'; }, 50);
+new MutationObserver(() => { document.documentElement.className = 'locked'; }).observe(document.documentElement, { attributes: true });
+</script></body>`,
+  // The page scrolls, but a script refuses the mouse wheel.
+  '/wheel': `<!doctype html><title>wheel</title><body>${STORY}${STORY}
+<script>addEventListener('wheel', (e) => e.preventDefault(), { passive: false });</script></body>`,
+  // The lock is on the app's own box, not on the page.
+  '/inner': `<!doctype html><title>inner</title><style>html,body{margin:0;height:100%}#app{height:100vh;overflow:hidden}</style>
+<body><div id="app">${STORY}${STORY}</div></body>`,
   // A modal that locks scrolling with a full-window backdrop.
   '/locked': `<!doctype html><title>locked</title>
 <body style="overflow:hidden">
@@ -166,6 +182,75 @@ test.describe('with all-sites access', () => {
     await expect.poll(async () => ((await rpc(ui, 'hiding.tempAll')) as unknown[]).length).toBe(0);
   });
 
+  test('R-0012: Snooze and Banish take only the clicked element, also without a name of its own', async ({
+    context,
+    openExtensionPage,
+  }) => {
+    const ui = await openExtensionPage('popup.html');
+    await waitReady(ui);
+    const page = await context.newPage();
+    const url = `http://alike.test:${port}/alike`;
+    await page.goto(url);
+    await page.bringToFront();
+    const tabId = await tabIdOf(ui, url);
+    const shown = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.card, p')]
+          .filter((e) => /^(Card|Deep)/.test(e.textContent ?? '') && e.offsetHeight > 0)
+          .map((e) => e.textContent),
+      );
+    const temp = async () =>
+      ((await rpc(ui, 'hiding.temp', { tabId })) as { selectors: string[] }).selectors.length;
+    const click = async (text: string) => {
+      const b = (await page.getByText(text, { exact: true }).boundingBox())!;
+      await page.mouse.move(b.x + 20, b.y + 10);
+      await page.mouse.click(b.x + 20, b.y + 10);
+    };
+    const all = ['Card 1', 'Card 2', 'Card 3', 'Card 4', 'Card 5', 'Card 6', 'Deep 1', 'Deep 2'];
+    const without = (...gone: string[]) => all.filter((t) => !gone.includes(t));
+
+    await rpc(ui, 'zapper.start', { tabId });
+    await expect(page.locator('noad-zapper')).toHaveCount(1);
+    // Hide: one card, then an element deep in the page.
+    await click('Card 3');
+    await expect.poll(temp).toBe(1);
+    await expect.poll(shown).toEqual(without('Card 3'));
+    await click('Deep 2');
+    await expect.poll(temp).toBe(2);
+    await expect.poll(shown).toEqual(without('Card 3', 'Deep 2'));
+    // Remove: the other cards stay, and what was hidden before stays hidden.
+    await clickTool(page, 'noad-zapper', 'remove');
+    await click('Card 1');
+    await expect.poll(temp).toBe(3);
+    await page.evaluate(() => document.body.append(document.createElement('i'))); // the page changes
+    await page.waitForTimeout(200);
+    expect(await shown()).toEqual(without('Card 1', 'Card 3', 'Deep 2'));
+    // Undo brings each back in its place.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+    await expect.poll(temp).toBe(0);
+    await expect.poll(shown).toEqual(all);
+    await page.keyboard.press('Escape');
+
+    // Banish: "Exact" is the clicked card alone; the next step is every card.
+    await rpc(ui, 'picker.start', { tabId });
+    const part = (k: string) => toolPart(page, 'noad-picker', k);
+    await expect.poll(async () => (await part('hint'))?.text).toContain('Click an element');
+    await click('Card 3');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('1 element selected');
+    // A filter by position cannot remove: the next card would take the place, and go too.
+    expect((await part('mode-remove'))?.disabled).toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await part('hint'))?.text).toBe('6 elements selected');
+    expect((await part('mode-remove'))?.disabled).toBe(false);
+    await page.keyboard.press('ArrowLeft');
+    await clickTool(page, 'noad-picker', 'save');
+    await expect.poll(async () => (await part('saved'))?.hidden).toBe(false);
+    expect(await shown()).toEqual(without('Card 3'));
+    await page.reload();
+    await expect.poll(shown).toEqual(without('Card 3'));
+    expect(pageErrors(page)).toEqual([]);
+  });
+
   test('zapper: a full-page cover at the top z-index, shown again by its script, is zapped; the page is unlocked', async ({
     context,
     openExtensionPage,
@@ -244,6 +329,39 @@ test.describe('with all-sites access', () => {
     await expect(page.locator('#backdrop')).toBeHidden();
     expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe('auto');
   });
+
+  for (const [path, scrolled] of [
+    ['/relock', 'the page locks itself again'],
+    ['/wheel', 'a script refuses the wheel'],
+    ['/inner', 'the lock is on an inner box'],
+  ] as const) {
+    test(`R-0014: Unlock page keeps the page open when ${scrolled}`, async ({
+      context,
+      openExtensionPage,
+    }) => {
+      const ui = await openExtensionPage('popup.html');
+      await waitReady(ui);
+      const page = await context.newPage();
+      const url = `http://unlock.test:${port}${path}`;
+      await page.goto(url);
+      await page.bringToFront();
+      const at = () => page.evaluate(() => scrollY + (document.getElementById('app')?.scrollTop ?? 0));
+      await page.mouse.move(300, 300);
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(300);
+      expect(await at()).toBe(0);
+      const r = (await rpc(ui, 'hiding.unlock', { tabId: await tabIdOf(ui, url) })) as { unlocked: boolean };
+      expect(r.unlocked).toBe(path !== '/wheel');
+      await page.waitForTimeout(500); // time for the page to lock itself again
+      await page.mouse.wheel(0, 300);
+      await expect.poll(at).toBeGreaterThan(100);
+      await page.waitForTimeout(300);
+      const before = await at();
+      await page.mouse.wheel(0, 200);
+      await expect.poll(at).toBeGreaterThan(before);
+      expect(pageErrors(page)).toEqual([]);
+    });
+  }
 
   test('picker: Preview is a button, Remove adds :remove(), and "All sites" saves a filter without a site', async ({
     context,

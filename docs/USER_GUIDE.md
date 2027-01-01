@@ -154,7 +154,10 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
     undoes. **Right-click** anywhere to close it. Scrolling is unlocked after each click.
   - **Banish**: hides an element for good, with a bar and a sheet on the page; the filter it saves
     stays.
-  - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
+  - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur. The page stays
+    open until it loads again, also when a script tries to lock it. A cover with text or buttons
+    stays: use **Snooze** on it. While the page is held open, a part of it that uses the mouse wheel
+    itself can scroll the page instead.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
   - **Snoozed** and **Saved for site**, side by side. Snoozed: **Keep** saves one to My
     filters (this site, the whole domain or all sites); **Show** brings it back; **Undo last**,
@@ -292,10 +295,12 @@ Popup → **Banish** (in Advanced: the Hide view), or `Alt+Shift+E`. A bar opens
 
 1. Move the pointer over the element (↑/↓ choose a larger or smaller element) and click it, or
    press Enter.
-2. In the sheet: move the slider from exact to broad and read the match count. **Preview** shows
+2. In the sheet: **Exact** is only the element you clicked. Move the slider to broad for more, and read
+   the match count. **Preview** shows
    the page without the matches. **Edit** changes the filter by hand.
 3. Choose **Hide** or **Remove**, and **This site**, **Domain** or **All sites**. For an image or
-   frame, **Block its request** blocks its address instead.
+   frame, **Block its request** blocks its address instead. **Remove** is off for an element that NoAd
+   can find only by its place in the page.
 4. **Save** (or Enter). The filter goes to My filters and works at once. **Undo** takes it back.
 
 **Right-click** anywhere on the page to close Banish or Snooze; nothing is hidden. Esc closes them too, when

@@ -243,9 +243,8 @@ function start(doc: Document, send: Send, page: FrameCosmetics | null, meter: Co
 
   const attrs = ['id', 'class', ...(runner ? watchedAttributes(page.procedural) : [])];
   const observer = new MutationObserver((records) => scheduler.queue(records));
-  const root = doc.documentElement;
-  if (root)
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: attrs });
+  // The document, not its root: a script that writes a blank frame replaces the root.
+  observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: attrs });
 
   // A full pass now (elements parsed so far). The observer reports every
   // element the parser adds later, so the document is not scanned again; at
