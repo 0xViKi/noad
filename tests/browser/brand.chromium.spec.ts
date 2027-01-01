@@ -100,7 +100,7 @@ test('popup Simple view: three switches, six tools, the all-sites card; S rememb
   // Unlock page and Clean link answer in the view.
   await popup.getByTestId('simple-unlock').click();
   await expect(popup.getByTestId('simple-note')).toHaveText(
-    'The page did not lock scrolling or blur its content.',
+    'No scroll lock or blur found. NoAd keeps scrolling open until the page loads again.',
   );
   await popup.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await popup.getByTestId('simple-clean-link').click();

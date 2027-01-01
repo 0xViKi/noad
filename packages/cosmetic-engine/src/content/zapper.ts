@@ -195,6 +195,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
     }
     // A second custom element would run the page's code for it, so a comment keeps
     // its place; one found by its place only is hidden instead.
+    const cover = coversWindow(win, target);
     const custom = target.localName.includes('-');
     const entry: Zapped = {
       el: target,
@@ -223,7 +224,8 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
     note = '';
     draw();
     render();
-    unlockScroll(doc);
+    // A cover's script often locks the page again; an ordinary element has nothing to do with it.
+    unlockScroll(doc, cover);
     void hooks.zap(selector).then((kept) => {
       if (!zapped.includes(entry)) return; // undone meanwhile
       if (entry.mode === 'hide') {
@@ -300,7 +302,7 @@ export function startZapper(doc: Document, hooks: ZapperHooks, look: ToolLook): 
   tool.act(undoBtn, undo);
   tool.act(unlockBtn, () => {
     const r = unlockScroll(doc);
-    note = r.unlocked || r.unblurred > 0 || r.backdrops > 0 ? 'Page unlocked' : 'Nothing was locked';
+    note = r.unlocked || r.unblurred > 0 || r.backdrops > 0 ? 'Page unlocked' : 'No lock found';
     render();
   });
   tool.act(closeBtn, () => stop());

@@ -112,13 +112,7 @@ export function buildManifest(target: Target, version: string): Record<string, u
         js: ['content.js'],
         run_at: 'document_start',
         all_frames: true,
-      },
-      // Blank and srcdoc frames (some video players): only the last click, for the pop-up guard.
-      {
-        matches: ['http://*/*', 'https://*/*'],
-        js: ['blank-frame.js'],
-        run_at: 'document_start',
-        all_frames: true,
+        // Blank, srcdoc and data frames: ads are often written into them.
         match_about_blank: true,
         match_origin_as_fallback: true,
       },

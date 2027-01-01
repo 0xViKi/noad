@@ -154,7 +154,10 @@ size zooms it: about 423 × 442 px small, 506 × 528 px large). A long view scro
     undoes. **Right-click** anywhere to close it. Scrolling is unlocked after each click.
   - **Banish**: hides an element for good, with a bar and a sheet on the page; the filter it saves
     stays.
-  - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur.
+  - **Unlock page**: gives scrolling back and removes a page-covering backdrop and blur. The page stays
+    open until it loads again, also when a script tries to lock it. A cover with text or buttons
+    stays: use **Snooze** on it. While the page is held open, a part of it that uses the mouse wheel
+    itself can scroll the page instead.
   - **Hide elements on this site**: turn element hiding off where it breaks a site.
   - **Snoozed** and **Saved for site**, side by side. Snoozed: **Keep** saves one to My
     filters (this site, the whole domain or all sites); **Show** brings it back; **Undo last**,

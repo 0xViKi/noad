@@ -19,6 +19,8 @@ table names the test.
 | R-0010 | The logger's temporary-rules panel did not refresh after a rule was added elsewhere | Phase 9 (P9.4) | `tests/browser/session-rules.chromium.spec.ts` |
 | R-0011 | A second tab "loading" signal for one page load cleared the first-party block count, so the "may be broken" hint was sometimes missed (seen in Edge 155 and once in Chromium under load) | Phase 10 | `packages/core/src/page-reports.test.ts` (R-0011) |
 | R-0012 | Snooze hid an ancestor (the whole content area) for an element without a name of its own, Banish offered the ancestor as "Exact", and both found nothing more than 8 levels deep | 4.0.5 | `tests/browser/hiding.chromium.spec.ts` (R-0012) |
+| R-0013 | Element hiding did not work in `about:blank`, written and `srcdoc` frames | 4.0.5 | `tests/browser/cosmetic.chromium.spec.ts` (R-0013), the Firefox cosmetic test |
+| R-0014 | Unlock page acted once: the page could lock itself again, refuse the wheel, or keep an inner box locked | 4.0.5 | `tests/browser/hiding.chromium.spec.ts` (R-0014) |
 
 ## Adding an entry
 

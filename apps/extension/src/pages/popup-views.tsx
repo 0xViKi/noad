@@ -879,7 +879,7 @@ export function SimpleView({
               setNote(
                 done.length > 0
                   ? `${done.join(', ').replace(/^./, (c) => c.toUpperCase())}.`
-                  : 'The page did not lock scrolling or blur its content.',
+                  : 'No scroll lock or blur found. NoAd keeps scrolling open until the page loads again.',
               );
             }, onError);
           }}

@@ -21,6 +21,17 @@ const PAGES: Record<string, string> = {
 <div id="content">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="card" style="height:40px">Card ${n}</div>`).join('')}</div>
 ${'<div>'.repeat(11)}<p style="height:40px;margin:0">Deep 1</p><p style="height:40px;margin:0">Deep 2</p>${'</div>'.repeat(11)}
 ${STORY}</body>`,
+  // Scroll locks that come back: a script locks the page again all the time.
+  '/relock': `<!doctype html><title>relock</title><body style="overflow:hidden">${STORY}${STORY}
+<script>setInterval(() => { document.body.style.overflow = 'hidden'; }, 50);
+new MutationObserver(() => { document.documentElement.className = 'locked'; }).observe(document.documentElement, { attributes: true });
+</script></body>`,
+  // The page scrolls, but a script refuses the mouse wheel.
+  '/wheel': `<!doctype html><title>wheel</title><body>${STORY}${STORY}
+<script>addEventListener('wheel', (e) => e.preventDefault(), { passive: false });</script></body>`,
+  // The lock is on the app's own box, not on the page.
+  '/inner': `<!doctype html><title>inner</title><style>html,body{margin:0;height:100%}#app{height:100vh;overflow:hidden}</style>
+<body><div id="app">${STORY}${STORY}</div></body>`,
   // A modal that locks scrolling with a full-window backdrop.
   '/locked': `<!doctype html><title>locked</title>
 <body style="overflow:hidden">
@@ -318,6 +329,39 @@ test.describe('with all-sites access', () => {
     await expect(page.locator('#backdrop')).toBeHidden();
     expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe('auto');
   });
+
+  for (const [path, scrolled] of [
+    ['/relock', 'the page locks itself again'],
+    ['/wheel', 'a script refuses the wheel'],
+    ['/inner', 'the lock is on an inner box'],
+  ] as const) {
+    test(`R-0014: Unlock page keeps the page open when ${scrolled}`, async ({
+      context,
+      openExtensionPage,
+    }) => {
+      const ui = await openExtensionPage('popup.html');
+      await waitReady(ui);
+      const page = await context.newPage();
+      const url = `http://unlock.test:${port}${path}`;
+      await page.goto(url);
+      await page.bringToFront();
+      const at = () => page.evaluate(() => scrollY + (document.getElementById('app')?.scrollTop ?? 0));
+      await page.mouse.move(300, 300);
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(300);
+      expect(await at()).toBe(0);
+      const r = (await rpc(ui, 'hiding.unlock', { tabId: await tabIdOf(ui, url) })) as { unlocked: boolean };
+      expect(r.unlocked).toBe(path !== '/wheel');
+      await page.waitForTimeout(500); // time for the page to lock itself again
+      await page.mouse.wheel(0, 300);
+      await expect.poll(at).toBeGreaterThan(100);
+      await page.waitForTimeout(300);
+      const before = await at();
+      await page.mouse.wheel(0, 200);
+      await expect.poll(at).toBeGreaterThan(before);
+      expect(pageErrors(page)).toEqual([]);
+    });
+  }
 
   test('picker: Preview is a button, Remove adds :remove(), and "All sites" saves a filter without a site', async ({
     context,

@@ -98,7 +98,6 @@ describe('release checks', () => {
       'dashboard.html',
       'background.js',
       'content.js',
-      'blank-frame.js',
       'blocked.html',
       'skip.html',
       'war/noop.js',

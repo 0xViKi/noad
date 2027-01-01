@@ -48,12 +48,32 @@ const RULES = [
   'cosmetic.test##:xpath(//section[@data-x="1"])',
 ].join('\n');
 
+/**
+ * Blank frames, as ad scripts make them: written with document.write, filled
+ * with DOM calls, srcdoc, sandboxed srcdoc, and one inside another.
+ */
+const AD =
+  '<div class="spec-ad">ad</div><div class="noad-low-ad">low</div><div class="card">Sponsored</div><b>text</b>';
+const BLANK = `<!doctype html><title>blank</title><body>
+<iframe id="written"></iframe><iframe id="filled"></iframe>
+<iframe id="srcdoc" srcdoc='${AD}'></iframe><iframe id="sandboxed" sandbox srcdoc='${AD}'></iframe>
+<iframe id="nested"></iframe>
+<script>
+const ad = ${JSON.stringify(AD)};
+const d = written.contentDocument;
+d.open(); d.write('<!doctype html><body>' + ad); d.close();
+setTimeout(() => { filled.contentDocument.body.innerHTML = ad; }, 300);
+const inner = nested.contentDocument.createElement('iframe');
+nested.contentDocument.body.append(inner);
+inner.contentDocument.open(); inner.contentDocument.write(ad); inner.contentDocument.close();
+</script></body>`;
+
 let server: Server;
 let port = 0;
 
 test.beforeAll(async () => {
   server = createServer((req, res) => {
-    const body = req.url === '/frame' ? FRAME : PAGE;
+    const body = req.url === '/frame' ? FRAME : req.url === '/blank' ? BLANK : PAGE;
     res.writeHead(200, { 'content-type': 'text/html' }).end(body);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -128,4 +148,31 @@ test('hides elements with specific, generic and procedural rules', async ({ cont
   await page.reload();
   await page.waitForTimeout(300);
   expect(await display(page, 'specific')).toBe('block');
+});
+
+test('R-0013: hides elements in blank, written and srcdoc frames, with the rules of their page', async ({
+  context,
+  openExtensionPage,
+}) => {
+  const ui = await openExtensionPage('popup.html');
+  await waitReady(ui);
+  await rpc(ui, 'lists.importCustom', { title: 'Cosmetic test', text: RULES });
+  const page = await context.newPage();
+  await page.goto(`http://cosmetic.test:${port}/blank`);
+  await page.bringToFront();
+  const inFrame = (id: string, sel: string) => {
+    const f = page.frameLocator(`#${id}`);
+    return (id === 'nested' ? f.frameLocator('iframe') : f).locator(sel);
+  };
+  const ids = ['written', 'filled', 'srcdoc', 'sandboxed', 'nested'];
+  for (const id of ids) {
+    for (const sel of ['.spec-ad', '.noad-low-ad', '.card'])
+      await expect(inFrame(id, sel), `${id} ${sel}`).toBeHidden();
+    await expect(inFrame(id, 'b'), id).toBeVisible();
+  }
+  // Paused site: its blank frames too.
+  await rpc(ui, 'protection.pauseSite', { hostname: 'cosmetic.test', paused: true });
+  await page.reload();
+  await page.waitForTimeout(600);
+  for (const id of ids) await expect(inFrame(id, '.spec-ad'), id).toBeVisible();
 });

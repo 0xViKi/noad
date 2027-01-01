@@ -4,10 +4,14 @@ import { defaultConfig, type ProtectionSettings } from '@noad/shared-types';
 import { describe, expect, it } from 'vitest';
 import { CosmeticService } from './cosmetics.ts';
 
-function setup() {
+function setup(frames: Record<number, { url: string; parentFrameId: number }> = {}) {
   const inserted: { tabId: number; frameIds?: number[]; css: string; origin?: string | undefined }[] = [];
   const api = createFakeApi({
     extra: {
+      webNavigation: {
+        onCommitted: { addListener: () => undefined, removeListener: () => undefined },
+        getFrame: (d: { frameId: number }) => Promise.resolve(frames[d.frameId] ?? null),
+      },
       scripting: {
         insertCSS: (d: { target: { tabId: number; frameIds?: number[] }; css: string; origin?: string }) => {
           inserted.push({ ...d.target, css: d.css, origin: d.origin });
@@ -52,6 +56,27 @@ describe('CosmeticService', () => {
     const g = await service.generic(ctx('https://www.example.com/a', undefined, 3), ['.ad-box', '.nothing']);
     expect(g.injected).toBe(1);
     expect(inserted[1]).toMatchObject({ frameIds: [3], css: '.ad-box{display:none!important}\n' });
+  });
+
+  it('gives a blank frame the rules of the nearest frame with a site', async () => {
+    const { service, inserted, settings } = setup({
+      3: { url: 'about:blank', parentFrameId: 2 },
+      2: { url: 'about:srcdoc', parentFrameId: 1 },
+      1: { url: 'https://www.example.com/widget', parentFrameId: 0 },
+    });
+    service.configure(settings);
+    expect(await service.frame(ctx('about:blank', 'https://news.test/', 3))).not.toBeNull();
+    expect(inserted[0]).toMatchObject({ frameIds: [3] });
+    expect(inserted[0]?.css).toContain('.site-ad{');
+    const g = await service.generic(ctx('about:blank', 'https://news.test/', 3), ['.ad-box']);
+    expect(g.injected).toBe(1);
+    // Unknown to the browser: the tab's page. A blank tab has no site.
+    await service.frame(ctx('about:blank', 'https://news.test/', 9));
+    expect(inserted[2]?.css).not.toContain('.site-ad{');
+    expect(await service.frame(ctx('about:blank'))).toBeNull();
+    // A paused page: its blank frames too.
+    service.configure({ ...settings, pausedSites: ['news.test'] });
+    expect(await service.frame(ctx('about:blank', 'https://news.test/', 3))).toBeNull();
   });
 
   it('does nothing when protection is off, the site is paused, or the page is not a web page', async () => {

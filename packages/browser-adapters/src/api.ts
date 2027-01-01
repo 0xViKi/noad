@@ -119,7 +119,10 @@ export interface ExtensionApi {
       (details: { sourceTabId: number; sourceFrameId: number; tabId: number; url: string }) => void
     >;
     /** A frame's address; needs no site access (unlike `tabs.get`). */
-    getFrame?(details: { tabId: number; frameId: number }): Promise<{ url: string } | null>;
+    getFrame?(details: { tabId: number; frameId: number }): Promise<{
+      url: string;
+      parentFrameId?: number;
+    } | null>;
     getAllFrames?(details: { tabId: number }): Promise<{ frameId: number }[] | null>;
   };
   /** Keyboard shortcuts declared in the manifest (`commands`). */

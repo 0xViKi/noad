@@ -55,6 +55,11 @@ and versions follow [Semantic Versioning](https://semver.org/). Extension versio
 - Snooze and Banish did nothing for an element deep in a page without names. They now find it at any depth.
 - Snooze → **Remove** no longer changes the place of the elements that stay. In Banish, **Remove** is not
   available for an element that NoAd can find only by its place, because the next element would go too.
+- **Ads in blank frames**: element hiding now works in `about:blank`, `srcdoc` and `data:` frames, where
+  many ad scripts write their ads. Such a frame gets the rules of the page around it, and follows its pause
+  and site settings.
+- **Unlock page** keeps the page open until it loads again. Before, a script could lock it again at once.
+  It also works when a script refuses the mouse wheel and when the lock is on an inner box of the page.
 - With the shapes Notch and Frame, the hover effect was almost not visible.
 - Popup → Security: with the shape Frame, the edge of a box moved with its text when you scrolled.
 

@@ -2,7 +2,8 @@
  * "Unlock page" (zapper, popup button): gives a page its scrolling back
  * after an overlay was removed, takes away the blur such overlays put on the
  * page, and hides the empty dark backdrop they leave. Unlike the automatic ScrollGuard, this runs because the
- * user asked, so it does not wait for proof that the overlay is gone.
+ * user asked, so it does not wait for proof that the overlay is gone, and it
+ * holds the page open until the page loads again.
  *
  * Self-contained (no imports, no outer constants): the background also runs
  * it with `scripting.executeScript({ func })`, which serialises the function.
@@ -16,33 +17,106 @@ export interface UnlockResult {
   unblurred: number;
 }
 
-export function unlockScroll(doc: Document = document): UnlockResult {
+/**
+ * `keep`: hold the page open until it loads again (Unlock page): scripts that
+ * lock it again lose, and scripts that refuse the mouse wheel do not see it.
+ * False: unlock once (after a Snooze click on an ordinary element).
+ */
+export function unlockScroll(doc: Document = document, keep = true): UnlockResult {
   const win = doc.defaultView;
   const html = doc.documentElement as HTMLElement | null;
   const body = doc.body as HTMLElement | null;
   if (!win || !html || !body) return { unlocked: false, backdrops: 0, unblurred: 0 };
-  let unlocked = false;
   const locked = (v: string) => v === 'hidden' || v === 'clip';
-  for (const el of [html, body]) {
-    const cs = win.getComputedStyle(el);
-    if (locked(cs.overflowY) || locked(cs.overflow)) {
-      el.style.setProperty('overflow', 'auto', 'important');
-      el.style.setProperty('overflow-y', 'auto', 'important');
-      unlocked = true;
+  const set = (el: HTMLElement, name: string, value: string) =>
+    el.style.setProperty(name, value, 'important');
+  /** The page's own scrolling box (web apps), when the lock is on it and not on the page. */
+  let box: HTMLElement | null = null;
+
+  const open = (): boolean => {
+    let done = false;
+    for (const el of [html, body]) {
+      const cs = win.getComputedStyle(el);
+      if (locked(cs.overflowY) || locked(cs.overflow)) {
+        set(el, 'overflow', 'auto');
+        set(el, 'overflow-y', 'auto');
+        done = true;
+      }
+      if (cs.pointerEvents === 'none') {
+        set(el, 'pointer-events', 'auto');
+        done = true;
+      }
     }
-    if (cs.pointerEvents === 'none') {
-      el.style.setProperty('pointer-events', 'auto', 'important');
-      unlocked = true;
+    // The "fixed body" lock: body is pinned with top: -<scroll>px. Pin it back and restore the scroll.
+    const bcs = win.getComputedStyle(body);
+    if (bcs.position === 'fixed') {
+      const top = parseFloat(bcs.top) || 0;
+      set(body, 'position', 'static');
+      set(body, 'top', 'auto');
+      if (top < 0) win.scrollTo(0, -top);
+      done = true;
     }
-  }
-  // The "fixed body" lock: body is pinned with top: -<scroll>px. Pin it back and restore the scroll.
-  const bcs = win.getComputedStyle(body);
-  if (bcs.position === 'fixed') {
-    const top = parseFloat(bcs.top) || 0;
-    body.style.setProperty('position', 'static', 'important');
-    body.style.setProperty('top', 'auto', 'important');
-    if (top < 0) win.scrollTo(0, -top);
-    unlocked = true;
+    if (box !== null && locked(win.getComputedStyle(box).overflowY)) {
+      set(box, 'overflow-y', 'auto');
+      done = true;
+    }
+    return done;
+  };
+
+  // Only when nothing large on the page scrolls: the box with the most hidden content.
+  const findBox = (): HTMLElement | null => {
+    const more = (el: Element) => el.scrollHeight - el.clientHeight;
+    if (Math.max(more(html), more(body)) > 16) return null;
+    let best: HTMLElement | null = null;
+    for (const el of doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2)) {
+      if (!(el instanceof HTMLElement) || el === html || el === body || more(el) <= 100) continue;
+      if (el.clientWidth * el.clientHeight < win.innerWidth * win.innerHeight * 0.5) continue;
+      if (!locked(win.getComputedStyle(el).overflowY)) return null; // it scrolls already
+      if (best === null || more(el) > more(best)) best = el;
+    }
+    return best;
+  };
+  box = findBox();
+  const unlocked = open();
+
+  const held = globalThis as { __noadHeldOpen?: boolean };
+  if (keep && held.__noadHeldOpen !== true) {
+    held.__noadHeldOpen = true;
+    // Again after each change, but never more often than every 16 ms: a page
+    // script that answers each change must not make an endless loop.
+    let last = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const again = () => {
+      if (timer !== null) return;
+      const wait = 16 - (performance.now() - last);
+      const go = () => {
+        timer = null;
+        last = performance.now();
+        open();
+      };
+      if (wait <= 0) go();
+      else timer = setTimeout(go, wait);
+    };
+    const watch = new MutationObserver(again);
+    for (const el of [html, body, box])
+      if (el) watch.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+    // Locks that change no attribute (a stylesheet added later).
+    let checks = 0;
+    const timed = setInterval(() => {
+      again();
+      if (++checks >= 30) clearInterval(timed);
+    }, 1000);
+    // The browser scrolls; the page's listeners do not get to refuse it. Maps,
+    // drawings and editors use the wheel themselves, and Ctrl + wheel zooms.
+    const pass = (e: Event) => {
+      const t = e.target;
+      if ((e as WheelEvent).ctrlKey) return;
+      if (t instanceof Element && t.closest('canvas, textarea, [contenteditable], [role="application"]'))
+        return;
+      e.stopImmediatePropagation();
+    };
+    for (const t of ['wheel', 'mousewheel', 'touchmove'])
+      win.addEventListener(t, pass, { capture: true, passive: true });
   }
   // Blur: covers often blur the page under them (filter: blur on the root, the body or
   // a large block). Only large parts: a small blurred image is a design choice.
